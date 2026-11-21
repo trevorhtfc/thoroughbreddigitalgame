@@ -1055,3 +1055,14 @@ bits.. the card should always be big though".
 - **2m6f** starts on the straight mile, and runs up it and once round, as the real race does. It had started on the round course.
 - **Wide on the first bend**: horses no longer fan out 5 or 6 wide going into the first turn. See race-engine/README.md.
 - **Camera**: The director no longer opens out to the whole field every 15 seconds. The zoom opens out more slowly. On a phone held upright, a moving camera stays within 58 degrees and no more than 30 m ahead of the leader: the back runners drop out of the picture rather than the camera zooming out. The tracking car stays within 52 m, the straight-course drone flies 9 m up (was 15) and the bend camera 10 m (was 14).
+
+## Better horses in the quick game (21 Nov 2026)
+
+Owner: "you get a lot of shit horses that can't do much … raise the lower threshold a bit … the top end should make up
+a little as well: we get loads of 90-100 rated and it's tricky to get much higher". `breedFoal` (js/rules.js) adds
+`ratingLift(peak)` to every age's rating: `RATING_LIFT.all` (3) for every foal, plus `RATING_LIFT.share` (0.4) of the gap
+when its peak would be under `RATING_LIFT.under` (96). The board game's `breedPure` is untouched. Peak ratings, 5th /
+median / 95th percentile, before → after: Blue-blooded mare × 4–5★ 105/115/125 → 108/118/128 (120+ 24% → 41%); Useful ×
+3–4★ 95/103/114 → 98/106/117 (110+ 15% → 29%); Moderate × 1–3★ 81/91/102 → 91/97/105 (under 85: 15% → 0%); Tattersalls
+Book 3 79/87/94 → 89/94/98 (under 85: 30% → 0%). Seasons started before keep their horses as they were (`S.lift` unset);
+the daily card uses it from 22 Nov.
