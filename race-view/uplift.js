@@ -869,7 +869,12 @@ export function dressHedge(mesh, kit, { scene, LAYERS, distToRails, quality }) {
   if (!tufts.length) return;
   mesh.updateWorldMatrix(true, false);
   const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, idx = g.index, M = mesh.matrixWorld;
-  if (col) { const dark = new THREE.Color(GC.heart); for (let i = 0; i < col.count; i++) { const k = 0.85 + 0.3 * Math.min(Math.max(pos.getY(i) / 3.5, 0), 1); col.setXYZ(i, dark.r * k, dark.g * k, dark.b * k); } col.needsUpdate = true; }
+  // (owner, 21 Nov: "the hedges are not aligning brightness to trees when in the foreground.. should be rendering the
+  // same") the heart was a fixed dark green, never graded or hazed as the trees are. It is now shaded as a tree's leaves
+  // (afterBuild gives it the trees' lighting): a neutral grey here, a little lighter up its height, which the trees'
+  // grading turns into the same greens as the foot of the crowns behind it, the same form and the same haze far off.
+  if (col) { for (let i = 0; i < col.count; i++) { const k = 0.3 + 0.08 * Math.min(Math.max(pos.getY(i) / 3.5, 0), 1); col.setXYZ(i, k, k, k); } col.needsUpdate = true; }
+  mesh.material.userData.foliage = true;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
   // (tufts to the square metre; fewer on the lighter settings)
   const per = Number(q.get("hedge") || 0.34) * ({ low: 0.5, lightest: 0.3 }[quality] || 1), LIFT = 5, spots = tufts.map(() => []);
@@ -1444,7 +1449,7 @@ export function afterBuild({ scene, LAYERS, shadowCatcher, crowd, crowdShare = 1
   }
   const seen = new Set();
   // the trees themselves, not the boards and hedge that share their layer
-  const isTree = (o) => { const m = Array.isArray(o.material) ? o.material[0] : o.material; return !!(m && m.vertexColors && (m.userData.flatTrees || o.isInstancedMesh && (!m.map || m.userData.leafCards))); };
+  const isTree = (o) => { const m = Array.isArray(o.material) ? o.material[0] : o.material; return !!(m && m.vertexColors && (m.userData.flatTrees || m.userData.foliage || o.isInstancedMesh && (!m.map || m.userData.leafCards))); };
   const visit = (o, kind) => {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {

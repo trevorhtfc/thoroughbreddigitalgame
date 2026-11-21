@@ -3099,7 +3099,7 @@ const DOCK = (() => {
   el("circle", { cx: sx, cy: sz, r: unit * 3.2, fill: "#f4ead2", stroke: "#1f5a38", "stroke-width": unit * 1.2 }, mapG);           // the start
   el("rect", { x: -unit * 1.2, y: -unit * 6, width: unit * 2.4, height: unit * 12, fill: "#b5523b" }, mapG);                     // the winning post
   const dots = [];
-  for (let i = 0; i < RUNNERS; i++) dots.push(el("circle", { r: unit * 6.5, fill: silkFor(i).colour, stroke: "#fff", "stroke-width": unit * 1.6 }, svg));
+  for (let i = 0; i < RUNNERS; i++) dots.push(el("circle", { r: unit * 6.5, fill: silkFor(i).colour, stroke: "#fff", "stroke-width": unit * 1.6 }, mapG));   // inside the turned group (owner, 21 Nov: on York's turned map the dots sat off the course)
 
   // --- running order: a chip per runner (position, silks, number, lengths behind), sliding into place
   const chips = [], spacer = document.createElement("div");      // gives the strip its scroll width (the chips are placed by transform)

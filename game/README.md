@@ -1055,3 +1055,34 @@ bits.. the card should always be big though".
 - **2m6f** starts on the straight mile, and runs up it and once round, as the real race does. It had started on the round course.
 - **Wide on the first bend**: horses no longer fan out 5 or 6 wide going into the first turn. See race-engine/README.md.
 - **Camera**: The director no longer opens out to the whole field every 15 seconds. The zoom opens out more slowly. On a phone held upright, a moving camera stays within 58 degrees and no more than 30 m ahead of the leader: the back runners drop out of the picture rather than the camera zooming out. The tracking car stays within 52 m, the straight-course drone flies 9 m up (was 15) and the bend camera 10 m (was 14).
+
+## Ascot's straight camera, hedges, and York's surroundings (21 Nov 2026, evening)
+
+Owner, 21 Nov (phone screenshots of Ascot and York): "the camera tracking down the straight is still up in the air.. it
+should be as if filmed from a van moving alongside the track.. it's also revealing the empty space behind the trees";
+"the hedges are not aligning brightness to trees when in the foreground"; York: "trees and bushes being odd.. the course
+icon on the bottom should move with the race and has a strange dot: the festival zones seem to be all over the place and
+are not correctly disguising the edges. The advert boards are overlapping and flashing."
+
+- **Ascot's straight course camera** (`courses/ascot-view.json` and its copy in `race-view/assets/course/`): the TV
+  director's straight-course camera is the tracking car (`raceDirector.straight.camera: track_straight`, 3 m up, 5 m
+  outside the stand-side rail, looking across at the far boards and trees) instead of the 9 m drone. Its climb over the
+  crowd now starts at x 230 (about 200 yards out, where the crowd reaches the rail), not x 720, so it no longer rises
+  for the last stretch before the stand camera takes over at 3f. The drone is still in the Controls menu.
+- **The hedge** (`race-view/uplift.js`, `dressHedge`): its heart was a fixed dark green, never graded or hazed like the
+  trees. It is now shaded as tree foliage (a neutral grey the trees' grading turns into the same greens as the foot of
+  the crowns behind it), so hedge and trees match near and far.
+- **The course map** (`final-furlong.html`, the dock): the runners' dots are drawn inside the map's turned group. York's
+  map is turned round (`mapTurn` 180), and the dots were outside it, so they sat off the course and didn't follow the race.
+- **York's boards** (`tools/course/york/perimeter.py`): 8.4 m wide boards had been set every 6 m, overlapping in the same
+  plane, so they flickered. Now every 8.8 m (`BOARD_STEP`), and a last pass leaves out any board closer than a board's
+  width to another. 330 boards, 316 overlapping pairs, became 262 with none.
+- **York's festival car parks**: set out along the course like a street of tents (boards 20 m beyond the outer rail,
+  trodden ground behind them, a row of marquees and kiosks facing the course edge to edge with flags and picnic tables
+  in the gaps, the big top, viewing tower and balloon pods in a row behind), with a deep belt of trees behind and round
+  both ends. They were a broad tan patch with pieces at random angles and a loose line of trees with haze behind.
+- **York's trees and bushes**: the field and OSM hedges were rows of little trees on stalks; they are now hedges (kind
+  `hedge`, belt 2: the soft look draws them as a run of the trees' own foliage). The farmland is a greener stubble
+  (`#b9c587`, was a beige that read as sand under the haze). The 7f chute has boards and a belt along its inside and a
+  deep belt across its far end, so the tracking car's look back at the field ends in trees, not open farmland.
+- Rebuild York with `python3 tools/course/york/to_race_view.py` (needs numpy and shapely).

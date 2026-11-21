@@ -265,7 +265,7 @@
     50
    ],
    "grab": "grab-02.png",
-   "note": "on the grandstand side of the straight mile (owner, 3 Nov), 5 m outside the outer rail (the planting belt is just behind it east of the stand); up to 9 m over the crowds and enclosures from x 720 westwards ('raise': x from, x to, height)",
+   "note": "on the grandstand side of the straight mile (owner, 3 Nov), 5 m outside the outer rail (the planting belt is just behind it east of the stand); up to 9 m over the crowds and enclosures from x 230 westwards ('raise': x from, x to, height; owner, 21 Nov: was from x 720, so it climbed for the last 150 m before the stand camera took over)",
    "ahead": [
     6,
     12,
@@ -279,7 +279,7 @@
    "raise": [
     [
      -150,
-     720,
+     230,
      9
     ]
    ],
@@ -467,7 +467,8 @@
   },
   "straight": {
    "grandstand": 600,
-   "camera": "drone_straight"
+   "camera": "track_straight",
+   "_21nov": "Owner, 21 Nov 2026: 'the camera tracking down the straight is still up in the air.. it should be as if filmed from a van moving alongside the track': the straight course's camera is the tracking car (3 m up, 5 m outside the stand-side rail), not the drone (was drone_straight, 8 Nov)."
   },
   "afterFinish": 4,
   "replayFrom": 30,
