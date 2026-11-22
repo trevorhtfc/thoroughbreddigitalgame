@@ -259,3 +259,15 @@ figures (`"engine"` in its JSON, laid over `settings.json`). `courses/ascot.json
 midfield / hold-up), 3,000 races: even 29 / 28 / 22 / 22 → 26 / 25 / 26 / 24 (front half of the field 52 / 54 / 47 / 40 →
 50 / 50 / 49 / 44%); slow 35 / 38 / 21 / 10; strong 20 / 26 / 29 / 27; fast 16 / 15 / 34 / 47; all races 22.6 / 26.4 /
 26.4 / 24.5. Newmarket unchanged. A tool that rewrites `ascot.json` must keep its `engine` entry.
+
+## 22 Nov 2026 (night): York, horses sliding back from the stalls
+
+The owner, after a York season: "quite a lot of sliding of horses back and shuffling at certain points in a few races …
+horses getting very strung out early even on the straight course". A tracer (`runRace(…, { trace: true })` →
+`result.trace`: per frame and runner, B held behind a slower horse, S switching, T easing to tuck in, t pushing on to
+cross, P taking a pull when boxed, K in the run for home, E out of energy, e the first 200 m) on the day's York card showed
+the tuck-in easing (4%) starting straight out of the stalls: York's round course begins with gentle kinks of 11–20° (126 m
+into the 1m2f, 378 m into the 7f chute), which counted as "the first bend". Now the tuck-in counts from the first bend of
+`TUCK_MIN_DEG` (15°) or more and never in the first `TUCK_AFTER` (200) m. First to last after a furlong at York 3.5–3.8 L
+(was 4.4–7.0) with no early slides; Ascot's first-bend widths as before. The slides left are in the run for home
+(held behind slower horses, switching, a pull when boxed) and the stringing-out of strongly run races.
