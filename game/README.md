@@ -1086,3 +1086,14 @@ are not correctly disguising the edges. The advert boards are overlapping and fl
   (`#b9c587`, was a beige that read as sand under the haze). The 7f chute has boards and a belt along its inside and a
   deep belt across its far end, so the tracking car's look back at the field ends in trees, not open farmland.
 - Rebuild York with `python3 tools/course/york/to_race_view.py` (needs numpy and shapely).
+
+## Better horses in the quick game (21 Nov 2026)
+
+Owner: "you get a lot of shit horses that can't do much … raise the lower threshold a bit … the top end should make up
+a little as well: we get loads of 90-100 rated and it's tricky to get much higher". `breedFoal` (js/rules.js) adds
+`ratingLift(peak)` to every age's rating: `RATING_LIFT.all` (3) for every foal, plus `RATING_LIFT.share` (0.4) of the gap
+when its peak would be under `RATING_LIFT.under` (96). The board game's `breedPure` is untouched. Peak ratings, 5th /
+median / 95th percentile, before → after: Blue-blooded mare × 4–5★ 105/115/125 → 108/118/128 (120+ 24% → 41%); Useful ×
+3–4★ 95/103/114 → 98/106/117 (110+ 15% → 29%); Moderate × 1–3★ 81/91/102 → 91/97/105 (under 85: 15% → 0%); Tattersalls
+Book 3 79/87/94 → 89/94/98 (under 85: 30% → 0%). Seasons started before keep their horses as they were (`S.lift` unset);
+the daily card uses it from 22 Nov.

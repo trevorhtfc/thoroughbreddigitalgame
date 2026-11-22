@@ -194,3 +194,40 @@ Owner, playing Beginner Ascot: "The race engine seems too happy to let horses be
 - Front runners against hold-ups, 400 races a trip: 1.06/0.94 (was 0.96/1.04). That is still within the target band.
 
 Also: Ascot's 2m6f now starts on the straight mile, as the Queen Alexandra does (`tools/course/place_stalls.py`, `ON_STRAIGHT`). The race is 4299.1 m, par 4m 49.0s.
+
+## 21 Nov 2026 (late): hold-up horses and pace collapses, measured in the game
+
+The owner: "hold up horses still never seem to win … extremely front runner friendly … almost never a true pace collapse
+with horses flying from behind". Measured in the game itself (its own cards and fields, run through the engine in a
+headless browser, 1,500 races a season): at Royal Ascot wins ÷ share front / prominent / midfield / hold-up were
+1.10 / 1.25 / 0.73 / 0.92; on the round mile and 1m2f, the commonest trips, hold-up horses 0.59–0.73 and midfield
+0.46–0.51; only 9% of strongly or fast-run races collapsed.
+
+Causes: the 21 Nov tuck-in easing (4% slower when two wide with a horse inside) ran all the way round the course, not just
+to the end of the first bend, so in a big field every midfield and hold-up horse caught wide dropped to the back, single
+file, 14 lengths down 4f out; the short Ascot straight then shut them in behind a wall of horses; and the pace barely
+differed between slow and fast. Changes in `settings.json` (see `_21nov` in `balance`): the tuck-in only to the end of the
+first bend (`AFTER_EASE` / `AFTER_PUSH` 0); closers swing out round the wall turning in (`SWING_*`); round-course kick and
+sprint figures (`KICK_STYLE_ROUND`, `BURST_STYLE_ROUND`, `BURST_DIST_EXP_ROUND`); `DRAFT_STRAIGHT` 0.12; and a hotter pace
+more often (`PACE`, `PACE_ROUND_SCALE` 1, `PACE_STRONG_FRONT` 0.27, `PACE_FAST_FRONT` 0.37).
+
+After, in the game: Royal Ascot 0.96 / 1.15 / 0.89 / 1.00; round mile hold-up 1.01, 1m2f 0.82; strongly or fast-run races
+38% (was 25%), 18% of them collapsing (was 9%); off the pace in a fast race 1.71 times its share (was 1.34). Newmarket
+0.75 / 1.03 / 0.96 / 1.25 (was 0.75 / 1.06 / 1.04 / 1.16): front-runners there still a little low.
+
+Then (22 Nov; owner: "any horse to win from any position evenly, with race tactics and pace dictating the way it's run"),
+the straight-course figures eased back towards the front (`KICK_REACH_STRAIGHT`, `BURST_STYLE_STRAIGHT`, `DRAFT_STRAIGHT`
+0.1) and midfield's round-course sprint up. Winners per 100 races in the game, front / prominent / midfield / hold-up (25
+each would be even), 2,000 races a season:
+
+| | Before (live 21 Nov) | After |
+|---|---|---|
+| Royal Ascot, all races | 26 / 32 / 19 / 23 | 23.5 / 28.7 / 24.7 / 22.9 |
+| Newmarket, all races | 19 / 27 / 26 / 28 | 19.7 / 27.2 / 26.2 / 26.9 |
+| Ascot, slowly run | 22 / 40 / 21 / 14 | 32 / 38 / 23 / 10 |
+| Ascot, even | 29 / 32 / 18 / 22 | 28 / 28 / 22 / 21 |
+| Ascot, strong | 24 / 30 / 23 / 24 | 21 / 28 / 28 / 25 |
+| Ascot, fast | 22 / 17 / 23 / 43 | 15 / 15 / 35 / 48 |
+
+The game check (each meeting's own cards and fields through the engine in headless Chrome over a staged `dist/`) is a
+script outside the repo for now; `check/balance.mjs` stays the quick check.
