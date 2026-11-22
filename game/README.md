@@ -1185,3 +1185,11 @@ pedigrees guaranteed in each Tattersalls Book (was one). After: middle-distance 
 them; 1m2f+ parents 1m6f+ 53% (was 19%); 1m6f+ and 115+ from 1m4f+ parents 16–27% (was 11–16%); the best staying
 matings (Sea The Stars or Nathaniel on a 4–5★ staying mare) 85–93%; Gold Cup winners' race-day rating median 125 → 120;
 staying lots (both parents 1m4f+) at a sale 7 → 10.
+
+Then (owner: "the match means more towards them … don't always give me a staying mare, but we do need to ensure that
+there are mares or lots that have staying pedigrees"): when both parents' best trips are 1m4f or more the foal goes a
+step shorter than their middle only 12% of the time and a step longer 45% (`STAY.leanShort` / `leanLong`; a third each
+before): 1m4f+ parents now 1m6f+ 90% and 2m+ 62% of the time (1m6f+ and 115+: 28%). The dealt hand stays the luck of the
+draw (a 1m4f+ mare in it about 3 hands in 4); when the card has a race at 1m6f or further, the extra mare you may buy is
+always offered with a stayer among the two turned over, whichever deck (`STAY.offerStayer`; was about 2 in 3), and each
+Tattersalls Book holds about 2.5 staying lots (both parents 1m4f+; was about 2).
