@@ -13,6 +13,12 @@
 // Two counters of years live in it, and they are different: S.season is the rules' (it turns on 1 January, when
 // horses age), S.yr is the calendar's racing year (it turns in late March, at week 1, and dates are worked out from it).
 // Time: the 33 turf weeks of the calendar (23 March to 8 November), then five winter turns of about a month each.
+// Within a week time moves DAY BY DAY (owner, 20 Nov: "day by day, with a skip button"): S.day is today's date (the
+// calendar's own dates, in the first year's terms). Your runners race on their own days; at the end of the last day
+// the week ends (the keep, resting, the training report) and the next begins. The week stays the unit for entries
+// (one race a horse a week), the keep and the rules' resting.
+// TRAINING RUNS ITSELF (owner, 20 Nov): no gallops to hand out. At the end of each week the assistant trainer works
+// the string (autoTrain) and his report comes in at Warren Hill.
 // =====================================================================================================================
 (function (root) {
 "use strict";
@@ -58,7 +64,7 @@ function rnd(S) { S.seed = (S.seed + 0x6D2B79F5) | 0; let t = Math.imul(S.seed ^
 const pick = (S, a) => a[Math.floor(rnd(S) * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // point the rules at this game (they play one game at a time)
-const use = (S) => { if (R.S !== S) R.use(S); return S; };
+const use = (S) => { if (R.S !== S) R.use(S); if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
 const tierOf = (S) => { use(S); return R.tier(); };
 const horse = (S, id) => S.horses.find((h) => h.id === id);
 const SEXN = { c: "colt", f: "filly", g: "gelding" };
@@ -163,6 +169,7 @@ function startWeek(S, first) {
   if (S.week >= 36) S.prog = 0;                                  // after 1 January the horses are a year older and at the start of that year's growing
   S.going = {}; for (const m of MEETS_OF[S.week - 1]) S.going[m.i] = drawGoing(S, m);
   S.gallops = 0; for (const h of S.horses) h.galloped = false;
+  S.day = weekInfo(S.week).a; S.raced = null; S.wk = { cash0: S.cash, rep0: S.rep, res: [] };
   S.sale = SALES[S.week] ? makeSale(S, SALES[S.week]) : null; S.saleSeen = false;
   if (S.sale && !first) news(S, "sale", S.sale.name, S.sale.blurb + " On at Tattersalls this week.", "tatts");
   const nx = SALES[S.week + 1]; if (nx) news(S, "sale", "Next week: " + nx.name, nx.blurb, "tatts");
@@ -177,6 +184,7 @@ const sexOk = (h, r) => !r.sex || (r.sex === "F" ? h.sex === "f" : r.sex === "C"
 const hcapLike = (r) => r.hcap || r.type === "Classified";
 // The calendar's conditions, in words (null: none of them stops the horse). The rules have the last word (whyNot).
 function barred(S, h, r) {
+  if (S.day && r.m.week === S.week && (r.m.date < S.day || (r.m.date === S.day && S.raced === S.day))) return "Already run";
   if (!ageOk(h, r)) return "For " + r.ages.replace("yo", "-year-olds");
   if (!sexOk(h, r)) return r.sex === "F" ? "Fillies only" : r.sex === "C" ? "Colts and geldings only" : "No geldings";
   if (r.type === "Maiden" && h.wins) return "Maidens only: has won";
@@ -300,11 +308,38 @@ function eventWords(h, evs) {
 
 // ---------------------------------------------------------------- race day
 function runners(S) { return S.horses.filter((h) => h.entries[S.week] != null).map((h) => ({ h, r: RACES[h.entries[S.week]] })).sort((a, b) => (a.r.m.date + a.r.time).localeCompare(b.r.m.date + b.r.time)); }
+// today's runners (and, to be safe, any whose day has gone by without them running)
+const todayRunners = (S) => runners(S).filter((x) => x.r.m.date <= S.day);
+// ---------------------------------------------------------------- the days
+const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const lastDay = (S) => S.day >= weekInfo(S.week).b;
+// The next day worth stopping on: one of your runners' race days this week (after today), else the week's end
+function nextMoment(S) {
+  const r = runners(S).find((x) => x.r.m.date > S.day);
+  return r ? { day: r.r.m.date, why: "race", h: r.h, r: r.r } : { day: weekInfo(S.week).b, why: "end" };
+}
+// After race day has been watched: its results go into the week's book, and today is done
+function finishDay(S) { if (S.rd) { S.wk.res.push(...S.rd.res); S.rd = null; } S.raced = S.day; }
+// One day on. Today's runners race first (the screens open race day); on the last day the week ends and its report
+// comes back. Returns { race } | { day } | { week: report }.
+function nextDay(S) {
+  if (S.rd) return { race: true };
+  if (todayRunners(S).length) return { race: true };
+  if (lastDay(S)) return { week: endWeek(S) };
+  S.day = addDays(S.day, 1); return { day: S.day };
+}
+// On to the next moment that matters: your next race day this week, or the week's end (and its report)
+function skip(S) {
+  if (S.rd || todayRunners(S).length) return { race: true };
+  const n = nextMoment(S);
+  if (n.why === "race") { S.day = n.day; return { day: S.day, to: n }; }
+  S.day = n.day; return { week: endWeek(S) };
+}
 // "Go racing": every race with a runner of yours is run by the rules there and then, and all of it is kept in the save
 // (S.rd), so the screens can show the races one at a time and a reload can't run one again. The week has not moved on
 // yet: endWeek does that, once the day has been watched.
 function goRacing(S) {
-  use(S); const run = runners(S), rd = { yr: S.yr, week: S.week, i: 0, cash0: S.cash, rep0: S.rep, res: [] };
+  use(S); const run = todayRunners(S), rd = { yr: S.yr, week: S.week, i: 0, cash0: S.cash, rep0: S.rep, res: [] };
   for (const { h, r } of run) {
     delete h.entries[S.week];
     const why = whyNot(S, h, r); if (why) { pay(S, "Entry fees", `${h.n} could not run: ${r.name} (fee back)`, entryFee(r), h.id); continue; }
@@ -340,6 +375,36 @@ function gallop(S, hid, kind) {
   use(S); const h = horse(S, hid); if (!h || h.galloped || h.inj > 0 || S.gallops >= R.T().gal) return null;
   const out = R.gallop(h, kind); if (!out) return null;
   S.gallops++; h.galloped = true; return { h, text: out.text.replace("An easy fortnight", "An easy week"), rev: out.rev };
+}
+// The assistant trainer works the string at the end of each week. Each horse gets what it needs: a tired one an easy
+// week, a horse that has raced this week a quiet one, and the rest a serious piece of work once a fortnight (the
+// rules' pace of finding horses out: "1 a week at tiers 1 and 2, or horses are found out twice as fast") with schooling
+// in between for the green ones. His report on each horse (health, fitness, anything notable on the gallops) is kept
+// in S.report and comes in at Warren Hill. (Facilities, step 6, will make training better.)
+function autoTrain(S) {
+  use(S); const ran = new Set(S.wk.res.map((x) => x.hub.hid)), out = [];
+  S.wn = (S.wn || 0) + 1;
+  for (const h of S.horses) {
+    const row = { hid: h.id, name: h.n, kind: "quiet", text: "", rev: [] };
+    if (h.inj > 0) row.kind = "box";
+    else if (ran.has(h.id)) row.kind = "ran";
+    else if (h.fresh < 60) row.kind = "easy";
+    else if (S.wn - (h.lw || -9) >= 2) row.kind = "work";
+    else if (h.craft < 3 || (h.quirk === "slowstart" && h.k.quirk === 2)) row.kind = "school";
+    if (row.kind === "work" || row.kind === "school" || row.kind === "easy") {
+      const g = R.gallop(h, row.kind);
+      if (g) { row.text = g.text.replace("An easy fortnight", "An easy week"); row.rev = g.rev; if (row.kind === "work") h.lw = S.wn; }
+      else row.kind = "quiet";
+    }
+    out.push(row);
+  }
+  return out;
+}
+// the report's words on health and fitness, once the week's rest has been taken
+function fitWords(h) {
+  if (h.inj > 0) return { health: `On the easy list: back in about ${h.inj} week${h.inj > 1 ? "s" : ""}.`, fit: "Resting in the box.", ok: false };
+  const f = h.fresh;
+  return { health: "Sound.", fit: f >= 90 ? "Fit and well. Ready to run." : f >= 75 ? "Fit. Ready to run." : f >= 50 ? "A bit flat after racing. Another week off would help." : "Tired. Needs a rest before running again.", ok: f >= 75 };
 }
 const boxesFree = (S) => { use(S); return R.boxesFree(); };
 const paddocksFree = (S) => { use(S); return R.T().pad - S.mares.length; };
@@ -398,22 +463,26 @@ function todos(S) {
   const idle = S.horses.filter((h) => !h.inj && h.fresh >= 75 && h.entries[S.week] == null && options(S, h, 0).some((o) => o.v.lv >= 2 || h.or == null));
   if (idle.length) t.push({ k: "enter", go: "stables", n: idle.length, text: idle.length === 1 ? `Find a race for ${idle[0].n}` : `${idle.length} horses are ready to run`, sub: "Fresh, with races to suit this week." });
   if (S.sale) { const left = S.sale.lots.filter((l) => !l.done).length; if (left && !S.saleSeen) t.push({ k: "sale", go: "tatts", n: left, text: S.sale.name, sub: `${left} lots at Tattersalls this week.` }); }
-  const gl = T.gal - S.gallops; if (gl > 0 && S.horses.some((h) => !h.galloped && !h.inj && (h.k.pw > 8 || h.craft < 2))) t.push({ k: "gallop", go: "warren", n: gl, text: `${gl} gallop${gl > 1 ? "s" : ""} to use`, sub: "Work a horse on Warren Hill to learn more about it." });
+  if (S.report && !S.report.read) { const nn = S.report.rows.filter((x) => x.rev.length || x.kind === "work" || x.kind === "box").length;
+    t.push({ k: "report", go: "warren", n: 1, text: "The training report is in", sub: `From your assistant trainer${nn ? `: ${nn} thing${nn > 1 ? "s" : ""} worth a look` : ""}. Health, fitness and the week's work.` }); }
   const empty = S.mares.filter((m) => !m.inFoal); if (empty.length && coveringOpen(S)) t.push({ k: "cover", go: "stud", n: empty.length, text: empty.length === 1 ? `Choose a stallion for ${empty[0].n}` : `${empty.length} mares to cover`, sub: "The covering season closes at the end of May." });
   const wait = S.young.filter((h) => h.stage === "ready"); if (wait.length) t.push({ k: "box", go: "stud", n: wait.length, text: `${wait[0].n} is ready for the yard`, sub: R.boxesFree() > 0 ? "A two-year-old waiting at the stud: move it into a box." : "No box free: sell a horse, or sell the youngster." });
   return t;
 }
 // The week ends: the keep is paid, the horses rest, and the calendar moves on. Returns the week's report for the screen.
 function endWeek(S) {
-  use(S); const rd = S.rd, rep = { yr: S.yr, week: S.week, results: [], costs: null, events: [], tierBefore: R.tier(), cashBefore: rd ? rd.cash0 : S.cash };
-  if (rd) for (const x of rd.res) { const m = x.mine[0], me = x.run.find((y) => y.you);
+  use(S); if (S.rd) finishDay(S);
+  const wk = S.wk || { cash0: S.cash, res: [] }, rep = { yr: S.yr, week: S.week, results: [], costs: null, events: [], tierBefore: R.tier(), cashBefore: wk.cash0 };
+  for (const x of wk.res) { const m = x.mine[0], me = x.run.find((y) => y.you);
     rep.results.push({ hid: m.hid, name: x.hub.name, rid: x.hub.rid, pos: m.pos, n: x.run.length, going: x.hub.going, prize: m.prize, gap: m.pos === 1 ? (x.run[1] ? x.run[1].btn : 9) : me.btn, orOld: m.orOld, orNew: m.orNew,
       rev: m.rev, say: x.hub.how || m.say, rep: m.rep, winner: x.hub.winner || null, claimed: x.hub.claimed || 0 }); }
-  S.rd = null;
+  const train = autoTrain(S);
   const c = weeklyCost(S); rep.costs = c;
   for (const row of c.rows) pay(S, row.t, `${row.n} × ${money(row.each)} a week${c.weeks > 1 ? ` × ${c.weeks} weeks` : ""}`, -row.amt * c.weeks);
   for (const h of S.horses) h.kept += COST.training * c.weeks;
   J.endWeek(S, c.weeks);                                         // rest: freshness comes back, injuries heal
+  for (const row of train) { const h = horse(S, row.hid); if (h) Object.assign(row, fitWords(h)); }
+  S.report = { yr: S.yr, week: S.week, rows: train, read: false }; rep.training = train.length;
   for (const x of S.rivals) x.pts += Math.round(rnd(S) * [0, 9, 4.5, 2, 0.8][x.tier] * c.weeks);
   // The safety net (the design map's open question; this is the prototype's answer): more than £25,000 overdrawn and the
   // bank sells for you, youngest stock first; with nothing left to sell, a new backer puts in £20,000
@@ -437,11 +506,11 @@ function endWeek(S) {
     const f = bornTo(S, m.inFoal.sire, m, 0); m.inFoal = null; m.foals = (m.foals || 0) + 1; S.young.push(f);
     rep.events.push({ kind: "foal", text: `${m.n} has foaled a ${SEXN[f.sex]} by ${f.sire}.` }); news(S, "stud", `A ${SEXN[f.sex]} foal for ${m.n}`, `By ${f.sire}. ${coveringOpen(S) ? "She can be covered again this spring." : ""}`, "stud"); }
   startWeek(S);
-  const t = R.tier(); if (t > rep.tierBefore) { rep.tierUp = t; news(S, "rep", `You are now a ${TIERS[t].n}`, `${TIERS[t].boxes} boxes in the yard, ${TIERS[t].pad} paddocks at the stud, ${TIERS[t].gal} gallops a week, and better stallions and sale lots.`, "palace"); }
+  const t = R.tier(); if (t > rep.tierBefore) { rep.tierUp = t; news(S, "rep", `You are now a ${TIERS[t].n}`, `${TIERS[t].boxes} boxes in the yard, ${TIERS[t].pad} paddocks at the stud, and better stallions and sale lots.`, "palace"); }
   rep.cashAfter = S.cash; rep.from = was; S.last = rep; return rep;
 }
 // go racing and move on, in one step (the robot careers use this; the screens show race day in between)
-function advance(S) { goRacing(S); return endWeek(S); }
+function advance(S) { for (;;) { if (todayRunners(S).length) { goRacing(S); finishDay(S); } const n = skip(S); if (n.week) return n.week; } }
 // 1 January: the rules age every horse and bring on a new crop of rival stars; the hub moves its young stock up a year
 function newYear(S, rep) {
   const before = S.mares.slice(); R.newYear();
@@ -459,7 +528,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, weeklyCost, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -15,13 +15,12 @@ async function loadEngine() {
 }
 (async () => { if (!process.env.NOENGINE) await loadEngine(); const t0 = Date.now(); main(); console.log(`(${process.env.NOENGINE ? "the rules' own roll" : "the race engine"}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`); })();
 function main() {
-const chip = C.CHIPS.map(() => [0, 0]), tiers = [], banks = [], wr = [0, 0]; let broke = 0, lowest = 1e9, claimed = 0, hurt = 0;
+const chip = C.CHIPS.map(() => [0, 0]), tiers = [], banks = [], wr = [0, 0]; let broke = 0, lowest = 1e9, claimed = 0, hurt = 0; const work = {};
 for (let k = 0; k < N; k++) {
   const S = C.newGame(1000 + k * 77), tierAt = [];
   for (let s = 0; s < SEASONS * C.NW; s++) {
     C.use(S);
-    // the robot: uses its gallops, bids when there's room and money to spare, covers its mares, takes the trainer's picks
-    for (const h of S.horses) { if (h.fresh < 55) C.gallop(S, h.id, "easy"); else if (h.k.pw > 8) C.gallop(S, h.id, "work"); else if (h.craft < 3) C.gallop(S, h.id, "school"); }
+    // the robot: bids when there's room and money to spare, covers its mares, takes the trainer's picks (training runs itself)
     const spare = () => S.cash - 15000;
     if (S.sale) for (const l of S.sale.lots) {
       const racing = l.kind === "breeze" || l.kind === "hit";
@@ -36,6 +35,7 @@ for (let k = 0; k < N; k++) {
     const rep = C.advance(S);
     for (const r of rep.results) { const key = keys[r.hid]; if (key != null) { chip[key][0]++; if (r.pos === 1) chip[key][1]++; } wr[0]++; if (r.pos === 1) wr[1]++; if (r.claimed) claimed++; }
     hurt += S.horses.filter((h) => h.inj > 0).length;
+    if (S.report) for (const x of S.report.rows) work[x.kind] = (work[x.kind] || 0) + 1;
     JSON.parse(JSON.stringify(S));                                // the save must survive
     lowest = Math.min(lowest, S.cash); if (S.cash < -20000) { broke++; break; }
     if (S.week === 1) tierAt.push(C.tierOf(S));
@@ -46,5 +46,6 @@ for (let k = 0; k < N; k++) {
 console.log("bankrupt:", broke, "of", N, "| lowest bank", C.money(lowest), "| median final bank", C.money(banks.sort((a, b) => a - b)[N >> 1]), "| claimed", claimed, "| horse-weeks injured", hurt);
 console.log("win rate", (wr[1] / wr[0] * 100).toFixed(1) + "% of", wr[0], "runs,", (wr[0] / N / SEASONS).toFixed(0), "runs a season");
 C.CHIPS.forEach((c, i) => console.log(c.padEnd(14), chip[i][0] ? (chip[i][1] / chip[i][0] * 100).toFixed(0) + "% won" : "-", "of", chip[i][0]));
+console.log("the assistant trainer's weeks:", Object.entries(work).map(([k, v]) => k + " " + v).join(", "));
 console.log("avg tier after each season:", Array.from({ length: SEASONS }, (_, i) => (tiers.reduce((a, t) => a + (t[i] || 0), 0) / (tiers.filter((t) => t[i]).length || 1)).toFixed(1)).join(" "));
 }

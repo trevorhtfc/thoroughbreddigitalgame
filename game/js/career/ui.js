@@ -1,6 +1,6 @@
 // =====================================================================================================================
 // Thoroughbred, the career hub: the screens (prototype, 20 Nov 2026). The host is js/career/core.js (window.CAREER);
-// the rules behind it are js/career/rules/rules.js (window.TBRULES). The horse sheet, the entry and gallop choices,
+// the rules behind it are js/career/rules/rules.js (window.TBRULES). The horse sheet, the entry choices,
 // the sale ring, the stallion list and race day are the "Thoroughbred Career" prototype's screens
 // (js/career/rules/reference/ui.js), redrawn in the hub's look.
 //
@@ -10,7 +10,7 @@
 //   - The card on the board ("this week") lists what needs doing, each line a shortcut, and holds the one gold button
 //     that moves the week on. With runners, that button goes to race day: the racecard, the race, the result, one race
 //     at a time; then the week in full.
-//   - A screen is one of the game's sheets; a choice (which horse, which stallion, which gallop) slides up over it.
+//   - A screen is one of the game's sheets; a choice (which horse, which stallion) slides up over it.
 // Everything is drawn from the state by render(); every tap is a data-act handled in ACT below.
 // NEVER show a horse's hidden numbers (pot, ability(), mat, trip, gr, build, temp, con): screens read h.k, h.gs and view().
 // =====================================================================================================================
@@ -39,7 +39,7 @@ const WHOLE = [724, 560, 1448];
 const PLACE = {
   jockey: { title: "The Racing Calendar", kicker: "The Jockey Club", medal: `<span class="jc">JC</span>`, tabs: [["week", "This week"], ["season", "The season"], ["big", "Big races"]] },
   stables: { title: "Your Horses", kicker: "Your stables", medal: ico("stable") },
-  warren: { title: "The Gallops", kicker: "Warren Hill", medal: `<span class="hz"></span>` },
+  warren: { title: "Training Reports", kicker: "Warren Hill", medal: `<span class="hz"></span>` },
   tatts: { title: "The Sales", kicker: "Tattersalls", medal: ico("gavel") },
   stud: { title: "The Stud", kicker: "National Stud", medal: ico("horse-head") },
   palace: { title: "The Owner's Office", kicker: "Palace House", medal: ico("greek-temple"), tabs: [["money", "Money"], ["rep", "Reputation"], ["goals", "Goals and trophies"]] },
@@ -139,13 +139,13 @@ function drawBar() {
   const wk = C.weekInfo(S.week), cost = C.weeklyCost(S), now = seen(), t = tierFor(now.rep), nx = C.TIERS[t + 1];
   const p = nx ? Math.round((now.rep - C.TIERS[t].rep) / (nx.rep - C.TIERS[t].rep) * 100) : 100;
   $("brandWhere").textContent = S.stable;
-  $("stats").innerHTML = `<button class="cs" data-act="open" data-sheet="jockey" type="button" aria-label="The calendar"><b>${wk.label}</b><i>${C.fmtSpan(S.week, S.yr)} ${C.yearOf(S.week, S.yr)}</i></button>
+  $("stats").innerHTML = `<button class="cs" data-act="open" data-sheet="jockey" type="button" aria-label="The calendar"><b>${day(S.day)}</b><i>${wk.label} · ${C.dateOf(S.day, S.yr).getUTCFullYear()}</i></button>
     <button class="cs bank ${now.cash < 0 ? "kneg" : ""}" data-act="open" data-sheet="palace" data-tab="money" type="button" aria-label="Money"><b>${money(now.cash)}</b><i>${money(cost.perWeek)} a week</i></button>
     <button class="cs krep" data-act="open" data-sheet="palace" data-tab="rep" type="button" aria-label="Reputation"><span class="kring" style="--p:${p}"><span>${t}</span></span><span class="t"><b>${C.TIERS[t].n}</b><i>${nx ? `${now.rep} of ${nx.rep}` : `${now.rep} points`}</i></span></button>`;
 }
 function badges() {
   const td = C.todos(S), n = (k) => { const x = td.find((q) => q.k === k); return x ? x.n || 1 : 0; }, unread = S.news.filter((x) => !x.read).length;
-  return { td, stables: n("enter"), warren: n("gallop"), tatts: n("sale") ? "Sale on" : 0, stud: n("cover") + n("box"), races: C.runners(S).length, money: n("bank") ? "!" : 0, unread };
+  return { td, stables: n("enter"), warren: n("report"), tatts: n("sale") ? "Sale on" : 0, stud: n("cover") + n("box"), races: C.runners(S).length, money: n("bank") ? "!" : 0, unread };
 }
 function drawNav() {
   const b = badges(), dot = { stables: b.stables, palace: b.money, more: (b.warren ? 1 : 0) + (b.tatts ? 1 : 0) + (b.stud ? 1 : 0) + (b.unread ? 1 : 0) };
@@ -153,7 +153,7 @@ function drawNav() {
   $("nav").innerHTML = NAV.map(([id, label, svg]) => `<button type="button" data-act="${id === "map" ? "close" : "open"}" data-sheet="${id}" class="${on === id ? "on" : ""}">${svg}<span>${label}</span>${dot[id] && !S.rd ? `<i class="dot">${dot[id]}</i>` : ""}</button>`).join("");
 }
 function drawBoard() {
-  const b = badges(), tag = { stables: b.stables && `${b.stables} ready to run`, warren: b.warren && `${b.warren} gallop${b.warren > 1 ? "s" : ""}`, tatts: b.tatts && "Sale on", stud: b.stud && `${b.stud} to do`, races: b.races && `${b.races} runner${b.races > 1 ? "s" : ""}` };
+  const b = badges(), tag = { stables: b.stables && `${b.stables} ready to run`, warren: b.warren && "New report", tatts: b.tatts && "Sale on", stud: b.stud && `${b.stud} to do`, races: b.races && `${b.races} runner${b.races > 1 ? "s" : ""}` };
   const st = {}; for (const id of ["warren", "palace", "jockey", "tatts", "stables", "stud", "races"]) st[id] = tag[id] ? "next" : "open";
   B.states = st; B.setStates(st); UI.tags = tag;
   for (const id of Object.keys(tag)) { const el = id === "races" ? $("races") : B.stage.querySelector(`.loc[data-id="${id}"]`), nt = el && el.querySelector(".nexttag"); if (nt && tag[id]) nt.textContent = tag[id]; }
@@ -183,14 +183,26 @@ B.onChoose = (id) => { if (!id) return; B.choose(null); open(id); };
 B.cardFor = (id) => ({ title: (PLACE[id] || {}).title || "" });
 
 // ---------------------------------------------------------------- this week: the card on the board
-const TDI = { enter: "horse-head", sale: "gavel", gallop: "stopwatch", cover: "horseshoe", box: "stable", bank: "two-coins" };
-function goLabel() { const n = C.runners(S).length, nxt = S.week === C.NW ? "The new season" : C.isWinter(S.week + 1) || C.isWinter(S.week) ? "Next month" : "Next week";
-  return S.rd ? "Back to the races" : n ? `Go racing <small>${n} runner${n > 1 ? "s" : ""}</small>` : nxt; }
+const TDI = { enter: "horse-head", sale: "gavel", report: "stopwatch", cover: "horseshoe", box: "stable", bank: "two-coins" };
+// The gold button: today's racing if you have runners, else the next day (on the last day of a week, its end)
+function goLabel() { const n = C.todayRunners(S).length;
+  if (S.rd) return "Back to the races";
+  if (n) return `Go racing <small>${n} runner${n > 1 ? "s" : ""} today</small>`;
+  if (C.lastDay(S)) return S.week === C.NW ? "The new season" : C.isWinter(S.week) ? "End of the month" : "End of the week";
+  return `Next day <small>${day(C.addDays(S.day, 1))}</small>`; }
+// The skip button: straight to the next thing that matters (your next race day, or the week's end and its report)
+function skipLabel() {
+  if (S.rd || C.todayRunners(S).length || C.lastDay(S)) return "";
+  const n = C.nextMoment(S); if (n.day === C.addDays(S.day, 1) && n.why === "race") return "";
+  return n.why === "race" ? `Skip to ${day(n.day)}<small>${esc(n.h.n)} runs</small>` : `Skip to ${C.isWinter(S.week) ? "month" : "week"}'s end<small>${day(n.day)}</small>`;
+}
 function drawDock() {
   const wk = C.weekInfo(S.week), b = badges(), run = C.runners(S), rows = [];
   if (S.rd) rows.push(`<li><button type="button" data-act="open" data-sheet="raceday"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>At the races</b><span>Race ${S.rd.i + 1} of ${S.rd.res.length}</span></span>${ARR}</button></li>`);
   else {
-    if (run.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>${run.length} runner${run.length > 1 ? "s" : ""} this week</b><span>${run.map((x) => esc(x.h.n) + " at " + x.r.m.course).join(" · ")}</span></span>${ARR}</button></li>`);
+    const today = C.todayRunners(S);
+    if (today.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>Race day: ${today.length} runner${today.length > 1 ? "s" : ""} today</b><span>${today.map((x) => esc(x.h.n) + " at " + x.r.m.course + ", " + x.r.time).join(" · ")}</span></span>${ARR}</button></li>`);
+    else if (run.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>${run.length} runner${run.length > 1 ? "s" : ""} this week</b><span>${run.map((x) => esc(x.h.n) + " · " + day(x.r.m.date) + " at " + x.r.m.course).join(" · ")}</span></span>${ARR}</button></li>`);
     for (const t of b.td) rows.push(`<li><button type="button" data-act="open" data-sheet="${t.go}"${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
     if (b.unread) rows.push(`<li><button type="button" data-act="open" data-sheet="news"><span class="ic quiet">${ico("scroll-unfurled")}</span><span class="tx"><b>${b.unread} new in the post</b><span>${esc(S.news.find((x) => !x.read).title)}</span></span>${ARR}</button></li>`);
     if (!rows.length) rows.push(`<li><button type="button" data-act="open" data-sheet="jockey"><span class="ic quiet">${ico("calendar")}</span><span class="tx"><b>Nothing needs doing</b><span>Look ahead in the calendar, or move on.</span></span>${ARR}</button></li>`);
@@ -205,7 +217,7 @@ function drawDock() {
     ${wk.note ? `<p class="dock-note">${esc(wk.note)}</p>` : ""}
     <ul class="todo">${rows.slice(0, 5).join("")}</ul>
     <div class="dock-str">${S.rd ? "" : `<div class="k">Your string · ${S.horses.length} of ${T().boxes} boxes</div>${str || `<p class="dock-note">No horses in training.</p>`}`}</div>
-    <div class="dock-go">${idle ? `<button class="ghostb" type="button" data-act="picks">Trainer's<br>picks</button>` : ""}<button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button></div>`;
+    <div class="dock-go">${idle ? `<button class="ghostb" type="button" data-act="picks">Trainer's<br>picks</button>` : ""}${skipLabel() ? `<button class="ghostb skipb" type="button" data-act="skip">${skipLabel()}</button>` : ""}<button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button></div>`;
 }
 
 // ---------------------------------------------------------------- sheets
@@ -318,7 +330,7 @@ SCREEN.stables = () => {
     ${S.horses.length ? `<div class="rows">${S.horses.map(horseCard).join("")}</div>` : `<div class="empty">The yard is empty. Tattersalls is the place to start.</div>`}
     <p class="knote"><b>Stars</b> are the trainer's view of how good a horse could be: gold is sure, pale is possible. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.</p>
     <div class="sec"><h2>More</h2></div>
-    <div class="rows"><button class="btn line" type="button" data-act="open" data-sheet="warren">The gallops · ${T().gal - S.gallops} left this week</button><button class="btn line" type="button" data-act="open" data-sheet="tatts">Buy or sell at Tattersalls</button></div>`;
+    <div class="rows"><button class="btn line" type="button" data-act="open" data-sheet="warren">Training reports${S.report && !S.report.read ? " · new" : ""}</button><button class="btn line" type="button" data-act="open" data-sheet="tatts">Buy or sell at Tattersalls</button></div>`;
 };
 // The horse sheet: nine tiles that fill in as gallops and races teach you, and a plain sentence for each.
 const CRAFT = ["Green", "Learning", "Nearly there", "Professional"];
@@ -381,15 +393,23 @@ function optRow(h, o, cur, tag) {
     <span class="r">${chipHtml(v)}<small>${cur ? "Entered ✓" : "Fee " + money(v.fee)}</small></span></button>`;
 }
 
-// ---------------------------------------------------------------- the gallops (Warren Hill)
+// ---------------------------------------------------------------- the training reports (Warren Hill)
+// Training runs itself (owner, 20 Nov): at the end of each week the assistant trainer works the string and reports on
+// each horse here: health, fitness, and anything notable on the gallops. A new report lights Warren Hill on the map.
+const WORK = { work: "A serious piece of work", school: "Schooled", easy: "An easy week", ran: "Raced this week", quiet: "Steady canters", box: "In the box" };
 SCREEN.warren = () => {
-  const left = T().gal - S.gallops;
-  return `<p class="lede"><b>${left} of ${T().gal} gallops left this week.</b> Work a horse to learn about it, school it to teach it the job, or give a tired one an easy week. Racing teaches most of all.</p>
-    <div class="rows">${S.horses.map((h) => `<div class="hcard"><button class="top" type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i></span>${rated(h)}</button>
-        <div class="kfacts">${starsHtml(h)}<span class="tk">${pword(h)}</span>${freshHtml(h)}<span class="tk">${CRAFT[Math.min(3, h.craft)]}</span></div>
-        <div class="plan"><div class="p">${h.galloped ? "Has been out this week." : h.inj > 0 ? "On the easy list." : left > 0 ? (h.k.pw > 8 ? "Still something of a mystery." : h.craft < 3 ? "Has more to learn about racing." : "The trainer knows this one well.") : "No gallops left this week."}</div>
-          <button class="btn sm" type="button" data-act="pickGallop" data-h="${h.id}" ${h.galloped || h.inj > 0 || left <= 0 ? "disabled" : ""}>Gallops</button></div></div>`).join("") || `<div class="empty">No horses in training.</div>`}</div>
-    <p class="knote">More gallops a week come with reputation: ${C.TIERS.slice(1).map((t) => `${t.n} ${t.gal}`).join(", ")}. Each horse can go out once a week.</p>`;
+  const Rp = S.report;
+  if (!Rp) return `<p class="lede">Your assistant trainer works the string every week and reports here: each horse's health, fitness and anything that stood out on the gallops.</p>
+    <div class="empty"><b>No report yet.</b><br>The first one comes in at the end of this week.</div>`;
+  if (!Rp.read) { Rp.read = true; save(); setTimeout(() => { drawNav(); drawBoard(); drawDock(); }, 0); }
+  const rows = Rp.rows.filter((x) => C.horse(S, x.hid)), worth = (x) => x.rev.length || x.kind === "work" || x.kind === "box" ? 0 : 1;
+  rows.sort((a, b) => worth(a) - worth(b));
+  return `<p class="lede">The assistant trainer's report for <b>${esc(C.weekInfo(Rp.week).label)}, ${esc(C.weekInfo(Rp.week).title)}</b>. ${rows.length ? "Anything worth a look comes first." : ""}</p>
+    <div class="rows">${rows.map((x) => { const h = C.horse(S, x.hid);
+      return `<div class="hcard"><button class="top" type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i></span>${rated(h)}</button>
+        <div class="kfacts"><span class="tk${x.kind === "box" ? " kwarn" : ""}">${esc(x.health)}</span><span class="tk${x.ok || x.kind === "box" ? "" : " kwarn"}">${esc(x.fit)}</span><span class="tk">${WORK[x.kind]}</span></div>
+        ${x.text ? `<p class="say">“${esc(x.text)}”</p>` : ""}${x.rev.length ? revs(x.rev) : ""}</div>`; }).join("") || `<div class="empty">No horses in training.</div>`}</div>
+    <p class="knote">Each week every horse gets what it needs: a serious gallop once a fortnight to find out more about it, schooling in between for the green ones, and an easy week for a tired one. Racing teaches most of all. The next report comes in at the end of this ${C.isWinter(S.week) ? "month" : "week"}.</p>`;
 };
 
 // ---------------------------------------------------------------- the sales (Tattersalls): the ring, with a rival bidder on every lot
@@ -471,7 +491,7 @@ function moneyView() {
 }
 function repView() {
   const t = C.tierOf(S), nx = C.TIERS[t + 1], tb = C.table(S), me = tb.findIndex((x) => x.you);
-  const rung = (i) => { const x = C.TIERS[i]; return `<div class="rung ${i < t ? "done" : i === t ? "here" : "locked"}"><span class="no">${i < t ? "✓" : i}</span><span class="t"><b>${x.n}</b><i>${x.boxes} boxes · ${x.pad} paddocks · ${x.gal} gallops a week · stallions up to ${money(x.fee)} · a sharper trainer's eye</i>
+  const rung = (i) => { const x = C.TIERS[i]; return `<div class="rung ${i < t ? "done" : i === t ? "here" : "locked"}"><span class="no">${i < t ? "✓" : i}</span><span class="t"><b>${x.n}</b><i>${x.boxes} boxes · ${x.pad} paddocks · stallions up to ${money(x.fee)} · a sharper trainer's eye</i>
       ${i === t && nx ? `<div class="kprog"><span style="width:${Math.round((S.rep - x.rep) / (nx.rep - x.rep) * 100)}%"></span></div>` : ""}</span><span class="pts">${i === t ? S.rep + " pts" : x.rep + " pts"}</span></div>`; };
   const show = new Set([0, 1, 2, me - 2, me - 1, me, me + 1, me + 2].filter((i) => i >= 0 && i < tb.length)); let last = -1, rows = "";
   tb.forEach((x, i) => { if (!show.has(i)) return; if (i - last > 1) rows += `<tr class="gapr"><td colspan="3">⋯</td></tr>`; last = i;
@@ -498,7 +518,7 @@ function goalsView() {
 // ---------------------------------------------------------------- to the races: this week's runners
 SCREEN.races = () => {
   const run = C.runners(S);
-  footer(`<span class="f-info">${run.length ? "Race day: each race in turn, then the week moves on." : "No runners: the week simply moves on."}</span><button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button>`);
+  footer(`<span class="f-info">${C.todayRunners(S).length ? "Race day: each race in turn, then back to the yard." : run.length ? "Your runners race on their own days this week." : "No runners this week."}</span><button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button>`);
   if (!run.length) return `<div class="empty"><b>No runners this week.</b><br>Enter a horse from its card or from the calendar, or let the trainer choose.</div>
     <div class="rows"><button class="btn" type="button" data-act="picks">Trainer's picks</button><button class="btn line" type="button" data-act="open" data-sheet="jockey">Open the calendar</button></div>`;
   return `<p class="lede">Your runners for <b>${esc(C.weekInfo(S.week).title)}</b>. The going is known for this week's meetings.</p>
@@ -529,7 +549,7 @@ SCREEN.raceday = () => {
       <p class="pk-note" style="text-align:center">A stand-in for the 3D race view.</p>`;
   }
   const top = X.run.slice(0, 4), extra = X.run.filter((x) => x.you && x.pos > 4);
-  footer(`${last ? "" : `<button class="ghostb" type="button" data-act="rdAll">Skip the rest</button>`}<button class="gold" type="button" data-act="rdNext">${last ? "The week in full" : "Next race"}${ARR}</button>`);
+  footer(`${last ? "" : `<button class="ghostb" type="button" data-act="rdAll">Skip the rest</button>`}<button class="gold" type="button" data-act="rdNext">${last ? "Back to the yard" : "Next race"}${ARR}</button>`);
   return `${head}<div class="panel rc">${top.concat(extra).map((x) => `<div class="rcl${x.you ? " me" : ""}"><span class="posb p${x.pos}">${x.pos}${ordinal(x.pos)}</span>${slk(x, 26)}<span class="t"><b>${esc(x.n)}</b><span>${esc(ownerOf(x))} · ${x.pos === 1 ? "winner" : lengths(x.btn) + " behind"} · ${x.od}</span></span></div>`).join("")}</div>
     <div class="res1${m.won ? " win" : ""}"><span class="posb big p${m.pos}">${m.pos}${ordinal(m.pos)}</span><span class="t"><b>${esc(X.hub.name)}${m.won ? " wins!" : ""}</b><span>${m.prize ? money(m.prize) + " prize money" : "No prize money"}${m.rep ? " · +" + m.rep + " reputation" : ""}</span></span>
       ${m.orNew != null ? `<span class="mark"><b>${m.orNew}</b><i>${m.orOld == null ? "First rating" : m.orNew > m.orOld ? "Up " + (m.orNew - m.orOld) : m.orNew < m.orOld ? "Down " + (m.orOld - m.orNew) : "Rating"}</i></span>` : ""}</div>
@@ -616,7 +636,14 @@ addEventListener("message", (e) => {
 
 // a result comes up: the bar catches up with it, and a winner gets a cheer
 function reveal() { const X = S.rd.res[S.rd.i], m = X.mine[0]; render(); $("shBody").scrollTop = 0; tumble(m.prize + (X.hub.claimed || 0)); if (m.won && B.Sound.cheer) B.Sound.cheer(3); }
-function finishWeek() { const before = S.cash; UI.rd = null; UI.report = C.endWeek(S); UI.calWeek = S.week; UI.meet = {}; save(); UI.sheet = null; open("report"); tumble(S.cash - before); }
+// race day is over: back to the yard (the results go into the week's book; the bank has already caught up)
+function finishDay() { UI.rd = null; C.finishDay(S); save(); UI.sheet = null; render(); }
+// the clock has moved (the gold button or skip): a new day, or the week's end and its report
+function moved(out, before) {
+  if (out.week) { UI.report = out.week; UI.calWeek = S.week; UI.meet = {}; save(); UI.sheet = null; open("report"); tumble(S.cash - before); return; }
+  save(); render();
+  const el = document.querySelector("#stats .cs"); if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }   // the date catches the eye (no toast: it would sit over the gold button)
+}
 
 // ---------------------------------------------------------------- the week in full
 SCREEN.report = () => {
@@ -629,10 +656,11 @@ SCREEN.report = () => {
         <i>${r.pos === 1 ? `Won by ${lengths(r.gap)}` : `Beaten ${lengths(r.gap)}${r.winner ? ` by ${esc(r.winner.horse)} (${esc(r.winner.owner)})` : ""}`}</i></span><span class="won">${r.prize ? "+" + money(r.prize) : ""}</span></div>
       <div class="say"><q>${esc(r.say)}</q><div class="lrn">${r.rev.map((x) => `<span>${esc(x[0])}: ${esc(x[1])}</span>`).join("")}${r.orOld != null && r.orNew !== r.orOld ? `<span>Rating ${r.orOld} → ${r.orNew}</span>` : r.orOld == null && r.orNew != null ? `<span>First rating: ${r.orNew}</span>` : ""}${r.rep ? `<span>+${r.rep} reputation</span>` : ""}</div></div></div>`; }).join("");
   const rv = Rp.review, n = Rp.results.length;
-  return `${Rp.tierUp ? `<div class="banner"><i>Your reputation has grown</i><b>You are now a ${C.TIERS[Rp.tierUp].n}</b><span>${C.TIERS[Rp.tierUp].boxes} boxes · ${C.TIERS[Rp.tierUp].pad} paddocks · ${C.TIERS[Rp.tierUp].gal} gallops a week · better stallions and sale lots · a sharper trainer's eye</span></div>` : ""}
+  return `${Rp.tierUp ? `<div class="banner"><i>Your reputation has grown</i><b>You are now a ${C.TIERS[Rp.tierUp].n}</b><span>${C.TIERS[Rp.tierUp].boxes} boxes · ${C.TIERS[Rp.tierUp].pad} paddocks · better stallions and sale lots · a sharper trainer's eye</span></div>` : ""}
     ${rv ? `<div class="banner"><i>Season ${rv.season} is over</i><b>${rv.wins} winner${rv.wins === 1 ? "" : "s"} from ${rv.runs} runs</b><span>${money(rv.prize)} in prize money · in ${money(rv.in)}, out ${money(rv.out)} · ${rv.goals.filter((g) => g.done).length} of ${rv.goals.length} goals met</span></div>` : ""}
     <div class="sec"><h2>${!n ? "A quiet " + (C.isWinter(Rp.week) ? "month" : "week") : wins ? (wins === 1 ? "A winner" : wins + " winners") : Rp.results.some((r) => r.pos <= 3) ? "In the frame" : "No luck this time"}</h2>${n ? `<span>${n} runner${n > 1 ? "s" : ""}</span>` : ""}</div>
     ${res ? `<div class="rows">${res}</div>` : `<div class="empty">The horses stayed at home and freshened up.</div>`}
+    ${Rp.training ? `<div class="sec"><h2>On the gallops</h2></div><div class="rows"><button class="btn line" type="button" data-act="open" data-sheet="warren">The assistant trainer's report is in at Warren Hill${ARR}</button></div>` : ""}
     ${Rp.events.length ? `<div class="sec"><h2>From the yard and the stud</h2></div><div class="panel"><table class="kv">${Rp.events.map((e) => `<tr><td>${esc(e.text)}</td><td></td></tr>`).join("")}</table></div>` : ""}
     <div class="sec"><h2>The money</h2></div>
     <div class="panel"><table class="kv"><tr><td>Prize money</td><td class="kpos">${prize ? "+" + money(prize) : "–"}</td></tr>${claimed ? `<tr><td>Horses sold out of their races</td><td class="kpos">+${money(claimed)}</td></tr>` : ""}
@@ -645,7 +673,7 @@ SCREEN.more = () => {
   return `<div class="kgrid">
       ${tile("stables", "Your Horses", `${S.horses.length} in training`, b.stables)}
       ${tile("jockey", "The Calendar", esc(C.weekInfo(S.week).title))}
-      ${tile("warren", "The Gallops", `${T().gal - S.gallops} left this week`, b.warren)}
+      ${tile("warren", "Training Reports", S.report && !S.report.read ? "A new report is in" : "The assistant trainer's weekly report", b.warren)}
       ${tile("tatts", "The Sales", S.sale ? "A sale is on" : "Tattersalls", b.tatts ? "!" : 0)}
       ${tile("stud", "The Stud", `${S.mares.length} mares · ${S.young.length} young`, b.stud)}
       ${tile("palace", "Money and Reputation", `${money(S.cash)} · ${T().n}`, b.money)}
@@ -690,16 +718,6 @@ function drawPicker() {
     head = `<i>Fresh ${Math.round(h.fresh)} · ${h.or == null ? "no rating yet" : "rated " + h.or}</i><b>Where does ${esc(h.n)} run?</b><span>The chip is your trainer's view of the chance, from what you know so far. A ? means untested.</span>`;
     body = opts || `<div class="empty">${h.inj > 0 ? "On the easy list." : "Nothing suitable in the next three weeks."}</div>`;
     body += `<p class="pk-note">Best chances first in each week. The whole year is in the calendar.</p>`;
-  } else if (p.kind === "gallop") {
-    const h = C.horse(S, p.hid), k = h.k, left = T().gal - S.gallops; let sch, schOk = true;
-    if (h.quirk === "slowstart" && k.quirk === 2) sch = `Stalls practice, to cure ${his(h)} slow starts.`;
-    else if (h.craft < 3) sch = `Teach ${him(h)} the job. A green horse gives away lengths, and this takes some of that off.`;
-    else if (Math.min(h.prof.s, h.prof.u) < 2) sch = h.prof.s <= h.prof.u ? `Practice round tight turns, so sharp tracks cost ${him(h)} less.` : `Work up and down the hill, so undulating tracks cost ${him(h)} less.`;
-    else { sch = `${He(h)} knows ${his(h)} job. Nothing left to teach.`; schOk = false; }
-    const o = (a, t, d, ok) => `<button class="kopt" type="button" data-act="gallop" data-h="${h.id}" data-k="${a}" ${ok ? "" : "disabled"}><span class="t"><b>${t}</b><i>${d}</i></span></button>`;
-    head = `<i>${left} gallop${left === 1 ? "" : "s"} left this week</i><b>${esc(h.n)} on the gallops</b><span>${who(h)}</span>`;
-    body = o("work", "Work", `A serious gallop. Sharpens your idea of ${his(h)} potential and usually tells you something new. Takes a little freshness.`, true)
-      + o("school", "School", sch, schOk) + o("easy", "Easy week", h.fresh >= 100 ? `${He(h)} is as fresh as can be.` : `Puts 30 back on ${his(h)} freshness, on top of the usual rest.`, h.fresh < 100);
   } else if (p.kind === "msg") {
     head = `<i>${esc(p.k)}</i><b>${esc(p.title)}</b>`;
     body = `<p class="quote">“${esc(p.say)}”</p>${revs(p.rev)}<div class="rows" style="margin-top:14px"><button class="btn" type="button" data-act="unpick">Carry on</button></div>`;
@@ -738,7 +756,6 @@ const ACT = {
   tile: (d) => { UI.tile = d.k; render(); },
   pickRace: (d) => { UI.picker = { kind: "race", rid: +d.r }; save(); drawPicker(); },
   pickHorse: (d) => { UI.picker = { kind: "horse", hid: +d.h }; save(); drawPicker(); },
-  pickGallop: (d) => { UI.picker = { kind: "gallop", hid: +d.h }; drawPicker(); },
   pickSire: (d) => { UI.picker = { kind: "sire", mid: +d.m }; drawPicker(); },
   askSell: (d) => { UI.picker = { kind: "sell", hid: +d.h }; drawPicker(); },
   askNew: () => { UI.picker = { kind: "new" }; drawPicker(); },
@@ -746,7 +763,6 @@ const ACT = {
   enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); UI.picker = null; drawPicker(); toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}`, !!err); },
   withdraw: (d) => { act(() => C.withdraw(S, +d.h, +d.w)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
   picks: () => { const made = act(() => C.trainerPicks(S)); toast(made.length ? (made.length === 1 ? `The trainer has entered ${made[0].h.n} at ${made[0].r.m.course}.` : `The trainer has entered ${made.length} horses.`) : "The trainer sees nothing worth running for this week."); },
-  gallop: (d) => { const h = C.horse(S, +d.h), out = C.gallop(S, +d.h, d.k); if (!out) { UI.picker = null; render(); return; } UI.picker = { kind: "msg", k: "From the gallops", title: h.n, say: out.text, rev: out.rev }; save(); render(); },
   bid: (d) => { const l = S.sale.lots.find((x) => x.id === +d.l), r = act(() => C.bid(S, +d.l)), name = l.m ? l.m.n : l.h.n;
     if (r === "won") { toast(`Sold! ${name} is yours.`); if (B.Sound.gavel) B.Sound.gavel(); } else if (r === "raised") toast(`${l.by} bids ${money(l.price)}.`); else if (BIDS[r]) toast(BIDS[r], true); },
   passLot: (d) => { const l = S.sale.lots.find((x) => x.id === +d.l); act(() => C.pass(S, +d.l)); toast(`Sold to ${l.by} for ${money(l.price)}.`); },
@@ -754,16 +770,19 @@ const ACT = {
   retire: (d) => { const h = C.horse(S, +d.h), ok = act(() => C.retire(S, +d.h)); if (!ok) { toast("That can't be done just now.", true); return; } UI.horse = null; toast(`${h.n} has gone to stud.`); open("stud"); },
   toYard: (d) => { const ok = act(() => C.moveToYard(S, +d.h)); UI.horse = null; render(); toast(ok ? "Into the yard." : "No box free.", !ok); },
   cover: (d) => { const err = act(() => C.cover(S, +d.m, d.s)); UI.picker = null; drawPicker(); toast(err || `Covered by ${d.s}. The foal is due next spring.`, !!err); },
-  // the gold button: with runners it goes to race day (every race is settled and saved first); with none the week moves on
+  // the gold button: with runners today it goes to race day (every race is settled and saved first); otherwise the next day
   advance: () => { if (S.rd) return open("raceday");
     // wait for the race engine (a moment after the page opens), so the race run is the race the 3D view shows
     if (!window.ENGINE_DONE && !UI.waiting) { UI.waiting = 1; const go = () => { UI.waiting = 0; ACT.advance(); }; addEventListener("engine-ready", go, { once: true }); setTimeout(() => { if (UI.waiting) { removeEventListener("engine-ready", go); window.ENGINE_DONE = 1; go(); } }, 8000); return; }
     if (UI.waiting) return;
-    const rd = C.goRacing(S); save(); if (rd) { UI.rd = { stage: "card" }; open("raceday"); } else finishWeek(); },
+    if (C.todayRunners(S).length) { const rd = C.goRacing(S); save(); if (rd) { UI.rd = { stage: "card" }; open("raceday"); } else finishDay(); return; }
+    const before = S.cash; moved(C.nextDay(S), before); },
+  // straight on to the next thing that matters: your next race day, or the end of the week and its report
+  skip: () => { if (S.rd || C.todayRunners(S).length) return ACT.advance(); const before = S.cash; moved(C.skip(S), before); },
   rdWatch: () => { const X = S.rd.res[S.rd.i]; if (can3D(X)) return watch3D(X); UI.rd.stage = "run"; render(); $("shBody").scrollTop = 0; if (B.Sound.hooves) B.Sound.hooves(4); },
   rdResult: () => { UI.rd.stage = "result"; reveal(); },
-  rdNext: () => { const rd = S.rd; if (rd.i < rd.res.length - 1) { rd.i++; UI.rd = { stage: "card" }; save(); render(); $("shBody").scrollTop = 0; } else finishWeek(); },
-  rdAll: () => finishWeek(),
+  rdNext: () => { const rd = S.rd; if (rd.i < rd.res.length - 1) { rd.i++; UI.rd = { stage: "card" }; save(); render(); $("shBody").scrollTop = 0; } else finishDay(); },
+  rdAll: () => finishDay(),
   sound: () => { B.Sound.set(!B.Sound.on); render(); },
   newGame: () => { S = C.newGame((Date.now() % 2147483647) | 0); Object.assign(UI, { sheet: null, horse: null, lot: null, picker: null, calWeek: S.week, meet: {}, report: null, rd: null, tab: {} }); save(); render(); toast("A new career. Good luck."); },
 };
