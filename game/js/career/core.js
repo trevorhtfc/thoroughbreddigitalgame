@@ -15,8 +15,9 @@
 // Time: the 33 turf weeks of the calendar (23 March to 8 November), then five winter turns of about a month each.
 // Within a week time moves DAY BY DAY (owner, 20 Nov: "day by day, with a skip button"): S.day is today's date (the
 // calendar's own dates, in the first year's terms). Your runners race on their own days; at the end of the last day
-// the week ends (the keep, resting, the training report) and the next begins. The week stays the unit for entries
-// (one race a horse a week), the keep and the rules' resting.
+// the week ends (the keep, resting, the training report) and the next begins. The week stays the unit for the keep
+// and the rules' resting. ENTRIES are by the day (owner, 22 Nov: "we can enter horses any day"): h.entries is keyed by
+// the race's date, so a horse can run twice in a week, but not within two days of another run (tooClose).
 // TRAINING RUNS ITSELF (owner, 20 Nov): no gallops to hand out. At the end of each week the assistant trainer works
 // the string (autoTrain) and his report comes in at Warren Hill.
 // =====================================================================================================================
@@ -64,7 +65,9 @@ function rnd(S) { S.seed = (S.seed + 0x6D2B79F5) | 0; let t = Math.imul(S.seed ^
 const pick = (S, a) => a[Math.floor(rnd(S) * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // point the rules at this game (they play one game at a time)
-const use = (S) => { if (R.S !== S) R.use(S); if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
+const use = (S) => { if (R.S !== S) R.use(S);
+  if (S && S.horses && !S.byDay) { S.byDay = 1; for (const h of S.horses) { const e = h.entries || {}; h.entries = {}; for (const k of Object.keys(e)) { const r = RACES[e[k]]; if (r) h.entries[r.m.date] = r.id; } } }   // (a save from before day entries)
+  if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
 const tierOf = (S) => { use(S); return R.tier(); };
 const horse = (S, id) => S.horses.find((h) => h.id === id);
 const SEXN = { c: "colt", f: "filly", g: "gelding" };
@@ -89,7 +92,7 @@ function news(S, kind, title, body, go) { S.news.unshift({ s: S.yr, w: S.week, k
 
 // ---------------------------------------------------------------- a new career
 // what the hub keeps on a horse beside the rules' own record
-const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
+const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
 // a homebred at the stud: a foal (age 0) or a yearling (age 1), waiting to come into training at two
 function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(s, m, { bred: 1, cost: Math.round(s.fee * 0.4) }); y.age = age; y.stage = age ? "yearling" : "foal"; return extras(S, y); }
 function newGame(seed, stable) {
@@ -174,8 +177,8 @@ function startWeek(S, first) {
   if (S.sale && !first) news(S, "sale", S.sale.name, S.sale.blurb + " On at Tattersalls this week.", "tatts");
   const nx = SALES[S.week + 1]; if (nx) news(S, "sale", "Next week: " + nx.name, nx.blurb, "tatts");
   // an entry made weeks ago may no longer be allowed (a win since, a new rating, a birthday)
-  for (const h of S.horses) { const rid = h.entries[S.week]; if (rid == null) continue; const why = whyNot(S, h, RACES[rid]);
-    if (why) { withdraw(S, h.id, S.week); news(S, "note", `${h.n} is out of the ${RACES[rid].name}`, `${why}. The entry fee is back in the bank.`, "stables"); } }
+  for (const h of S.horses) for (const [d, rid] of entriesIn(h, S.week)) { const why = whyNot(S, h, RACES[rid]);
+    if (why) { withdraw(S, h.id, d); news(S, "note", `${h.n} is out of the ${RACES[rid].name}`, `${why}. The entry fee is back in the bank.`, "stables"); } }
 }
 
 // ---------------------------------------------------------------- who can run where, and the trainer's view of it
@@ -216,29 +219,43 @@ const weekRaces = (w) => MEETS_OF[w - 1].flatMap((m) => m.races);
 function options(S, h, weeksAhead) {
   use(S); const out = []; if (h.inj > 0) return out;
   for (let k = 0; k <= (weeksAhead || 0); k++) { const w = S.week + k; if (w > NW) break;
-    for (const r of weekRaces(w)) if (!barred(S, h, r) && R.eligible(h, raceOf(S, r))) out.push({ r, v: view(S, h, r) }); }
+    for (const r of weekRaces(w)) if (!barred(S, h, r) && (h.entries[r.m.date] === r.id || !tooClose(S, h, r)) && R.eligible(h, raceOf(S, r))) out.push({ r, v: view(S, h, r) }); }
   const sc = (v) => v.win + v.pl * 0.05;
   return out.sort((a, b) => a.r.m.week - b.r.m.week || (a.v.claim ? 1 : 0) - (b.v.claim ? 1 : 0) || sc(b.v) - sc(a.v) || b.r.prize - a.r.prize);
 }
+// a horse's entries: [date, race id], soonest first (all of them, or those in one week)
+const entryList = (h) => Object.entries(h.entries || {}).sort((a, b) => a[0].localeCompare(b[0])).map(([d, rid]) => [d, +rid]);
+const entriesIn = (h, w) => entryList(h).filter(([d, rid]) => RACES[rid] && RACES[rid].m.week === w);
+// its next race from today on (this week's first, else the soonest later one), or null
+const nextEntry = (S, h) => { const e = entryList(h).find(([d, rid]) => RACES[rid].m.week > S.week || (RACES[rid].m.week === S.week && d >= S.day)); return e ? RACES[e[1]] : null; };
+const dayGap = (a, b) => Math.round(Math.abs(new Date(a + "T12:00:00Z") - new Date(b + "T12:00:00Z")) / 864e5);
+// a run within two days of another (entered or just run) is too soon
+function tooClose(S, h, r) {
+  for (const [d, rid] of entryList(h)) if (d !== r.m.date && RACES[rid].m.week >= r.m.week - 1 && RACES[rid].m.week <= r.m.week + 1 && dayGap(d, r.m.date) <= 2) return `Too soon after ${his(h)} run on ${fmtDay(d, S.yr)}`;
+  if (h.ranOn && h.ranOn.yr === S.yr && dayGap(h.ranOn.day, r.m.date) <= 2 && h.ranOn.day < r.m.date) return `Too soon after ${his(h)} run on ${fmtDay(h.ranOn.day, S.yr)}`;
+  return null;
+}
+const his = (h) => (h.sex === "f" ? "her" : "his");
 function enter(S, hid, rid) {
   const h = horse(S, hid), r = RACES[rid]; if (!h || !r) return "No such race";
   if (r.m.week < S.week) return "That race has been run";
   const why = whyNot(S, h, r); if (why) return why;
-  const other = S.horses.find((x) => x !== h && x.entries[r.m.week] === rid); if (other) return `${other.n} already runs for you in this race`;   // (one runner a race, for now)
-  if (h.entries[r.m.week] != null) withdraw(S, hid, r.m.week);
-  h.entries[r.m.week] = rid; pay(S, "Entry fees", `${h.n}: ${r.name}, ${r.m.course}`, -entryFee(r), h.id); return null;
+  const other = S.horses.find((x) => x !== h && x.entries[r.m.date] === rid); if (other) return `${other.n} already runs for you in this race`;   // (one runner a race, for now)
+  const close = tooClose(S, h, r); if (close) return close;
+  if (h.entries[r.m.date] != null) withdraw(S, hid, r.m.date);
+  h.entries[r.m.date] = rid; pay(S, "Entry fees", `${h.n}: ${r.name}, ${r.m.course}`, -entryFee(r), h.id); return null;
 }
-function withdraw(S, hid, week) {
-  const h = horse(S, hid), rid = h && h.entries[week]; if (rid == null) return;
-  delete h.entries[week]; pay(S, "Entry fees", `${h.n} withdrawn: ${RACES[rid].name} (fee back)`, entryFee(RACES[rid]), h.id);
+function withdraw(S, hid, day) {
+  const h = horse(S, hid), rid = h && h.entries[day]; if (rid == null) return;
+  delete h.entries[day]; pay(S, "Entry fees", `${h.n} withdrawn: ${RACES[rid].name} (fee back)`, entryFee(RACES[rid]), h.id);
 }
 // "Trainer's picks": every fresh horse without a race this week goes where the trainer would send it (the rules'
 // autoPick), from the races the hub allows: never a seller or claimer with a horse worth more than the race's price
 function trainerPicks(S) {
   use(S); const made = [];
   for (const h of S.horses) {
-    if (h.inj > 0 || h.fresh < 75 || h.entries[S.week] != null) continue;
-    const worth = R.valueOf(h), list = weekRaces(S.week).filter((r) => !barred(S, h, r) && entryFee(r) <= Math.max(300, S.cash * 0.02) && !(isClaim(r) && worth > claimPrice(r) * 1.15) && !S.horses.some((y) => y !== h && y.entries[S.week] === r.id));
+    if (h.inj > 0 || h.fresh < 75 || entriesIn(h, S.week).some(([d]) => d >= S.day)) continue;
+    const worth = R.valueOf(h), list = weekRaces(S.week).filter((r) => !barred(S, h, r) && !tooClose(S, h, r) && entryFee(r) <= Math.max(300, S.cash * 0.02) && !(isClaim(r) && worth > claimPrice(r) * 1.15) && !S.horses.some((y) => y !== h && y.entries[r.m.date] === r.id));
     useLuck(); const p = R.autoPick(h, list.map((r) => raceOf(S, r))); if (!p) continue;
     const r = RACES[p.id]; if (!enter(S, h.id, r.id)) made.push({ h, r, v: view(S, h, r) });
   }
@@ -296,6 +313,54 @@ function engineFor(S, r, race) {
     return { pace: PACE3D[result.pace.run] || "even", out };
   } };
 }
+// ---------------------------------------------------------------- the jockey's word after a run (owner, 22 Nov: "a jockey
+// note feeding back how the horse ran, with a particular focus on distance, development etc"). Written from what the
+// rider would feel: the trip first, then how far on the horse is in its development, then the ground and the race.
+// It uses the horse's true make-up, as a good jockey's feel would; the rules have just told you the same about the trip.
+function jockeyNote(S, h, r, race, m, me, res, craft0, evs) {
+  const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", his = h.sex === "f" ? "her" : "his";
+  let seed = (h.id * 7919 + h.runs * 131 + r.id) >>> 0; const one = (a) => a[(seed = (seed * 1103515245 + 12345) >>> 0) % a.length];
+  const off = R.tripOff(h.trip, r.f), short = R.fIdx(r.f) < h.trip, best = R.tripLabel(h.trip), won = m.pos === 1, btn = me.btn;
+  const mg = won ? (res.run[1] ? res.run[1].btn : 9) : btn, close = won || btn < 1.5, up = m.orNew != null && m.orOld != null ? m.orNew - m.orOld : 0, out = [];
+  // the trip, always first
+  if (off === 0) out.push(won ? one([`${He} stayed every yard of the ${r.dist}. That's ${his} trip.`, `${r.dist} is ${his} trip: ${he} was strongest at the finish.`, `Spot on at ${r.dist}. ${He} saw it out well.`])
+    : close ? one([`The ${r.dist} suits ${him}: ${he} was going on at the finish.`, `${r.dist} is right for ${him}. ${He} kept on all the way to the line.`])
+    : one([`The trip was fine. ${r.dist} is about right for ${him}.`, `No problem with the ${r.dist}. ${He} just wasn't quick enough today.`, `${r.dist} is ${his} distance. The others were better on the day.`]));
+  else if (short) out.push(off >= 2 ? one([`${He} was outpaced from halfway. ${r.dist} is far too sharp: ${he} wants ${best}.`, `Never going the pace. ${He}'s crying out for ${best}.`])
+    : one([`${He} couldn't go the early pace and was only staying on at the end. Step ${him} up to ${best}.`, `Taken off ${his} feet early, then ran on. ${best} will suit ${him} better.`]));
+  else out.push(off >= 2 ? one([`${He} didn't get home. Emptied two furlongs out: ${r.dist} is much too far, drop ${him} back to ${best}.`, `${He} didn't stay. ${best} is ${his} trip, not ${r.dist}.`])
+    : one([`${He} travelled well but didn't quite see it out. I'd come back to ${best}.`, `Went well for a long way, then the trip found ${him} out. ${best} is ideal.`]));
+  // how the race went
+  if (won && mg >= 3) out.push(one([`Won with plenty in hand.`, `Hard held. ${He}'s better than this grade.`, `Never came off the bridle.`]));
+  else if (won && mg < 0.5) out.push(one([`All out, but ${he} dug in when it mattered.`, `${He} found plenty when headed.`]));
+  else if (!won && close) out.push(one([`Ran a big race. Just touched off.`, `Every chance, and just beaten. ${He}'ll win one.`]));
+  else if (!won && btn > 8) out.push(one([`Never travelling.`, `Found nothing when I asked ${him}.`, `Struggling a long way out.`]));
+  else if (res.pace === "slow" && h.style === "H") out.push(`They went no gallop, and from the back I'd no chance. Ride ${him} handier, or find a race with more pace.`);
+  else if ((res.pace === "fast" || res.pace === "strong") && h.style === "F") out.push(`They took each other on in front and went too hard. ${He} paid for it late.`);
+  // development, when there's something to say
+  if (craft0 === 0) out.push(h.age === 2 ? one([`Very green first time. ${He} will learn a lot from that.`, `${He} didn't know what was happening early on. That will have taught ${him} plenty.`]) : `Green. ${He}'ll be better for the experience.`);
+  else if (craft0 === 1) out.push(one([`Still learning the job. ${He}'ll come on for this.`, `Getting the hang of it. There's more to come.`]));
+  else if (up >= 4) out.push(one([`${He}'s improving fast.`, `${He} feels a better horse every time.`]));
+  else if (h.mat === "l" && h.age <= 3 && seed % 3 === 0) out.push(`${He} still feels a big, backward type. There's more to come as ${he} strengthens.`);
+  else if (h.mat === "e" && h.age >= 4 && up <= 0 && seed % 3 === 0) out.push(`${He} feels the finished article. I don't think there's much improvement left in ${him}.`);
+  // the ground, if it mattered, and any trouble in running
+  if (race.g != null) { const gm = R.groundMod(h.gr, race.g); if (gm > 0 && (race.g <= 1 || race.g === 4)) out.push(`Loved the ground.`); else if (gm < 0) out.push(`${He} couldn't let ${himself(h)} down on that ${R.GOINGS[race.g].toLowerCase()} ground.`); }
+  for (const e of evs || []) { if (e.kind === "missed the break") { out.push(`${He} missed the break, which didn't help.`); break; } if (e.kind === "short of room" && e.lengths >= 1) { out.push(`Got shut in and lost a length or two at a vital stage.`); break; } }
+  return out.slice(0, 3).join(" ");
+}
+const himself = (h) => (h.sex === "f" ? "herself" : "himself");
+// Form figures as racing writes them (owner, 22 Nov): one figure a run, latest on the right, 0 for tenth or worse, and a
+// dash between seasons (calendar years, as the racing papers do): "0124-637". The last `n` figures.
+function formFigs(h, n) {
+  const hist = h.hist || [], extra = Math.max(0, (h.form || []).length - hist.length), parts = [];
+  let cur = null, buf = "";
+  if (extra) buf = h.form.slice(0, extra).map((p) => (p > 9 ? 0 : p)).join("");
+  for (const x of hist) { const f = x.pos > 9 ? 0 : x.pos; if (cur != null && x.s !== cur) { parts.push(buf); buf = ""; } cur = x.s; buf += f; }
+  if (buf) parts.push(buf);
+  let str = parts.filter(Boolean).join("-");
+  if (n && str.replace(/-/g, "").length > n) { let k = 0, i = str.length; while (i > 0 && k < n) { i--; if (str[i] !== "-") k++; } str = str.slice(i).replace(/^-/, ""); }
+  return str;
+}
 // what the 3D race showed about your runner, in the trainer's words (added to his debrief)
 function eventWords(h, evs) {
   const He = h.sex === "f" ? "She" : "He", out = [];
@@ -307,7 +372,7 @@ function eventWords(h, evs) {
 }
 
 // ---------------------------------------------------------------- race day
-function runners(S) { return S.horses.filter((h) => h.entries[S.week] != null).map((h) => ({ h, r: RACES[h.entries[S.week]] })).sort((a, b) => (a.r.m.date + a.r.time).localeCompare(b.r.m.date + b.r.time)); }
+function runners(S) { return S.horses.flatMap((h) => entriesIn(h, S.week).map(([d, rid]) => ({ h, r: RACES[rid] }))).sort((a, b) => (a.r.m.date + a.r.time).localeCompare(b.r.m.date + b.r.time)); }
 // today's runners (and, to be safe, any whose day has gone by without them running)
 const todayRunners = (S) => runners(S).filter((x) => x.r.m.date <= S.day);
 // ---------------------------------------------------------------- the days
@@ -341,12 +406,18 @@ function skip(S) {
 function goRacing(S) {
   use(S); const run = todayRunners(S), rd = { yr: S.yr, week: S.week, i: 0, cash0: S.cash, rep0: S.rep, res: [] };
   for (const { h, r } of run) {
-    delete h.entries[S.week];
+    delete h.entries[r.m.date]; h.ranOn = { yr: S.yr, day: r.m.date };
     const why = whyNot(S, h, r); if (why) { pay(S, "Entry fees", `${h.n} could not run: ${r.name} (fee back)`, entryFee(r), h.id); continue; }
     const n0 = S.ledger.length, what = `${r.name}, ${r.m.course}`;
-    useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race);
+    useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race), craft0 = h.craft, or0 = h.or, gIdx = race.g;
     const res = R.runRace(race, [h], eng ? { decide: eng.decide } : undefined), m = res.mine[0];
     if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events); if (w && !m.inj) m.say += " " + w; }
+    // the jockey's word, and the run kept in the horse's record and the yard's results
+    const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
+    const run1 = { yr: S.yr, s: S.season, day: r.m.date, rid: r.id, hid: h.id, name: h.n, pos: m.pos, of: res.run.length, btn: m.pos === 1 ? -(res.run[1] ? res.run[1].btn : 0) : me.btn,
+      going: r.m.aw ? "Standard" : (goingOf(S, r) || ""), or0, or1: m.orNew, prize: m.prize, odds: me.od, jock, say: m.say, winner: res.run[0].you ? null : res.run[0].n };
+    (h.rec = h.rec || []).push(run1); (S.results = S.results || []).unshift(run1); if (S.results.length > 500) S.results.length = 500;
+    res.jock = jock;
     for (let i = n0; i < S.ledger.length; i++) if (S.ledger[i].cat === "Prize money") S.ledger[i].text = `${h.n}: ${m.pos === 1 ? "won" : ORD[m.pos] + " in"} the ${what}`;
     // reputation by the hub's own table (the rules have just given theirs: swap it)
     const base = REP[r.type] || REPCLS[r.cls] || 2, rep = m.pos === 1 ? base : m.pos === 2 ? Math.round(base * 0.4) : m.pos === 3 ? Math.round(base * 0.2) : 0;
@@ -360,7 +431,7 @@ function goRacing(S) {
     // a seller's winner goes to auction, and any claimer runner can be claimed: a horse worth more than the price usually goes
     if (isClaim(r) && (r.type === "Claimer" || m.pos === 1)) { const cp = claimPrice(r), v = R.valueOf(h);
       if (rnd(S) < clamp(0.1 + (v / cp - 0.8) * 0.9, 0.04, 0.95)) { const to = pick(S, S.rivals.filter((x) => x.tier >= 3)).name;
-        for (const w of Object.keys(h.entries)) withdraw(S, h.id, +w);
+        for (const w of Object.keys(h.entries)) withdraw(S, h.id, w);
         S.horses = S.horses.filter((x) => x !== h); pay(S, "Horses sold", `${h.n} ${r.type === "Seller" ? "sold at the auction after the seller" : "claimed"} (${to})`, cp);
         hub.claimed = cp; hub.to = to; hub.how = r.type === "Seller" ? `Sold at the auction afterwards to ${to} for ${money(cp)}.` : `Claimed out of the race by ${to} for ${money(cp)}.`;
         news(S, "sale", `${h.n} has left the yard`, hub.how + " In sellers and claimers every runner is for sale at the set price.", "stables"); } }
@@ -427,7 +498,7 @@ const valueOf = (S, h) => { use(S); return R.valueOf(h); };
 const youngValue = (S, y) => { use(S); return R.nice(R.yearlingValue(y) * (y.stage === "foal" ? 0.6 : 1)); };
 function sell(S, hid) {
   use(S); const h = horse(S, hid);
-  if (h) { for (const w of Object.keys(h.entries)) withdraw(S, hid, +w); return noted({ text: `${h.n} sold` }, () => R.sell(hid)); }
+  if (h) { for (const w of Object.keys(h.entries)) withdraw(S, hid, w); return noted({ text: `${h.n} sold` }, () => R.sell(hid)); }
   const j = S.young.findIndex((y) => y.id === hid); if (j < 0) return 0;
   const y = S.young[j], v = youngValue(S, y); S.young.splice(j, 1); pay(S, "Horses sold", `${y.n} sold from the stud`, v); return v;
 }
@@ -460,7 +531,7 @@ function weeklyCost(S) {
 function todos(S) {
   use(S); const t = [], T = R.T();
   if (S.cash < 0) t.push({ k: "bank", go: "palace", text: "The bank is overdrawn", sub: "Sell a horse or win a race: you can't bid until it's cleared." });
-  const idle = S.horses.filter((h) => !h.inj && h.fresh >= 75 && h.entries[S.week] == null && options(S, h, 0).some((o) => o.v.lv >= 2 || h.or == null));
+  const idle = S.horses.filter((h) => !h.inj && h.fresh >= 75 && !nextEntry(S, h) && options(S, h, 0).some((o) => o.v.lv >= 2 || h.or == null));
   if (idle.length) t.push({ k: "enter", go: "stables", n: idle.length, text: idle.length === 1 ? `Find a race for ${idle[0].n}` : `${idle.length} horses are ready to run`, sub: "Fresh, with races to suit this week." });
   if (S.sale) { const left = S.sale.lots.filter((l) => !l.done).length; if (left && !S.saleSeen) t.push({ k: "sale", go: "tatts", n: left, text: S.sale.name, sub: `${left} lots at Tattersalls this week.` }); }
   if (S.report && !S.report.read) { const nn = S.report.rows.filter((x) => x.rev.length || x.kind === "work" || x.kind === "box").length;
@@ -475,7 +546,7 @@ function endWeek(S) {
   const wk = S.wk || { cash0: S.cash, res: [] }, rep = { yr: S.yr, week: S.week, results: [], costs: null, events: [], tierBefore: R.tier(), cashBefore: wk.cash0 };
   for (const x of wk.res) { const m = x.mine[0], me = x.run.find((y) => y.you);
     rep.results.push({ hid: m.hid, name: x.hub.name, rid: x.hub.rid, pos: m.pos, n: x.run.length, going: x.hub.going, prize: m.prize, gap: m.pos === 1 ? (x.run[1] ? x.run[1].btn : 9) : me.btn, orOld: m.orOld, orNew: m.orNew,
-      rev: m.rev, say: x.hub.how || m.say, rep: m.rep, winner: x.hub.winner || null, claimed: x.hub.claimed || 0 }); }
+      rev: m.rev, say: x.hub.how || m.say, jock: x.jock || "", rep: m.rep, winner: x.hub.winner || null, claimed: x.hub.claimed || 0 }); }
   const train = autoTrain(S);
   const c = weeklyCost(S); rep.costs = c;
   for (const row of c.rows) pay(S, row.t, `${row.n} × ${money(row.each)} a week${c.weeks > 1 ? ` × ${c.weeks} weeks` : ""}`, -row.amt * c.weeks);
@@ -528,7 +599,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, weeklyCost, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
