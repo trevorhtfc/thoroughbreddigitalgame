@@ -231,3 +231,19 @@ each would be even), 2,000 races a season:
 
 The game check (each meeting's own cards and fields through the engine in headless Chrome over a staged `dist/`) is a
 script outside the repo for now; `check/balance.mjs` stays the quick check.
+
+## 22 Nov 2026 (evening): boxed-in horses get out
+
+The owner's two top-rated runners on the day's Newmarket card ran badly: the Cambridgeshire (hold-up, 2nd of 21 on
+ratings, 16th, beaten 8 L) and the Cesarewitch (front-runner, top-rated, 6th, beaten 9½ L). Rebuilt from the daily card
+(`dailySeed("2026-11-22")`), both winning times and winners matched the game to the hundredth. The engine had kept them
+shut in far too long: the Cambridgeshire horse sat behind a wall of horses for 26 s (7.7 L lost, a quarter of its energy
+unused at the line), the Cesarewitch horse was boxed on the rail behind two tiring leaders with a horse alongside for
+18 s (16.8 L lost), then finished fastest of all. The 15 Nov calmer-traffic rules kept a boxed horse too patient.
+
+`settings.json` → `balance` → `_boxed`: from `DESPERATE_AFTER` (2.5 s) held up in the run for home, those rules fade over
+`DESPERATE_OVER` (1.5 s): a second between switches, any way there's room, back the other way at most twice; boxed with no
+room either side for `BOX_EASE_AFTER` (2 s), the jockey takes a pull (`BOX_EASE` 4%) to drop off the horse alongside and
+switch round it. The same two races now: 5th beaten 4.7 L (2 switches) and 3rd beaten 5.3 L. In the game's own cards
+(2,000 races a season) the running-style balance is unchanged (Ascot 23.6 / 28.1 / 24.9 / 23.2 winners per 100, Newmarket
+19.8 / 27.4 / 25.9 / 26.8); switches a horse a race 0.65–1.2 → 0.8–1.3, the most by one horse 6–8 → 8–10.

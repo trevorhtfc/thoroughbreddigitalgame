@@ -468,8 +468,13 @@ export function runRace(race, runners, data, options = {}) {
       const classk = clip(1 + P.CLASS_LOOK * (R[i] - (P.CLASS_PACE ? fieldRef : P.RATING_REF)), P.CLASS_LOOK_RANGE[0], P.CLASS_LOOK_RANGE[1]);
       let started = false;
       // a rest after each switch, and a little less keen with every one (a jockey picks his way through once or twice)
-      const tire = 1 / (1 + (P.SWITCH_TIRE || 0) * nSw[i]);
-      if (seek && switchT[i] <= -(P.SWITCH_REST || 0) && rnd.next() < (kick[i] ? card[i].skill * P.KICK_LOOK : card[i].skill) * classk * (1 + card[i].reader) * tire) {
+      // ... but the longer a horse is shut in during the run for home, the less any of that holds (owner, 22 Nov: his
+      // Cesarewitch front-runner was boxed on the rail behind two tiring leaders for 18 s and lost 16 lengths): from
+      // DESPERATE_AFTER s held up the jockey will go any way there's room, and as soon as he can
+      const desperate = kick[i] && P.DESPERATE_AFTER != null ? clip((blockRun[i] - P.DESPERATE_AFTER) / P.DESPERATE_OVER, 0, 1) : 0;
+      const tire = 1 / (1 + (P.SWITCH_TIRE || 0) * nSw[i] * (1 - desperate));
+      const rest = desperate > 0.5 ? Math.min(1, P.SWITCH_REST || 0) : P.SWITCH_REST || 0;   // (still a second between switches)
+      if (seek && switchT[i] <= -rest && rnd.next() < (kick[i] ? card[i].skill * P.KICK_LOOK * (1 + (P.DESPERATE_LOOK ?? 2) * desperate) : card[i].skill) * classk * (1 + card[i].reader) * tire) {
         // which way: the way it went last time; else, on the straight course, the side with fewer horses near it (round
         // the bends, out); back the other way only now and then (SIDE_CHANGE), and only when its own side is shut
         let pref;
@@ -477,7 +482,7 @@ export function runRace(race, runners, data, options = {}) {
         else if (straight) pref = P.SIDE_CHANGE != null ? (crowdOut < crowdIn ? 1 : crowdIn < crowdOut ? -1 : rnd.next() < P.PREF_OUT_STRAIGHT ? 1 : -1) : rnd.next() < P.PREF_OUT_STRAIGHT ? 1 : -1;
         else pref = 1;
         let dirn = pref > 0 ? (cOut ? 1 : cIn ? -1 : 0) : (cIn ? -1 : cOut ? 1 : 0);
-        if (dirn !== 0 && nSw[i] && dirn !== switchDir[i] && P.SIDE_CHANGE != null && rnd.next() >= P.SIDE_CHANGE) dirn = 0;
+        if (dirn !== 0 && nSw[i] && dirn !== switchDir[i] && P.SIDE_CHANGE != null && (desperate < 0.5 || nRev[i] >= 2) && rnd.next() >= P.SIDE_CHANGE) dirn = 0;   // (back the other way at most twice)
         if (dirn !== 0) { if (nSw[i] && dirn !== switchDir[i]) nRev[i]++; nSw[i]++; switchDir[i] = dirn; switchT[i] = P.SWITCH_TIME; started = true; lineT[i] = t + (P.HOLD_LINE_S || 0); }
       }
       if (!started) switchT[i] -= dt;
@@ -538,6 +543,9 @@ export function runRace(race, runners, data, options = {}) {
         if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
       }
       if (switchT[i] > 0 && kick[i]) want[i] *= 1 - P.SWITCH_COST * (1 - 0.5 * card[i].reader);
+      // boxed in (shut in, with no room either side) for BOX_EASE_AFTER s in the run for home: the jockey takes a pull,
+      // dropping back off the horse alongside so he can switch round it (a length lost, not ten)
+      if (P.BOX_EASE && kick[i] && blocked[i] && !cOut && !cIn && blockRun[i] > P.BOX_EASE_AFTER && switchT[i] <= 0) want[i] *= 1 - P.BOX_EASE;
       // ---- speed and energy
       const acc = v[i] < P.ACC_START_BELOW ? P.ACC_START : P.ACC * clip(1 + P.CLASS_ACC * (R[i] - (P.CLASS_PACE ? fieldRef : P.RATING_REF)), P.ACC_CLASS[0], P.ACC_CLASS[1]);
       vNew[i] = v[i] + clip(want[i] - v[i], -P.DECEL * dt, acc * dt);    // applied after every horse has looked round
