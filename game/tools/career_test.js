@@ -10,7 +10,7 @@ const fs = require("fs"), A = path.join(__dirname, "../../race-view/assets");
 async function loadEngine() {
   const { runRace, expectedPace } = await import(path.join(A, "engine/engine.js")), get = (f) => JSON.parse(fs.readFileSync(path.join(A, f), "utf8"));
   const settings = get("engine/settings.json"), courses = {};
-  for (const c of ["ascot", "newmarket", "newmarket-july", "york"]) courses[c] = { data: { course: get(`course/${c}.json`), stalls: get(`course/${c}-stalls.json`), standards: get(`course/${c}-standards.json`), settings }, view: get(`course/${c}-view.json`) };
+  for (const c of ["ascot", "newmarket", "newmarket-july", "york", "goodwood", "epsom", "sandown", "chester", "doncaster", "newbury"]) courses[c] = { data: { course: get(`course/${c}.json`), stalls: get(`course/${c}-stalls.json`), standards: get(`course/${c}-standards.json`), settings }, view: get(`course/${c}-view.json`) };
   globalThis.ENGINE = { runRace, expectedPace, courses };
 }
 (async () => { if (!process.env.NOENGINE) await loadEngine(); const t0 = Date.now(); main(); console.log(`(${process.env.NOENGINE ? "the rules' own roll" : "the race engine"}, ${((Date.now() - t0) / 1000).toFixed(0)} s)`); })();
