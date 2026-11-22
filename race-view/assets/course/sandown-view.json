@@ -277,13 +277,13 @@
    "raise": [],
    "frame": "field",
    "leadRoom": 2,
-   "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height)"
+   "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height; owner, 21 Nov: \"as if filmed from a van moving alongside the track\": it stays 3 m up until the crowd at the rail, about 1.2f out, was from x 720)"
   },
   "track_loop": {
    "label": "Tracking",
    "kind": "track",
    "course": "round",
-   "side": 12,
+   "side": 7.0,
    "height": 3.2,
    "fov": [
     6,
@@ -342,12 +342,12 @@
    "note": "the long lens beyond the line, in the middle of the run-out, looking straight up the course: the field coming at it, the groups spread across the track"
   },
   "grandstand": {
-   "label": "Finish",
+   "label": "Stand",
    "kind": "fixed",
    "at": [
     0,
-    7.0,
-    -30.0
+    15.0,
+    39.0
    ],
    "fov": [
     1.5,
@@ -365,7 +365,7 @@
     0,
     1.2
    ],
-   "note": "the finish square on from the infield, 30 m inside the line, the stands behind it (212-216 s); the stand camera's place in every rule (the hold on the line after the winner)"
+   "note": "the stand camera on the stand side by the post, as every course (owner, 22 Nov: the finish had been from the infield, in among the festival)"
   },
   "sideon": {
    "label": "Side-on replay",
@@ -427,9 +427,9 @@
    "label": "Sprint finish",
    "kind": "fixed",
    "at": [
-    -226.22,
+    -226.61,
     6,
-    -112.71
+    -112.68
    ],
    "fov": [
     1.5,
@@ -444,9 +444,9 @@
    "label": "Head-on",
    "kind": "fixed",
    "at": [
-    -299.22,
+    -299.46,
     5,
-    -129.92
+    -130.61
    ],
    "fov": [
     0.6,
@@ -462,9 +462,9 @@
    "label": "Side-on replay",
    "kind": "fixed",
    "at": [
-    -225.94,
+    -226.36,
     5,
-    -110.73
+    -110.69
    ],
    "fov": [
     46,
@@ -475,7 +475,7 @@
    "atD": 0,
    "note": "square on to the sprint course's line from the festival side, the bushes behind",
    "look": [
-    -229.89,
+    -230.02,
     1.4,
     -139.46
    ]
@@ -508,9 +508,9 @@
    "label": "West bend, head-on",
    "kind": "fixed",
    "at": [
-    -153.13,
+    -157.11,
     12,
-    39.21
+    38.28
    ],
    "fov": [
     0.6,
@@ -525,9 +525,9 @@
    "label": "West bend",
    "kind": "fixed",
    "at": [
-    -242.65,
+    -244.66,
     14,
-    -49.12
+    -51.26
    ],
    "fov": [
     3,
@@ -542,9 +542,9 @@
    "label": "Back straight, head-on",
    "kind": "fixed",
    "at": [
-    191.54,
+    192.7,
     5,
-    -429.16
+    -435.81
    ],
    "fov": [
     1.2,
@@ -559,9 +559,9 @@
    "label": "Far bend",
    "kind": "fixed",
    "at": [
-    662.08,
+    663.47,
     9,
-    -445.8
+    -449.85
    ],
    "fov": [
     1.5,
@@ -576,9 +576,9 @@
    "label": "Far bend, high",
    "kind": "fixed",
    "at": [
-    683.32,
+    683.15,
     16,
-    -341.08
+    -344.38
    ],
    "fov": [
     2,
@@ -593,7 +593,7 @@
    "label": "Finish (infield)",
    "kind": "fixed",
    "at": [
-    0.0,
+    -0.18,
     7,
     -30.0
    ],
@@ -657,16 +657,16 @@
     "Tracking"
    ],
    [
-    "track_inside",
-    "Infield"
-   ],
-   [
     "far_bend_headon",
     "Far bend"
    ],
    [
     "grandstand",
-    "Finish"
+    "Stand"
+   ],
+   [
+    "finish_infield",
+    "Finish (infield)"
    ],
    [
     "drone_straight",
@@ -698,11 +698,6 @@
   "shots": [
    [
     3400,
-    3000,
-    "track_inside"
-   ],
-   [
-    3000,
     2586,
     "bend_headon"
    ],
@@ -713,13 +708,8 @@
    ],
    [
     2440,
-    2316,
-    "track_loop"
-   ],
-   [
-    2316,
     1646,
-    "track_inside"
+    "track_loop"
    ],
    [
     1646,
@@ -738,16 +728,11 @@
    ],
    [
     1026,
-    826,
+    560,
     "track_loop"
    ],
    [
-    826,
-    230,
-    "track_inside"
-   ],
-   [
-    230,
+    560,
     -1,
     "grandstand"
    ]

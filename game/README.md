@@ -1208,3 +1208,29 @@ overlapping on some portions of the track."
   `MISS_P_CALM` are 0 in `race-engine/settings.json` (and its copy in `race-view/assets/engine/`, and the bench's): no
   horse misses the break (it was 5.5% of keen horses and 0.4% of calm ones, 0.5 to 1 s slow away). Checked: 2,000 races
   on five courses, none. The rule is still in the engine, so the Race Lab can turn it back on for a test.
+- **Sandown and Doncaster tidied (22 Nov, owner's screenshots)**:
+  - *The rails' shape* (Sandown: "all bent and wobbly and not realistic"; Doncaster: "some odd shape where the course
+    meets the straight"): OpenStreetMap's outline had the rails turning the wrong way for 50 to 100 m at a time (a 16
+    degree S in Sandown's back straight, a kink just before Doncaster's home bend). `tools/course/real/fair_rails.py`
+    (switched on by `view.fairRails` in the course's source) makes each route turn one way only, keeps every point its
+    distance from the post, and works the heights and bends out again. Doncaster's straight mile is now dead straight and
+    the world turned 1.2 degrees onto it, so the stands, the walk and the lawn line up with it. Par times recalibrated.
+  - *Furlong poles* (Doncaster: "scattered in the middle of the track"): they stood a fixed 27 m off the x axis. Every
+    course's poles are now k furlongs round its own rail, just past the outer edge of the turf, turned along it, with the
+    painted line across the track from there (`line`). Newbury, Chester and the generic courses mended without a rebuild
+    (`tools/course/fix_poles.py`): Chester's had stood up to 400 m out in the fields.
+  - *Nothing on the turf*: paving and trodden ground cut back off the track, and no festival piece, person or tree on it.
+  - *Doncaster's boards* ("massive"): the run-in hoardings are the size of every other board (were 2.4 times, 14 m
+    wide), every 20 m, 5 m behind the far rail.
+  - *Doncaster's festival* ("all over the place … facing the wrong way and barely any crowd"): the big pieces in rows
+    along the rail, every one square to the track (`rows`, `faceTrack`), three times the crowd, most of it round the
+    pieces and facing the racing, a deeper crowd on the rail.
+  - *Sandown's cameras* ("on the wrong side on the round course"): the tracking car runs outside the course, 7 m off the
+    rail, all the way round; the finish is from the stand side like every other course (it had been in the infield,
+    among the balloon pods); the first time past the stands is the head-on from the west bend. The infield car is still
+    in the code, out of the running order.
+  - *Sandown's surroundings* ("trees and hoardings needlessly far from the track"; "trees in the middle … individual
+    floating"): boards 12 m off the turf (were 20), the belt of trees 17 to 47 m (were 25 to 55); boards along the
+    inside rail round the far side, which the tracking car now looks across at; the golf course's trees in copses of 5
+    to 11. Boards and trees in the fixed cameras' sight lines to the track are cleared (backs of boards had stood in
+    front of the field).

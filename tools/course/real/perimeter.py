@@ -139,6 +139,23 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
         if opts.get("infieldTrees", True): deep = infield.buffer(-IN_PARK[0]).difference(runin.buffer(40))
         note["infield parkland trees"] = fill(deep, IN_PARK[2], IN_PARK[3], IN_PARK[4], kinds=PARK)
 
+    # ---- boards along a route's inside rail in the infield, between metres to go 'from' and 'to' (owner, 22 Nov, Sandown:
+    # the tracking car moved outside, it looks across the track at these, as the TV's car does), skipping where another
+    # course's turf comes within 'clear' metres (the sprint course crossing)
+    for ib in opts.get("infieldBoardsAlong", []):
+        RR = C["routes"][ib["route"]]["pathRail"]; RP = RR["points"]; n = 0
+        others = turf.buffer(-0.5)          # (the turf: a board 'in' m inside the rail must be 'clear' m off every strip)
+        for dd in np.arange(ib["from"], ib["to"], BOARD_GAP):
+            f = (dd - RR["d0"]) / RR["spacing"]; i = max(1, min(len(RP) - 2, int(f))); k = f - i
+            (ax_, az_), (bx_, bz_) = RP[i], RP[i + 1]
+            px, pz = ax_ + (bx_ - ax_) * k, az_ + (bz_ - az_) * k
+            tx, tz = RP[i - 1][0] - RP[i + 1][0], RP[i - 1][1] - RP[i + 1][1]; l = math.hypot(tx, tz) or 1; tx, tz = tx / l, tz / l
+            ax, az = (-tz, tx) if hand < 0 else (tz, -tx)                     # across the track, towards the outer rail
+            x, z = px - ax * ib.get("in", IN_BOARD), pz - az * ib.get("in", IN_BOARD)
+            if others.distance(Point(x, z)) < ib.get("clear", 5.0) or S.blocked(x, z) or not inside_grid.contains(Point(x, z)): continue
+            boards.append([r2(x), r2(z), r2(math.degrees(math.atan2(ax, az))), DESIGNS[len(boards) % 4], ib.get("scale", 1.4)]); n += 1
+        note["boards along the inside rail"] = note.get("boards along the inside rail", 0) + n
+
     # ---- big hoardings along the run-in's inside rail, facing the stands (both his race videos: Newbury's run of
     # bookmakers' boards along the straight, Doncaster's behind the field coming at the head-on camera); always our own
     # Thoroughbred boards, big, few and evenly spaced (Goodwood's lesson)
@@ -260,7 +277,15 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
                 for z in np.arange(b_, d_, sp_):
                     px, pz = x + rnd.uniform(-0.4, 0.4) * sp_, z + rnd.uniform(-0.4, 0.4) * sp_
                     if pg.contains(Point(px, pz)) and not S.blocked(px, pz) and rnd.random() < gt.get("chance", 0.9):
-                        tree(px, pz, rnd.uniform(*gt.get("scale", (1.2, 1.6))), belt=1); n += 1
+                        if gt.get("clump"):              # (owner, 22 Nov, Sandown: "the trees in the middle seem odd to just
+                            lo_, hi_, rad = gt["clump"]  # all be individual floating"): copses, crowns touching
+                            for _k in range(rnd.randint(lo_, hi_)):
+                                an, rr = rnd.uniform(0, 2 * math.pi), rad * math.sqrt(rnd.random())
+                                cx, cz = px + math.cos(an) * rr, pz + math.sin(an) * rr
+                                if pg.contains(Point(cx, cz)) and not S.blocked(cx, cz):
+                                    tree(cx, cz, rnd.uniform(*gt.get("scale", (1.2, 1.6))), belt=1); n += 1
+                        else:
+                            tree(px, pz, rnd.uniform(*gt.get("scale", (1.2, 1.6))), belt=1); n += 1
         note["gap trees"] = note.get("gap trees", 0) + n
 
     # ---- festival zones (owner's mark-up, 19:10: one in the infield along the run-in, one on the stand side up the
@@ -346,7 +371,31 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
                 def ok(x, z, r):
                     return gg.buffer(-r).contains(Point(x, z)) and all(math.hypot(x - a, z - b) > r + rb + 3 for a, b, rb in placed) and not S.blocked(x, z)
                 face_track = 0.0 if side < 0 else 180.0                  # the stand side's props face the track
-                for piece, c, r in KIT[fz_.get("kit", "infield")]:
+                # (owner, 22 Nov, Doncaster: "the festival is all over the place with everything at odd angles facing the
+                # wrong way"): 'rows' lays the big pieces in rows along the rail, each square to the track, in its own
+                # band 'off' metres from the turf; the rest of the kit ('fill') scattered between, also facing the track
+                rows = fz_.get("rows")
+                if rows:
+                    from shapely.geometry import LineString as _LS2
+                    for ri, row in enumerate(rows):
+                        line = turf.buffer(row["off"], join_style=1).boundary.intersection(gg.buffer(-2.0))
+                        cyc = row["pieces"]; k_ = ri
+                        for seg in getattr(line, "geoms", [line]):
+                            if seg.is_empty or seg.length < 10: continue
+                            s_ = row.get("start", 6.0)
+                            while s_ < seg.length - 4:
+                                piece = cyc[k_ % len(cyc)]; w_, d_ = _NM.SP_SIZE[piece]
+                                sc = row.get("scale", 1.0)
+                                q = seg.interpolate(s_ + w_ * sc / 2)
+                                x, z = q.x, q.y
+                                if gg.buffer(-1.0).contains(q) and all(math.hypot(x - a, z - b) > rr + max(w_, d_) * sc / 2 + 1.5 for a, b, rr in placed) and not S.blocked(x, z):
+                                    sp(piece, x, z, face_turf(x, z), row.get("people", 0.8), sc); placed.append((x, z, max(w_, d_) * sc / 2))
+                                    res["pieces"] += 1; k_ += 1
+                                    s_ += w_ * sc + row.get("gap", 6.0)
+                                else:
+                                    s_ += 4.0
+                kit_ = KIT[fz_.get("kit", "infield")] if not rows else [e for e in KIT[fz_.get("kit", "infield")] if e[0] in fz_.get("fill", ("picnic_table", "banner_flag", "flagpole", "planter_long", "pagoda_kiosk", "kiosk_awning"))]
+                for piece, c, r in kit_:
                     if piece == "balloon_pod" and fz_.get("balloonRows"): continue
                     for _ in range(max(1, int(round(c * per * fz_.get("kitScale", 1.0))))):
                         for _try in range(300):
@@ -354,6 +403,7 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
                             if ok(x, z, r):
                                 sc = rnd.uniform(0.9, 1.2) if piece in ("marquee_peaks", "marquee_clearspan", "big_top") else 1.0
                                 if piece in ("big_top", "balloon_pod"): turn = rnd.uniform(0, 360)
+                                elif fz_.get("faceTrack"): turn = face_turf(x, z)          # square to the nearest rail
                                 elif fz_.get("kit") == "standside": turn = face_track + rnd.choice([0, 0, 0, 90, -90])
                                 else: turn = (180.0 if side < 0 else 0.0) + rnd.choice([0, 0, 0, 90, -90])   # the infield's face the stands
                                 sp(piece, x, z, turn, 0.6, sc); placed.append((x, z, r * sc)); res["pieces"] += 1; break
@@ -361,10 +411,18 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
                     worn = unary_union([Polygon(q).buffer(fz_.get("patch", 5.0), join_style=1) for q in S.nogo[ng0:]]).buffer(2.0).buffer(-2.0).intersection(gg)
                     for wp in polys(worn):
                         if wp.area > 20: S.flat("#d8d0a2", list(wp.simplify(0.8).exterior.coords)[:-1], 0.028)
+                # the crowd through it: 'near' of them gathered within a few metres of the pieces (owner, 22 Nov: "barely
+                # any crowd"), the rest loose; with 'faceTrack' most of them turned towards the racing
+                near_ = fz_.get("near", 0.0); anchors = [(a, b, rr) for a, b, rr in placed if gg.buffer(2.0).contains(Point(a, b))]
                 for _ in range(int(gg.area * fz_.get("dens", 0.035))):
-                    x, z = rnd.uniform(x0_, x1_), rnd.uniform(z0_, z1_)
+                    if anchors and rnd.random() < near_:
+                        a, b, rr = rnd.choice(anchors); an = rnd.uniform(0, 2 * math.pi); dd = rr + rnd.uniform(1.0, 6.0)
+                        x, z = a + math.cos(an) * dd, b + math.sin(an) * dd
+                    else:
+                        x, z = rnd.uniform(x0_, x1_), rnd.uniform(z0_, z1_)
                     if gg.contains(Point(x, z)) and not S.blocked(x, z):
-                        S.person(x, 0.0, z, round(rnd.uniform(-3.14, 3.14), 2)); res["people"] += 1
+                        f_ = face_turf(x, z) * math.pi / 180.0 + math.pi + rnd.uniform(-0.6, 0.6) if fz_.get("faceTrack") and rnd.random() < 0.7 else rnd.uniform(-3.14, 3.14)
+                        S.person(x, 0.0, z, round(f_, 2)); res["people"] += 1
                 res["area m2"] = res.get("area m2", 0) + round(gg.area)
             note.setdefault("festivals", {})[fz_.get("name", "festival")] = res
 
@@ -390,5 +448,29 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
         nog = prep(unary_union([Polygon(q).buffer(0) for q in S.nogo]).buffer(opts["treesClearOfBuildings"]))
         n0 = len(trees); trees[:] = [t for t in trees if not nog.contains(Point(t[0], t[1]))]
         note["trees cleared off buildings"] = n0 - len(trees)
+    # ---- nothing painted on the turf (owner, 22 Nov, Doncaster: "other surfaces encroaching on the track": the walk along
+    # the stands and the festival's trodden ground had been laid by the x axis, where the rail wasn't)
+    keep_off = turf.buffer(0.6, join_style=2)
+    cut = 0.0
+    for col in list(S.flats):
+        out = []
+        for f in S.flats[col]:
+            g = Polygon(f["pts"]).buffer(0)
+            if not g.intersects(keep_off): out.append(f); continue
+            cut += g.intersection(keep_off).area
+            for q in polys(g.difference(keep_off)):
+                if q.area > 4: out.append(dict(f, pts=[[r2(a), r2(b)] for a, b in q.exterior.coords[:-1]]))
+        S.flats[col] = out
+    note["flats cut off the turf, m2"] = round(cut)
+    # ---- and nothing standing on it: festival pieces, people and trees whose spot is on the turf or right by the rail
+    near = prep(turf.buffer(1.0))
+    n0 = len(S.pieces); S.pieces[:] = [q for q in S.pieces if q[0] != "site_props" or not near.contains(Point(q[2], q[3]))]
+    P_, keep = S.people, []
+    for i in range(0, len(P_), 4):
+        if near.contains(Point(P_[i], P_[i + 2])) and P_[i + 1] < S.G(P_[i], P_[i + 2]) + 1.5: continue
+        keep += P_[i:i + 4]
+    n1 = (len(P_) - len(keep)) // 4; S.people[:] = keep
+    nt = len(trees); trees[:] = [t for t in trees if not near.contains(Point(t[0], t[1]))]
+    note["taken off the turf: pieces, people, trees"] = [n0 - len(S.pieces), n1, nt - len(trees)]
     note["trees"], note["boards"] = len(trees), len(boards)
     return trees, boards, plot, note

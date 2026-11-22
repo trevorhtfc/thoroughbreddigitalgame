@@ -5,84 +5,84 @@
    "key": "d5f",
    "course": "straight",
    "distance": 1005.8,
-   "seconds": 59.02,
+   "seconds": 58.96,
    "winningTime": 59.7
   },
   {
    "key": "d5f140y",
    "course": "straight",
    "distance": 1133.9,
-   "seconds": 67.3,
+   "seconds": 67.2,
    "winningTime": 67.8
   },
   {
    "key": "d6f",
    "course": "straight",
    "distance": 1207.0,
-   "seconds": 72.09,
+   "seconds": 72,
    "winningTime": 72.5
   },
   {
    "key": "d6f110y",
    "course": "straight",
    "distance": 1307.6,
-   "seconds": 78.76,
+   "seconds": 78.66,
    "winningTime": 79.0
   },
   {
    "key": "d7f",
    "course": "straight",
    "distance": 1408.2,
-   "seconds": 85.41,
+   "seconds": 85.3,
    "winningTime": 85.5
   },
   {
    "key": "d1m",
    "course": "straight",
    "distance": 1609.3,
-   "seconds": 99.02,
+   "seconds": 98.9,
    "winningTime": 98.8
   },
   {
    "key": "d1mround",
    "course": "round",
    "distance": 1609.3,
-   "seconds": 98.73,
+   "seconds": 98.85,
    "winningTime": 98.8
   },
   {
    "key": "d1m2f60y",
    "course": "round",
    "distance": 2066.5,
-   "seconds": 130.29,
+   "seconds": 130.49,
    "winningTime": 129.8
   },
   {
    "key": "d1m4f",
    "course": "round",
    "distance": 2414.0,
-   "seconds": 155.37,
+   "seconds": 155.33,
    "winningTime": 154.2
   },
   {
    "key": "d1m6f132y",
    "course": "round",
    "distance": 2937.1,
-   "seconds": 193.76,
+   "seconds": 194.03,
    "winningTime": 191.9
   },
   {
    "key": "d2m110y",
    "course": "round",
    "distance": 3319.3,
-   "seconds": 223.07,
+   "seconds": 223.03,
    "winningTime": 220.3
   },
   {
    "key": "d2m2f",
    "course": "round",
    "distance": 3621.0,
-   "seconds": 246.37,
+   "seconds": 246.24,
    "winningTime": 243.0
   }
  ],

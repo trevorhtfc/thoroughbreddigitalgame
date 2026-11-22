@@ -1046,7 +1046,15 @@ function buildLineStrips() {
   };
   strip(0, 2.2, 0.55);                                                   // the winning line
   // (a pole off the home straight's line, placed by the course file round a bend, has no painted line across the x axis)
-  for (const f of COURSE.straightMile.furlongPoles) if (!(f.turn !== undefined && Math.abs(f.at[1]) > W + 3)) strip(f.at[0], 1.4, 0.26);
+  for (const f of COURSE.straightMile.furlongPoles) {
+    if (f.line) {                        // (real courses, 22 Nov) across the track from the rail at the pole, however the rail lies
+      const [lx, lz, ax, az, w] = f.line, mx = lx + ax * w / 2, mz = lz + az * w / 2;
+      const geo = new THREE.PlaneGeometry(1.4, w + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, 0.015 + groundY(mx, mz), mz);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity: 0.26, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
+      m.renderOrder = -1; LAYERS.ground.push(m); scene.add(m);
+    } else if (!(f.turn !== undefined && Math.abs(f.at[1]) > W + 3)) strip(f.at[0], 1.4, 0.26);
+  }
   // a second winning line (Sandown's sprint course finishes at its own post): across the track at 'at' along 'across'
   for (const e of COURSE.extraPosts || []) {
     const [ax, az] = e.across, mx = e.at[0] + ax * W / 2, mz = e.at[1] + az * W / 2;

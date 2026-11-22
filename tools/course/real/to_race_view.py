@@ -15,7 +15,7 @@ beyond the line for straight races; the side-on replay. Each course's own TV cam
 import json, math, re, sys, random, importlib.util
 from pathlib import Path
 import numpy as np
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, Point
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
@@ -93,7 +93,10 @@ def main(cid):
     CF = LY.C; V = CF.get("view", {})
     C = json.loads((REPO / f"courses/{cid}-draft.json").read_text())
     W = C["trackWidth"]; hand = C["hand"]; name = CF["name"]
-    C["starts"] = {race_id(t): dict(s, label=t) for t, s in C["starts"].items()}
+    if V.get("fairRails"):                   # (owner, 22 Nov: Sandown "bent and wobbly", Doncaster's odd junction) fair_rails.py
+        import fair_rails as FR
+        print("   faired rails:", json.dumps(FR.fair_routes(C, LY, V["fairRails"], W, hand)))
+    C["starts"] ={race_id(t): dict(s, label=t) for t, s in C["starts"].items()}
     for rn, r in C["routes"].items():
         far = max([s["distance"] for s in C["starts"].values() if s["route"] == rn] + [r["d0"] + 200]) + BEHIND
         n = int((far - r["d0"]) / r["spacing"]) + 1
@@ -120,18 +123,24 @@ def main(cid):
     rails = [[[r2(x), r2(z)] for x, z in railed.exterior.coords]] + [[[r2(x), r2(z)] for x, z in h.coords] for h in railed.interiors]
     for ln in CF.get("extraRails", []):      # (the American Ring: the dirt track's outer rail)
         rails.append([[r2(x), r2(z)] for x, z in ln])
-    sz = -1 if hand < 0 else 1                              # the stand side's z sign
-    poles = [{"furlongs": k, "at": [r2(k * F), r2(sz * (W + GAP + 0.7))], "turn": 0} for k in range(1, 5)]
-    if V.get("polesOnRoute"):            # a run-in that bends within 4f (Sandown): the poles on the route's outer rail
-        RR = C["routes"][V["polesOnRoute"]]; _, acr, _, _ = route_bits(RR, W, hand); poles = []
-        for k in range(1, 5):
-            f = (k * F - RR["d0"]) / RR["spacing"]; i = int(f); kk = f - i
-            (ax_, az_), (bx_, bz_) = RR["insideRail"][i], RR["insideRail"][i + 1]
-            px, pz = ax_ + (bx_ - ax_) * kk, az_ + (bz_ - az_) * kk
-            tx, tz = ax_ - bx_, az_ - bz_; l = math.hypot(tx, tz) or 1; tx, tz = tx / l, tz / l
-            o = W + GAP + 0.7
-            poles.append({"furlongs": k, "at": [r2(px + acr[i][0] * o), r2(pz + acr[i][1] * o)],
-                          "turn": round(math.degrees(math.atan2(tz, -tx)), 1)})
+    # the furlong poles (owner, 22 Nov, Doncaster: "furlong posts randomly scattered in the middle of the track"; they had
+    # stood a fixed 27 m from the x axis, where the straight wasn't): every course's on its default route (or
+    # 'polesOnRoute'), k furlongs out, just beyond the turf's outer edge across from there (past a second course joining
+    # alongside), turned along the rail; 'line' is where the painted line goes across the track
+    RR = C["routes"][V.get("polesOnRoute", V.get("defaultRoute", "round"))]; _, acr, _, _ = route_bits(RR, W, hand); poles = []
+    for k in range(1, 5):
+        f = (k * F - RR["d0"]) / RR["spacing"]; i = int(f); kk = f - i
+        if i + 1 >= len(RR["insideRail"]): break
+        (ax_, az_), (bx_, bz_) = RR["insideRail"][i], RR["insideRail"][i + 1]
+        px, pz = ax_ + (bx_ - ax_) * kk, az_ + (bz_ - az_) * kk
+        tx, tz = ax_ - bx_, az_ - bz_; l = math.hypot(tx, tz) or 1; tx, tz = tx / l, tz / l
+        o = W - 2.0
+        while o < W + 80.0 and turf.buffer(0.05).contains(Point(px + acr[i][0] * o, pz + acr[i][1] * o)): o += 0.25
+        if o >= W + 80.0: o = W                  # (never: but a pole on the track is worse than one on the rail)
+        o += GAP + 0.7
+        poles.append({"furlongs": k, "at": [r2(px + acr[i][0] * o), r2(pz + acr[i][1] * o)],
+                      "turn": round(math.degrees(math.atan2(tz, -tx)), 1),
+                      "line": [r2(px), r2(pz), round(acr[i][0], 4), round(acr[i][1], 4), r2(o - GAP - 0.7)]})
     C["_platforms"] = CF.get("ground", {}).get("platforms", [])
     ground = ground_grid(LY, C, W, name)
     default_route = V.get("defaultRoute", "round")
@@ -291,6 +300,34 @@ def main(cid):
     if CF.get("edges"):                     # a course's own edges script (Chester: the city walls and the city beyond)
         ed = importlib.import_module(CF["edges"]["script"])
         pnote["edges"] = ed.build(S, LY, course, turf, trees, boards, CF["edges"], NM, random.Random(29))
+    # the boards and trees in the fixed cameras' sight lines to the track, for as long as each has the race (owner, 22 Nov,
+    # Sandown: on the outside of the run-in's curve the boards' backs stood in front of the field in the stand camera; the
+    # infield boards and the golf course's copses in front of the cameras inside the far bend): from the camera to the
+    # inside rail, the middle and the outer rail every 10 m of its stretch of the route. Boards and trees by the turf stay.
+    from shapely.geometry import LineString as _LSg
+    looks = []
+    gs = cams.get("grandstand", {}).get("at")
+    if gs:
+        looks.append(("grandstand", gs, default_route, 0.0, max([s_[0] for s_ in TVC.get("shots", []) if s_[2] == "grandstand"] + [2 * F]) + 100.0))
+    for lst, rdef in ((TVC.get("shots", []), default_route), (TVC.get("shotsStraight", []), "straight")):
+        for a_, b_, k in lst:
+            cs = TVC.get("cams", {}).get(k)
+            if cs and "copy" not in cs and k in cams and cams[k].get("kind") == "fixed":
+                looks.append((k, cams[k]["at"], cs.get("route", rdef), max(b_, 0.0), a_))
+    cleared = {}
+    for k, at_, rn_, d_a, d_b in looks:
+        if rn_ not in C["routes"]: continue
+        sight = []
+        for dd in np.arange(d_a, d_b + 0.1, 10.0):
+            for off in (0.0, W / 2, W):
+                q = on_route(rn_, dd, off, 0.0); sight.append(_LSg([(at_[0], at_[2]), (q[0], q[2])]))
+        band = unary_union(sight).difference(turf.buffer(2.0))
+        bz_, tz_ = prep(band.buffer(4.0, cap_style=2)), prep(band.buffer(6.0, cap_style=2).difference(turf.buffer(8.0)))
+        nb, nt = len(boards), len(trees)
+        boards[:] = [b_ for b_ in boards if not bz_.contains(Point(b_[0], b_[1]))]
+        if k != "grandstand": trees[:] = [t_ for t_ in trees if not tz_.contains(Point(t_[0], t_[1]))]
+        if nb - len(boards) or nt - len(trees): cleared[k] = [nb - len(boards), nt - len(trees)]
+    pnote["boards, trees cleared from the fixed cameras' views"] = cleared
     ca_ = TVC.get("clearAround")                # festival pieces and people cleared round the TV's fixed cameras (Chester)
     if ca_:
         # each camera's foreground: a corridor from the camera to the stretch of track it watches (its 'atD' and the

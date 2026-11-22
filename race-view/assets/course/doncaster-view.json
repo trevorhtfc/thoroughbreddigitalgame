@@ -69,7 +69,7 @@
   ],
   "bankMottle": 0.03,
   "note": "Ascot's lawn and turf colours (the bake's), so the two courses read as one game",
-  "farY": -1.65
+  "farY": -1.64
  },
  "lanesStraight": {
   "x": [
@@ -89,9 +89,9 @@
   "nearRadius": 420
  },
  "sun": [
-  -88.3,
+  -89.5,
   49.5,
-  56.82
+  54.91
  ],
  "light": {
   "_about": "As Ascot's (courses/ascot-view.json -> light), with this course's sun raised. The model look (owner's AI concept stills, 9 Nov 2026), matching the bake (tools/blender/bake_static_world.py LOOK=model) and the Blender study (stand_clean_study.py variant model, model_look_post.py): a bigger, gentler sun higher in the sky, a strong lilac-blue sky fill, a sky cream-peach at the horizon, lilac, then soft cornflower; pale lilac haze; a little brighter; lavender in the shadows; the crowd in navy, camel, mustard, cream, rust and teal with grey morning dress. sky: horizon, low and upper colours (linear); sunDir: from the field to the sun (course axes); hemi: sky colour, ground colour, strength; grade: saturation, sepia, hue (degrees), brightness, contrast (as the storybook grade); lift: tinted shadows. clouds: \"ring\" puts soft clouds all round the sky. trees: \"clay\" uses the clay trees (rounded clustered crowns on trunks). ?light=before shows the light before.",
@@ -119,9 +119,9 @@
   ],
   "sun": 3.4,
   "sunDir": [
-   -88.3,
+   -89.5,
    104.0,
-   56.82
+   54.91
   ],
   "hemi": [
    "#b9c0e2",
@@ -295,7 +295,7 @@
    "raise": [],
    "frame": "field",
    "leadRoom": 2,
-   "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height)"
+   "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height; owner, 21 Nov: \"as if filmed from a van moving alongside the track\": it stays 3 m up until the crowd at the rail, about 1.2f out, was from x 720)"
   },
   "track_loop": {
    "label": "Tracking",
@@ -469,9 +469,9 @@
    "label": "Far side, high",
    "kind": "fixed",
    "at": [
-    498.14,
+    485.94,
     16,
-    605.6
+    619.26
    ],
    "fov": [
     2,
@@ -486,9 +486,9 @@
    "label": "Bend, high",
    "kind": "fixed",
    "at": [
-    836.02,
+    822.62,
     15,
-    642.35
+    663.57
    ],
    "fov": [
     2,
@@ -503,9 +503,9 @@
    "label": "Rose Hill",
    "kind": "fixed",
    "at": [
-    1136.31,
+    1131.08,
     14,
-    258.93
+    285.38
    ],
    "fov": [
     3,
@@ -520,9 +520,9 @@
    "label": "Top of the straight",
    "kind": "fixed",
    "at": [
-    762.41,
+    763.23,
     7,
-    -42.16
+    -24.23
    ],
    "fov": [
     1.5,
