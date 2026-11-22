@@ -237,7 +237,8 @@ export function raceDayRating(P, runner, race) {
 
 // ---------------------------------------------------------------------------------------------- the race
 export function runRace(race, runners, data, options = {}) {
-  const keepFrames = options.timeline !== false;                 // { timeline: false } for bulk checks: the result only
+  const keepFrames = options.timeline !== false;
+  const TR = options.trace ? [] : null, why = options.trace ? new Array(runners.length).fill("") : null;   // checking aid: why each horse is going the speed it is                 // { timeline: false } for bulk checks: the result only
   // a course can carry its own engine figures (its 'engine' entry, owner 22 Nov: Ascot's short home straight), over the settings
   const P = Object.assign(flatSettings(data.settings), data.course.engine || {});
   const n = runners.length;
@@ -255,6 +256,9 @@ export function runRace(race, runners, data, options = {}) {
   const { bends, home } = bendsFor(course, kind, D, !!start.onStraight);
   const grade = gradeAt(course), gr = new Float64Array(n);
   const join = bends.length ? bends[0][0] : D;
+  // the first real bend (owner, 22 Nov, York: the round course's first 'bends' are gentle kinks of 11-19 degrees just past
+  // the stalls, so horses were tucking in from the off): the first that turns TUCK_MIN_DEG or more
+  const realBend = bends.find((b) => b[2] * 180 / PI >= (P.TUCK_MIN_DEG ?? 0)) || null;   // none: no tucking in at all
   const std = standardFor(data.standards, race.course, D);
   const goingName = data.standards.going[race.going] ? race.going : "Good";
   const going = data.standards.going[goingName];
@@ -521,7 +525,7 @@ export function runRace(race, runners, data, options = {}) {
         tz = Math.max(tz, Math.min(zWall + P.LANE_STEP, Z1));
       // from the off to the end of the first bend a jockey drawn wide angles in more firmly, to find a place on the
       // rail or tucked in behind before the turn (owner, 21 Nov: horses ran 5 or 6 wide round the early bends)
-      const steerMax = !straight && P.EARLY_STEER_MAX && bends.length && toGo > bends[0][1] ? P.EARLY_STEER_MAX : P.STEER_MAX;
+      const steerMax = !straight && P.EARLY_STEER_MAX && realBend && toGo > realBend[1] ? P.EARLY_STEER_MAX : P.STEER_MAX;
       let az = clip((tz - z[i]) * P.STEER_GAIN, -steerMax, steerMax);
       const fanSide = straight ? (z[i] >= tz ? 1 : -1) : 1;
       const clearFan = fanSide > 0 ? cOut : cIn;
@@ -538,15 +542,22 @@ export function runRace(race, runners, data, options = {}) {
         // (owner, 21 Nov late: that easing was meant for the first bend; applied all the way round it dropped every
         // midfield and hold-up horse caught two wide to the back of a big field, single file and out of the race:
         // from the end of the first bend the gentler AFTER_EASE / AFTER_PUSH, null = the bench's EASE / PUSH)
-        const firstBend = bends.length && toGo > bends[0][1];
-        const settling = z[i] > P.SETTLE_WIDE && alongside && toGo <= join + (P.TUCK_FROM ?? P.SETTLE_FROM) && toGo > home && !kick[i] && x[i] > P.SETTLE_MIN_X;
+        // (owner, 22 Nov: horses slid back and the field strung out by running style straight out of the stalls: every
+        // midfield and hold-up horse a little off the rail with one alongside was easing 4%, at York from the stalls because
+        // the gentle kinks just past them counted as the first bend. Now it's from TUCK_FROM metres before the first real
+        // bend (TUCK_MIN_DEG or more), never in the first TUCK_AFTER metres out of the stalls; TUCK_WIDE: how far off the rail)
+        const firstBend = realBend && toGo > realBend[1];
+        const wideFor = firstBend && P.TUCK_WIDE != null ? P.TUCK_WIDE : P.SETTLE_WIDE;
+        const settling = realBend && z[i] > wideFor && alongside && toGo <= (firstBend ? realBend[0] : join) + (P.TUCK_FROM ?? P.SETTLE_FROM) && toGo > home && !kick[i] && x[i] > (firstBend ? Math.max(P.SETTLE_MIN_X, P.TUCK_AFTER ?? 0) : P.SETTLE_MIN_X);
+        if (settling && why) why[i] += card[i].ridden >= 2 ? "T" : "t";   // tucking in (easing) / pushing on to cross
         if (settling) want[i] *= card[i].ridden >= 2 ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
         if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
       }
       if (switchT[i] > 0 && kick[i]) want[i] *= 1 - P.SWITCH_COST * (1 - 0.5 * card[i].reader);
       // boxed in (shut in, with no room either side) for BOX_EASE_AFTER s in the run for home: the jockey takes a pull,
       // dropping back off the horse alongside so he can switch round it (a length lost, not ten)
-      if (P.BOX_EASE && kick[i] && blocked[i] && !cOut && !cIn && blockRun[i] > P.BOX_EASE_AFTER && switchT[i] <= 0) want[i] *= 1 - P.BOX_EASE;
+      if (P.BOX_EASE && kick[i] && blocked[i] && !cOut && !cIn && blockRun[i] > P.BOX_EASE_AFTER && switchT[i] <= 0) { want[i] *= 1 - P.BOX_EASE; if (why) why[i] += "P"; }
+      if (why) { if (blocked[i]) why[i] += "B"; if (switchT[i] > 0) why[i] += "S"; if (kick[i]) why[i] += "K"; if (E[i] <= 0) why[i] += "E"; if (x[i] < P.EARLY) why[i] += "e"; }
       // ---- speed and energy
       const acc = v[i] < P.ACC_START_BELOW ? P.ACC_START : P.ACC * clip(1 + P.CLASS_ACC * (R[i] - (P.CLASS_PACE ? fieldRef : P.RATING_REF)), P.ACC_CLASS[0], P.ACC_CLASS[1]);
       vNew[i] = v[i] + clip(want[i] - v[i], -P.DECEL * dt, acc * dt);    // applied after every horse has looked round
@@ -667,6 +678,7 @@ export function runRace(race, runners, data, options = {}) {
       } else ev.cand = -1;
     }
     pushFrame();
+    if (TR) { TR.push(why.slice()); why.fill(""); }
   }
 
   // ---- the result
@@ -712,6 +724,7 @@ export function runRace(race, runners, data, options = {}) {
     pace: { expected: PACE_NAMES[expected], run: PACE_NAMES[paceAll], groups: groupInfo.map((g) => ({ draws: g.draws, pace: PACE_NAMES[g.pace] })) },
     events: kept,
   };
+  if (TR) result.trace = TR;   // per frame (after the first), per runner: B held behind, S switching, T easing to tuck in, t pushing to cross, P taking a pull when boxed, K in the run for home, E out of energy, e the first EARLY metres
   return { timeline: { dt, frames }, result };
 }
 
