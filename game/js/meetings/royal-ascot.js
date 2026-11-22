@@ -41,7 +41,7 @@ window.MEETINGS["royal-ascot"] = {
   // The race in the course's view file, by furlongs ("8r": the round mile)
   viewRaces: { 5: "5f", 6: "6f", 7: "7f", 8: "mile", "8r": "roundmile", 10: "1m2f", 12: "1m4f", 14: "1m6f", 16: "long", 20: "2m4f", 22: "2m6f" },
   // ages: [min, max]; sex: F fillies only, C colts only; f: furlongs; round: run round the bend
-  // Royal Ascot 2026, day by day in race order (Tue-Sat). Each card draws two races a day.
+  // Royal Ascot 2026, day by day in race order (Tue-Sat). Each card drew two races a day; from 22 Nov one (five races for everyone).
   pool: [
   { id: "queen-anne", day: 0, name: "Queen Anne Stakes", grade: "Group 1", f: 8, dist: "1m", ages: [4, 9], ageLabel: "4YO+" },
   { id: "coventry", day: 0, name: "Coventry Stakes", grade: "Group 2", f: 6, dist: "6f", ages: [2, 2], ageLabel: "2YO" },
@@ -93,17 +93,17 @@ window.MEETINGS["royal-ascot"] = {
     where: "Royal Ascot", whereLong: "Royal Ascot", venue: "Ascot", gameTitle: "Ascot",
     when: "June", whenRaces: "June",
     programme: "The Royal Ascot programme",
-    drawLine: "The Jockey Club has drawn your ten races for Royal Ascot. Go and see what you're aiming at.",
-    drawText: "The programme for Royal Ascot is out: ten races over five days, two a day, drawn fresh for this season.",
+    drawLine: "The Jockey Club has drawn your five races for Royal Ascot. Go and see what you're aiming at.",
+    drawText: "The programme for Royal Ascot is out: five races over five days, one a day, drawn fresh for this season.",
     entriesLine: "Enter one horse for each race at the Jockey Club, then load the horseboxes for Ascot.",
-    weekLine: "Five days, ten races. The horseboxes are loaded.",
+    weekLine: "Five days, five races. The horseboxes are loaded.",
     lockedStatus: "Royal Ascot is in June, once your string is in training",
-    lockedText: "Five days, ten races, watched at Ascot in 3D.",
+    lockedText: "Five days, five races, watched at Ascot in 3D.",
     go: "Go to Royal Ascot", back: "Back to Royal Ascot", over: "Royal Ascot is over for this year",
     weekTitle: "Royal Ascot", weekRunning: "Race week is under way",
     standingsAt: "The final standings at Ascot",
     titleFrom: "Your title from Royal Ascot", playedNoun: "Royal Ascot", playedPlural: "YOUR ROYAL ASCOTS",
-    lede: "Your ten races at Royal Ascot, two a day over five days",
+    lede: "Your five races at Royal Ascot, one a day over five days",
     watchHere: "Watch a race to see it run at Ascot in 3D",
     weekWord: "race week", weekDone: "the week is run", weekHead: "RACE WEEK", bestWord: "week",
     goingWhen: "The going is declared in race week, once your entries are in.", goingCounts: "in race week", backToRacing: "Back to race week",
@@ -112,6 +112,6 @@ window.MEETINGS["royal-ascot"] = {
     film: "video/ascot-arrive.mp4", still: "img/ascot-still.jpg",
     coverKicker: "Newmarket · Royal Ascot · one season",
     coverLede: "Build a stable in Newmarket, breed and buy your string, then take them to Royal Ascot and win as much prize money as you can. Win enough and you're crowned <b>Royal Ascot Champion</b>.",
-    coverRaces: ["Royal Ascot", "Ten races over five days, watched in 3D. Prize money is its own pot, apart from your budget."],
+    coverRaces: ["Royal Ascot", "Five races over five days, watched in 3D. Prize money is its own pot, apart from your budget."],
   }
 };

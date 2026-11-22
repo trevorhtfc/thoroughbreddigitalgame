@@ -1158,3 +1158,14 @@ playing all the courses a bit to help design them?"
 - **Checked**: every one of the 80 races (Goodwood's 20, the tour's 60 more) run by the race engine on its own course,
   with sensible times (the Derby 2:34, the Sussex 1:37, the Stewards' Cup 1:10); both seasons open with no errors and the
   engine loads all ten courses; the race view runs on each new course from the built game. Not checked on a real phone.
+
+## Five races for everyone; Simple goes (22 Nov 2026)
+
+Owner, 10:02: "5 races is actually enough for all versions of the game so I'd say we can get rid of all 10 race versions now and amend rules to suit this means we don't need simple mode probs now just beginner and plus". Asked: Plus money and mares the same as Beginner; Plus keeps racing distances (1m, 1m1f); fresh leaderboards for the five-race Plus.
+
+- **Every new game** (Beginner or Plus, every season, the daily card too) has five races, one a day, £625,000 and three mares (one from each Weatherbys deck) plus the extra mare to buy (`S.five`, `isFive()` in rules.js; the race mix is Beginner's: at least one Group 1 and one handicap). The Grand Tour's five races are each at a different course.
+- **Plus** is Beginner with the team cards, and racing distances. The team numbers that count races or money have a five-race size (`byFive` in team.js): Powerhouse £75,000 / £150,000 / £225,000 (half); a jockey rides 1 / 2 / 3 of your races (was 3 / 4 / 5 of ten); the Sales Scout takes 1 / 2 / 3 races (was 2 / 3 / 4); a trip or Big-Race Jockey needs one race of his kind on the card (was two). Trainer jobs, the draft (6 points) and the other owner cards are unchanged.
+- **Simple** is gone from the cover and the "How do you want to play?" choice. Whoever had chosen Simple gets Beginner (the other way to play without a team); someone new starts on Beginner.
+- **Games already under way** finish as they were started: a ten-race Plus or Simple game keeps its ten races, budget and six mares, its words say ten (`bw` turns the meetings' five-race words back), and it posts to the old board. Titles go by half the prize money in a five-race game.
+- **Leaderboards**: five-race Plus posts to new boards (`royal-ascot-plus`, `newmarket-plus`, `york-plus`, `goodwood-plus`, `tour-plus`; server/worker.js); the cover shows those. Beginner's boards were always five races and carry on. The old ten-race Plus and Simple boards stay for the games started before.
+- The meetings' words (draw, lede, how to play) now say five races, one a day.

@@ -369,7 +369,7 @@ const FOOTS = {
 /* ----- The Jockey Club: the draw, the programme ----- */
 function programmeBody() {
   const going = goingKnown();
-  return `<div class="tb-head"><p class="tb-lede">${isBeginner() ? `Your five races at ${W.where}, one a day: Group races, Listed races and big handicaps.` : W.lede === "Your ten races at Royal Ascot, two a day over five days" ? W.lede + ": Group races, Listed races and big handicaps." : W.lede} Each needs a minimum rating to run, and handicaps take horses rated ${HCAP_MAX} or less. ${going ? "The going has been declared." : W.goingWhen}</p></div>
+  return `<div class="tb-head"><p class="tb-lede">${bw(W.lede === "Your five races at Royal Ascot, one a day over five days" ? W.lede + ": Group races, Listed races and big handicaps." : W.lede)} Each needs a minimum rating to run, and handicaps take horses rated ${HCAP_MAX} or less. ${going ? "The going has been declared." : W.goingWhen}</p></div>
     <div class="prog">${DAYS.map((d, k) => `<section class="prog-day"><h3>${d}${going ? ` <span class="gday g-${CARD.going[k]}">${CARD.going[k]}</span>` : ""}</h3>
       ${RACES.filter(r => r.day === k).map(r => { const res = S.results[r.id], h = horse(S.entries[r.id]), t = (S.targets || {})[r.id] && horse(S.targets[r.id]);
         return `<div class="prog-r">${raceFace(r)}<div class="prog-who">${h ? `${silkImg(mySilkN())}<b>${esc2(h.name)}</b>` : t ? `<span class="plan">Planned: ${esc2(t.name)}</span>` : `<span class="none">No runner yet</span>`}
@@ -700,10 +700,10 @@ function paintMenu(keepScroll) {
   const stepOf = x => { const k = Math.min(5, x.step || 1); return `Step ${k} of 5`; };
   const rnd = isDaily() ? randomSave() : (hasProgress() ? S : null);
   const daily = doneM && doneB
-    ? `<button class="tb-btn" id="menuDaily">Today's card: played<small>${bit("Simple/Plus", doneM)} · ${bit("Beginner", doneB)} · a new card at midnight</small></button>`
-    : `<button class="tb-btn" id="menuDaily">${going ? "Continue today's card" : "Play today's card"}<small>${dayText(today, true)} · ${doneM || doneB || going ? `${bit("Simple/Plus", doneM, dsM)} · ${bit("Beginner", doneB, dsB)}` : "the same races for everyone · one go each in Beginner and Simple/Plus"}</small></button>`;
+    ? `<button class="tb-btn" id="menuDaily">Today's card: played<small>${bit("Plus", doneM)} · ${bit("Beginner", doneB)} · a new card at midnight</small></button>`
+    : `<button class="tb-btn" id="menuDaily">${going ? "Continue today's card" : "Play today's card"}<small>${dayText(today, true)} · ${doneM || doneB || going ? `${bit("Plus", doneM, dsM)} · ${bit("Beginner", doneB, dsB)}` : "the same races for everyone · one go each in Beginner and Plus"}</small></button>`;
   const random = rnd
-    ? `<button class="tb-btn ghost" id="menuRandom">Continue your random game<small>${({ beginner: "Beginner", simple: "Simple" }[rnd.play] || "Plus")} · ${stepOf(rnd).toLowerCase()}</small></button><button class="tb-btn ghost" id="menuNew">New random game<small>Choose Beginner, Simple or Plus</small></button>`
+    ? `<button class="tb-btn ghost" id="menuRandom">Continue your random game<small>${({ beginner: "Beginner", simple: "Simple" }[rnd.play] || "Plus")} · ${stepOf(rnd).toLowerCase()}</small></button><button class="tb-btn ghost" id="menuNew">New random game<small>Choose Beginner or Plus</small></button>`
     : `<button class="tb-btn ghost" id="menuRandom">Play a random game<small>Any time, as often as you like</small></button>`;
   $("#menuGo").innerHTML = daily + random;
 }
@@ -728,12 +728,11 @@ function playDaily(play) {
   if (ds && ds.day === today && load("daily", play)) { takePlayPref(); save(); return; }
   newCard(dailySeed(today), today); S.silks = silks; S.at = "newmarket"; save();
 }
-// "How do you want to play?" before a new game: Beginner, Simple or Plus (the cover's switch is only the default)
+// "How do you want to play?" before a new game: Beginner or Plus (Simple went on 22 Nov) (the cover's switch is only the default)
 function choosePlay(then, note, daily) {
   const pp = playPref(), opts = [
-    ["beginner", "Beginner", "5 races, half the budget, no team cards. The gentlest start."],
-    ["simple", "Simple", "10 races: breed, buy and race. No team cards."],
-    ["plus", "Plus", "10 races, with your team of owner, trainer and jockey cards."]];
+    ["beginner", "Beginner", "5 races: breed, buy and race, trips in furlongs. No team cards."],
+    ["plus", "Plus", "5 races, with your team of owner, trainer and jockey cards."]];
   UI.cpThen = then;
   kpShow(`<div class="kp-k">A new game</div><h2 id="kpT">How do you want to play?</h2>
     ${note ? `<p class="cp-note">${esc2(note)}</p>` : ""}
@@ -766,8 +765,8 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("#menu [data-play]"); if (!b || b.dataset.play === playPref()) return;
   const now = setPlay(b.dataset.play);
   const P = b.dataset.play;
-  if (now) toast(P === "beginner" ? "Beginner: five races, half the budget, no team. A gentle start." : P === "simple" ? "Simple: no team this season. Breed, buy and race." : "Plus: you'll draft your team at the Jockey Club.");
-  else toast(`Your next new game will be ${P === "beginner" ? "Beginner" : P === "simple" ? "Simple" : "Plus"}`);
+  if (now) toast(P === "beginner" ? "Beginner: five races, no team. A gentle start." : "Plus: five races, and you'll draft your team at the Jockey Club.");
+  else toast(`Your next new game will be ${P === "beginner" ? "Beginner" : "Plus"}`);
   LB.view = LB.view || "today"; paintMenu(true);
 });
 // Switching season: each is its own game (rules, save, history), so the page opens afresh on the other one's cover
@@ -937,7 +936,7 @@ document.addEventListener("click", e => {
     // (owner, 15 Nov night: "You need a new game vs continue game on random game mode and then to confirm which mode"):
     // a game that hasn't started yet asks how you want to play first
     case "menuDaily": { if (needHowTo(() => $("#menuDaily").click()) || needColours(() => $("#menuDaily").click())) break;
-      choosePlay(() => { playDaily(playPref()); newArmed = false; render(); leaveMenu(); }, "Today's card: the same races for everyone. You get one go in Beginner, and one in Simple or Plus.", true);
+      choosePlay(() => { playDaily(playPref()); newArmed = false; render(); leaveMenu(); }, "Today's card: the same races for everyone. You get one go in Beginner, and one in Plus.", true);
       break; }
     case "menuRandom": { if (needHowTo(() => $("#menuRandom").click()) || needColours(() => $("#menuRandom").click())) break;
       const go = () => { playRandom(); newArmed = false; render(); leaveMenu(); };
@@ -974,7 +973,7 @@ document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style=
 function boot() {
   // open on the game last played; a daily card from an earlier day comes back only if it was finished (its result)
   const dp = lastDailyPlay(), dsv = lastMode() === "daily" ? dailySave(dp) : null;
-  if (!(dsv && (dsv.day === ukDay() || Object.keys(dsv.results || {}).length === (dsv.play === "beginner" ? 5 : RACES.length)) && load("daily", dp)) && !load("random")) { newCard(); S.at = "newmarket"; save(); }
+  if (!(dsv && (dsv.day === ukDay() || Object.keys(dsv.results || {}).length === (dsv.play === "beginner" || dsv.five ? 5 : 10)) && load("daily", dp)) && !load("random")) { newCard(); S.at = "newmarket"; save(); }
   BOARD.cardFor = cardFor;
   BOARD.onEnter = (id) => {
     const st = placeStates()[id];

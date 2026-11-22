@@ -299,14 +299,20 @@ function drawDays(R) {
 // leaderboard? ... and obvs half the budget"): one race a day (a meeting at Newmarket), at least one Group 1 and one
 // handicap among them
 const isBeginner = () => !!(S && S.play === "beginner");
-// the meeting's words say ten races, two a day: Beginner has five, one a day
-const bw = t => typeof t === "string" && isBeginner() ? t.replace(/\bten races\b/g, "five races").replace(/\bTen races\b/g, "Five races").replace(/\btwo a day\b/g, "one a day").replace(/\btwo at each\b/g, "one at each") : t;
-const perDay = () => isBeginner() ? 1 : PER_DAY;
+// Five races for everyone (owner, 22 Nov: "5 races is actually enough for all versions of the game so I'd say we can get
+// rid of all 10 race versions now and amend rules to suit this means we don't need simple mode probs now just beginner and
+// plus"). A game started from then on has five races, one a day, Beginner's budget and three mares, in either way to play
+// (S.five); Plus adds the team. A game already under way in Simple or the ten-race Plus finishes as it was started.
+const isFive = () => !!(S && (S.play === "beginner" || S.five));
+// the meeting's words say five races, one a day (22 Nov); a ten-race game still under way reads ten, two a day
+const bw = t => typeof t !== "string" || isFive() ? t : t.replace(/\bfive races\b/g, "ten races").replace(/\bFive races\b/g, "Ten races").replace(/\bone a day\b/g, "two a day").replace(/\bone race a day\b/g, "two races a day").replace(/\bone at each\b/g, "two at each").replace(/\bone race at each\b/g, "two races at each");
+const perDay = () => isFive() ? 1 : PER_DAY;
 const MIX_BEGINNER = { group1: 1, handicaps: 1, middle: 0, fillies: 0, colts: 0, maxSingleSex: 2 };
-const racesWordFor = p => p === "beginner" ? "five" : "ten";
+const racesWordFor = p => "five";
 function drawRaces(R, mix) {
-  if (isBeginner()) {
-    MIX = MIX_BEGINNER;
+  if (isFive()) {
+    // (a season on many courses, from 22 Nov: each of the five races at a different course)
+    MIX = S.five && MEETING.mix && MEETING.mix.courses ? Object.assign({}, MIX_BEGINNER, { courses: Math.min(5, MEETING.mix.courses), dayCourses: true }) : MIX_BEGINNER;
     for (let tries = 0; tries < 20000; tries++) { const pick = drawDays(R); if (mixOK(pick)) return pick; }
     return drawDays(R);
   }
@@ -685,7 +691,7 @@ function newCard(seed, day) {
     selMare: null, foal: null, sale: [], lotN: 0, entries: {}, results: {}, open: null, silks: S ? S.silks : 0, sort: "fee", offer: null, book: 1, catDams: [], v: 8, dealt: false, tallied: false,
     team: { picks: [], offer: null, done: false, choice: {}, used: {}, trains: {}, book: {}, income: 0, incomeLog: [] } };
   S.play = playPref(); if (S.play !== "plus") S.team = noTeam();
-  if (S.play === "beginner") S.budget = S.start = BEGINNER_BUDGET;
+  S.five = true; S.budget = S.start = BEGINNER_BUDGET;
   S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); S.lift = liftRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
   // No starting mares: every mare is bought at the mares sale, choosing one of three
   S.selMare = null;
@@ -697,10 +703,12 @@ function newCard(seed, day) {
 const PLAY_KEY = "tb-play";
 function playPref() {
   try {
-    const v = localStorage.getItem(PLAY_KEY); if (v === "simple" || v === "plus" || v === "beginner") return v;
+    // (22 Nov: Simple is gone; whoever chose it gets Beginner, the other way to play without a team)
+    const v = localStorage.getItem(PLAY_KEY); if (v === "simple") { localStorage.setItem(PLAY_KEY, "beginner"); return "beginner"; }
+    if (v === "plus" || v === "beginner") return v;
     const played = Object.keys(localStorage).some(k => /^tb-game-|^tb-.*-history$/.test(k));
-    const p = played ? "plus" : "simple"; localStorage.setItem(PLAY_KEY, p); return p;
-  } catch (e) { return "simple"; }
+    const p = played ? "plus" : "beginner"; localStorage.setItem(PLAY_KEY, p); return p;
+  } catch (e) { return "beginner"; }
 }
 // (Beginner is Simple with five races and half the money: everything Simple leaves out, it leaves out too)
 const isSimple = () => !!(S && (S.play === "simple" || S.play === "beginner"));
@@ -710,17 +718,19 @@ const noTeam = () => ({ picks: [], offer: null, done: true, gone: true, skipped:
 // The open game can still change its way of playing until its team is drafted or its first horse is in the stable
 const playOpen = () => !!(S && S.step === 1 && !S.stable.length && !S.foal && !(S.team && S.team.picks && S.team.picks.length) && !(S.team && S.team.gone && !S.team.skipped));
 function setPlay(p) {
-  p = p === "plus" || p === "beginner" ? p : "simple";
+  p = p === "plus" ? p : "beginner";
   try { localStorage.setItem(PLAY_KEY, p); } catch (e) {}
   if (!S || S.play === p || !playOpen()) return false;
   const was = S.play;
   S.play = p; S.team = p !== "plus" ? noTeam() : { picks: [], offer: null, done: false, choice: {}, used: {}, trains: {}, book: {}, income: 0, incomeLog: [] };
-  // into or out of Beginner: its own race card (five races) and budget
-  if ((was === "beginner") !== (p === "beginner")) { S.budget = S.start = p === "beginner" ? BEGINNER_BUDGET : START_BUDGET; S.entries = {}; S.targets = {}; CARD = makeCard(S.seed, S.mix, S.ground); ownLuck(); }
+  // a game not yet under way that was made with ten races takes the five-race card and budget
+  if (!S.five) { S.five = true; S.budget = S.start = BEGINNER_BUDGET; S.entries = {}; S.targets = {}; CARD = makeCard(S.seed, S.mix, S.ground); ownLuck(); }
   save(); return true;
 }
-// each way to play has its own leaderboard (server/worker.js: "royal-ascot" is Plus, "royal-ascot-simple" is Simple)
-const boardFor = play => MEETING.id + (play === "simple" ? "-simple" : play === "beginner" ? "-beginner" : "");
+// each way to play has its own leaderboard (server/worker.js: "royal-ascot-beginner" is Beginner, "royal-ascot-plus" the
+// five-race Plus from 22 Nov; "royal-ascot" was the ten-race Plus and "royal-ascot-simple" Simple, kept for the games
+// started before)
+const boardFor = (play, five = true) => MEETING.id + (play === "simple" ? "-simple" : play === "beginner" ? "-beginner" : five ? "-plus" : "");
 // Two saved games a season: the random game, and today's card (so starting one never loses the other)
 // Today's card has two goes (owner, 15 Nov night: "we should also be able to attempt today's card in beginner mode even
 // if we have completed the plus mode ... simple should be attached to plus"): one shared by Simple and Plus, and one for
@@ -894,7 +904,7 @@ const HAND = { hi: 2, mid: 2, lo: 2 }, EXTRA_MARES = 1, SEND_BACK = 0.5;
 // Useful and Moderate, and the extra mare to buy (a choice of two) as in Simple and Plus (owner, 20 Nov: "we used to be
 // able to buy an extra mare?.. with a choice of 2?.. what happened to that?")
 const HAND_BEGINNER = { hi: 1, mid: 1, lo: 1 };
-const handSize = () => isBeginner() ? HAND_BEGINNER : HAND;
+const handSize = () => isFive() ? HAND_BEGINNER : HAND;
 const mh = () => (S.mh = S.mh || { dealt: false, extra: 0, up: 0, sent: [] });
 const handOn = () => !(S.mh && S.mh.legacy);
 const extraLeft = () => handOn() ? EXTRA_MARES - (mh().extra || 0) : 99;
@@ -994,8 +1004,8 @@ function develop(id) {
 
 /* ================= The ambition: prize money earns a title ================= */
 const TITLES = MEETING.titles;
-// Beginner: half the races and half the money, so half the prize money to each title
-const titleFor = prize => { const k = isBeginner() ? 0.5 : 1; return TITLES.find(t => prize >= t.min * k); };
+// Five races (Beginner, and every game from 22 Nov): half the races and half the money, so half the prize money to each title
+const titleFor = prize => { const k = isFive() ? 0.5 : 1; return TITLES.find(t => prize >= t.min * k); };
 const BEST_KEY = "tb-" + MEETING.id + "-best", HIST_KEY = "tb-" + MEETING.id + "-history", SAVE_KEY = "tb-game-" + MEETING.id;
 const MODE_KEY = "tb-" + MEETING.id + "-mode", DAILY_KEY = "tb-" + MEETING.id + "-daily-log";
 // Today's card counts once: the first time a day's card is finished, its result is written here and stays
@@ -1010,7 +1020,7 @@ function noteDaily(prize, wins) {
     const days = Object.keys(log).sort(); days.slice(0, Math.max(0, days.length - 400)).forEach(d => delete log[d]);
     localStorage.setItem(DAILY_KEY, JSON.stringify(log)); } catch (e) {}
   // and it goes on the leaderboard (js/leaderboard.js)
-  try { if (window.lbSubmit) lbSubmit({ season: boardFor(S.play), kind: "daily", day: S.day, seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
+  try { if (window.lbSubmit) lbSubmit({ season: boardFor(S.play, isFive()), kind: "daily", day: S.day, seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
 }
 function pastWeeks() { try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); return Array.isArray(h) ? h : []; } catch (e) { return []; } }
 function addWeek(prize, wins) {
@@ -1019,7 +1029,7 @@ function addWeek(prize, wins) {
     h.push({ seed: S.seed, day: S.day || undefined, prize, wins, races: RACES.length, title: titleFor(prize).name, when: Date.now() });
     localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-200)));
     // a finished random game goes on the leaderboard's best-ever board (the daily card is sent by noteDaily)
-    try { if (!isDaily() && window.lbSubmit) lbSubmit({ season: boardFor(S.play), kind: "random", day: "", seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
+    try { if (!isDaily() && window.lbSubmit) lbSubmit({ season: boardFor(S.play, isFive()), kind: "random", day: "", seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
     return h;
   } catch (e) { return []; }
 }
