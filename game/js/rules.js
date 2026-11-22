@@ -175,10 +175,19 @@ function breedPure(stallion, mare, rnd) {
    third as likely to reach 120+), so a horse gets a boost to its rating at any age its best trip reaches 1m6f or 2m+.
    breedPure stays exactly the board game's; every foal in this game comes through breedFoal. Indexes into DISTANCES. */
 const STAYER_BOOST = { 7: 3, 8: 5 };   // 1m6f: +3, 2m+: +5
+/* Digital game only (owner, 21 Nov 2026: "you get a lot of shit horses that can't do much … raise the lower threshold a
+   bit … and the top end should make up a little as well: we get loads of 90-100 rated and it's tricky to get much
+   higher"): every foal's ratings go up by RATING_LIFT.all, and a foal whose peak would be under RATING_LIFT.under by a
+   share (RATING_LIFT.share) of the gap as well, the same at every age (so it still improves as it did). Seasons started
+   before then are left as they were (S.lift unset), and so is the daily card until 22 Nov. */
+const RATING_LIFT = { all: 3, under: 96, share: 0.4 }, LIFT_DAILY_FROM = "2026-11-22";
+const liftRuleFor = day => (day && day < LIFT_DAILY_FROM ? 0 : 1);
+function ratingLift(peak) { return Math.round(RATING_LIFT.all + RATING_LIFT.share * Math.max(0, RATING_LIFT.under - peak)); }
 function breedFoal(stallion, mare, rnd) {
   const f = breedPure(stallion, mare, rnd);
   f.stay = f.d.map(trip => STAYER_BOOST[Math.max(...trip)] || 0);
-  f.r = f.r.map((v, i) => v + f.stay[i]);
+  f.lift = typeof S !== "undefined" && S && S.lift ? ratingLift(f.r[2]) : 0;
+  f.r = f.r.map((v, i) => v + f.stay[i] + f.lift);
   return f;
 }
 function verdictFor(h) {
@@ -670,7 +679,7 @@ function newCard(seed, day) {
     team: { picks: [], offer: null, done: false, choice: {}, used: {}, trains: {}, book: {}, income: 0, incomeLog: [] } };
   S.play = playPref(); if (S.play !== "plus") S.team = noTeam();
   if (S.play === "beginner") S.budget = S.start = BEGINNER_BUDGET;
-  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
+  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); S.lift = liftRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
   // No starting mares: every mare is bought at the mares sale, choosing one of three
   S.selMare = null;
   save();
