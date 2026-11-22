@@ -137,7 +137,10 @@ function breedPure(stallion, mare, rnd) {
   let centre, jitter;
   if (longer <= SPRINT_MAX) { centre = shorter; jitter = rnd() < 0.25 ? 1 : 0; }
   else if (shorter <= SPRINT_MAX && rnd() < SPEED_DOMINANCE) { centre = shorter; jitter = rnd() < 0.3 ? 1 : 0; }
-  else { centre = shorter * SPEED_PULL + longer * (1 - SPEED_PULL); jitter = Math.floor(rnd() * 3) - 1; }
+  else { const pull = stayRule() ? STAY.speedPull : SPEED_PULL; centre = shorter * pull + longer * (1 - pull); jitter = Math.floor(rnd() * 3) - 1;
+    // staying blood breeds stayers (owner, 22 Nov: "the match means more towards them"): when both parents' best trips are
+    // 1m4f or more the foal goes shorter than them only STAY.leanShort of the time (was a third), longer STAY.leanLong
+    if (stayRule() && shorter >= STAY.leanFrom) { const u = (jitter + 1) / 3 + rnd() / 3; jitter = u < STAY.leanShort ? -1 : u < 1 - STAY.leanLong ? 0 : 1; } }
   const optimumIndex = clamp(Math.round(centre + jitter), avgMin, avgMax);
   function generateRange(c, lo, hi) {
     c = clamp(c, lo, hi);
@@ -174,7 +177,25 @@ function breedPure(stallion, mare, rnd) {
 /* Digital game only (owner, 15 Nov 2026): good stayers are much harder to breed than good milers (a 2-mile foal is about a
    third as likely to reach 120+), so a horse gets a boost to its rating at any age its best trip reaches 1m6f or 2m+.
    breedPure stays exactly the board game's; every foal in this game comes through breedFoal. Indexes into DISTANCES. */
-const STAYER_BOOST = { 7: 3, 8: 5 };   // 1m6f: +3, 2m+: +5
+const STAYER_BOOST = { 7: 3, 8: 5 };   // 1m6f: +3, 2m+: +5 (games from before 22 Nov 2026; since then STAY.boost)
+/* Stayers (owner, 22 Nov 2026: "it's almost impossible to get a staying horse let alone a good one … you are getting
+   shorter distances than you'd expect even when developed … we need to … viably produce top class staying horses"):
+   - speedPull: where a foal's best trip lands between its parents' (when neither is a sprinter), as a share towards the
+     shorter one; the board game's 0.6 put foals of two 1m2f-1m4f parents half a step to a step short of them; 0.5 is
+     their true middle (a sprint parent still often wins out: SPEED_DOMINANCE);
+   - boost: the stayer's boost by best trip (1m6f, 2m+), was +3 / +5;
+   - bandDrop: the pattern and conditions races at 1m6f or further draw their fields this many points lower (the real Gold
+     Cup's field is a few pounds below a Derby's), the race's colour bands with them; handicaps as they were;
+   - booksStaying: staying pedigrees guaranteed in each Tattersalls Book (was 1);
+   - leanFrom / leanShort / leanLong: when both parents' best trips are at least DISTANCES[leanFrom] (1m4f), the foal's
+     trip goes a step shorter than their middle only leanShort of the time, a step longer leanLong (evenly a third each before);
+   - offerStayer: when the card has a race at 1m6f or further, the extra mare you may buy is offered with a stayer (best trip
+     1m4f or more) among the two turned over; the dealt hand stays the luck of the draw (owner, 22 Nov: "don't always give
+     me a staying mare … but we do need to ensure that there are mares or lots that have staying pedigrees").
+   New seasons only (S.stay), and the daily card from 23 Nov. */
+const STAY = { speedPull: 0.5, boost: { 7: 5, 8: 8 }, bandDrop: 5, bandFrom: 14, booksStaying: 2, leanFrom: 6, leanShort: 0.12, leanLong: 0.45, offerStayer: true }, STAY_DAILY_FROM = "2026-11-23";
+const stayRuleFor = day => (day && day < STAY_DAILY_FROM ? 0 : 1);
+const stayRule = () => typeof S !== "undefined" && S && !!S.stay;
 /* Digital game only (owner, 21 Nov 2026: "you get a lot of shit horses that can't do much … raise the lower threshold a
    bit … and the top end should make up a little as well: we get loads of 90-100 rated and it's tricky to get much
    higher"): every foal's ratings go up by RATING_LIFT.all, and a foal whose peak would be under RATING_LIFT.under by a
@@ -185,7 +206,7 @@ const liftRuleFor = day => (day && day < LIFT_DAILY_FROM ? 0 : 1);
 function ratingLift(peak) { return Math.round(RATING_LIFT.all + RATING_LIFT.share * Math.max(0, RATING_LIFT.under - peak)); }
 function breedFoal(stallion, mare, rnd) {
   const f = breedPure(stallion, mare, rnd);
-  f.stay = f.d.map(trip => STAYER_BOOST[Math.max(...trip)] || 0);
+  f.stay = f.d.map(trip => (stayRule() ? STAY.boost : STAYER_BOOST)[Math.max(...trip)] || 0);
   f.lift = typeof S !== "undefined" && S && S.lift ? ratingLift(f.r[2]) : 0;
   f.r = f.r.map((v, i) => v + f.stay[i] + f.lift);
   return f;
@@ -328,7 +349,8 @@ function drawRaces(R, mix) {
   return POOL.filter((r, k) => k % 7 < 2);
 }
 function setRaces(list) {
-  RACES = list.map((r, i) => ({ ...r, i, step: STEP_OF[r.f], bands: GRADE[r.grade].bands, prizes: GRADE[r.grade].prizes }));
+  const drop = r => (stayRule() && r.f >= STAY.bandFrom && r.grade !== "Handicap" ? STAY.bandDrop : 0);   // stayers' races (STAY)
+  RACES = list.map((r, i) => ({ ...r, i, step: STEP_OF[r.f], bands: GRADE[r.grade].bands.map(b => b - drop(r)), prizes: GRADE[r.grade].prizes }));
 }
 const STEP_OF = { 5: 0, 6: 1, 7: 2, 8: 3, 9: 4, 10: 5, 12: 6, 13: 6, 14: 7, 16: 8, 18: 8, 20: 8, 22: 8 };   // 13 (1m5f) and 18 (2m2f): Newmarket, as the engine rounds them
 // The race in the race engine and the 3D view (courses/ascot-view.json -> races)
@@ -692,7 +714,7 @@ function newCard(seed, day) {
     team: { picks: [], offer: null, done: false, choice: {}, used: {}, trains: {}, book: {}, income: 0, incomeLog: [] } };
   S.play = playPref(); if (S.play !== "plus") S.team = noTeam();
   S.five = true; S.budget = S.start = BEGINNER_BUDGET;
-  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); S.lift = liftRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
+  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); S.lift = liftRuleFor(S.day); S.stay = stayRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
   // No starting mares: every mare is bought at the mares sale, choosing one of three
   S.selMare = null;
   save();
@@ -862,7 +884,7 @@ function newCatalogue() {
       return true;
     };
     addLot(s => optF(s) <= 6, m => optF(m) <= 7);
-    addLot(s => optF(s) >= 12, m => optF(m) >= 12);
+    for (let k = 0; k < (stayRule() ? STAY.booksStaying : 1); k++) addLot(s => optF(s) >= 12, m => optF(m) >= 12);
     for (let tries = 0; book.length < LOTS_PER_BOOK && tries < 40; tries++) addLot(() => true, () => true);
     shuffle(book).forEach(l => lots.push({ id: "lot" + (++S.lotN), n: S.lotN, ...l }));
   }
@@ -882,7 +904,13 @@ function drawPile(id) {
   const left = pileOrder(p, "pile|" + id + "|" + n);
   S.budget -= p.price; if (typeof ledger === "function") ledger("mares", p.price);
   if (handOn()) mh().extra++;
-  S.offer = { pile: p.id, mares: left.slice(0, offerSize()).map(m => m.name) };
+  let shown = left.slice(0, offerSize());
+  // the extra mare (STAY.offerStayer): when the card has a race at 1m6f or further, one of the mares turned over is a
+  // stayer (best trip 1m4f or more) if the deck has one; the hand you're dealt stays the luck of the draw
+  if (stayRule() && STAY.offerStayer && RACES.some(r => r.f >= STAY.bandFrom) && !shown.some(m => optF(m) >= 12)) {
+    const st = left.find(m => optF(m) >= 12); if (st && shown.length) shown = shown.slice(0, -1).concat(st);
+  }
+  S.offer = { pile: p.id, mares: shown.map(m => m.name) };
 }
 function keepOffer(name) {
   if (!S.offer || !S.offer.mares.includes(name)) return;
