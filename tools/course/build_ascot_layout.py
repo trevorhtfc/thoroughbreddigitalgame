@@ -350,6 +350,9 @@ course = {
         "modules": placed
     }
 }
+# keep the race engine's own Ascot figures (the file's "engine" entry, 22 Nov 2026), which this layout doesn't make
+try: course = {"engine": json.load(open(rp("courses/ascot.json")))["engine"], **course}
+except (OSError, KeyError, ValueError): pass
 json.dump(course, open(rp("courses/ascot.json"), "w"), indent=1)
 
 # ---------- drawing ----------
