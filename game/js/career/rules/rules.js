@@ -215,7 +215,7 @@ const VC = new Map();
 let LUCK = 1;
 function luck(k) { if (k != null && k !== LUCK) { LUCK = k; VC.clear(); } return LUCK; }
 function view(h, r) {
-  const key = h.id + '|' + r.id + '|' + h.kv + '|' + h.fresh + '|' + S.clock + '|' + r.g; let v = VC.get(key); if (v) return v;
+  const key = h.id + '|' + r.id + '|' + h.kv + '|' + h.fresh + '|' + S.clock + '|' + r.g + '|' + (h.jx || 0); let v = VC.get(key); if (v) return v;
   const g = r.g, ty = r.ty, hc = r.cap != null, k = h.k, fit = {}; let m = 0;
   if (k.trip >= 1) { const t = tripMod(h.gs.trip, r.f); m += t; fit.trip = t > -1 ? 'y' : t > -5 ? 'm' : 'n'; if (k.trip < 2) fit.tripq = 1; } else fit.trip = 'q';
   if (g === undefined) fit.gr = 'q';
@@ -223,7 +223,7 @@ function view(h, r) {
   else if (k.gr[g] != null) { const t = groundMod(h.gr, g); m += t; fit.gr = t > 0 ? 'y' : t === 0 ? 'm' : 'n'; }
   else if (k.gh) { const t = groundMod(k.gh, g); m += t; fit.gr = t > 0 ? 'y' : t === 0 ? 'm' : 'n'; if (!k.gsure) fit.grq = 1; } else fit.gr = 'q';
   if (k.build >= 1) { const t = trackMod(h.gs.build, ty, h.prof[ty]); m += t; fit.tr = t >= 0 ? 'y' : t > -3 ? 'm' : 'n'; if (k.build < 2) fit.trq = 1; } else fit.tr = 'q';
-  m += GREEN[Math.min(3, h.craft)] + freshMod(h.fresh);
+  m += GREEN[Math.min(3, h.craft)] + freshMod(h.fresh) + (h.jx || 0);   // h.jx: a host's jockey, in pounds (0 if none)
   const est = estAb(h) + m, mine = est - (hc ? Math.max(h.or, floorOf(r)) : 0), rv = r.field.map(x => x.ab + (g == null ? 0 : groundMod(x.g, g)) - (hc ? x.or : 0));
   const R = mk(h.id * 7919 + r.id * 31 + h.kv), N = 140; let win = 0, pl = 0;
   for (let i = 0; i < N; i++) { const me = mine + gauss(R) * 4.8 * LUCK; let ahead = 0; for (let j = 0; j < rv.length && ahead < 3; j++) if (rv[j] + gauss(R) * 4.5 * LUCK > me) ahead++; if (!ahead) win++; if (ahead < 3) pl++; }
@@ -285,7 +285,7 @@ function runRace(r, mine, opts) {
     if (h.quirk === 'slowstart' && rnd() < 0.3) { m.q -= 5; c.flags.slow = 1; }
     if (h.quirk === 'fresh' && S.clock - h.last >= 3 * CFG.tpf) { m.q += 3; c.flags.freshq = 1; }
     if (h.quirk === 'bigday' && (r.cls === 'G1' || r.cls === 'G2' || r.cls === 'HH')) { m.q += 3; c.flags.big = 1; }
-    x.mean = ability(h) + m.trip + m.gr + m.tr + m.green + m.fresh + m.pace + m.temp + m.q;
+    x.mean = ability(h) + m.trip + m.gr + m.tr + m.green + m.fresh + m.pace + m.temp + m.q + (h.jx || 0);
   }
   { let tot = 0; for (const x of run) { x.pm = Math.exp(((x.you ? x.mean + gauss() * 3 : x.mean) - (hc ? x.or : 0)) / (4.4 * LUCK)); tot += x.pm; } for (const x of run) x.od = oddsOf(x.pm / tot); }
   if (decide) {

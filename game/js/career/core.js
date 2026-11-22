@@ -260,7 +260,7 @@ const goingOf = (S, r) => (r.m.week === S.week ? S.going[r.m.i] : null);
 const raceOf = (S, r) => { use(S); return J.raceFor(S, r, r.m.aw ? null : goingOf(S, r)); };
 function whyNot(S, h, r) { use(S); if (h.inj > 0) return "On the easy list"; return barred(S, h, r) || (R.eligible(h, raceOf(S, r)) ? null : "Not qualified for this race"); }
 // the trainer's view (the rules'), with what the hub adds: the entry fee, the claiming price, the going if it is known
-function view(S, h, r) { useLuck(); const v = R.view(h, raceOf(S, r)); return Object.assign({}, v, { key: v.lv, chip: v.label, fee: entryFee(r), claim: isClaim(r) ? claimPrice(r) : 0, going: goingOf(S, r) }); }
+function view(S, h, r) { useLuck(); h.jx = expectedAdj(S, h, r); let v; try { v = R.view(h, raceOf(S, r)); } finally { delete h.jx; } return Object.assign({}, v, { key: v.lv, chip: v.label, fee: entryFee(r), claim: isClaim(r) ? claimPrice(r) : 0, going: goingOf(S, r) }); }
 // Sellers and claimers: every runner is for sale at the race's set price. A horse too good for the race wins it and
 // is very likely bought by another stable.
 function standard(r) { if (hcapLike(r)) return { hi: r.top }; const m = /(\d+)\D+(\d+)/.exec(r.ratings); if (m) return { hi: +m[2] }; return { hi: ({ 1: 100, 2: 92, 3: 86, 4: 80, 5: 74, 6: 66 }[r.cls] || 74) - (r.ages === "2yo" ? 6 : 0) }; }
@@ -297,11 +297,11 @@ function enter(S, hid, rid) {
   const other = S.horses.find((x) => x !== h && x.entries[r.m.date] === rid); if (other) return `${other.n} already runs for you in this race`;   // (one runner a race, for now)
   const close = tooClose(S, h, r); if (close) return close;
   if (h.entries[r.m.date] != null) withdraw(S, hid, r.m.date);
-  h.entries[r.m.date] = rid; pay(S, "Entry fees", `${h.n}: ${r.name}, ${r.m.course}`, -entryFee(r), h.id); return null;
+  h.entries[r.m.date] = rid; pay(S, "Entry fees", `${h.n}: ${r.name}, ${r.m.course}`, -entryFee(r), h.id); autoBook(S, h, r); return null;
 }
 function withdraw(S, hid, day) {
   const h = horse(S, hid), rid = h && h.entries[day]; if (rid == null) return;
-  delete h.entries[day]; pay(S, "Entry fees", `${h.n} withdrawn: ${RACES[rid].name} (fee back)`, entryFee(RACES[rid]), h.id);
+  delete h.entries[day]; if (h.book) delete h.book[day]; pay(S, "Entry fees", `${h.n} withdrawn: ${RACES[rid].name} (fee back)`, entryFee(RACES[rid]), h.id);
 }
 // "Trainer's picks": every fresh horse without a race this week goes where the trainer would send it (the rules'
 // autoPick), from the races the hub allows: never a seller or claimer with a horse worth more than the race's price
@@ -314,6 +314,73 @@ function trainerPicks(S) {
     const r = RACES[p.id]; if (!enter(S, h.id, r.id)) made.push({ h, r, v: view(S, h, r) });
   }
   return made;
+}
+
+// ---------------------------------------------------------------- jockeys (the build order's step 5)
+// Owner, 20 Nov: "book from who's available when entering, fees, retainers, apprentices, regular riders; best jockeys
+// tied to retaining stables"; reputation decides who will ride for you. The names are invented.
+// lv: 1-5 (the race engine's JOCKEY_LEVELS: how well a rider finds a way through, and here a pound a level either side
+// of 3); claim: an apprentice's allowance in lb (counts for half, not in Group or Listed races); ret: the rival stable
+// that retains him (free to ride for you only when they have no runner); tier: your reputation tier before he'll ride
+// for you (one less in Listed and Group races).
+const JOCKS = [
+  ["Rory Delahaye", 5, 0, "Godolphin", 4], ["William Saxby", 5, 0, "Ballydoyle Navy", 4], ["Ciaran Moorcroft", 5, 0, "Judmonte", 4],
+  ["Tom Ashwell", 4, 0, "Shadwell", 3], ["Daniel Pryce", 4, 0, "Qatar", 3], ["Hayley Turnbull", 4, 0, null, 3], ["Luke Fennimore", 4, 0, null, 3], ["Jack Galbraith", 4, 0, null, 2], ["Oisin Malloy", 4, 0, null, 2],
+  ["Callum Rennie", 3, 0, null, 1], ["Kieran Shawcross", 3, 0, null, 1], ["Ben Thorne", 3, 0, null, 1], ["Paddy Kerrigan", 3, 0, null, 1], ["Josh Varley", 3, 0, null, 1], ["Sam Wedderburn", 3, 0, null, 1], ["Megan Holt", 3, 0, null, 1], ["Graham Lyle", 3, 0, null, 1],
+  ["Billy Garrod", 2, 7, null, 1], ["Ellie Mackie", 2, 5, null, 1], ["Harry Dunne", 2, 5, null, 1], ["Aisling Ward", 3, 3, null, 1],
+  ["Martin Cole", 2, 0, null, 1], ["Dean Fryer", 1, 0, null, 1], ["Gavin Lusk", 1, 0, null, 1]];
+const JFEE = [0, 80, 100, 130, 190, 300];                      // a ride, £ (plus a share of the prize: 8% of a win, 4% of a place)
+const JRET = [0, 0, 0, 150, 400, 900];                         // a week to retain one (first call on all your horses)
+const JWORD = ["", "Lesser rider", "Lightweight", "Journeyman", "Top jockey", "Champion jockey"];
+function jocks(S) {
+  if (!S.jk) S.jk = { list: JOCKS.map(([n, lv, claim, ret, tier], i) => ({ id: i + 1, n, lv, claim, ret, tier, rides: 0, wins: 0, mine: 0, myWins: 0 })), ret: null, by: {} };
+  return S.jk;
+}
+const jockOf = (S, id) => jocks(S).list.find((j) => j.id === id);
+const jhash = (a, b) => { let x = 2166136261; for (const c of a + "|" + b) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return (x >>> 0) / 4294967296; };
+// Can this jockey ride this horse in this race? null if so, else why not (in words)
+function jockWhy(S, j, r, h) {
+  const J = jocks(S), big = /^(Group|Listed)/.test(r.type), t = R.tier();
+  if (J.ret === j.id) return null;                                  // yours: first call
+  const other = S.horses.find((x) => x !== h && x.entries && x.entries[r.m.date] != null && (x.book || {})[r.m.date] === j.id && RACES[x.entries[r.m.date]].m.course !== r.m.course);
+  if (other) return `Rides ${other.n} at ${RACES[other.entries[r.m.date]].m.course} that day`;
+  if (j.ret && jhash(j.n, r.m.date) < 0.75) return `Rides for ${j.ret} that day`;
+  if (!j.ret && jhash(j.n, r.m.date + r.m.course) < (j.lv >= 4 ? 0.35 : 0.2)) return "Booked elsewhere that day";
+  if (t < j.tier - (big ? 1 : 0)) return j.lv === 5 ? "Only rides for the top yards" : "Wants a bigger yard first";
+  return null;
+}
+// what he's worth to the horse in this race, in pounds (rating points)
+function jockAdj(S, j, r, h) {
+  const big = /^(Group|Listed)/.test(r.type), knows = (jocks(S).by[h.id] || {})[j.id] >= 2;
+  return (j.lv - 3) + (!big && j.claim ? j.claim * 0.3 : 0) + (knows ? 0.5 : 0);
+}
+// the riders free for a run, best first (yours, then the horse's regular rider, then by ability and cost)
+function jockOptions(S, h, r) {
+  const J = jocks(S), by = J.by[h.id] || {};
+  return J.list.map((j) => ({ j, why: jockWhy(S, j, r, h), adj: jockAdj(S, j, r, h), fee: JFEE[j.lv], knows: (by[j.id] || 0) >= 2, rode: by[j.id] || 0 }))
+    .sort((a, b) => (a.why ? 1 : 0) - (b.why ? 1 : 0) || (J.ret === b.j.id) - (J.ret === a.j.id) || b.adj - a.adj || a.fee - b.fee);
+}
+// the pounds the trainer expects from the rider: the booked one if free, else the best free
+function expectedAdj(S, h, r) { const b = bookedFor(S, h, r); if (b && !jockWhy(S, b, r, h)) return jockAdj(S, b, r, h); const o = jockOptions(S, h, r).find((x) => !x.why); return o ? o.adj : 0; }
+// book the best free rider for an entry (on entering, and again on the day if he's no longer free)
+function autoBook(S, h, r) {
+  const o = jockOptions(S, h, r).filter((x) => !x.why), regular = o.find((x) => x.rode >= 2 && x.adj >= o[0].adj - 1);
+  const best = o.find((x) => jocks(S).ret === x.j.id) || regular || o[0];
+  (h.book = h.book || {})[r.m.date] = best ? best.j.id : null; return best ? best.j : null;
+}
+function bookJockey(S, hid, rid, jid) {
+  const h = horse(S, hid), r = RACES[rid], j = jockOf(S, jid); if (!h || !r || !j) return "No such jockey";
+  const why = jockWhy(S, j, r, h); if (why) return why;
+  (h.book = h.book || {})[r.m.date] = j.id; return null;
+}
+const bookedFor = (S, h, r) => { const id = (h.book || {})[r.m.date]; return id ? jockOf(S, id) : null; };
+// retain a jockey: first call on all your horses, for a weekly fee (one at a time)
+function retainJockey(S, jid) {
+  const J = jocks(S), j = jockOf(S, jid); if (!j) return "No such jockey";
+  if (jid == null || J.ret === jid) { J.ret = null; return null; }
+  if (j.ret) return `Retained by ${j.ret}`; if (j.lv < 3) return "Not worth a retainer";
+  if (R.tier() < j.tier) return "He won't sign for a yard your size yet";
+  J.ret = j.id; return null;
 }
 
 // ---------------------------------------------------------------- the race engine: every race as the 3D race view runs it
@@ -349,7 +416,7 @@ function engineStart(k, r) {
 const STYLE3D = { F: "front", P: "prominent", M: "midfield", H: "holdup" };
 const PACE3D = { slow: "slow", even: "even", strong: "fast", fast: "fast" };
 // The engine's race for a calendar race, and its decider for the rules. Returns null when the engine can't run it.
-function engineFor(S, r, race) {
+function engineFor(S, r, race, jx) {
   const E = ENG(), k = E && engineCourse(r.m); if (!k) return null;
   const C = E.courses[k], key = engineStart(k, r), V = C.view.races[key], H = C.data.settings.horse;
   if (race.field.length + 1 > C.data.stalls.maxRunners) return null;
@@ -360,7 +427,9 @@ function engineFor(S, r, race) {
     // the draw: stalls in a seeded random order (spec.draw[stall] = the runner's place in `run`)
     const draw = run.map((x, i) => i); for (let i = draw.length - 1; i > 0; i--) { const j = Math.floor(R.rnd() * (i + 1)); [draw[i], draw[j]] = [draw[j], draw[i]]; }
     const card = draw.map((i) => { const x = run[i], o = { name: x.n, rating: Math.round(x.mean * 10) / 10, style: STYLE3D[x.st] || "midfield", flex: "adaptable",
-      temperament: x.you && horse(S, x.hid).temp === "hot" ? "keen" : "calm", trip: [H.TRIP_LADDER[rung], H.TRIP_LADDER[rung]] }; if (hc) o.mark = x.or; return o; });
+      temperament: x.you && horse(S, x.hid).temp === "hot" ? "keen" : "calm", trip: [H.TRIP_LADDER[rung], H.TRIP_LADDER[rung]] }; if (hc) o.mark = x.or;
+      if (x.you && jx) o.jockey = jx.lv;                          // (his pounds are already in the rules' figure: h.jx)
+      return o; });
     const { result } = E.runRace({ course: V.course, distance: V.distance, start: V.start, going, seed: spec.seed, handicap: hc }, card, C.data, { timeline: false });
     const out = run.map(() => null); for (const p of result.placed) out[draw[p.runner]] = { pos: p.place, btn: p.behind, form: p.form };
     spec.draw = draw; spec.runners = card; spec.events = result.events.filter((e) => run[draw[e.runner]] && run[draw[e.runner]].you).map((e) => ({ kind: e.kind, toGo: e.toGo, lengths: e.lengths }));
@@ -463,15 +532,21 @@ function goRacing(S) {
     delete h.entries[r.m.date]; h.ranOn = { yr: S.yr, day: r.m.date };
     const why = whyNot(S, h, r); if (why) { pay(S, "Entry fees", `${h.n} could not run: ${r.name} (fee back)`, entryFee(r), h.id); continue; }
     const n0 = S.ledger.length, what = `${r.name}, ${r.m.course}`;
-    useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race), craft0 = h.craft, or0 = h.or, gIdx = race.g;
-    const res = R.runRace(race, [h], eng ? { decide: eng.decide } : undefined), m = res.mine[0];
+    let jk = bookedFor(S, h, r); if (!jk || jockWhy(S, jk, r, h)) jk = autoBook(S, h, r);
+    const jx = jk ? { lv: jk.lv, adj: jockAdj(S, jk, r, h) } : null;
+    useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race, jx), craft0 = h.craft, or0 = h.or, gIdx = race.g;
+    h.jx = jx ? jx.adj : 0; let res; try { res = R.runRace(race, [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; } const m = res.mine[0];
     if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events); if (w && !m.inj) m.say += " " + w; }
     // the jockey's word, and the run kept in the horse's record and the yard's results
     const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
-    const run1 = { yr: S.yr, s: S.season, day: r.m.date, rid: r.id, hid: h.id, name: h.n, pos: m.pos, of: res.run.length, btn: m.pos === 1 ? -(res.run[1] ? res.run[1].btn : 0) : me.btn,
+    if (jk) { const J = jocks(S), by = J.by[h.id] = J.by[h.id] || {}; by[jk.id] = (by[jk.id] || 0) + 1; jk.rides++; jk.mine++; if (m.pos === 1) { jk.wins++; jk.myWins++; }
+      const share = Math.round((m.pos === 1 ? 0.08 : m.pos <= 4 ? 0.04 : 0) * m.prize);
+      pay(S, "Jockeys", `${jk.n} rode ${h.n}: fee ${money(JFEE[jk.lv])}${share ? ` and ${money(share)} of the prize` : ""}`, -(JFEE[jk.lv] + share), h.id); }
+    if (h.book) delete h.book[r.m.date];
+    const run1 = { jockey: jk ? jk.n : "", yr: S.yr, s: S.season, day: r.m.date, rid: r.id, hid: h.id, name: h.n, pos: m.pos, of: res.run.length, btn: m.pos === 1 ? -(res.run[1] ? res.run[1].btn : 0) : me.btn,
       going: r.m.aw ? "Standard" : (goingOf(S, r) || ""), or0, or1: m.orNew, prize: m.prize, odds: me.od, jock, say: m.say, winner: res.run[0].you ? null : res.run[0].n };
     (h.rec = h.rec || []).push(run1); (S.results = S.results || []).unshift(run1); if (S.results.length > 500) S.results.length = 500;
-    res.jock = jock;
+    res.jock = jock; res.jockey = jk ? jk.n : "";
     for (let i = n0; i < S.ledger.length; i++) if (S.ledger[i].cat === "Prize money") S.ledger[i].text = `${h.n}: ${m.pos === 1 ? "won" : ORD[m.pos] + " in"} the ${what}`;
     // reputation by the hub's own table (the rules have just given theirs: swap it)
     const base = REP[r.type] || REPCLS[r.cls] || 2, rep = m.pos === 1 ? base : m.pos === 2 ? Math.round(base * 0.4) : m.pos === 3 ? Math.round(base * 0.2) : 0;
@@ -581,6 +656,7 @@ function moveToYard(S, hid) { use(S); const j = S.young.findIndex((h) => h.id ==
 function weeklyCost(S) {
   const k = isWinter(S.week) ? (S.week === 38 ? 3 : 4) : 1;
   const rows = [["Training fees", S.horses.length, COST.training], ["Broodmares' keep", S.mares.length, COST.mare], ["Foals and yearlings", S.young.length, COST.young]].filter((r) => r[1]);
+  const rj = S.jk && S.jk.ret && jockOf(S, S.jk.ret); if (rj) rows.push([`Retainer: ${rj.n}`, 1, JRET[rj.lv]]);
   return { weeks: k, rows: rows.map(([t, n, each]) => ({ t, n, each, amt: n * each })), perWeek: rows.reduce((a, r) => a + r[1] * r[2], 0) };
 }
 function todos(S) {
@@ -601,7 +677,7 @@ function endWeek(S) {
   const wk = S.wk || { cash0: S.cash, res: [] }, rep = { yr: S.yr, week: S.week, results: [], costs: null, events: [], tierBefore: R.tier(), cashBefore: wk.cash0 };
   for (const x of wk.res) { const m = x.mine[0], me = x.run.find((y) => y.you);
     rep.results.push({ hid: m.hid, name: x.hub.name, rid: x.hub.rid, pos: m.pos, n: x.run.length, going: x.hub.going, prize: m.prize, gap: m.pos === 1 ? (x.run[1] ? x.run[1].btn : 9) : me.btn, orOld: m.orOld, orNew: m.orNew,
-      rev: m.rev, say: x.hub.how || m.say, jock: x.jock || "", rep: m.rep, winner: x.hub.winner || null, claimed: x.hub.claimed || 0 }); }
+      rev: m.rev, say: x.hub.how || m.say, jock: x.jock || "", jockey: x.jockey || "", rep: m.rep, winner: x.hub.winner || null, claimed: x.hub.claimed || 0 }); }
   const train = autoTrain(S);
   const c = weeklyCost(S); rep.costs = c;
   for (const row of c.rows) pay(S, row.t, `${row.n} × ${money(row.each)} a week${c.weeks > 1 ? ` × ${c.weeks} weeks` : ""}`, -row.amt * c.weeks);
@@ -622,6 +698,7 @@ function endWeek(S) {
   }
   // on a week
   const was = S.week;
+  if (S.week === NW && S.jk) for (const j of S.jk.list) if (j.claim) { j.claim = j.claim > 5 ? 5 : j.claim > 3 ? 3 : 0; if (!j.claim && j.lv < 3) j.lv = 3; }
   if (S.week === NW) { rep.review = seasonReview(S); S.week = 1; S.yr++; S.cards = {}; S.year = { in: {}, out: {}, runs: 0, wins: 0, places: 0, start: S.cash }; S.goals = makeGoals(S); for (const h of S.horses) h.entries = {};
     const sp = 4000 + 4000 * R.tier(); pay(S, "Sponsor", `Your sponsor's cheque for the new season (${R.T().n})`, sp); rep.events.push({ kind: "bank", text: `A new season: your sponsor's cheque for ${money(sp)} has arrived.` }); S.year.start = S.cash - sp; }
   else S.week++;
@@ -654,7 +731,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, weeklyCost, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

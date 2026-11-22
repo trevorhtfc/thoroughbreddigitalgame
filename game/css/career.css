@@ -539,3 +539,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--tb-gold);outline-of
 .jock{margin:8px 0 0;padding:8px 10px;background:#f7f3ea;border-radius:6px;font-size:14px;line-height:1.4}
 .jock.rd{margin:10px 2px}
 .kvet{margin:0 14px 10px;font-size:13.5px;color:#5d584c}
+/* jockeys (22 Nov): who rides, on the horse's card */
+.jrow{display:block;margin-top:5px;padding:0;border:0;background:none;font:inherit;font-size:13px;color:#5d584c;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#cbbf9f;text-underline-offset:3px}
+.jrow b{color:var(--tb-ink)}

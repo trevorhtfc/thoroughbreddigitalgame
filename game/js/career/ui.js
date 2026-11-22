@@ -37,7 +37,7 @@ const UI = { sheet: null, tab: {}, horse: null, lot: null, tile: "trip", calWeek
 // ---------------------------------------------------------------- the places and the five ways in
 const WHOLE = [724, 560, 1448];
 const PLACE = {
-  jockey: { title: "The Racing Calendar", kicker: "The Jockey Club", medal: `<span class="jc">JC</span>`, tabs: [["week", "This week"], ["season", "The season"], ["big", "Big races"], ["results", "Results"]] },
+  jockey: { title: "The Racing Calendar", kicker: "The Jockey Club", medal: `<span class="jc">JC</span>`, tabs: [["week", "This week"], ["season", "Season"], ["big", "Big races"], ["results", "Results"], ["jockeys", "Jockeys"]] },
   stables: { title: "Your Horses", kicker: "Your stables", medal: ico("stable") },
   warren: { title: "Training Reports", kicker: "Warren Hill", medal: `<span class="hz"></span>` },
   tatts: { title: "The Sales", kicker: "Tattersalls", medal: ico("gavel") },
@@ -292,6 +292,7 @@ SCREEN.jockey = (tab) => {
   if (tab === "season") return seasonView();
   if (tab === "big") return bigView();
   if (tab === "results") return resultsView();
+  if (tab === "jockeys") return jockeysView();
   const w = UI.calWeek, wk = C.weekInfo(w), ms = C.MEETS_OF[w - 1], days = {};
   for (const m of ms) (days[m.date] = days[m.date] || []).push(m);
   const rel = w === S.week ? "This week" : w < S.week ? "Already run" : w === S.week + 1 ? "Next week" : `In ${w - S.week} weeks`;
@@ -328,7 +329,8 @@ function planLine(h) {
   const nx = C.nextEntry(S, h), rid = nx && nx.m.week === S.week ? nx.id : null;
   if (h.inj > 0) return `<div class="plan"><div class="p"><b>On the easy list</b>Back in ${h.inj} week${h.inj > 1 ? "s" : ""}.</div></div>`;
   if (rid != null) { const r = C.RACES[rid], v = C.view(S, h, r);
-    return `<div class="plan run"><div class="p"><b>Runs ${day(r.m.date)} at ${esc(r.m.course)}</b>${esc(r.name)} · ${r.dist} · ${money(r.prize)}</div>${chipHtml(v)}<button class="x" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}" aria-label="Withdraw">×</button></div>`; }
+    const jk = C.bookedFor(S, h, r);
+    return `<div class="plan run"><div class="p"><b>Runs ${day(r.m.date)} at ${esc(r.m.course)}</b>${esc(r.name)} · ${r.dist} · ${money(r.prize)}<button class="jrow" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? `Ridden by <b>${esc(jk.n)}</b>${jk.claim ? ` (${jk.claim}lb)` : ""}` : "No jockey booked"} · change</button></div>${chipHtml(v)}<button class="x" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}" aria-label="Withdraw">×</button></div>`; }
   const later = nx;
   const lt = later ? `Entered ${day(later.m.date)}: ${esc(later.name)}, ${esc(later.m.course)}` : h.fresh < 75 ? "Resting. Freshness comes back week by week." : "Fresh and ready.";
   return `<div class="plan"><div class="p"><b>No race entered</b>${lt}</div><button class="btn sm" type="button" data-act="pickHorse" data-h="${h.id}">Find a race</button></div>`;
@@ -377,13 +379,24 @@ function recRow(x, showHorse) {
   return `<div class="krec p${Math.min(x.pos, 4)}"><div class="top"><span class="posn"><b>${x.pos}</b><i>of ${x.of}</i></span><span class="t"><b>${showHorse ? esc(x.name) + " · " : ""}${esc(r.name)}</b>
       <i>${day(x.day)}${x.yr !== S.yr ? ` (season ${x.yr})` : ""} · ${esc(trackOf(r.m))} · ${r.dist} · ${esc(x.going || "")}</i>
       <i>${x.pos === 1 ? `${pos} by ${lengths(-x.btn)}` : `Beaten ${lengths(x.btn)}${x.winner ? " by " + esc(x.winner) : ""}`}${x.odds ? " · " + x.odds : ""}${x.or1 != null && x.or1 !== x.or0 ? ` · rating ${x.or0 == null ? "first: " + x.or1 : x.or0 + " → " + x.or1}` : ""}</i></span>${x.prize ? `<span class="won">+${money(x.prize)}</span>` : ""}</div>
-    ${x.jock ? `<p class="jock"><b>The jockey:</b> ${esc(x.jock)}</p>` : ""}</div>`;
+    ${x.jock ? `<p class="jock"><b>${esc(x.jockey || "The jockey")}:</b> ${esc(x.jock)}</p>` : ""}</div>`;
 }
 function raceRecord(h) {
   const mine = (h.rec || []).slice().reverse(), seen = mine.length, old = (h.hist || []).slice(0, Math.max(0, h.hist.length - seen)).reverse();
   const pre = Math.max(0, (h.form || []).length - (h.hist || []).length);   // runs from before you had the horse that only its form figures remember
   if (!mine.length && !old.length && !pre) return `<div class="empty">Unraced.</div>`;
   return `<div class="rows">${mine.map((x) => recRow(x)).join("")}</div>${old.length ? `<div class="kday">Before ${he(h)} joined you</div><div class="panel"><table class="kv">${old.map((x) => `<tr><td><b>${x.pos === 1 ? "Won" : x.pos + ordinal(x.pos) + " of " + x.of}</b> · ${esc(x.n)}<i>${esc(x.co)} · ${R.fLabel(x.d)} · ${x.g == null ? "All-weather" : R.GOINGS[x.g]}</i></td><td>${x.pr ? money(x.pr) : ""}</td></tr>`).join("")}</table></div>` : ""}${pre ? `<p class="knote">Before ${he(h)} joined you: ${pre} run${pre > 1 ? "s" : ""}, form ${h.form.slice(0, pre).map((p) => (p > 9 ? 0 : p)).join("")}.</p>` : ""}`;
+}
+// The weighing room: every jockey, who retains him, whether he'll ride for you, and your record together
+function jockeysView() {
+  const J = C.jocks(S), t = T(), mine = J.ret && C.jockOf(S, J.ret);
+  const row = (j) => { const own = J.ret === j.id, can = !j.ret && j.lv >= 3 && C.tierOf(S) >= j.tier;
+    return `<div class="hcard"><div class="top" style="cursor:default"><span class="id"><b>${esc(j.n)}${own ? ` <span class="ktg">Your jockey</span>` : ""}</b><i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""}${j.ret ? ` · retained by ${esc(j.ret)}` : ""} · ${money(C.JFEE[j.lv])} a ride</i>
+      <i>${j.mine ? `${j.myWins} win${j.myWins === 1 ? "" : "s"} from ${j.mine} ride${j.mine === 1 ? "" : "s"} for you` : "Hasn't ridden for you yet"}${C.tierOf(S) < j.tier ? ` · rides for a ${esc(C.TIERS[j.tier].n)} or bigger${j.lv >= 4 ? ` (a ${esc(C.TIERS[j.tier - 1].n)} in Group and Listed races)` : ""}` : ""}</i></span></div>
+      ${own ? `<div class="plan run"><div class="p"><b>First call on all your horses</b>${money(C.JRET[j.lv])} a week retainer, no riding fees.</div><button class="btn sm line" type="button" data-act="retainJock">Release</button></div>`
+        : j.lv >= 3 && !j.ret ? `<div class="plan"><div class="p">${can ? `Retain him for ${money(C.JRET[j.lv])} a week: he rides all your horses when he can.` : "Not yet: your yard needs more reputation."}</div><button class="btn sm" type="button" data-act="retainJock" data-j="${j.id}" ${can ? "" : "disabled"}>Retain</button></div>` : ""}</div>`; };
+  return `<p class="lede">${mine ? `<b>${esc(mine.n)}</b> is your jockey.` : "You have no retained jockey."} A jockey is booked when you enter a horse: your own jockey first, then the horse's regular rider, then the best one free. Change it from the horse's card. Better jockeys are worth a pound or two, and an apprentice's claim helps in handicaps.</p>
+    <div class="rows">${J.list.slice().sort((a, b) => b.lv - a.lv || a.claim - b.claim).map(row).join("")}</div>`;
 }
 // the Calendar's Results tab: every run by the yard, latest first
 function resultsView() {
@@ -577,7 +590,7 @@ SCREEN.raceday = () => {
     const dec = (t) => (t === "Evens" ? 1 : ((a) => a[0] / a[1])(t.split("/").map(Number))), list = X.run.slice().sort((a, b) => dec(a.od) - dec(b.od) || hash(a.n) - hash(b.n));
     footer(`<button class="ghostb" type="button" data-act="rdResult">Just the result</button><button class="gold" type="button" data-act="rdWatch">Watch the race${ARR}</button>`);
     return `${head}<p class="explain"><b>Pace forecast.</b> ${PACE[X.pace]}</p>
-      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span><span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
+      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span><span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
   }
   if (u.stage === "run") {
     UI.after = () => playRace(X);
@@ -590,7 +603,7 @@ SCREEN.raceday = () => {
   return `${head}<div class="panel rc">${top.concat(extra).map((x) => `<div class="rcl${x.you ? " me" : ""}"><span class="posb p${x.pos}">${x.pos}${ordinal(x.pos)}</span>${slk(x, 26)}<span class="t"><b>${esc(x.n)}</b><span>${esc(ownerOf(x))} · ${x.pos === 1 ? "winner" : lengths(x.btn) + " behind"} · ${x.od}</span></span></div>`).join("")}</div>
     <div class="res1${m.won ? " win" : ""}"><span class="posb big p${m.pos}">${m.pos}${ordinal(m.pos)}</span><span class="t"><b>${esc(X.hub.name)}${m.won ? " wins!" : ""}</b><span>${m.prize ? money(m.prize) + " prize money" : "No prize money"}${m.rep ? " · +" + m.rep + " reputation" : ""}</span></span>
       ${m.orNew != null ? `<span class="mark"><b>${m.orNew}</b><i>${m.orOld == null ? "First rating" : m.orNew > m.orOld ? "Up " + (m.orNew - m.orOld) : m.orNew < m.orOld ? "Down " + (m.orOld - m.orNew) : "Rating"}</i></span>` : ""}</div>
-    <p class="quote">“${esc(m.say)}”</p>${X.jock ? `<p class="jock rd"><b>The jockey:</b> ${esc(X.jock)}</p>` : ""}${X.hub.how ? `<p class="knote">${esc(X.hub.how)} In sellers and claimers every runner is for sale at the set price.</p>` : ""}
+    <p class="quote">“${esc(m.say)}”</p>${X.jock ? `<p class="jock rd"><b>${esc(X.jockey || "The jockey")}:</b> ${esc(X.jock)}</p>` : ""}${X.hub.how ? `<p class="knote">${esc(X.hub.how)} In sellers and claimers every runner is for sale at the set price.</p>` : ""}
     ${m.rev.length ? `<div class="sec"><h2>What you learned</h2></div>${revs(m.rev)}` : ""}`;
 };
 // the race, drawn from its result: each runner's running style sets where it races early, and its beaten distance where it finishes
@@ -691,7 +704,7 @@ SCREEN.report = () => {
   const res = Rp.results.map((r) => { const race = C.RACES[r.rid];
     return `<div class="kres p${r.pos}"><div class="top"><span class="posn"><b>${r.pos}</b><i>of ${r.n}</i></span><span class="t"><b>${esc(r.name)}</b><i>${esc(race.name)} · ${esc(race.m.course)} · ${race.dist} · ${r.going}</i>
         <i>${r.pos === 1 ? `Won by ${lengths(r.gap)}` : `Beaten ${lengths(r.gap)}${r.winner ? ` by ${esc(r.winner.horse)} (${esc(r.winner.owner)})` : ""}`}</i></span><span class="won">${r.prize ? "+" + money(r.prize) : ""}</span></div>
-      <div class="say"><q>${esc(r.say)}</q>${r.jock ? `<p class="jock"><b>The jockey:</b> ${esc(r.jock)}</p>` : ""}<div class="lrn">${r.rev.map((x) => `<span>${esc(x[0])}: ${esc(x[1])}</span>`).join("")}${r.orOld != null && r.orNew !== r.orOld ? `<span>Rating ${r.orOld} → ${r.orNew}</span>` : r.orOld == null && r.orNew != null ? `<span>First rating: ${r.orNew}</span>` : ""}${r.rep ? `<span>+${r.rep} reputation</span>` : ""}</div></div></div>`; }).join("");
+      <div class="say"><q>${esc(r.say)}</q>${r.jock ? `<p class="jock"><b>${esc(r.jockey || "The jockey")}:</b> ${esc(r.jock)}</p>` : ""}<div class="lrn">${r.rev.map((x) => `<span>${esc(x[0])}: ${esc(x[1])}</span>`).join("")}${r.orOld != null && r.orNew !== r.orOld ? `<span>Rating ${r.orOld} → ${r.orNew}</span>` : r.orOld == null && r.orNew != null ? `<span>First rating: ${r.orNew}</span>` : ""}${r.rep ? `<span>+${r.rep} reputation</span>` : ""}</div></div></div>`; }).join("");
   const rv = Rp.review, n = Rp.results.length;
   return `${Rp.tierUp ? `<div class="banner"><i>Your reputation has grown</i><b>You are now a ${C.TIERS[Rp.tierUp].n}</b><span>${C.TIERS[Rp.tierUp].boxes} boxes · ${C.TIERS[Rp.tierUp].pad} paddocks · better stallions and sale lots · a sharper trainer's eye</span></div>` : ""}
     ${rv ? `<div class="banner"><i>Season ${rv.season} is over</i><b>${rv.wins} winner${rv.wins === 1 ? "" : "s"} from ${rv.runs} runs</b><span>${money(rv.prize)} in prize money · in ${money(rv.in)}, out ${money(rv.out)} · ${rv.goals.filter((g) => g.done).length} of ${rv.goals.length} goals met</span></div>` : ""}
@@ -757,6 +770,13 @@ function drawPicker() {
     head = `<i>Fresh ${Math.round(h.fresh)} · ${h.or == null ? "no rating yet" : "rated " + h.or}</i><b>Where does ${esc(h.n)} run?</b><span>The chip is your trainer's view of the chance, from what you know so far. A ? means untested.</span>`;
     body = opts || `<div class="empty">${h.inj > 0 ? "On the easy list." : "Nothing suitable in the next three weeks."}</div>`;
     body += `<p class="pk-note">Best chances first in each week. The whole year is in the calendar.</p>`;
+  } else if (p.kind === "jock") {
+    const h = C.horse(S, p.hid), r = C.RACES[p.rid], cur = C.bookedFor(S, h, r);
+    head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>Who rides ${esc(h.n)}?</b><span>A ride costs the fee, plus 8% of a win and 4% of a place.</span>`;
+    body = C.jockOptions(S, h, r).map((o) => { const j = o.j, mine = C.jocks(S).ret === j.id, worth = o.adj >= 0.5 ? `worth about ${Math.round(o.adj)} lb` : o.adj <= -0.5 ? `costs about ${Math.round(-o.adj)} lb` : "";
+      return `<button class="kopt ${cur && cur.id === j.id ? "cur" : ""}" type="button" data-act="bookJock" data-h="${h.id}" data-r="${r.id}" data-j="${j.id}" ${o.why ? "disabled" : ""}><span class="t"><b>${esc(j.n)}${mine ? ` <span class="ktg">Your jockey</span>` : ""}${o.knows ? ` <span class="ktg">Knows ${him(h)}</span>` : ""}</b>
+        <i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""}${j.ret ? ` · retained by ${esc(j.ret)}` : ""}${o.rode ? ` · has ridden ${him(h)} ${o.rode} time${o.rode > 1 ? "s" : ""}` : ""}</i>${o.why ? `<i>${esc(o.why)}</i>` : worth ? `<i>${worth}</i>` : ""}</span>
+        <span class="r"><small>${cur && cur.id === j.id ? "Booked" : mine ? "No fee" : money(o.fee)}</small></span></button>`; }).join("");
   } else if (p.kind === "msg") {
     head = `<i>${esc(p.k)}</i><b>${esc(p.title)}</b>`;
     body = `<p class="quote">“${esc(p.say)}”</p>${revs(p.rev)}<div class="rows" style="margin-top:14px"><button class="btn" type="button" data-act="unpick">Carry on</button></div>`;
@@ -799,7 +819,10 @@ const ACT = {
   askSell: (d) => { UI.picker = { kind: "sell", hid: +d.h }; drawPicker(); },
   askNew: () => { UI.picker = { kind: "new" }; drawPicker(); },
   unpick: () => { UI.picker = null; drawPicker(); },
-  enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); UI.picker = null; drawPicker(); toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}`, !!err); },
+  pickJock: (d) => { UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
+  bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
+  retainJock: (d) => { const J = C.jocks(S), was = J.ret, err = act(() => C.retainJockey(S, d.j ? +d.j : null)); toast(err || (J.ret ? `${C.jockOf(S, J.ret).n} is your jockey: first call on all your horses.` : `${C.jockOf(S, was).n} is released.`), !!err); },
+  enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); UI.picker = null; drawPicker(); const jk = !err && C.bookedFor(S, h, r); toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${jk ? " " + jk.n + " rides." : ""}`, !!err); },
   withdraw: (d) => { act(() => C.withdraw(S, +d.h, C.RACES[+d.r].m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
   picks: () => { const made = act(() => C.trainerPicks(S)); toast(made.length ? (made.length === 1 ? `The trainer has entered ${made[0].h.n} at ${made[0].r.m.course}.` : `The trainer has entered ${made.length} horses.`) : "The trainer sees nothing worth running for this week."); },
   bid: (d) => { const l = S.sale.lots.find((x) => x.id === +d.l), r = act(() => C.bid(S, +d.l)), name = l.m ? l.m.n : l.h.n;
