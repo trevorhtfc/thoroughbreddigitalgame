@@ -1204,3 +1204,7 @@ overlapping on some portions of the track."
   `tools/course/real/<id>.json` -> view, and `tools/course/generic/dressing.py` for the generic ones), so every course's
   map has its home straight along the bottom and the stands below it, as Ascot's, York's and Epsom's. The July Course and
   Sandown are left as they are: their stands are on the same side as the rest of the course.
+- **No more missed breaks (22 Nov, owner: "sack off missing the break it's pointless and annoying")**: `MISS_P_KEEN` and
+  `MISS_P_CALM` are 0 in `race-engine/settings.json` (and its copy in `race-view/assets/engine/`, and the bench's): no
+  horse misses the break (it was 5.5% of keen horses and 0.4% of calm ones, 0.5 to 1 s slow away). Checked: 2,000 races
+  on five courses, none. The rule is still in the engine, so the Race Lab can turn it back on for a test.
