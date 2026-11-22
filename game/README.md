@@ -1169,3 +1169,33 @@ Owner, 10:02: "5 races is actually enough for all versions of the game so I'd sa
 - **Games already under way** finish as they were started: a ten-race Plus or Simple game keeps its ten races, budget and six mares, its words say ten (`bw` turns the meetings' five-race words back), and it posts to the old board. Titles go by half the prize money in a five-race game.
 - **Leaderboards**: five-race Plus posts to new boards (`royal-ascot-plus`, `newmarket-plus`, `york-plus`, `goodwood-plus`, `tour-plus`; server/worker.js); the cover shows those. Beginner's boards were always five races and carry on. The old ten-race Plus and Simple boards stay for the games started before.
 - The meetings' words (draw, lede, how to play) now say five races, one a day.
+
+## Goodwood: cambers, run-in boards, distant woods and the "overlapping planes" (22 Nov 2026, evening)
+
+Owner, 22 Nov (phone screenshots of Glorious Goodwood): "the cambers are too intense in areas the final straight is wild
+in its slope across the track? The advert boards on that high straight are still wrong and hidden in the trees ...
+Bushes in the far distance are showing bluer than other stuff.. And there is also some strange geometry of plains
+overlapping on some portions of the track."
+
+- **Cambers** (`tools/course/goodwood/calm_camber.py`): the turf lay on the real ground (a height every 20 m), so the
+  slope across the track was the hillside's: 6-7% on average, 16% on the run-in, 25% past the post. The ground grid is now
+  10 m and, across the track, keeps a quarter of the real slope and never more than 3% (the run-in: 1.5% on average, 3%
+  at most); the middle of the track stays at each route's own height, so the race and every rise and fall along the
+  course are unchanged; it eases back into the real hillside over 35 m beyond the rails. The crowd moves with the
+  ground; the stands moved under 0.3 m.
+- **Run-in hoardings** (`tools/course/goodwood/run_in_boards.py`): the 22 big boards in angled pairs 13-17 m out on the
+  wooded slope (92 trees within 18 m of them) are now 24 in one even row 11 m beyond the far rail, 12 m wide with 8 m
+  gaps, each turned halfway towards the stand camera (at most 30 degrees), standing in front of the slope's trees.
+- **"Overlapping planes" and the bluish band**: the ground layers each skipped spots on screen that an earlier layer had
+  claimed (a stencil). From Goodwood's crest the turf 400 m off, behind the hill, was drawn first, so the hillside in
+  front was skipped and the far turf and the trunks and dark undergrowth of the trees in the valley showed through it, as
+  dark plates and a slate band. On a course with real ground (`drapeTurf`: Goodwood, Epsom, Sandown, Chester, Doncaster,
+  Newbury) the ground and turf are now drawn by depth (`RELIEF` in final-furlong.html; the flat far ground still only
+  fills where no ground is). The turf there is the track's one outline cut into 5 m pieces on the ground, not six route
+  strips over one another (`?turf=routes` brings the strips back for checking).
+- **Distant woods**: Goodwood's woodland canopies were lit as plain surfaces, so far off they stayed darker and fuller
+  than the trees beside them; they now take the trees' own shading (graded up their height, paler and flatter far off).
+- **Everywhere**: the tree patches, flats (roads, paving, fields), line strips and the field's shadows are drawn a fixed
+  step in front of the ground (`polygonOffsetFactor` 0, was -1 or -2: that part grew with how edge-on they were seen);
+  each tree's patch lies on the slope under it. Ascot, York and the Rowley Mile render identically before and after.
+- Goodwood's build (`to_race_view.py`) runs both new steps after writing its files (`after_build`).

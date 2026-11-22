@@ -335,5 +335,16 @@ def main():
           (turf.area, len(rails), len(starts), ground["nx"], ground["nz"], min(ground["h"]), max(ground["h"])))
 
 
+def after_build():
+    """(owner, 22 Nov 2026) the slope across the track calmed (calm_camber.py: the crowd moves with the ground) and the
+    run-in's big hoardings in one row in front of the slope's trees (run_in_boards.py), on the files just written"""
+    import subprocess, sys as _s
+    here = Path(__file__).resolve().parent
+    c, sc = str(OUT / "goodwood.json"), str(OUT / "goodwood-scenery.json")
+    subprocess.run([_s.executable, str(here / "calm_camber.py"), c, sc, "--force"], check=True)
+    subprocess.run([_s.executable, str(here / "run_in_boards.py"), c, sc], check=True)
+
+
 if __name__ == "__main__":
     main()
+    after_build()

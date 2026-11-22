@@ -854,7 +854,16 @@ function distToRails(x, z) {
 // (The style tests, ?look=, draw into their own picture without a stencil buffer: there the old order is kept: grass,
 // then turf, writing no depth, then the baked ground over them; the sky first of all.)
 const GROUND_FIRST = LEGACY_GROUND ? {} : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
-const GROUND_UNDER = LEGACY_GROUND ? { depthWrite: false } : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
+// (a course with real hills, Goodwood: drapeTurf. Owner, 22 Nov: "strange geometry of plains overlapping on some portions
+// of the track". The ground layers each skip the spots on screen a layer drawn before has claimed: on a flat course they
+// never overlap on screen, but from Goodwood's crest the turf 400 m off behind the hill was drawn first and the hillside
+// in front was then skipped, so the far turf and the trees in the valley showed through it. There every ground layer is
+// drawn by depth as everything else is (still marking its spots, so the sky stays behind the ground), the turf held a
+// fixed step in front of the grass under it.)
+const RELIEF = !!(GROUND && COURSE.drapeTurf);
+const GROUND_SKIP = LEGACY_GROUND ? { depthWrite: false } : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
+const GROUND_UNDER = LEGACY_GROUND ? { depthWrite: false } : RELIEF ? { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }
+  : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
 // the ground's look: the graphic style tests (looks.js) and the miniature test (miniature.js), when asked for
 const turfLook = (m, which) => { m = groundLight(LOOKS.patchGround(m, which)); if (UPLIFT) m = UPLIFT.patchGround(m, which); return MINI && which === "turf" ? MINI.patchTurf(m) : m; };
 // The ground's light from the buildings, baked once in Blender for a course drawn live (Newmarket: the view file's
@@ -982,10 +991,15 @@ function buildTurf(colour) {
     });
     return mergeGeometries(geos.map((g) => g.toNonIndexed()));
   };
-  const g = GROUND && COURSE.routes && COURSE.drapeTurf ? routeStrips()
+  // (owner, 22 Nov: "strange geometry of plains overlapping on some portions of the track": the six routes' strips lay
+  // one over another wherever they share track, at slightly different heights, and showed through each other) the turf
+  // is now the track's one outline, cut into pieces no longer than 5 m and laid on the ground: one layer everywhere
+  const drapedOutline = () => drape(new TessellateModifier(5, 16).modify(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2)));
+  const g = GROUND && COURSE.routes && COURSE.drapeTurf ? (params.get("turf") === "routes" ? routeStrips() : drapedOutline())
     : GROUND && PATH && !COURSE.routes ? turfStrip() : new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, turfLook(groundDetail(lanesMaterial(new THREE.MeshBasicMaterial({ color: colour, ...GROUND_UNDER }))), "turf"));
-  m.position.y = -0.03;
+  const m = new THREE.Mesh(g, turfLook(groundDetail(lanesMaterial(new THREE.MeshBasicMaterial({ color: colour, ...GROUND_UNDER,
+    ...(RELIEF ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 } : {}) }))), "turf"));
+  m.position.y = RELIEF ? 0.02 : -0.03;
   m.renderOrder = -2;
   LAYERS.ground.push(m);
   scene.add(m);
@@ -1026,7 +1040,7 @@ function buildLineStrips() {
   const strip = (x, width, opacity) => {
     const geo = new THREE.PlaneGeometry(width, W + 0.6).rotateX(-Math.PI / 2).translate(x, 0.015 + groundY(x, MID_Z), MID_Z);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
     m.renderOrder = -1;                  // before the shadow catcher (which writes depth just above), so shadows fall on it
     LAYERS.ground.push(m); scene.add(m);
   };
@@ -1038,7 +1052,7 @@ function buildLineStrips() {
     const [ax, az] = e.across, mx = e.at[0] + ax * W / 2, mz = e.at[1] + az * W / 2;
     const geo = new THREE.PlaneGeometry(2.2, W + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, 0.015 + groundY(mx, mz), mz);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity: 0.55, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
     m.renderOrder = -1; LAYERS.ground.push(m); scene.add(m);
   }
 }
@@ -1296,7 +1310,9 @@ function placeBaked(gltf, B, dressing) {
 // course, in the same light (see buildTurf); the paler strips at the line and the furlongs; the field's shadows.
 function buildPlainGround(G) {
   const o = G.outside, tf = G.turf || [0.12, 0.3, 0.06];
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), turfLook(groundDetail(new THREE.MeshBasicMaterial({ color: new THREE.Color(o[0], o[1], o[2]), ...GROUND_UNDER }), 0.2), "far"));
+  // (the flat far ground only ever fills where no ground has been drawn, also on a course with hills: where the real
+  // ground dips below its level it would otherwise cover the track, the horses and the rails)
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), turfLook(groundDetail(new THREE.MeshBasicMaterial({ color: new THREE.Color(o[0], o[1], o[2]), ...GROUND_SKIP }), 0.2), "far"));
   far.rotation.x = -Math.PI / 2; far.position.set(700, (G.farY || 0) - 0.06, -400);   // (Goodwood: at its ground grid's edges)
   far.renderOrder = LEGACY_GROUND ? -3 : -1;
   if (VIEW.farLand) far.visible = false;            // (the far land carries the real ground on beyond the grid instead)
@@ -1305,7 +1321,7 @@ function buildPlainGround(G) {
   if (GROUND) {                                   // the site's ground over the grid, drawn first: the flat far ground fills beyond it
     const g = GROUND, w = g.cell * (g.nx - 1), d = g.cell * (g.nz - 1);
     const geo = new THREE.PlaneGeometry(w, d, g.nx - 1, g.nz - 1).rotateX(-Math.PI / 2).translate(g.x0 + w / 2, -0.06, g.z0 + d / 2);
-    const site = new THREE.Mesh(drape(geo), far.material);
+    const site = new THREE.Mesh(drape(geo), RELIEF ? turfLook(groundDetail(new THREE.MeshBasicMaterial({ color: new THREE.Color(o[0], o[1], o[2]), ...GROUND_UNDER }), 0.2), "far") : far.material);
     site.renderOrder = LEGACY_GROUND ? -3.5 : -1.5;
     scene.add(site); LAYERS.ground.push(site);
   }
@@ -1591,7 +1607,7 @@ function placeTrees(gltf, dressing) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   // Soft shadows on the grass, falling away from the sun.
   console.log("trees:", spots.length);
-  const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), spots.length * 2);
+  const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }), spots.length * 2);
   const sunFlat = new THREE.Vector2(-SUN_OFFSET.x, -SUN_OFFSET.z).normalize();
   const ang = Math.atan2(sunFlat.y, sunFlat.x);
   spots.forEach((t, i) => {
@@ -1806,12 +1822,14 @@ function placeScenery(SC, models, treeLib, belts) {
     scene.add(inst); LAYERS.buildings.push(inst);
   }
   // paving and gravel, flat on the grass, in the ground's own unlit light
+  // (just in front of the ground by a fixed step, polygonOffsetFactor 0: one that grew with how edge-on they were seen
+  // pulled Goodwood's roads and fields in the valleys through the hill in front of them, owner 22 Nov)
   for (const [colour, list] of Object.entries(SC.flats || {})) {
     const geos = list.map(({ y, pts }) => {
       const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, y, 0);
       return GROUND ? drape(TESSELLATE.modify(g.toNonIndexed())) : g;          // cut fine, so it follows the ground
     });
-    const m = new THREE.Mesh(mergeGeometries(geos), groundLight(groundDetail(new THREE.MeshBasicMaterial({ color: colour, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 0.15)));
+    const m = new THREE.Mesh(mergeGeometries(geos), groundLight(groundDetail(new THREE.MeshBasicMaterial({ color: colour, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.15)));
     m.renderOrder = -1; scene.add(m); LAYERS.ground.push(m);
   }
   // grassy banks: rows of points across each bank, shaded by their slope towards the sun (the flat matches the grass)
@@ -1860,17 +1878,19 @@ function placeScenery(SC, models, treeLib, belts) {
     const pal = (UPLIFT && UPLIFT.leafPalette && UPLIFT.leafPalette()) || { leaf: ["#3f6c45", "#6b9d57", "#b6d187"], heart: "#2e5138" };
     const cs = [pal.heart, ...pal.leaf].map((h) => new THREE.Color(h));
     const geos = SC.canopies.map(({ v, i }) => {
-      const pos = new Float32Array(v), col = new Float32Array(v.length);
+      const pos = new Float32Array(v), col = new Float32Array(v.length), uph = new Float32Array(v.length / 3);
       for (let k = 0; k < pos.length; k += 3) {
         const x = pos[k], h = pos[k + 1], z = pos[k + 2];
         const hash = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;          // each crown its own tone
         const t = THREE.MathUtils.clamp(h / 15, 0, 1.25), mot = (0.8 + 0.22 * hash) * (0.95 + 0.05 * Math.sin(x * 0.09) * Math.sin(z * 0.11));   // (owner, 18 Nov: no chunks of darker planting: close to the crowns' own tone)
         const a = t < 0.5 ? cs[0].clone().lerp(cs[1], 0.5 + t) : t < 1.05 ? cs[1].clone().lerp(cs[2], (t - 0.5) / 0.55 * 0.8) : cs[1].clone().lerp(cs[2], 0.8).lerp(cs[3], Math.min(1, (t - 1.05) / 0.2) * 0.3);
         col[k] = a.r * mot; col[k + 1] = a.g * mot; col[k + 2] = a.b * mot;
+        uph[k / 3] = Math.max(0, h) * 0.7;                // how high up the wood this point is, on the trees' scale (a crown's 2.4 to 10.6)
         pos[k + 1] = h + groundY(x, z);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(i);
+      g.setAttribute("aUpH", new THREE.BufferAttribute(uph, 1));
       return g;
     });
     const geo = mergeGeometries(geos); geo.computeVertexNormals();
@@ -1888,6 +1908,11 @@ function placeScenery(SC, models, treeLib, belts) {
         .replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb *= mix(0.72, 1.08, canCrowns(vCanW));");
     };
     cmat.customProgramCacheKey = () => "canopy";
+    // (owner, 22 Nov: "bushes in the far distance are showing bluer than other stuff.. again we've been over this"): the
+    // woods were lit as plain surfaces, so far off they stayed dark and full while the trees beside them turned paler and
+    // flatter, and the haze made them blue-grey. They now take the trees' own shading (soft look): graded up their height,
+    // modelled on the sunny side, and easing into the far trees' pale flat tones with distance, as every tree does
+    cmat.userData.flatTrees = true;
     const m = new THREE.Mesh(geo, cmat);
     m.receiveShadow = true; m.userData.canopy = true;
     scene.add(m); LAYERS.trees.push(m);
@@ -1899,16 +1924,23 @@ function placeScenery(SC, models, treeLib, belts) {
     // (belt 2: scrub, e.g. along the Dyke's crest: light crowns only, no trunks, so hundreds of bushes stay cheap)
     const spots = SC.trees.map(([x, z, tree, s, turn, belt, dy]) => ({ x, z, tree, s, turn: turn || 0, belt: belt === 1, scrub: belt === 2, dy: dy || 0 }));
     instanceTrees(treeLib, spots);
-    const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), spots.length * 2);
+    const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }), spots.length * 2);
     const sunFlat = new THREE.Vector2(-SUN_OFFSET.x, -SUN_OFFSET.z).normalize(), ang = Math.atan2(sunFlat.y, sunFlat.x);
+    // (owner, 22 Nov: at Goodwood "some strange geometry of plains overlapping on some portions of the track") each patch
+    // lies on the slope under it, not level (on a hillside one side was buried and the other floated), and is drawn
+    // just in front of the ground by a fixed step: the step that grew with how edge-on it was seen pulled whole rows of
+    // patches in a valley 400 m off through the hill in front of them (polygonOffsetFactor, now 0)
+    const qFlat = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), nrm = new THREE.Vector3();
+    const onSlope = (x, z) => { nrm.set(groundY(x - 1, z) - groundY(x + 1, z), 2, groundY(x, z - 1) - groundY(x, z + 1)).normalize(); return qTilt.setFromUnitVectors(up, nrm).multiply(qFlat); };
     spots.forEach((t, i) => {
       const h = 11 * t.s;
       const sx_ = t.x + sunFlat.x * h * 0.35, sz_ = t.z + sunFlat.y * h * 0.35;
-      q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, -ang, "YXZ"));
+      qFlat.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, -ang, "YXZ")); q.copy(onSlope(sx_, sz_));
       shadows.setMatrixAt(i, m4.compose(p.set(sx_, 0.04 + groundY(sx_, sz_), sz_), q, sc.set(t.dy ? 0 : h * 0.95, h * 0.6, 1)));   // (none under sunk trees or the Dyke's scrub)
       // a darker patch right round the trunk, so every tree sits on the ground (owner, 10 Nov: "the trees are still a bit
       // floating"); trees raised onto a bank (dy > 0) get it on the bank, a little smaller
       const k = t.scrub || t.dy < 0 ? 0 : t.dy > 0 ? 0.32 : 0.42;
+      q.copy(onSlope(t.x, t.z));
       shadows.setMatrixAt(spots.length + i, m4.compose(p.set(t.x, 0.06 + groundY(t.x, t.z) + Math.max(0, t.dy), t.z), q, sc.set(h * k, h * k, 1)));
     });
     shadows.frustumCulled = false; scene.add(shadows); LAYERS.trees.push(shadows);
@@ -3039,7 +3071,7 @@ try {
 }
 
 // ---------- Contact shadows under the horses ----------
-const contact = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1a2410", transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 64);
+const contact = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1a2410", transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }), 64);
 contact.frustumCulled = false; contact.count = 0; contact.renderOrder = 1;
 scene.add(contact);
 
