@@ -387,16 +387,24 @@ function raceRecord(h) {
   if (!mine.length && !old.length && !pre) return `<div class="empty">Unraced.</div>`;
   return `<div class="rows">${mine.map((x) => recRow(x)).join("")}</div>${old.length ? `<div class="kday">Before ${he(h)} joined you</div><div class="panel"><table class="kv">${old.map((x) => `<tr><td><b>${x.pos === 1 ? "Won" : x.pos + ordinal(x.pos) + " of " + x.of}</b> · ${esc(x.n)}<i>${esc(x.co)} · ${R.fLabel(x.d)} · ${x.g == null ? "All-weather" : R.GOINGS[x.g]}</i></td><td>${x.pr ? money(x.pr) : ""}</td></tr>`).join("")}</table></div>` : ""}${pre ? `<p class="knote">Before ${he(h)} joined you: ${pre} run${pre > 1 ? "s" : ""}, form ${h.form.slice(0, pre).map((p) => (p > 9 ? 0 : p)).join("")}.</p>` : ""}`;
 }
-// The weighing room: every jockey, who retains him, whether he'll ride for you, and your record together
+// a jockey's strike rate, in words: "18% · 74 from 413 last season"
+const srText = (j) => { const t = C.strike(j, S.yr); return t.rides ? `${Math.round(t.pct * 100)}% · ${t.wins} from ${t.rides} ${t.when}` : "No rides yet"; };
+const an = (w) => (/^[AEIOU]/i.test(w) ? "an " : "a ") + esc(w);
+const BASEW = { N: "Based in the north", S: "Based in the south", "*": "Rides all over" };
+// The weighing room (owner, 22 Nov: "present jockeys by their strike rate, wins/rides, and any course specialisms"):
+// every jockey by strike rate, who retains him, whether he'll ride for you, and your record together
 function jockeysView() {
   const J = C.jocks(S), t = T(), mine = J.ret && C.jockOf(S, J.ret);
   const row = (j) => { const own = J.ret === j.id, can = !j.ret && j.lv >= 3 && C.tierOf(S) >= j.tier;
-    return `<div class="hcard"><div class="top" style="cursor:default"><span class="id"><b>${esc(j.n)}${own ? ` <span class="ktg">Your jockey</span>` : ""}</b><i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""}${j.ret ? ` · retained by ${esc(j.ret)}` : ""} · ${money(C.JFEE[j.lv])} a ride</i>
-      <i>${j.mine ? `${j.myWins} win${j.myWins === 1 ? "" : "s"} from ${j.mine} ride${j.mine === 1 ? "" : "s"} for you` : "Hasn't ridden for you yet"}${C.tierOf(S) < j.tier ? ` · rides for a ${esc(C.TIERS[j.tier].n)} or bigger${j.lv >= 4 ? ` (a ${esc(C.TIERS[j.tier - 1].n)} in Group and Listed races)` : ""}` : ""}</i></span></div>
+    const t = C.strike(j, S.yr);
+    return `<div class="hcard"><div class="top" style="cursor:default"><span class="sr"><b>${t.rides ? Math.round(t.pct * 100) + "%" : "–"}</b><i>${t.wins}/${t.rides}</i></span><span class="id"><b>${esc(j.n)}${own ? ` <span class="ktg">Your jockey</span>` : ""}</b><i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""}${j.ret ? ` · retained by ${esc(j.ret)}` : ""} · ${money(C.JFEE[j.lv])} a ride</i>
+      <i>${t.rides ? `${t.wins} winners from ${t.rides} rides ${t.when}` : "No rides yet"} · ${BASEW[j.base]} · course specialist: ${j.spec.map(esc).join(", ")}</i>
+      <i>${j.mine ? `${j.myWins} win${j.myWins === 1 ? "" : "s"} from ${j.mine} ride${j.mine === 1 ? "" : "s"} for you` : "Hasn't ridden for you yet"}${C.tierOf(S) < j.tier ? ` · rides for ${an(C.TIERS[j.tier].n)} or bigger${j.lv >= 4 ? ` (${an(C.TIERS[j.tier - 1].n)} in Group and Listed races)` : ""}` : ""}</i></span></div>
       ${own ? `<div class="plan run"><div class="p"><b>First call on all your horses</b>${money(C.JRET[j.lv])} a week retainer, no riding fees.</div><button class="btn sm line" type="button" data-act="retainJock">Release</button></div>`
         : j.lv >= 3 && !j.ret ? `<div class="plan"><div class="p">${can ? `Retain him for ${money(C.JRET[j.lv])} a week: he rides all your horses when he can.` : "Not yet: your yard needs more reputation."}</div><button class="btn sm" type="button" data-act="retainJock" data-j="${j.id}" ${can ? "" : "disabled"}>Retain</button></div>` : ""}</div>`; };
-  return `<p class="lede">${mine ? `<b>${esc(mine.n)}</b> is your jockey.` : "You have no retained jockey."} A jockey is booked when you enter a horse: your own jockey first, then the horse's regular rider, then the best one free. Change it from the horse's card. Better jockeys are worth a pound or two, and an apprentice's claim helps in handicaps.</p>
-    <div class="rows">${J.list.slice().sort((a, b) => b.lv - a.lv || a.claim - b.claim).map(row).join("")}</div>`;
+  return `<p class="lede">${mine ? `<b>${esc(mine.n)}</b> is your jockey.` : "You have no retained jockey."} ${J.list.length} jockeys, best strike rate first. A jockey is booked when you enter a horse: your own jockey first, then the horse's regular rider, then the best one free. Change it from the horse's card. Better jockeys are worth a pound or two, a course specialist a little more at his course, and an apprentice's claim helps in handicaps.</p>
+    <div class="ctabs mini">${[["sr", "Strike rate"], ["wins", "Winners"], ["fee", "Cheapest"]].map(([k, l]) => `<button type="button" data-act="jsort" data-k="${k}" class="${(UI.jsort || "sr") === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="rows">${J.list.slice().sort((a, b) => { const A = C.strike(a, S.yr), B = C.strike(b, S.yr); return UI.jsort === "wins" ? B.wins - A.wins : UI.jsort === "fee" ? C.JFEE[a.lv] - C.JFEE[b.lv] || B.pct - A.pct : B.pct - A.pct; }).map(row).join("")}</div>`;
 }
 // the Calendar's Results tab: every run by the yard, latest first
 function resultsView() {
@@ -774,8 +782,8 @@ function drawPicker() {
     const h = C.horse(S, p.hid), r = C.RACES[p.rid], cur = C.bookedFor(S, h, r);
     head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>Who rides ${esc(h.n)}?</b><span>A ride costs the fee, plus 8% of a win and 4% of a place.</span>`;
     body = C.jockOptions(S, h, r).map((o) => { const j = o.j, mine = C.jocks(S).ret === j.id, worth = o.adj >= 0.5 ? `worth about ${Math.round(o.adj)} lb` : o.adj <= -0.5 ? `costs about ${Math.round(-o.adj)} lb` : "";
-      return `<button class="kopt ${cur && cur.id === j.id ? "cur" : ""}" type="button" data-act="bookJock" data-h="${h.id}" data-r="${r.id}" data-j="${j.id}" ${o.why ? "disabled" : ""}><span class="t"><b>${esc(j.n)}${mine ? ` <span class="ktg">Your jockey</span>` : ""}${o.knows ? ` <span class="ktg">Knows ${him(h)}</span>` : ""}</b>
-        <i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""}${j.ret ? ` · retained by ${esc(j.ret)}` : ""}${o.rode ? ` · has ridden ${him(h)} ${o.rode} time${o.rode > 1 ? "s" : ""}` : ""}</i>${o.why ? `<i>${esc(o.why)}</i>` : worth ? `<i>${worth}</i>` : ""}</span>
+      return `<button class="kopt ${cur && cur.id === j.id ? "cur" : ""}" type="button" data-act="bookJock" data-h="${h.id}" data-r="${r.id}" data-j="${j.id}" ${o.why ? "disabled" : ""}><span class="t"><b>${esc(j.n)}${mine ? ` <span class="ktg">Your jockey</span>` : ""}${o.knows ? ` <span class="ktg">Knows ${him(h)}</span>` : ""}${j.spec.includes(r.m.course) ? ` <span class="ktg">${esc(r.m.course)} specialist</span>` : ""}</b>
+        <i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""} · ${srText(j)}${j.ret ? ` · retained by ${esc(j.ret)}` : ""}${o.rode ? ` · has ridden ${him(h)} ${o.rode} time${o.rode > 1 ? "s" : ""}` : ""}</i>${o.why ? `<i>${esc(o.why)}</i>` : worth ? `<i>${worth}</i>` : ""}</span>
         <span class="r"><small>${cur && cur.id === j.id ? "Booked" : mine ? "No fee" : money(o.fee)}</small></span></button>`; }).join("");
   } else if (p.kind === "msg") {
     head = `<i>${esc(p.k)}</i><b>${esc(p.title)}</b>`;
@@ -819,6 +827,7 @@ const ACT = {
   askSell: (d) => { UI.picker = { kind: "sell", hid: +d.h }; drawPicker(); },
   askNew: () => { UI.picker = { kind: "new" }; drawPicker(); },
   unpick: () => { UI.picker = null; drawPicker(); },
+  jsort: (d) => { UI.jsort = d.k; render(); },
   pickJock: (d) => { UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
   bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
   retainJock: (d) => { const J = C.jocks(S), was = J.ret, err = act(() => C.retainJockey(S, d.j ? +d.j : null)); toast(err || (J.ret ? `${C.jockOf(S, J.ret).n} is your jockey: first call on all your horses.` : `${C.jockOf(S, was).n} is released.`), !!err); },

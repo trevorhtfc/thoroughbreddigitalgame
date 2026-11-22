@@ -542,3 +542,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--tb-gold);outline-of
 /* jockeys (22 Nov): who rides, on the horse's card */
 .jrow{display:block;margin-top:5px;padding:0;border:0;background:none;font:inherit;font-size:13px;color:#5d584c;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#cbbf9f;text-underline-offset:3px}
 .jrow b{color:var(--tb-ink)}
+/* the weighing room: strike rate first */
+.hcard .top .sr{flex:none;width:52px;text-align:center;line-height:1}
+.hcard .top .sr b{display:block;font-family:var(--tb-serif);font-size:22px;color:var(--tb-green)}
+.hcard .top .sr i{display:block;font-style:normal;font-size:11px;color:#8a8373;margin-top:3px}
+.ctabs.mini{background:none;border:0;padding:0 0 8px;gap:4px}
+.ctabs.mini button{padding:7px 10px;border:1px solid #d7ccb4;border-radius:999px;font-size:11px;letter-spacing:.08em}
+.ctabs.mini button.on{background:var(--tb-green);color:#fff;border-color:var(--tb-green)}

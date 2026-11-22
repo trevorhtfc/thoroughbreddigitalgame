@@ -325,19 +325,55 @@ function trainerPicks(S) {
 // for you (one less in Listed and Group races).
 const JOCKS = [
   ["Rory Delahaye", 5, 0, "Godolphin", 4], ["William Saxby", 5, 0, "Ballydoyle Navy", 4], ["Ciaran Moorcroft", 5, 0, "Judmonte", 4],
-  ["Tom Ashwell", 4, 0, "Shadwell", 3], ["Daniel Pryce", 4, 0, "Qatar", 3], ["Hayley Turnbull", 4, 0, null, 3], ["Luke Fennimore", 4, 0, null, 3], ["Jack Galbraith", 4, 0, null, 2], ["Oisin Malloy", 4, 0, null, 2],
+  ["Tom Ashwell", 4, 0, "Shadwell", 3], ["Daniel Pryce", 4, 0, "Qatar", 3], ["Rachel Turnbull", 4, 0, null, 3], ["Luke Fennimore", 4, 0, null, 3], ["Jack Galbraith", 4, 0, null, 2], ["Oisin Malloy", 4, 0, null, 2],
   ["Callum Rennie", 3, 0, null, 1], ["Kieran Shawcross", 3, 0, null, 1], ["Ben Thorne", 3, 0, null, 1], ["Paddy Kerrigan", 3, 0, null, 1], ["Josh Varley", 3, 0, null, 1], ["Sam Wedderburn", 3, 0, null, 1], ["Megan Holt", 3, 0, null, 1], ["Graham Lyle", 3, 0, null, 1],
   ["Billy Garrod", 2, 7, null, 1], ["Ellie Mackie", 2, 5, null, 1], ["Harry Dunne", 2, 5, null, 1], ["Aisling Ward", 3, 3, null, 1],
   ["Martin Cole", 2, 0, null, 1], ["Dean Fryer", 1, 0, null, 1], ["Gavin Lusk", 1, 0, null, 1]];
+// (owner, 22 Nov: "we need more jockeys if we're going to cover all the levels of racing") fifty more, made up from these
+// lists in a fixed order, so every career has the same weighing room: 2 champions, 7 top jockeys, 17 journeymen,
+// 8 apprentices, 16 lesser riders. Some of the best are retained by the big rival stables.
+const JFIRST = ["Aidan", "Brendan", "Conor", "Declan", "Ewan", "Finn", "George", "Hamish", "Isaac", "Jake", "Kyle", "Liam", "Mark", "Niall", "Owen", "Peter", "Robbie", "Shane", "Toby", "Victor",
+  "Amy", "Bethany", "Ciara", "Danielle", "Erin", "Freya", "Grace", "Isla", "Jodie", "Kate", "Lucy", "Nina", "Orla", "Rosie", "Tara", "Zoe"];
+const JLAST = ["Ainsley", "Brockway", "Catterall", "Farrant", "Gilsenan", "Hargreave", "Ilsley", "Jessop", "Kinnear", "Lomax", "Mayhew", "Nuttall", "Orchard", "Pickering", "Quayle", "Ransome", "Stirk", "Tolley",
+  "Upton", "Vosper", "Whitlock", "Yeardley", "Aldred", "Birtles", "Cundall", "Dobbie", "Esmond", "Furness", "Goodall", "Hebden", "Iddon", "Jowett", "Kettle", "Lancett", "Moffat", "Nesbitt", "Ormerod",
+  "Prentice", "Rimmer", "Sowerby", "Ullyett", "Venn", "Barclay", "Haldane", "Sefton", "Coyle", "Brannigan", "Duggan", "Egerton", "Fairlie", "Kilbane", "Lavery", "McAteer", "O'Hare", "Quigley", "Scully", "Tierney"];
+const JMORE = [[5, 0, "Aga Khan", 4], [5, 0, null, 4], [4, 0, "Desert Crown", 3], [4, 0, "Liberty Lane", 3], [4, 0, null, 3], [4, 0, null, 3], [4, 0, null, 2], [4, 0, null, 2], [4, 0, null, 2],
+  ...Array(17).fill([3, 0, null, 1]), [2, 7, null, 1], [2, 7, null, 1], [2, 5, null, 1], [2, 5, null, 1], [2, 5, null, 1], [3, 3, null, 1], [3, 3, null, 1], [2, 3, null, 1],
+  ...Array(8).fill([2, 0, null, 1]), ...Array(8).fill([1, 0, null, 1])];
 const JFEE = [0, 80, 100, 130, 190, 300];                      // a ride, £ (plus a share of the prize: 8% of a win, 4% of a place)
 const JRET = [0, 0, 0, 150, 400, 900];                         // a week to retain one (first call on all your horses)
 const JWORD = ["", "Lesser rider", "Lightweight", "Journeyman", "Top jockey", "Champion jockey"];
-function jocks(S) {
-  if (!S.jk) S.jk = { list: JOCKS.map(([n, lv, claim, ret, tier], i) => ({ id: i + 1, n, lv, claim, ret, tier, rides: 0, wins: 0, mine: 0, myWins: 0 })), ret: null, by: {} };
-  return S.jk;
-}
-const jockOf = (S, id) => jocks(S).list.find((j) => j.id === id);
+const JP = [0, 0.045, 0.075, 0.11, 0.16, 0.21];                // a ride's chance of winning, by level (before his own form)
+const JRIDES = [0, 3, 4, 7, 9, 10];                            // rides a turf week, by level (apprentices 6)
+// the courses in each half of the country (the calendar's regions): a northern rider is busier on a southern day
+const JREG = (co) => { const g = (D.courses[co] || {}).region; return g === "North" || g === "Scotland" ? "N" : g === "Midlands" ? "*" : "S"; };
 const jhash = (a, b) => { let x = 2166136261; for (const c of a + "|" + b) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return (x >>> 0) / 4294967296; };
+function jocks(S) {
+  if (S.jk && S.jk.v === 2) return S.jk;
+  const old = S.jk, list = [], used = new Set(), courses = Object.keys(D.courses).filter((c) => !/\(AW\)/.test(c));
+  const add = (n, lv, claim, ret, tier) => {
+    const id = list.length + 1, h = jhash(n, "base"), base = lv >= 5 ? "*" : h < 0.42 ? "N" : h < 0.84 ? "S" : "*";
+    const mine = courses.filter((c) => base === "*" || JREG(c) === base || JREG(c) === "*"), spec = [mine[Math.floor(jhash(n, "c1") * mine.length)]];
+    if (jhash(n, "c2") < 0.45) { const c2 = mine[Math.floor(jhash(n, "c3") * mine.length)]; if (c2 !== spec[0]) spec.push(c2); }
+    const f = 0.85 + jhash(n, "form") * 0.3;                    // his own form: strike rate, and up to about half a pound either way
+    list.push({ id, n, lv, claim, ret, tier, base, spec, f, s: {}, rides: 0, wins: 0, mine: 0, myWins: 0 }); used.add(n); };
+  JOCKS.forEach(([n, lv, claim, ret, tier]) => add(n, lv, claim, ret, tier));
+  let k = 0; for (const [lv, claim, ret, tier] of JMORE) { let n; do { n = JFIRST[(k * 7 + 3) % JFIRST.length] + " " + JLAST[(k * 11 + 5) % JLAST.length]; k++; } while (used.has(n)); add(n, lv, claim, ret, tier); }
+  const J = { v: 2, list, ret: old ? old.ret : null, by: old ? old.by : {} };
+  if (old) for (const o of old.list) { const j = list[o.id - 1]; if (j) Object.assign(j, { mine: o.mine, myWins: o.myWins, claim: o.claim, lv: o.lv }); }
+  // last season's figures, so strike rates mean something from the first day
+  for (const j of list) jockWeeks(S, j, 0, 33, 1), jockWeeks(S, j, 0, 17, 0.6);
+  return (S.jk = J);
+}
+// a jockey's rides and winners over some weeks of the racing year yr (everyone else's rides; yours are added on the day)
+function jockWeeks(S, j, yr, weeks, k) {
+  const n = Math.round((j.claim ? 6 : JRIDES[j.lv]) * weeks * k * (0.8 + rnd(S) * 0.4)), p = Math.min(0.3, (JP[j.lv] + (j.claim ? 0.01 : 0)) * j.f);
+  const w = Math.max(0, Math.round(n * p + R.gauss() * Math.sqrt(n * p * (1 - p))));
+  const t = (j.s[yr] = j.s[yr] || [0, 0]); t[0] += n; t[1] += Math.min(n, w); j.rides += n; j.wins += Math.min(n, w);
+}
+// strike rate: this season once he has 25 rides, else last season (with the season it's from)
+function strike(j, yr) { const a = j.s[yr], b = j.s[yr - 1]; const t = a && a[0] >= 25 ? [a, "this season"] : b ? [b, "last season"] : a ? [a, "this season"] : null; return t ? { rides: t[0][0], wins: t[0][1], pct: t[0][0] ? t[0][1] / t[0][0] : 0, when: t[1] } : { rides: 0, wins: 0, pct: 0, when: "" }; }
+const jockOf = (S, id) => jocks(S).list.find((j) => j.id === id);
 // Can this jockey ride this horse in this race? null if so, else why not (in words)
 function jockWhy(S, j, r, h) {
   const J = jocks(S), big = /^(Group|Listed)/.test(r.type), t = R.tier();
@@ -345,14 +381,15 @@ function jockWhy(S, j, r, h) {
   const other = S.horses.find((x) => x !== h && x.entries && x.entries[r.m.date] != null && (x.book || {})[r.m.date] === j.id && RACES[x.entries[r.m.date]].m.course !== r.m.course);
   if (other) return `Rides ${other.n} at ${RACES[other.entries[r.m.date]].m.course} that day`;
   if (j.ret && jhash(j.n, r.m.date) < 0.75) return `Rides for ${j.ret} that day`;
-  if (!j.ret && jhash(j.n, r.m.date + r.m.course) < (j.lv >= 4 ? 0.35 : 0.2)) return "Booked elsewhere that day";
+  const far = j.base !== "*" && JREG(r.m.course) !== "*" && JREG(r.m.course) !== j.base && !big;
+  if (!j.ret && jhash(j.n, r.m.date + r.m.course) < (j.lv >= 4 ? 0.35 : 0.2) + (far ? 0.4 : 0)) return far ? `Riding ${j.base === "N" ? "in the north" : "in the south"} that day` : "Booked elsewhere that day";
   if (t < j.tier - (big ? 1 : 0)) return j.lv === 5 ? "Only rides for the top yards" : "Wants a bigger yard first";
   return null;
 }
 // what he's worth to the horse in this race, in pounds (rating points)
 function jockAdj(S, j, r, h) {
   const big = /^(Group|Listed)/.test(r.type), knows = (jocks(S).by[h.id] || {})[j.id] >= 2;
-  return (j.lv - 3) + (!big && j.claim ? j.claim * 0.3 : 0) + (knows ? 0.5 : 0);
+  return (j.lv - 3) + (!big && j.claim ? j.claim * 0.3 : 0) + (knows ? 0.5 : 0) + (j.spec.includes(r.m.course) ? 0.5 : 0) + (j.f - 1) * 2;
 }
 // the riders free for a run, best first (yours, then the horse's regular rider, then by ability and cost)
 function jockOptions(S, h, r) {
@@ -539,7 +576,7 @@ function goRacing(S) {
     if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events); if (w && !m.inj) m.say += " " + w; }
     // the jockey's word, and the run kept in the horse's record and the yard's results
     const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
-    if (jk) { const J = jocks(S), by = J.by[h.id] = J.by[h.id] || {}; by[jk.id] = (by[jk.id] || 0) + 1; jk.rides++; jk.mine++; if (m.pos === 1) { jk.wins++; jk.myWins++; }
+    if (jk) { const J = jocks(S), by = J.by[h.id] = J.by[h.id] || {}, t = (jk.s[S.yr] = jk.s[S.yr] || [0, 0]); by[jk.id] = (by[jk.id] || 0) + 1; jk.rides++; jk.mine++; t[0]++; if (m.pos === 1) { jk.wins++; jk.myWins++; t[1]++; }
       const share = Math.round((m.pos === 1 ? 0.08 : m.pos <= 4 ? 0.04 : 0) * m.prize), fee = J.ret === jk.id ? 0 : JFEE[jk.lv];   // (your retained jockey: no riding fee, the retainer covers it)
       if (fee + share) pay(S, "Jockeys", `${jk.n} rode ${h.n}: ${fee ? "fee " + money(fee) : "retained"}${share ? ` and ${money(share)} of the prize` : ""}`, -(fee + share), h.id); }
     if (h.book) delete h.book[r.m.date];
@@ -686,6 +723,7 @@ function endWeek(S) {
   for (const row of train) { const h = horse(S, row.hid); if (h) Object.assign(row, fitWords(h)); }
   S.report = { yr: S.yr, week: S.week, rows: train, read: false }; rep.training = train.length;
   for (const x of S.rivals) x.pts += Math.round(rnd(S) * [0, 9, 4.5, 2, 0.8][x.tier] * c.weeks);
+  for (const j of jocks(S).list) jockWeeks(S, j, S.yr, c.weeks, isWinter(S.week) ? 0.6 : 1);
   // The safety net (the design map's open question; this is the prototype's answer): more than £25,000 overdrawn and the
   // bank sells for you, youngest stock first; with nothing left to sell, a new backer puts in £20,000
   while (S.cash < -25000) {
@@ -731,7 +769,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, weeklyCost, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
