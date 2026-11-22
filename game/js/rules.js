@@ -137,7 +137,10 @@ function breedPure(stallion, mare, rnd) {
   let centre, jitter;
   if (longer <= SPRINT_MAX) { centre = shorter; jitter = rnd() < 0.25 ? 1 : 0; }
   else if (shorter <= SPRINT_MAX && rnd() < SPEED_DOMINANCE) { centre = shorter; jitter = rnd() < 0.3 ? 1 : 0; }
-  else { centre = shorter * SPEED_PULL + longer * (1 - SPEED_PULL); jitter = Math.floor(rnd() * 3) - 1; }
+  else { const pull = stayRule() ? STAY.speedPull : SPEED_PULL; centre = shorter * pull + longer * (1 - pull); jitter = Math.floor(rnd() * 3) - 1;
+    // staying blood breeds stayers (owner, 22 Nov: "the match means more towards them"): when both parents' best trips are
+    // 1m4f or more the foal goes shorter than them only STAY.leanShort of the time (was a third), longer STAY.leanLong
+    if (stayRule() && shorter >= STAY.leanFrom) { const u = (jitter + 1) / 3 + rnd() / 3; jitter = u < STAY.leanShort ? -1 : u < 1 - STAY.leanLong ? 0 : 1; } }
   const optimumIndex = clamp(Math.round(centre + jitter), avgMin, avgMax);
   function generateRange(c, lo, hi) {
     c = clamp(c, lo, hi);
@@ -174,7 +177,25 @@ function breedPure(stallion, mare, rnd) {
 /* Digital game only (owner, 15 Nov 2026): good stayers are much harder to breed than good milers (a 2-mile foal is about a
    third as likely to reach 120+), so a horse gets a boost to its rating at any age its best trip reaches 1m6f or 2m+.
    breedPure stays exactly the board game's; every foal in this game comes through breedFoal. Indexes into DISTANCES. */
-const STAYER_BOOST = { 7: 3, 8: 5 };   // 1m6f: +3, 2m+: +5
+const STAYER_BOOST = { 7: 3, 8: 5 };   // 1m6f: +3, 2m+: +5 (games from before 22 Nov 2026; since then STAY.boost)
+/* Stayers (owner, 22 Nov 2026: "it's almost impossible to get a staying horse let alone a good one … you are getting
+   shorter distances than you'd expect even when developed … we need to … viably produce top class staying horses"):
+   - speedPull: where a foal's best trip lands between its parents' (when neither is a sprinter), as a share towards the
+     shorter one; the board game's 0.6 put foals of two 1m2f-1m4f parents half a step to a step short of them; 0.5 is
+     their true middle (a sprint parent still often wins out: SPEED_DOMINANCE);
+   - boost: the stayer's boost by best trip (1m6f, 2m+), was +3 / +5;
+   - bandDrop: the pattern and conditions races at 1m6f or further draw their fields this many points lower (the real Gold
+     Cup's field is a few pounds below a Derby's), the race's colour bands with them; handicaps as they were;
+   - booksStaying: staying pedigrees guaranteed in each Tattersalls Book (was 1);
+   - leanFrom / leanShort / leanLong: when both parents' best trips are at least DISTANCES[leanFrom] (1m4f), the foal's
+     trip goes a step shorter than their middle only leanShort of the time, a step longer leanLong (evenly a third each before);
+   - offerStayer: when the card has a race at 1m6f or further, the extra mare you may buy is offered with a stayer (best trip
+     1m4f or more) among the two turned over; the dealt hand stays the luck of the draw (owner, 22 Nov: "don't always give
+     me a staying mare … but we do need to ensure that there are mares or lots that have staying pedigrees").
+   New seasons only (S.stay), and the daily card from 23 Nov. */
+const STAY = { speedPull: 0.5, boost: { 7: 5, 8: 8 }, bandDrop: 5, bandFrom: 14, booksStaying: 2, leanFrom: 6, leanShort: 0.12, leanLong: 0.45, offerStayer: true }, STAY_DAILY_FROM = "2026-11-23";
+const stayRuleFor = day => (day && day < STAY_DAILY_FROM ? 0 : 1);
+const stayRule = () => typeof S !== "undefined" && S && !!S.stay;
 /* Digital game only (owner, 21 Nov 2026: "you get a lot of shit horses that can't do much … raise the lower threshold a
    bit … and the top end should make up a little as well: we get loads of 90-100 rated and it's tricky to get much
    higher"): every foal's ratings go up by RATING_LIFT.all, and a foal whose peak would be under RATING_LIFT.under by a
@@ -185,7 +206,7 @@ const liftRuleFor = day => (day && day < LIFT_DAILY_FROM ? 0 : 1);
 function ratingLift(peak) { return Math.round(RATING_LIFT.all + RATING_LIFT.share * Math.max(0, RATING_LIFT.under - peak)); }
 function breedFoal(stallion, mare, rnd) {
   const f = breedPure(stallion, mare, rnd);
-  f.stay = f.d.map(trip => STAYER_BOOST[Math.max(...trip)] || 0);
+  f.stay = f.d.map(trip => (stayRule() ? STAY.boost : STAYER_BOOST)[Math.max(...trip)] || 0);
   f.lift = typeof S !== "undefined" && S && S.lift ? ratingLift(f.r[2]) : 0;
   f.r = f.r.map((v, i) => v + f.stay[i] + f.lift);
   return f;
@@ -255,12 +276,13 @@ const isOpenRace = r => r.grade === "Handicap" || r.grade === "Conditions";
 // straight course, 18-20 round the bend; Group races 10-18 on the straight, 8-14 round the bend; Listed and
 // Conditions races 10-16. The round mile (starting in the chute) counts as round the bend.
 const FIELD_SIZE = MEETING.fieldSize;
-const onStraight = r => (MEETING.courses ? r.f <= courseOf(r).straightUpTo : r.f < MEETING.straightUpTo || (r.f === MEETING.straightUpTo && !r.round));
+const onStraight = r => (MEETING.courses ? r.f <= courseOf(r).straightUpTo && !r.round : r.f < MEETING.straightUpTo || (r.f === MEETING.straightUpTo && !r.round));
 function fieldSize(r) {
-  if (r.ages[1] === 2) return FIELD_SIZE.twoYO;
-  if (r.grade === "Handicap") return onStraight(r) ? FIELD_SIZE.hcapStraight : FIELD_SIZE.hcapRound;
-  if (r.grade.startsWith("Group")) return onStraight(r) ? FIELD_SIZE.groupStraight : FIELD_SIZE.groupRound;
-  return FIELD_SIZE.other;
+  const fs = r.ages[1] === 2 ? FIELD_SIZE.twoYO : r.grade === "Handicap" ? (onStraight(r) ? FIELD_SIZE.hcapStraight : FIELD_SIZE.hcapRound)
+    : r.grade.startsWith("Group") ? (onStraight(r) ? FIELD_SIZE.groupStraight : FIELD_SIZE.groupRound) : FIELD_SIZE.other;
+  // a season on several courses (the Grand Tour, 22 Nov): no more runners than the race's own course has stalls (Epsom 20)
+  const max = MEETING.courses && courseOf(r).max;
+  return max ? [Math.min(fs[0], max), Math.min(fs[1], max)] : fs;
 }
 let RACES = [];
 // Draw the card's ten races: two a day, in race-time order.
@@ -279,7 +301,11 @@ const isMiddle = r => r.grade === "Group 2" || r.grade === "Group 3" || r.grade 
 function mixOK(pick) {
   const n = f => pick.filter(f).length;
   return n(r => r.grade === "Group 1") >= MIX.group1 && n(r => r.grade === "Handicap") >= MIX.handicaps && n(isMiddle) >= MIX.middle
-    && n(r => r.sex === "F") >= MIX.fillies && n(r => r.sex === "C") >= MIX.colts && n(r => !!r.sex) <= MIX.maxSingleSex;
+    && n(r => r.sex === "F") >= MIX.fillies && n(r => r.sex === "C") >= MIX.colts && n(r => !!r.sex) <= MIX.maxSingleSex
+    // a season on many courses (the Grand Tour, owner 22 Nov: "we do end up playing all the courses a bit"): at least
+    // MIX.courses different courses on the card, and never two races at the same course on one day
+    && (!MIX.courses || new Set(pick.map(r => r.course)).size >= MIX.courses)
+    && (!MIX.dayCourses || pick.every((r, i) => !pick.some((q, j) => j < i && q.day === r.day && q.course === r.course)));
 }
 function drawDays(R) {
   const pick = [];
@@ -294,14 +320,20 @@ function drawDays(R) {
 // leaderboard? ... and obvs half the budget"): one race a day (a meeting at Newmarket), at least one Group 1 and one
 // handicap among them
 const isBeginner = () => !!(S && S.play === "beginner");
-// the meeting's words say ten races, two a day: Beginner has five, one a day
-const bw = t => typeof t === "string" && isBeginner() ? t.replace(/\bten races\b/g, "five races").replace(/\bTen races\b/g, "Five races").replace(/\btwo a day\b/g, "one a day").replace(/\btwo at each\b/g, "one at each") : t;
-const perDay = () => isBeginner() ? 1 : PER_DAY;
+// Five races for everyone (owner, 22 Nov: "5 races is actually enough for all versions of the game so I'd say we can get
+// rid of all 10 race versions now and amend rules to suit this means we don't need simple mode probs now just beginner and
+// plus"). A game started from then on has five races, one a day, Beginner's budget and three mares, in either way to play
+// (S.five); Plus adds the team. A game already under way in Simple or the ten-race Plus finishes as it was started.
+const isFive = () => !!(S && (S.play === "beginner" || S.five));
+// the meeting's words say five races, one a day (22 Nov); a ten-race game still under way reads ten, two a day
+const bw = t => typeof t !== "string" || isFive() ? t : t.replace(/\bfive races\b/g, "ten races").replace(/\bFive races\b/g, "Ten races").replace(/\bone a day\b/g, "two a day").replace(/\bone race a day\b/g, "two races a day").replace(/\bone at each\b/g, "two at each").replace(/\bone race at each\b/g, "two races at each");
+const perDay = () => isFive() ? 1 : PER_DAY;
 const MIX_BEGINNER = { group1: 1, handicaps: 1, middle: 0, fillies: 0, colts: 0, maxSingleSex: 2 };
-const racesWordFor = p => p === "beginner" ? "five" : "ten";
+const racesWordFor = p => "five";
 function drawRaces(R, mix) {
-  if (isBeginner()) {
-    MIX = MIX_BEGINNER;
+  if (isFive()) {
+    // (a season on many courses, from 22 Nov: each of the five races at a different course)
+    MIX = S.five && MEETING.mix && MEETING.mix.courses ? Object.assign({}, MIX_BEGINNER, { courses: Math.min(5, MEETING.mix.courses), dayCourses: true }) : MIX_BEGINNER;
     for (let tries = 0; tries < 20000; tries++) { const pick = drawDays(R); if (mixOK(pick)) return pick; }
     return drawDays(R);
   }
@@ -317,7 +349,8 @@ function drawRaces(R, mix) {
   return POOL.filter((r, k) => k % 7 < 2);
 }
 function setRaces(list) {
-  RACES = list.map((r, i) => ({ ...r, i, step: STEP_OF[r.f], bands: GRADE[r.grade].bands, prizes: GRADE[r.grade].prizes }));
+  const drop = r => (stayRule() && r.f >= STAY.bandFrom && r.grade !== "Handicap" ? STAY.bandDrop : 0);   // stayers' races (STAY)
+  RACES = list.map((r, i) => ({ ...r, i, step: STEP_OF[r.f], bands: GRADE[r.grade].bands.map(b => b - drop(r)), prizes: GRADE[r.grade].prizes }));
 }
 const STEP_OF = { 5: 0, 6: 1, 7: 2, 8: 3, 9: 4, 10: 5, 12: 6, 13: 6, 14: 7, 16: 8, 18: 8, 20: 8, 22: 8 };   // 13 (1m5f) and 18 (2m2f): Newmarket, as the engine rounds them
 // The race in the race engine and the 3D view (courses/ascot-view.json -> races)
@@ -326,7 +359,9 @@ const STEP_OF = { 5: 0, 6: 1, 7: 2, 8: 3, 9: 4, 10: 5, 12: 6, 13: 6, 14: 7, 16: 
 const courseOf = r => (MEETING.courses ? MEETING.courses[r.course] : { name: MEETING.name, file: MEETING.course, straightUpTo: MEETING.straightUpTo, views: MEETING.viewRaces });
 const courseFile = r => courseOf(r).file;
 const courseName = r => (MEETING.courses ? courseOf(r).name : "");
-const viewKey = r => (MEETING.courses ? courseOf(r).views[r.f] : (r.round && MEETING.viewRaces[r.f + "r"]) || MEETING.viewRaces[r.f]);
+// (a race may name its own race in the view file, 'view': the Portland's 5f140y at Doncaster; and 'round' takes the
+// course's round-course race at that trip, "8r": the round mile at Ascot or Doncaster)
+const viewKey = r => r.view || (MEETING.courses ? (r.round && courseOf(r).views[r.f + "r"]) || courseOf(r).views[r.f] : (r.round && MEETING.viewRaces[r.f + "r"]) || MEETING.viewRaces[r.f]);
 
 
 // The four rating bands of each race (the board game's decks): the field is drawn across them, and the lowest is the
@@ -678,8 +713,8 @@ function newCard(seed, day) {
     selMare: null, foal: null, sale: [], lotN: 0, entries: {}, results: {}, open: null, silks: S ? S.silks : 0, sort: "fee", offer: null, book: 1, catDams: [], v: 8, dealt: false, tallied: false,
     team: { picks: [], offer: null, done: false, choice: {}, used: {}, trains: {}, book: {}, income: 0, incomeLog: [] } };
   S.play = playPref(); if (S.play !== "plus") S.team = noTeam();
-  if (S.play === "beginner") S.budget = S.start = BEGINNER_BUDGET;
-  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); S.lift = liftRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
+  S.five = true; S.budget = S.start = BEGINNER_BUDGET;
+  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); S.lift = liftRuleFor(S.day); S.stay = stayRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
   // No starting mares: every mare is bought at the mares sale, choosing one of three
   S.selMare = null;
   save();
@@ -690,10 +725,12 @@ function newCard(seed, day) {
 const PLAY_KEY = "tb-play";
 function playPref() {
   try {
-    const v = localStorage.getItem(PLAY_KEY); if (v === "simple" || v === "plus" || v === "beginner") return v;
+    // (22 Nov: Simple is gone; whoever chose it gets Beginner, the other way to play without a team)
+    const v = localStorage.getItem(PLAY_KEY); if (v === "simple") { localStorage.setItem(PLAY_KEY, "beginner"); return "beginner"; }
+    if (v === "plus" || v === "beginner") return v;
     const played = Object.keys(localStorage).some(k => /^tb-game-|^tb-.*-history$/.test(k));
-    const p = played ? "plus" : "simple"; localStorage.setItem(PLAY_KEY, p); return p;
-  } catch (e) { return "simple"; }
+    const p = played ? "plus" : "beginner"; localStorage.setItem(PLAY_KEY, p); return p;
+  } catch (e) { return "beginner"; }
 }
 // (Beginner is Simple with five races and half the money: everything Simple leaves out, it leaves out too)
 const isSimple = () => !!(S && (S.play === "simple" || S.play === "beginner"));
@@ -703,17 +740,19 @@ const noTeam = () => ({ picks: [], offer: null, done: true, gone: true, skipped:
 // The open game can still change its way of playing until its team is drafted or its first horse is in the stable
 const playOpen = () => !!(S && S.step === 1 && !S.stable.length && !S.foal && !(S.team && S.team.picks && S.team.picks.length) && !(S.team && S.team.gone && !S.team.skipped));
 function setPlay(p) {
-  p = p === "plus" || p === "beginner" ? p : "simple";
+  p = p === "plus" ? p : "beginner";
   try { localStorage.setItem(PLAY_KEY, p); } catch (e) {}
   if (!S || S.play === p || !playOpen()) return false;
   const was = S.play;
   S.play = p; S.team = p !== "plus" ? noTeam() : { picks: [], offer: null, done: false, choice: {}, used: {}, trains: {}, book: {}, income: 0, incomeLog: [] };
-  // into or out of Beginner: its own race card (five races) and budget
-  if ((was === "beginner") !== (p === "beginner")) { S.budget = S.start = p === "beginner" ? BEGINNER_BUDGET : START_BUDGET; S.entries = {}; S.targets = {}; CARD = makeCard(S.seed, S.mix, S.ground); ownLuck(); }
+  // a game not yet under way that was made with ten races takes the five-race card and budget
+  if (!S.five) { S.five = true; S.budget = S.start = BEGINNER_BUDGET; S.entries = {}; S.targets = {}; CARD = makeCard(S.seed, S.mix, S.ground); ownLuck(); }
   save(); return true;
 }
-// each way to play has its own leaderboard (server/worker.js: "royal-ascot" is Plus, "royal-ascot-simple" is Simple)
-const boardFor = play => MEETING.id + (play === "simple" ? "-simple" : play === "beginner" ? "-beginner" : "");
+// each way to play has its own leaderboard (server/worker.js: "royal-ascot-beginner" is Beginner, "royal-ascot-plus" the
+// five-race Plus from 22 Nov; "royal-ascot" was the ten-race Plus and "royal-ascot-simple" Simple, kept for the games
+// started before)
+const boardFor = (play, five = true) => MEETING.id + (play === "simple" ? "-simple" : play === "beginner" ? "-beginner" : five ? "-plus" : "");
 // Two saved games a season: the random game, and today's card (so starting one never loses the other)
 // Today's card has two goes (owner, 15 Nov night: "we should also be able to attempt today's card in beginner mode even
 // if we have completed the plus mode ... simple should be attached to plus"): one shared by Simple and Plus, and one for
@@ -845,7 +884,7 @@ function newCatalogue() {
       return true;
     };
     addLot(s => optF(s) <= 6, m => optF(m) <= 7);
-    addLot(s => optF(s) >= 12, m => optF(m) >= 12);
+    for (let k = 0; k < (stayRule() ? STAY.booksStaying : 1); k++) addLot(s => optF(s) >= 12, m => optF(m) >= 12);
     for (let tries = 0; book.length < LOTS_PER_BOOK && tries < 40; tries++) addLot(() => true, () => true);
     shuffle(book).forEach(l => lots.push({ id: "lot" + (++S.lotN), n: S.lotN, ...l }));
   }
@@ -865,7 +904,13 @@ function drawPile(id) {
   const left = pileOrder(p, "pile|" + id + "|" + n);
   S.budget -= p.price; if (typeof ledger === "function") ledger("mares", p.price);
   if (handOn()) mh().extra++;
-  S.offer = { pile: p.id, mares: left.slice(0, offerSize()).map(m => m.name) };
+  let shown = left.slice(0, offerSize());
+  // the extra mare (STAY.offerStayer): when the card has a race at 1m6f or further, one of the mares turned over is a
+  // stayer (best trip 1m4f or more) if the deck has one; the hand you're dealt stays the luck of the draw
+  if (stayRule() && STAY.offerStayer && RACES.some(r => r.f >= STAY.bandFrom) && !shown.some(m => optF(m) >= 12)) {
+    const st = left.find(m => optF(m) >= 12); if (st && shown.length) shown = shown.slice(0, -1).concat(st);
+  }
+  S.offer = { pile: p.id, mares: shown.map(m => m.name) };
 }
 function keepOffer(name) {
   if (!S.offer || !S.offer.mares.includes(name)) return;
@@ -887,7 +932,7 @@ const HAND = { hi: 2, mid: 2, lo: 2 }, EXTRA_MARES = 1, SEND_BACK = 0.5;
 // Useful and Moderate, and the extra mare to buy (a choice of two) as in Simple and Plus (owner, 20 Nov: "we used to be
 // able to buy an extra mare?.. with a choice of 2?.. what happened to that?")
 const HAND_BEGINNER = { hi: 1, mid: 1, lo: 1 };
-const handSize = () => isBeginner() ? HAND_BEGINNER : HAND;
+const handSize = () => isFive() ? HAND_BEGINNER : HAND;
 const mh = () => (S.mh = S.mh || { dealt: false, extra: 0, up: 0, sent: [] });
 const handOn = () => !(S.mh && S.mh.legacy);
 const extraLeft = () => handOn() ? EXTRA_MARES - (mh().extra || 0) : 99;
@@ -987,8 +1032,8 @@ function develop(id) {
 
 /* ================= The ambition: prize money earns a title ================= */
 const TITLES = MEETING.titles;
-// Beginner: half the races and half the money, so half the prize money to each title
-const titleFor = prize => { const k = isBeginner() ? 0.5 : 1; return TITLES.find(t => prize >= t.min * k); };
+// Five races (Beginner, and every game from 22 Nov): half the races and half the money, so half the prize money to each title
+const titleFor = prize => { const k = isFive() ? 0.5 : 1; return TITLES.find(t => prize >= t.min * k); };
 const BEST_KEY = "tb-" + MEETING.id + "-best", HIST_KEY = "tb-" + MEETING.id + "-history", SAVE_KEY = "tb-game-" + MEETING.id;
 const MODE_KEY = "tb-" + MEETING.id + "-mode", DAILY_KEY = "tb-" + MEETING.id + "-daily-log";
 // Today's card counts once: the first time a day's card is finished, its result is written here and stays
@@ -1003,7 +1048,7 @@ function noteDaily(prize, wins) {
     const days = Object.keys(log).sort(); days.slice(0, Math.max(0, days.length - 400)).forEach(d => delete log[d]);
     localStorage.setItem(DAILY_KEY, JSON.stringify(log)); } catch (e) {}
   // and it goes on the leaderboard (js/leaderboard.js)
-  try { if (window.lbSubmit) lbSubmit({ season: boardFor(S.play), kind: "daily", day: S.day, seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
+  try { if (window.lbSubmit) lbSubmit({ season: boardFor(S.play, isFive()), kind: "daily", day: S.day, seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
 }
 function pastWeeks() { try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); return Array.isArray(h) ? h : []; } catch (e) { return []; } }
 function addWeek(prize, wins) {
@@ -1012,7 +1057,7 @@ function addWeek(prize, wins) {
     h.push({ seed: S.seed, day: S.day || undefined, prize, wins, races: RACES.length, title: titleFor(prize).name, when: Date.now() });
     localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(-200)));
     // a finished random game goes on the leaderboard's best-ever board (the daily card is sent by noteDaily)
-    try { if (!isDaily() && window.lbSubmit) lbSubmit({ season: boardFor(S.play), kind: "random", day: "", seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
+    try { if (!isDaily() && window.lbSubmit) lbSubmit({ season: boardFor(S.play, isFive()), kind: "random", day: "", seed: S.seed, prize, wins, title: titleFor(prize).name }); } catch (e) {}
     return h;
   } catch (e) { return []; }
 }

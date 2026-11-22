@@ -1,0 +1,739 @@
+{
+ "_about": "Doncaster for tools/course/real/layout.py. Ring 0 = OSM's outer edge of the turf (point numbers on reference/doncaster/plan-draft.png, lower panel). As at Newbury, OSM's turf (about 50 m wide) includes the jumps course on the inside, so the flat course's inside rail is taken 25 m in from the outer edge round the loop and 28 m in from the stands rail on the straight (the straight course is about 30 m wide). The round course comes off the far bend south of the straight course; its rail runs on diagonally into the run-in on the stands side (shared with the straight mile). The round mile's chute (the spur off the far bend) is narrow: there the inside rail is its own west edge.",
+ "name": "Doncaster",
+ "date": "18 Nov 2026",
+ "hand": -1,
+ "trackWidth": 26.0,
+ "runOut": 60.0,
+ "ease": 60,
+ "post": {
+  "route": "straight",
+  "x": -718,
+  "searchLast": 2000,
+  "note": "in front of the grandstand, just before the home bend (x metres east of lat 53.522 lon -1.094)"
+ },
+ "routes": {
+  "straight": {
+   "note": "the straight mile",
+   "pieces": [
+    {
+     "lead": 30
+    },
+    {
+     "ring": 0,
+     "from": 28,
+     "to": 17,
+     "offset": 28
+    }
+   ],
+   "arrows": [
+    1250
+   ]
+  },
+  "mile": {
+   "note": "the round mile, from the chute",
+   "pieces": [
+    {
+     "lead": 30
+    },
+    {
+     "ring": 0,
+     "from": 42,
+     "to": 44,
+     "offset": 0
+    },
+    {
+     "ring": 0,
+     "from": 39,
+     "to": 32,
+     "offset": 25
+    },
+    {
+     "ring": 0,
+     "from": 24,
+     "to": 16,
+     "offset": 28
+    }
+   ],
+   "arrows": [
+    1500
+   ]
+  },
+  "round": {
+   "note": "1m2f60y to 1m6f132y: round the home bend, the far side, the far bend",
+   "pieces": [
+    {
+     "lead": 20
+    },
+    {
+     "ring": 0,
+     "from": 19,
+     "to": 45,
+     "dir": -1,
+     "offset": 25
+    },
+    {
+     "ring": 0,
+     "from": 39,
+     "to": 32,
+     "offset": 25
+    },
+    {
+     "ring": 0,
+     "from": 24,
+     "to": 16,
+     "offset": 28
+    }
+   ],
+   "arrows": [
+    3000,
+    2300,
+    1700
+   ]
+  },
+  "loop": {
+   "note": "2m110y, 2m2f: from the home straight, once round",
+   "pieces": [
+    {
+     "lead": 30
+    },
+    {
+     "ring": 0,
+     "from": 24,
+     "to": 19,
+     "offset": 28
+    },
+    {
+     "ring": 0,
+     "from": 18,
+     "to": 45,
+     "dir": -1,
+     "offset": 25
+    },
+    {
+     "ring": 0,
+     "from": 39,
+     "to": 32,
+     "offset": 25
+    },
+    {
+     "ring": 0,
+     "from": 24,
+     "to": 16,
+     "offset": 28
+    }
+   ]
+  }
+ },
+ "starts": {
+  "5f": {
+   "route": "straight",
+   "expected": "the straight",
+   "label": [
+    -6,
+    10
+   ]
+  },
+  "5f140y": {
+   "route": "straight",
+   "expected": "the straight",
+   "label": [
+    -10,
+    -16
+   ]
+  },
+  "6f": {
+   "route": "straight",
+   "expected": "the straight",
+   "label": [
+    -6,
+    10
+   ]
+  },
+  "6f110y": {
+   "route": "straight",
+   "expected": "the straight",
+   "label": [
+    -10,
+    -16
+   ]
+  },
+  "7f": {
+   "route": "straight",
+   "expected": "the straight",
+   "label": [
+    -6,
+    10
+   ]
+  },
+  "1m": {
+   "route": "straight",
+   "expected": "the far end of the straight mile",
+   "label": [
+    -6,
+    10
+   ]
+  },
+  "1m (round)": {
+   "trip": "1m",
+   "route": "mile",
+   "expected": "the top of the chute off the far bend",
+   "label": [
+    10,
+    -4
+   ]
+  },
+  "1m2f60y": {
+   "route": "round",
+   "expected": "the far bend (the top of the course)",
+   "label": [
+    10,
+    -10
+   ]
+  },
+  "1m4f": {
+   "route": "round",
+   "expected": "the far side",
+   "label": [
+    -6,
+    -16
+   ]
+  },
+  "1m6f132y": {
+   "route": "round",
+   "expected": "the home bend, just past the post",
+   "label": [
+    -40,
+    -14
+   ]
+  },
+  "2m110y": {
+   "route": "loop",
+   "expected": "the home straight, a little before the post",
+   "label": [
+    -6,
+    10
+   ]
+  },
+  "2m2f": {
+   "route": "loop",
+   "expected": "the home straight, mid-way",
+   "label": [
+    -6,
+    10
+   ]
+  }
+ },
+ "routesNote": "straight: 5f to 1m, the straight mile. mile: 1m from the chute off the far bend. round: 1m2f60y to 1m6f132y, round the home bend, along the far side, round the far bend into the straight. loop: 2m110y and 2m2f, from the home straight, past the post, once round.",
+ "profilePanels": [
+  [
+   "straight",
+   [
+    "5f",
+    "5f140y",
+    "6f",
+    "6f110y",
+    "7f",
+    "1m"
+   ],
+   "The straight mile (5f to 1m)"
+  ],
+  [
+   "mile",
+   [
+    "1m (round)"
+   ],
+   "The round mile: up the chute, round the far bend, the straight"
+  ],
+  [
+   "round",
+   [
+    "1m2f60y",
+    "1m4f",
+    "1m6f132y"
+   ],
+   "The round course (1m2f60y to 1m6f132y)"
+  ],
+  [
+   "loop",
+   [
+    "2m110y",
+    "2m2f"
+   ],
+   "2m110y and 2m2f: the home straight, the home bend, once round"
+  ]
+ ],
+ "numberEvery": 1,
+ "legend": "upper left",
+ "demFix": [
+  {
+   "box": [
+    -900,
+    -420,
+    -420,
+    -190
+   ],
+   "above": 1.2,
+   "note": "a raised block in the terrain tiles round the home bend (up to 5 m, with straight, grid-aligned edges): taken to be a fault in the data, not real ground (Doncaster is flat there)"
+  }
+ ],
+ "view": {
+  "mapTurn": 180,
+  "_mapTurn": "owner, 22 Nov 2026: the course diagram was upside down: turned so the home straight runs along the bottom with the stands below it, as the other courses",
+  "defaultRace": "1m6f132y",
+  "feature": [
+   "1m",
+   "1m6f132y",
+   "2m2f"
+  ],
+  "routeWords": {
+   "straight": "The straight course",
+   "mile": "Up the chute, round the far bend",
+   "round": "Round the home bend, the far side, Rose Hill",
+   "loop": "From the home straight, once round"
+  },
+  "tv": {
+   "note": "Doncaster (owner, 18 Nov, his At The Races Doncaster Cup video): the far side from a low car in the infield, the woods close behind the far rail and the boards beyond it; high cameras on the outside of the bends looking back at the field; a wide view across the Town Moor at Rose Hill; round the far bend from the outside; head-on into the straight; the stand camera for the last 2 furlongs.",
+   "cams": {
+    "track_inside": {
+     "copy": "track_loop",
+     "label": "Tracking (infield)",
+     "railSide": "inside",
+     "side": 6,
+     "height": 2.6,
+     "fov": [
+      5,
+      40
+     ],
+     "note": "the car in the infield just inside the inside rail, a long lens: the field along the far rail, the boards and the woods close behind (the video's 57-69 s and 111-132 s)"
+    },
+    "bend_high_1": {
+     "label": "Far side, high",
+     "route": "loop",
+     "d": 2150,
+     "off": 38,
+     "h": 16,
+     "fov": [
+      2,
+      28
+     ],
+     "note": "high on the outside ahead of the field, looking back along the far side (72-84 s)"
+    },
+    "bend_high_2": {
+     "label": "Bend, high",
+     "route": "loop",
+     "d": 1830,
+     "off": 36,
+     "h": 15,
+     "fov": [
+      2,
+      30
+     ],
+     "note": "high on the outside of the bend, the field coming round the curving rail at it (87-105 s)"
+    },
+    "rose_hill": {
+     "label": "Rose Hill",
+     "route": "loop",
+     "d": 1300,
+     "off": -25,
+     "h": 14,
+     "fov": [
+      3,
+      40
+     ],
+     "note": "from the infield, wide across the Town Moor as they go over Rose Hill (138-141 s)"
+    },
+    "headon_top": {
+     "label": "Top of the straight",
+     "route": "loop",
+     "d": 760,
+     "off": 32,
+     "h": 7,
+     "fov": [
+      1.5,
+      24
+     ],
+     "note": "low on the stand side up the straight, head-on as they swing into it, the boards behind (165-171 s)"
+    }
+   },
+   "shots": [
+    [
+     4000,
+     2900,
+     "track_loop"
+    ],
+    [
+     2900,
+     2560,
+     "track_inside"
+    ],
+    [
+     2560,
+     2210,
+     "bend_high_1"
+    ],
+    [
+     2210,
+     1900,
+     "bend_high_2"
+    ],
+    [
+     1900,
+     1480,
+     "track_inside"
+    ],
+    [
+     1480,
+     1260,
+     "rose_hill"
+    ],
+    [
+     1260,
+     1010,
+     "track_loop"
+    ],
+    [
+     1010,
+     422,
+     "headon_top"
+    ],
+    [
+     422,
+     -1,
+     "grandstand"
+    ]
+   ],
+   "menu": {
+    "straight": [
+     [
+      "track_straight",
+      "Tracking"
+     ],
+     [
+      "grandstand",
+      "Stand"
+     ],
+     [
+      "headon",
+      "Head-on"
+     ],
+     [
+      "drone_straight",
+      "Drone"
+     ]
+    ],
+    "round": [
+     [
+      "track_loop",
+      "Tracking"
+     ],
+     [
+      "track_inside",
+      "Infield"
+     ],
+     [
+      "grandstand",
+      "Stand"
+     ],
+     [
+      "drone_straight",
+      "Drone"
+     ]
+    ]
+   }
+  },
+  "fairRails": {
+   "align": "straight",
+   "straight": [
+    "straight"
+   ],
+   "order": [
+    "straight",
+    "round",
+    "mile",
+    "loop"
+   ],
+   "note": "owner, 22 Nov 2026: 'the course has some odd shape where the course meets the straight' (OSM's line wandered: the run-in S-bent before the home bend, the straight mile ran 1.15 degrees off the x axis so the walk, the lawn and the poles crept onto it): the straight mile drawn straight and the world turned onto it, the bends made to turn one way only (fair_rails.py)"
+  }
+ },
+ "perimeter": {
+  "infieldBoards": false,
+  "backTrees": [
+   {
+    "x": [
+     -165,
+     296
+    ],
+    "z": [
+     -115,
+     -126
+    ],
+    "every": 10.0,
+    "note": "his row of green circles behind the stands"
+   }
+  ],
+  "festivals": [
+   {
+    "name": "run-in infield",
+    "kit": "infield",
+    "poly": [
+     [
+      -76,
+      22
+     ],
+     [
+      -58,
+      2
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      150,
+      1
+     ],
+     [
+      304,
+      1
+     ],
+     [
+      304,
+      90
+     ],
+     [
+      260,
+      105
+     ],
+     [
+      -40,
+      105
+     ],
+     [
+      -76,
+      80
+     ]
+    ],
+    "offTurf": 10.0,
+    "dens": 0.09,
+    "railCrowd": {
+     "from": 1.5,
+     "to": 9.0,
+     "dens": 0.9
+    },
+    "balloonRows": {
+     "n": 5,
+     "gap": 10,
+     "every": 130,
+     "in": 5,
+     "start": 50,
+     "end": 30
+    },
+    "faceTrack": true,
+    "near": 0.55,
+    "_22nov": "owner, 22 Nov: 'the festival is all over the place with everything at odd angles facing the wrong way and barely any crowd': the big pieces in rows along the rail, all square to the track, the crowd twice as thick, most of it round the pieces and facing the racing",
+    "rows": [
+     {
+      "off": 27,
+      "pieces": [
+       "marquee_peaks",
+       "stand_open",
+       "marquee_clearspan",
+       "stand_covered"
+      ],
+      "gap": 8,
+      "people": 0.9
+     },
+     {
+      "off": 46,
+      "pieces": [
+       "kiosk_awning",
+       "pergola_picnic",
+       "pagoda_kiosk",
+       "terrace_deck",
+       "kiosk_awning"
+      ],
+      "gap": 5
+     },
+     {
+      "off": 66,
+      "pieces": [
+       "big_top",
+       "marquee_peaks",
+       "pergola_picnic"
+      ],
+      "gap": 12
+     },
+     {
+      "off": 90,
+      "pieces": [
+       "kiosk_awning",
+       "pagoda_kiosk",
+       "pergola_picnic"
+      ],
+      "gap": 7
+     }
+    ]
+   },
+   {
+    "name": "stand side, up the course",
+    "kit": "standside",
+    "poly": [
+     [
+      294,
+      -30
+     ],
+     [
+      461,
+      -30
+     ],
+     [
+      461,
+      -90
+     ],
+     [
+      294,
+      -90
+     ]
+    ],
+    "offTurf": 4.0,
+    "dens": 0.09,
+    "railCrowd": {
+     "from": 1.5,
+     "to": 9.0,
+     "dens": 0.9
+    },
+    "faceTrack": true,
+    "near": 0.55,
+    "_22nov": "owner, 22 Nov: 'the festival is all over the place with everything at odd angles facing the wrong way and barely any crowd': the big pieces in rows along the rail, all square to the track, the crowd twice as thick, most of it round the pieces and facing the racing",
+    "rows": [
+     {
+      "off": 14,
+      "pieces": [
+       "marquee_peaks",
+       "terrace_deck",
+       "marquee_clearspan"
+      ],
+      "gap": 6,
+      "people": 0.9
+     },
+     {
+      "off": 33,
+      "pieces": [
+       "kiosk_row_arched",
+       "pergola_picnic",
+       "pagoda_kiosk"
+      ],
+      "gap": 4
+     }
+    ]
+   }
+  ],
+  "gapTrees": [
+   {
+    "note": "owner, 19:26: fill the gaps either side of the stand at the bend",
+    "poly": [
+     [
+      -200,
+      -112
+     ],
+     [
+      -87,
+      -112
+     ],
+     [
+      -87,
+      -46
+     ],
+     [
+      -104,
+      -30
+     ],
+     [
+      -150,
+      0
+     ],
+     [
+      -200,
+      0
+     ]
+    ],
+    "offTurf": 12,
+    "every": 8,
+    "chance": 0.9
+   }
+  ],
+  "lawnDens": 0.6,
+  "runInBoards": {
+   "from": 200.0,
+   "to": 700.0,
+   "every": 20.0,
+   "in": 5.0,
+   "scale": 1.4,
+   "note": "owner, 22 Nov: 'the adverts are massive' (they were 2.4 times the size, 14 m wide): the size of every other board, every 20 m, 5 m in from the rail"
+  }
+ },
+ "stands": {
+  "_about": "Owner, 18 Nov 18:00, with old photos of Doncaster (a clock tower beside a long colonnaded stand with its roof terrace packed, 1920s; long low pitched-roof stands down the straight, 1930s; a 1960s cantilever stand with the little hipped-roof pavilion and cupola beside it): 'Use our kit of grandstand parts to create the right vibe'. From the post past the bend to up the course: the ring pavilion (the photo's little pavilion), York's north stand (the modern cantilever stand at the post), York's clock tower, two roof-terrace stands (the colonnaded stand with its packed roof terrace), the Rowley Mile's Victorian stand (the long low stand with the dormer roof), the July Course's old pavilion. [piece, x of its origin (m up the course from the post), set back (m beyond the front line), crowd density] Owner's mark-up, 19:10 (on reference/doncaster/stand-side-plan.png and the Park kit's stand-side elevation): '1' the tiered stand, turned to the bend past the post; '2' four modules in a row, the balcony stand, a roof-terrace stand, the pitched-roof stand and another roof-terrace stand, in place of York's north stand, the clock tower and the two roof-terrace stands; the pavilion he crossed out not used; 'add a clock tower to one of the balcony stands' (York's clock tower's tower, without its base, on the balcony stand's roof). Owner's mark-up, 19:15: the ring pavilion and the old pavilion cut; the tiered stand into the top of the bend (his red box). 19:26 (on a still from the infield): the tiered stand moved in beside the others, trees in the gaps either side of it (perimeter.gapTrees), balloon pods in rows of five along the infield rail (festival balloonRows), more crowd on the rail (festival railCrowd, perimeter.lawnDens) and in the stands (densities 0.85).",
+  "front": 17.0,
+  "pieces": [
+   {
+    "piece": "park_tiered_stand",
+    "at": [
+     -106.2,
+     -33.8
+    ],
+    "turn": 45.0,
+    "dens": 0.85,
+    "note": "his '2' (19:15 mark-up), moved in beside the balcony stand (19:26): at the top of the bend, turned to the run-in"
+   },
+   [
+    "park_balcony_stand_clock",
+    -66.2,
+    0,
+    0.85
+   ],
+   [
+    "park_roof_terrace_stand",
+    -25.6,
+    0,
+    0.85
+   ],
+   [
+    "park_gable_stand",
+    23.2,
+    0,
+    0.85
+   ],
+   [
+    "park_roof_terrace_stand",
+    72.0,
+    0,
+    0.85
+   ],
+   [
+    "victorian_stand",
+    158,
+    0,
+    0.85
+   ]
+  ],
+  "composites": {
+   "park_balcony_stand_clock": {
+    "base": "park_balcony_stand",
+    "add": [
+     {
+      "piece": "york_clock_tower",
+      "above": 5.9,
+      "scale": 0.85,
+      "at": [
+       0.0,
+       16.9,
+       -14.175
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

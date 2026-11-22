@@ -1,0 +1,1150 @@
+{
+ "_about": "Sandown Park for tools/course/real/layout.py. Ring 0 = OSM's outer edge of the turf; ring 1 = the big infield (the golf course); ring 2 = the long hole between the sprint course and the home straight (the go-karts and the old jumps ground); rings 3 and 4 small holes inside the home bend (point numbers on reference/sandown/plan-draft.png, lower panel). Right-handed. The flat course runs on the outside of the turf all the way round, its inside rail 26 m in from OSM's outer edge (the jumps courses inside it). The sprint course is the strip between rings 1 and 2, running diagonally across the middle from the chute in the far (north-east) bend to its own winning post at the west end (At The Races: 'steady rise throughout'); it is its own route ('straight') with its own post. The owner's Google Maps views (19 Nov) confirm the layout.",
+ "name": "Sandown Park",
+ "date": "19 Nov 2026",
+ "hand": 1,
+ "trackWidth": 26.0,
+ "runOut": 100.0,
+ "ease": 60,
+ "post": {
+  "route": "round",
+  "x": -150,
+  "searchLast": 1200,
+  "note": "the round course's winning post, in front of the grandstand (OSM's stand building x -226..-34)"
+ },
+ "routes": {
+  "straight": {
+   "note": "the sprint course (5f), diagonally across the middle to its own post",
+   "post": {
+    "x": -411,
+    "note": "its own winning post at the west end of the strip, where the 5f6y start falls in the chute in the far bend (OSM ring 0's notch, points 32-35)"
+   },
+   "pieces": [
+    {
+     "lead": 110
+    },
+    {
+     "ring": 1,
+     "from": 2,
+     "to": 0,
+     "dir": -1,
+     "offset": 0
+    }
+   ],
+   "tail": 0,
+   "arrows": [
+    600
+   ]
+  },
+  "round": {
+   "note": "7f16y to 1m3f91y: up the west side, the back straight, the far bend",
+   "pieces": [
+    {
+     "lead": 40
+    },
+    {
+     "ring": 0,
+     "from": 2,
+     "to": 4,
+     "offset": 26
+    },
+    {
+     "points": [
+      [
+       -541.5,
+       -15.7
+      ],
+      [
+       -543.1,
+       -2.1
+      ],
+      [
+       -542.7,
+       11.5
+      ],
+      [
+       -540.4,
+       24.9
+      ],
+      [
+       -536.2,
+       37.9
+      ],
+      [
+       -530.1,
+       50.1
+      ],
+      [
+       -522.4,
+       61.4
+      ],
+      [
+       -513.1,
+       71.4
+      ],
+      [
+       -502.5,
+       80.0
+      ],
+      [
+       -490.8,
+       86.9
+      ],
+      [
+       -478.2,
+       92.2
+      ],
+      [
+       -465.0,
+       95.5
+      ]
+     ],
+     "note": "the west bend's top: a 95 m radius drawn by hand (OSM's corner at points 6-8 is sharp)"
+    },
+    {
+     "ring": 0,
+     "from": 10,
+     "to": 31,
+     "offset": 26
+    },
+    {
+     "ring": 0,
+     "from": 36,
+     "to": 38,
+     "offset": 26
+    },
+    {
+     "ring": 0,
+     "from": 44,
+     "to": 53,
+     "offset": 26
+    }
+   ],
+   "arrows": [
+    1900,
+    1200,
+    500
+   ],
+   "ease": 80
+  },
+  "loop": {
+   "note": "1m6f and 2m78y: from the home straight, once round",
+   "pieces": [
+    {
+     "lead": 30
+    },
+    {
+     "ring": 0,
+     "from": 36,
+     "to": 38,
+     "offset": 26
+    },
+    {
+     "ring": 0,
+     "from": 44,
+     "to": 53,
+     "offset": 26
+    },
+    {
+     "ring": 0,
+     "from": 0,
+     "to": 1,
+     "offset": 26
+    },
+    {
+     "ring": 0,
+     "from": 2,
+     "to": 4,
+     "offset": 26
+    },
+    {
+     "points": [
+      [
+       -541.5,
+       -15.7
+      ],
+      [
+       -543.1,
+       -2.1
+      ],
+      [
+       -542.7,
+       11.5
+      ],
+      [
+       -540.4,
+       24.9
+      ],
+      [
+       -536.2,
+       37.9
+      ],
+      [
+       -530.1,
+       50.1
+      ],
+      [
+       -522.4,
+       61.4
+      ],
+      [
+       -513.1,
+       71.4
+      ],
+      [
+       -502.5,
+       80.0
+      ],
+      [
+       -490.8,
+       86.9
+      ],
+      [
+       -478.2,
+       92.2
+      ],
+      [
+       -465.0,
+       95.5
+      ]
+     ],
+     "note": "the west bend's top: a 95 m radius drawn by hand (OSM's corner at points 6-8 is sharp)"
+    },
+    {
+     "ring": 0,
+     "from": 10,
+     "to": 31,
+     "offset": 26
+    },
+    {
+     "ring": 0,
+     "from": 36,
+     "to": 38,
+     "offset": 26
+    },
+    {
+     "ring": 0,
+     "from": 44,
+     "to": 53,
+     "offset": 26
+    }
+   ],
+   "arrows": [
+    3100
+   ],
+   "ease": 80
+  }
+ },
+ "starts": {
+  "5f6y": {
+   "route": "straight",
+   "expected": "the chute in the far bend, the sprint course across the middle",
+   "label": [
+    8,
+    8
+   ]
+  },
+  "7f16y": {
+   "route": "round",
+   "expected": "the back straight, towards the far bend",
+   "label": [
+    -10,
+    10
+   ]
+  },
+  "1m14y": {
+   "route": "round",
+   "expected": "the chute off the back straight (At The Races)",
+   "label": [
+    -10,
+    -16
+   ]
+  },
+  "1m1f": {
+   "route": "round",
+   "expected": "the back straight",
+   "label": [
+    -10,
+    10
+   ]
+  },
+  "1m1f209y": {
+   "route": "round",
+   "expected": "the top of the west bend (the Eclipse trip)",
+   "label": [
+    -14,
+    10
+   ]
+  },
+  "1m3f91y": {
+   "route": "round",
+   "expected": "the west side, going down it",
+   "label": [
+    10,
+    -4
+   ]
+  },
+  "1m6f": {
+   "route": "loop",
+   "expected": "the home straight, just before the post",
+   "label": [
+    -10,
+    -16
+   ]
+  },
+  "2m78y": {
+   "route": "loop",
+   "expected": "the home straight, towards the home turn",
+   "label": [
+    -10,
+    -16
+   ]
+  }
+ },
+ "routesNote": "The sprint course ('straight') has its own winning post at the west end of its strip, about 270 m from the round course's post; its metres to go count to that post.",
+ "numberEvery": 1,
+ "legend": "upper left",
+ "view": {
+  "defaultRace": "1m1f209y",
+  "feature": [
+   "5f6y",
+   "1m1f209y",
+   "2m78y"
+  ],
+  "routeWords": {
+   "straight": "The sprint course, uphill across the middle",
+   "round": "Round the far bend, uphill to the stands",
+   "loop": "From the home straight, once round"
+  },
+  "targets": {
+   "5f6y": 61.0,
+   "7f16y": 89.5,
+   "1m14y": 102.5,
+   "1m1f": 115.5,
+   "1m1f209y": 127.5,
+   "1m3f91y": 147.0,
+   "1m6f": 183.0,
+   "2m78y": 218.0
+  },
+  "polesOnRoute": "round",
+  "tv": {
+   "note": "Sandown (owner, 19 Nov 13:34, his Racing TV video of a 2m50y race): head-on down the home straight from the outside of the west bend as they come past the stands the first time; the infield car alongside, the stand side behind them; head-on again into the west bend; high across the bend from inside it; the tracking car up the west side; the infield car all along the back straight, the golf course in front of it, the houses beyond; head-on at the end of the back straight from behind the chase fences; head-on round the far bend; high across the end of the bend; the tracking car down the east side; the infield car up the run-in, the stand side behind; then the finish square on from the infield, the stands behind the line. The sprint course: the tracking car, its head-on, its own finish camera (cameraSwap). Sprint course (owner, 13:52, his Racing TV video of a 5f10y race): one camera alongside the whole way, on the near (festival) side looking across the field to the far rail, the bushes and the golf course beyond, the near rail's crowd in the foreground at the end; then the finish square on from the near side, the boards on the far rail at the line.",
+   "cams": {
+    "sprint_stand": {
+     "label": "Sprint finish",
+     "route": "straight",
+     "d": 0,
+     "off": 40,
+     "h": 6,
+     "fov": [
+      1.5,
+      26
+     ],
+     "leadRoom": 3,
+     "note": "on the sprint course's line, out on the festival side, low: the field against the boards and bushes on the far side (59-61 s)"
+    },
+    "sprint_headon": {
+     "label": "Head-on",
+     "route": "straight",
+     "d": -70,
+     "off": 13,
+     "h": 5,
+     "fov": [
+      0.6,
+      24
+     ],
+     "frame": "leaders",
+     "window": 28,
+     "leadRoom": 3,
+     "note": "beyond the sprint course's post, the long lens down it"
+    },
+    "sprint_sideon": {
+     "label": "Side-on replay",
+     "route": "straight",
+     "d": 0,
+     "off": 42,
+     "h": 5,
+     "fov": [
+      46,
+      46
+     ],
+     "look": [
+      0,
+      13,
+      1.4
+     ],
+     "note": "square on to the sprint course's line from the festival side, the bushes behind"
+    },
+    "grandstand": {
+     "copy": "grandstand",
+     "at": [
+      0,
+      15.0,
+      39.0
+     ],
+     "label": "Stand",
+     "note": "the stand camera on the stand side by the post, as every course (owner, 22 Nov: the finish had been from the infield, in among the festival)"
+    },
+    "track_inside": {
+     "copy": "track_loop",
+     "label": "Tracking (infield)",
+     "railSide": "inside",
+     "side": 6,
+     "height": 2.6,
+     "fov": [
+      5,
+      40
+     ],
+     "note": "the car in the infield just inside the inside rail, a long lens: the outer rail and what's beyond it behind the field (the video's 14-37 s, 62-110 s and 170-212 s)"
+    },
+    "bend_headon": {
+     "label": "West bend, head-on",
+     "route": "loop",
+     "d": 2480,
+     "off": 38,
+     "h": 12,
+     "fov": [
+      0.6,
+      24
+     ],
+     "note": "on the outside of the west bend, the long lens back down the home straight as they come past the stands the first time (0-14 s, 37-46 s)"
+    },
+    "west_bend_high": {
+     "label": "West bend",
+     "route": "loop",
+     "d": 2380,
+     "off": -45,
+     "h": 14,
+     "fov": [
+      3,
+      40
+     ],
+     "note": "high inside the west bend, across the field as it turns (46-54 s)"
+    },
+    "back_headon": {
+     "label": "Back straight, head-on",
+     "route": "round",
+     "d": 1440,
+     "off": -28,
+     "h": 5,
+     "fov": [
+      1.2,
+      22
+     ],
+     "note": "low inside the end of the back straight, behind the chase fences, the field coming at it (110-120 s)"
+    },
+    "far_bend_headon": {
+     "label": "Far bend",
+     "route": "round",
+     "d": 980,
+     "off": 40,
+     "h": 9,
+     "fov": [
+      1.5,
+      26
+     ],
+     "note": "on the outside in the far bend, head-on as they come round it, the rail curving away on the left (120-150 s, 156-160 s)"
+    },
+    "far_bend_high": {
+     "label": "Far bend, high",
+     "route": "round",
+     "d": 900,
+     "off": -40,
+     "h": 16,
+     "fov": [
+      2,
+      30
+     ],
+     "note": "high on the inside at the end of the bend, across them (150-156 s)"
+    },
+    "finish_infield": {
+     "label": "Finish (infield)",
+     "route": "round",
+     "d": 0,
+     "off": -30,
+     "h": 7,
+     "fov": [
+      1.5,
+      26
+     ],
+     "note": "stands for the infield finish camera, so the festival is cleared round it (clearAround)"
+    },
+    "track_sprint": {
+     "copy": "track_straight",
+     "label": "Tracking",
+     "railSide": "outer",
+     "side": 10,
+     "height": 4.5,
+     "fov": [
+      6,
+      42
+     ],
+     "note": "the car on the sprint course's near side, 10 m off its rail and up over the rail crowd, looking across at the far side's bushes (the video's 0-58 s)"
+    }
+   },
+   "shots": [
+    [
+     3400,
+     2586,
+     "bend_headon"
+    ],
+    [
+     2586,
+     2440,
+     "west_bend_high"
+    ],
+    [
+     2440,
+     1646,
+     "track_loop"
+    ],
+    [
+     1646,
+     1506,
+     "back_headon"
+    ],
+    [
+     1506,
+     1126,
+     "far_bend_headon"
+    ],
+    [
+     1126,
+     1026,
+     "far_bend_high"
+    ],
+    [
+     1026,
+     560,
+     "track_loop"
+    ],
+    [
+     560,
+     -1,
+     "grandstand"
+    ]
+   ],
+   "shotsStraight": [
+    [
+     1100,
+     95,
+     "track_sprint"
+    ],
+    [
+     95,
+     -1,
+     "grandstand"
+    ]
+   ],
+   "routeCams": {
+    "straight": {
+     "grandstand": "sprint_stand",
+     "headon": "sprint_headon",
+     "sideon": "sprint_sideon",
+     "track_straight": "track_sprint"
+    }
+   },
+   "menu": {
+    "straight": [
+     [
+      "track_straight",
+      "Tracking"
+     ],
+     [
+      "grandstand",
+      "Finish"
+     ],
+     [
+      "headon",
+      "Head-on"
+     ],
+     [
+      "drone_straight",
+      "Drone"
+     ]
+    ],
+    "round": [
+     [
+      "track_loop",
+      "Tracking"
+     ],
+     [
+      "far_bend_headon",
+      "Far bend"
+     ],
+     [
+      "grandstand",
+      "Stand"
+     ],
+     [
+      "finish_infield",
+      "Finish (infield)"
+     ],
+     [
+      "drone_straight",
+      "Drone"
+     ]
+    ]
+   },
+   "clearAround": {
+    "cams": [
+     "back_headon",
+     "far_bend_headon",
+     "finish_infield",
+     "sprint_headon"
+    ],
+    "radius": 25.0,
+    "ahead": 160.0,
+    "width": 8.0
+   },
+   "_shots22nov": "owner, 22 Nov: 'the camera is on the wrong side on the round course': the tracking car outside the course (the infield car no longer in the running order, still in the code), the finish from the stand side; the first time past the stands on the head-on from the west bend",
+   "set": {
+    "track_loop": {
+     "side": 7.0
+    }
+   }
+  },
+  "lede": "Sandown Park in 3D, right-handed, on its real outline (OpenStreetMap) and real ground (AWS Terrain Tiles): the stiff climb of about 13 m up the last half-mile to the stands, and the sprint course running uphill across the middle to its own winning post. The two main grandstands modelled from your photos: the main stand with its deep ribbed roof, the fins on top and the row of white peaked tents along its back, and the Eclipse stand beside it. A full festival between the run-in and the sprint course, the bushes along the sprint's far side, and the TV cut from your two Racing TV videos.",
+  "notes": [
+   [
+    "The real track.",
+    "OpenStreetMap's outline of the turf (the west bend's sharp corner rounded by hand), the starts where At The Races' diagram puts them, and the ground under every route for the race engine: the round course climbs about 13 m in the last half-mile, the sprint course about 9 m."
+   ],
+   [
+    "The sprint course.",
+    "The 5f starts in the chute in the far bend and runs diagonally across the middle to its own post at the west end, with its own finishing line, finish camera, head-on and replay."
+   ],
+   [
+    "The stands.",
+    "The main stand and the Eclipse stand, modelled new from your photos; the tents along the main stand's back show their peaks above the roof. Trees on the hill behind, as in your photos."
+   ],
+   [
+    "The festival.",
+    "The whole ground between the run-in and the sprint course: the half along the run-in faces the stands (marquees, big tops, rows of balloons, its rail crowd stood back so the infield car runs clear), the half along the sprint faces the sprint (little stands, decks, marquees, a crowd on its rail). Trodden ground round each piece, lawn between."
+   ],
+   [
+    "The far side of the sprint.",
+    "A band of bushes along its whole length: dark hedges in runs with clumps between, three rows of bushes behind, a loose row of trees; boards on its far rail at the finish."
+   ],
+   [
+    "The cameras.",
+    "From your two Racing TV videos. Round races: head-on down the home straight from the west bend, the infield car alongside with the stand side behind, high across the west bend, the infield car down the back straight over the golf course, head-on behind the chase fences, head-on round the far bend, the infield car up the run-in, then the finish square on from the infield with the stands behind. The sprint: one car alongside on the festival side looking across at the bushes, then its finish from the near rail."
+   ]
+  ],
+  "fairRails": {
+   "straight": [
+    "straight"
+   ],
+   "order": [
+    "straight",
+    "round",
+    "loop"
+   ],
+   "note": "owner, 22 Nov 2026: 'the shape is all bent and wobbly and not realistic' (OSM's line had the rail turning the wrong way for 50 to 100 m at a time, a 16 degree S in the back straight): the bends made to turn one way only (fair_rails.py)"
+  }
+ },
+ "stands": {
+  "_about": "Owner, 19 Nov 10:02: 'two main grandstands with a tent like pavillion to the rear' and his photos. The pieces are sandown_stands_kit (tools/blender/build_sandown_stands.py): the main (Esher) stand with the white peaked tents along its back, and the Eclipse stand on its right seen from the course (past the post), on OSM's footprints (the main stand x -96..93, the block x -155..-105).",
+  "front": 20.0,
+  "pieces": [
+   [
+    "sandown_main_stand",
+    5.0,
+    0.0,
+    1.3
+   ],
+   [
+    "sandown_eclipse_stand",
+    -134.5,
+    6.0,
+    1.0
+   ]
+  ],
+  "level": []
+ },
+ "perimeter": {
+  "note": "Sandown (19 Nov): the infield is the golf course (north of the sprint course) and the ground between the sprint course and the run-in (the go-karts in real life): there, as every course, the festival opposite the stands. No generic infield belt (it stood in the sprint course's cameras); parkland trees scattered over the golf course instead. Behind the stands the wooded hill (his photos: tall trees behind both stands). 13:28: a full festival between the run-in and the sprint course (two halves, sandown_zones.py), the bushes along the sprint's far side (edges_sandown.py).",
+  "infieldTrees": false,
+  "infieldBoards": false,
+  "runInBoards": {
+   "from": 120.0,
+   "to": 420.0,
+   "every": 20.0,
+   "in": 5.0,
+   "scale": 1.4
+  },
+  "festivals": [
+   {
+    "name": "the run-in infield: the half along the run-in, facing the stands",
+    "kit": "infield",
+    "poly": [
+     [
+      -203.2,
+      2.3
+     ],
+     [
+      81.5,
+      1.4
+     ],
+     [
+      166.0,
+      -3.7
+     ],
+     [
+      388.5,
+      -50.1
+     ],
+     [
+      412.6,
+      -58.9
+     ],
+     [
+      443.8,
+      -75.3
+     ],
+     [
+      605.8,
+      -186.7
+     ],
+     [
+      693.8,
+      -233.7
+     ],
+     [
+      711.0,
+      -245.9
+     ],
+     [
+      585.5,
+      -208.8
+     ],
+     [
+      386.3,
+      -134.7
+     ],
+     [
+      330.3,
+      -120.9
+     ],
+     [
+      143.5,
+      -90.9
+     ],
+     [
+      -98.8,
+      -73.6
+     ],
+     [
+      -205.3,
+      -59.0
+     ],
+     [
+      -320.9,
+      -57.5
+     ],
+     [
+      -311.7,
+      -41.1
+     ],
+     [
+      -294.5,
+      -22.6
+     ],
+     [
+      -277.3,
+      -11.5
+     ],
+     [
+      -258.0,
+      -4.5
+     ]
+    ],
+    "offTurf": 11.0,
+    "dens": 0.05,
+    "kitScale": 1.35,
+    "railCrowd": {
+     "from": 11.0,
+     "to": 18.0,
+     "dens": 0.6
+    },
+    "balloonRows": {
+     "n": 5,
+     "gap": 10,
+     "every": 110,
+     "in": 7,
+     "start": 40,
+     "end": 60
+    },
+    "generated": "tools/course/real/sandown_zones.py",
+    "ground": "patches",
+    "patch": 2.5,
+    "faceTrack": true,
+    "near": 0.45
+   },
+   {
+    "name": "the run-in infield: the half along the sprint course, facing it",
+    "kit": "standside",
+    "poly": [
+     [
+      -205.1,
+      -55.0
+     ],
+     [
+      -98.5,
+      -69.6
+     ],
+     [
+      143.9,
+      -87.0
+     ],
+     [
+      353.8,
+      -121.2
+     ],
+     [
+      387.7,
+      -131.0
+     ],
+     [
+      586.8,
+      -205.0
+     ],
+     [
+      693.7,
+      -237.9
+     ],
+     [
+      710.8,
+      -245.8
+     ],
+     [
+      -68.1,
+      -150.4
+     ],
+     [
+      -336.4,
+      -112.5
+     ],
+     [
+      -331.2,
+      -82.3
+     ],
+     [
+      -319.8,
+      -55.1
+     ]
+    ],
+    "offTurf": 18.0,
+    "dens": 0.05,
+    "kitScale": 1.35,
+    "railCrowd": {
+     "from": 2.0,
+     "to": 7.0,
+     "dens": 0.35
+    },
+    "generated": "tools/course/real/sandown_zones.py",
+    "ground": "patches",
+    "patch": 2.5,
+    "faceTrack": true,
+    "near": 0.45
+   },
+   {
+    "name": "stand side, the big lawn up the course past the main stand (owner, 15:40: 'needs festival maybe')",
+    "kit": "standside",
+    "poly": [
+     [
+      100,
+      30
+     ],
+     [
+      250,
+      8
+     ],
+     [
+      330,
+      -12
+     ],
+     [
+      430,
+      -56
+     ],
+     [
+      430,
+      190
+     ],
+     [
+      100,
+      190
+     ]
+    ],
+    "offTurf": 4.0,
+    "dens": 0.05,
+    "kitScale": 1.3,
+    "ground": "patches",
+    "patch": 3.0,
+    "railCrowd": {
+     "from": 1.5,
+     "to": 7.0,
+     "dens": 0.5
+    },
+    "balloonRows": {
+     "n": 5,
+     "gap": 10,
+     "every": 110,
+     "in": 8,
+     "start": 40,
+     "end": 60
+    },
+    "faceTrack": true,
+    "near": 0.45
+   }
+  ],
+  "gapTrees": [
+   {
+    "note": "the golf course: parkland trees, scattered",
+    "poly": [
+     [
+      -330,
+      -200
+     ],
+     [
+      730,
+      -300
+     ],
+     [
+      730,
+      -470
+     ],
+     [
+      -330,
+      -470
+     ]
+    ],
+    "offTurf": 20,
+    "every": 62,
+    "chance": 0.7,
+    "scale": [
+     1.1,
+     1.6
+    ],
+    "clump": [
+     5,
+     11,
+     13
+    ],
+    "_22nov": "owner, 22 Nov: 'the trees in the middle seem odd to just all be individual floating': copses of 5 to 11 trees, crowns touching"
+   },
+   {
+    "note": "the wooded hill past the Eclipse stand, towards the west bend",
+    "poly": [
+     [
+      -420,
+      30
+     ],
+     [
+      -180,
+      30
+     ],
+     [
+      -180,
+      190
+     ],
+     [
+      -420,
+      190
+     ]
+    ],
+    "offTurf": 14,
+    "every": 9,
+    "chance": 0.85,
+    "standMargin": 8
+   },
+   {
+    "note": "the wooded hill behind the stands",
+    "poly": [
+     [
+      -180,
+      118
+     ],
+     [
+      200,
+      118
+     ],
+     [
+      200,
+      175
+     ],
+     [
+      -180,
+      175
+     ]
+    ],
+    "offTurf": 20,
+    "every": 11,
+    "chance": 0.7,
+    "standMargin": 8
+   },
+   {
+    "note": "the edge of the big lawn (owner, 15:40: 'some trees to create an edge'): a belt behind it",
+    "poly": [
+     [
+      90,
+      196
+     ],
+     [
+      480,
+      196
+     ],
+     [
+      480,
+      238
+     ],
+     [
+      90,
+      238
+     ]
+    ],
+    "offTurf": 14,
+    "every": 8,
+    "chance": 0.9,
+    "standMargin": 8,
+    "scale": [
+     1.2,
+     1.6
+    ]
+   },
+   {
+    "note": "the edge of the big lawn: a belt closing its far end towards the home turn",
+    "poly": [
+     [
+      436,
+      -40
+     ],
+     [
+      480,
+      -70
+     ],
+     [
+      480,
+      196
+     ],
+     [
+      436,
+      196
+     ]
+    ],
+    "offTurf": 14,
+    "every": 8,
+    "chance": 0.9,
+    "standMargin": 8,
+    "scale": [
+     1.2,
+     1.6
+    ]
+   },
+   {
+    "note": "the edge of the big lawn: clumps along the back of the stand side, between the stand and the lawn",
+    "poly": [
+     [
+      96,
+      110
+     ],
+     [
+      150,
+      110
+     ],
+     [
+      150,
+      190
+     ],
+     [
+      96,
+      190
+     ]
+    ],
+    "offTurf": 14,
+    "every": 10,
+    "chance": 0.6,
+    "standMargin": 8
+   }
+  ],
+  "backTrees": [
+   {
+    "x": [
+     -200,
+     260
+    ],
+    "z": [
+     185,
+     196
+    ],
+    "every": 10.0
+   }
+  ],
+  "lawnFront": {
+   "from": 0.8,
+   "to": 10.0,
+   "dens": 0.5
+  },
+  "lawnDens": 0.4,
+  "treesClearOfBuildings": 5,
+  "home": 470.0,
+  "boardOff": 12.0,
+  "beltShift": -8.0,
+  "_close22nov": "owner, 22 Nov: 'the trees and hoardings are needlessly far from the track': the boards 12 m off the turf (were 20), the belt 17 to 47 m (were 25 to 55), the tracking car 7 m off the rail",
+  "infieldBoardsAlong": [
+   {
+    "route": "loop",
+    "from": 760.0,
+    "to": 2440.0,
+    "in": 7.0,
+    "clear": 6.0,
+    "note": "the tracking car outside now looks across the track at the infield: boards along the inside rail round the far bend, the back straight and the west bend"
+   }
+  ]
+ },
+ "edges": {
+  "script": "edges_sandown",
+  "note": "owner, 19 Nov 13:28: the bushes along the far side of the sprint course emphasised",
+  "fences": [
+   1720,
+   1455,
+   1395,
+   1335,
+   1040
+  ],
+  "finishBoards": {
+   "from": -20,
+   "to": 50,
+   "every": 20,
+   "off": 5.0,
+   "scale": 1.6
+  }
+ },
+ "ground": {
+  "platforms": [
+   {
+    "note": "the main stand's level (its front at the ground's height under its middle)",
+    "box": [
+     -104,
+     44,
+     112,
+     128
+    ],
+    "level": 3.0,
+    "blend": 14
+   },
+   {
+    "note": "the Eclipse stand's level, a step up the hill",
+    "box": [
+     -190,
+     50,
+     -90,
+     100
+    ],
+    "level": 6.0,
+    "blend": 14
+   }
+  ]
+ }
+}

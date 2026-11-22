@@ -351,9 +351,27 @@ body.pre .dock { display: none; }
   window.addEventListener("error", (e) => {
     if (e.target && e.target !== window && e.target.tagName !== "SCRIPT") return;        // an image or font: not fatal
     if (e.target && e.target.src && e.target.src.includes("es-module-shims")) return;     // the shim itself is optional
-    show("The course didn't start: " + (e.message || "a script failed to load") + ".");
+    // (a bare "Script error." is a script from another site whose error the browser hides from us, e.g. the Safari
+    // shim: not ours, and the course may well start regardless; if it doesn't, the 20 s note below says so)
+    if (e.target === window && /^Script error\.?$/.test(e.message || "") && !e.filename) { console.warn("a script from another site failed (hidden by the browser)"); return; }
+    show("The course didn't start: " + (e.message || "a script failed to load") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "") + ".");
   }, true);
   window.addEventListener("unhandledrejection", (e) => show("The course didn't start: " + ((e.reason && e.reason.message) || e.reason) + "."));
+  // what went wrong along the way, and how far setting up got (the module sets window.__stage): shown if it stalls
+  window.__problems = [];
+  const keep = (kind, a) => { try { window.__problems.push(kind + ": " + Array.from(a).map((x) => (x && x.message) || String(x)).join(" ").slice(0, 160)); } catch {} };
+  const ce = console.error.bind(console), cw = console.warn.bind(console);
+  console.error = (...a) => { keep("error", a); ce(...a); };
+  console.warn = (...a) => { if (!/GPU stall|deprecated/i.test(String(a[0]))) keep("warn", a); cw(...a); };
+  window.addEventListener("error", (e) => keep("page", [e.message + (e.filename ? " " + e.filename.split("/").pop() + ":" + e.lineno : "")]), true);
+  setTimeout(function stalled() {
+    const el = document.getElementById("loading");
+    if (!el || el.hidden || !window.__started) return;
+    el.style.pointerEvents = "auto"; el.style.font = "500 13px/1.45 Jost, Helvetica, Arial, sans-serif"; el.style.letterSpacing = "0";
+    el.style.textAlign = "left"; el.style.padding = "0 24px"; el.style.whiteSpace = "pre-wrap"; el.style.userSelect = "text";
+    el.textContent = "Still setting up after 30 seconds. Stuck at: " + (window.__stage || "?") + "\n" +
+      (window.__problems.slice(-8).join("\n") || "(no errors reported)") + "\nBrowser: " + navigator.userAgent;
+  }, 30000);
   setTimeout(() => {
     if (window.__started) return;
     const maps = typeof HTMLScriptElement !== "undefined" && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap");
@@ -363,7 +381,7 @@ body.pre .dock { display: none; }
 </script>
 <!-- import maps for older Safari (before 16.4): a standard shim that does nothing where they're supported -->
 <script src="silks-paint.js"></script><!-- paints a player's own colours for the 3D jockey -->
-<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script async crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -398,6 +416,7 @@ import { runRace } from "./assets/engine/engine.js";
 import { randomField } from "./assets/engine/field.js";
 
 window.__started = true;
+window.__stage = "the course files (layout, view, silks catalogue, standards, stalls)";
 const params = new URLSearchParams(location.search);
 // In the game (Thoroughbred Ascot opens this page with ?game=1): ask the game for the race and wait for it. The game
 // sends the race (a key of courses/ascot-view.json -> races), the going, the seed and every runner's racecard in stall
@@ -835,7 +854,16 @@ function distToRails(x, z) {
 // (The style tests, ?look=, draw into their own picture without a stencil buffer: there the old order is kept: grass,
 // then turf, writing no depth, then the baked ground over them; the sky first of all.)
 const GROUND_FIRST = LEGACY_GROUND ? {} : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
-const GROUND_UNDER = LEGACY_GROUND ? { depthWrite: false } : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
+// (a course with real hills, Goodwood: drapeTurf. Owner, 22 Nov: "strange geometry of plains overlapping on some portions
+// of the track". The ground layers each skip the spots on screen a layer drawn before has claimed: on a flat course they
+// never overlap on screen, but from Goodwood's crest the turf 400 m off behind the hill was drawn first and the hillside
+// in front was then skipped, so the far turf and the trees in the valley showed through it. There every ground layer is
+// drawn by depth as everything else is (still marking its spots, so the sky stays behind the ground), the turf held a
+// fixed step in front of the grass under it.)
+const RELIEF = !!(GROUND && COURSE.drapeTurf);
+const GROUND_SKIP = LEGACY_GROUND ? { depthWrite: false } : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
+const GROUND_UNDER = LEGACY_GROUND ? { depthWrite: false } : RELIEF ? { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }
+  : { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
 // the ground's look: the graphic style tests (looks.js) and the miniature test (miniature.js), when asked for
 const turfLook = (m, which) => { m = groundLight(LOOKS.patchGround(m, which)); if (UPLIFT) m = UPLIFT.patchGround(m, which); return MINI && which === "turf" ? MINI.patchTurf(m) : m; };
 // The ground's light from the buildings, baked once in Blender for a course drawn live (Newmarket: the view file's
@@ -939,10 +967,10 @@ function groundDetail(mat, k = 0.3) {
   mat.customProgramCacheKey = () => (prevKey ? prevKey.call(mat) : "") + "+grain" + k;
   return mat;
 }
-function turfStrip() {                                   // the path's turf as a strip, inside rail to outer, every sample
+function turfStrip(P = PATH) {                            // the path's turf as a strip, inside rail to outer, every sample
   const W = COURSE.trackWidth, pos = [], idx = [];
-  PATH.pts.forEach(([x, z], i) => {
-    const [tx, tz] = PATH.tan[i];
+  P.pts.forEach(([x, z], i) => {
+    const [tx, tz] = P.tan[i];
     for (const w0 of [0, W / 3, 2 * W / 3, W]) { const w = w0 * HAND, px = x + tz * w, pz = z - tx * w; pos.push(px, groundY(px, pz), pz); }
     if (i) for (let k = 0; k < 3; k++) { const a = (i - 1) * 4 + k, b = i * 4 + k; idx.push(a, a + 1, b, a + 1, b + 1, b); }   // facing up
   });
@@ -953,10 +981,25 @@ function turfStrip() {                                   // the path's turf as a
 function buildTurf(colour) {
   const shape = new THREE.Shape(SURF[0].map(([x, z]) => new THREE.Vector2(x, -z)));
   for (const h of SURF.slice(1)) shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
-  // (a course whose ground rises only away from its track, York's festival bank: its turf stays the flat outline)
-  const g = GROUND && PATH && !COURSE.routes ? turfStrip() : new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, turfLook(groundDetail(lanesMaterial(new THREE.MeshBasicMaterial({ color: colour, ...GROUND_UNDER }))), "turf"));
-  m.position.y = -0.03;
+  // (a course whose ground rises only away from its track, York's festival bank: its turf stays the flat outline;
+  // one whose track itself climbs and falls with several routes, Goodwood (drapeTurf): every route's strip on the ground)
+  const routeStrips = () => {
+    const geos = Object.values(COURSE.routes).map((r) => {
+      const pts = r.pathRail.points, n = pts.length;
+      const tan = pts.map((_, i) => { const [px, pz] = pts[Math.max(0, i - 1)], [qx, qz] = pts[Math.min(n - 1, i + 1)], l = Math.hypot(px - qx, pz - qz) || 1; return [(px - qx) / l, (pz - qz) / l]; });
+      return turfStrip({ pts, tan });
+    });
+    return mergeGeometries(geos.map((g) => g.toNonIndexed()));
+  };
+  // (owner, 22 Nov: "strange geometry of plains overlapping on some portions of the track": the six routes' strips lay
+  // one over another wherever they share track, at slightly different heights, and showed through each other) the turf
+  // is now the track's one outline, cut into pieces no longer than 5 m and laid on the ground: one layer everywhere
+  const drapedOutline = () => drape(new TessellateModifier(5, 16).modify(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2)));
+  const g = GROUND && COURSE.routes && COURSE.drapeTurf ? (params.get("turf") === "routes" ? routeStrips() : drapedOutline())
+    : GROUND && PATH && !COURSE.routes ? turfStrip() : new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, turfLook(groundDetail(lanesMaterial(new THREE.MeshBasicMaterial({ color: colour, ...GROUND_UNDER,
+    ...(RELIEF ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 } : {}) }))), "turf"));
+  m.position.y = RELIEF ? 0.02 : -0.03;
   m.renderOrder = -2;
   LAYERS.ground.push(m);
   scene.add(m);
@@ -997,12 +1040,29 @@ function buildLineStrips() {
   const strip = (x, width, opacity) => {
     const geo = new THREE.PlaneGeometry(width, W + 0.6).rotateX(-Math.PI / 2).translate(x, 0.015 + groundY(x, MID_Z), MID_Z);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
     m.renderOrder = -1;                  // before the shadow catcher (which writes depth just above), so shadows fall on it
     LAYERS.ground.push(m); scene.add(m);
   };
   strip(0, 2.2, 0.55);                                                   // the winning line
-  for (const f of COURSE.straightMile.furlongPoles) strip(f.at[0], 1.4, 0.26);
+  // (a pole off the home straight's line, placed by the course file round a bend, has no painted line across the x axis)
+  for (const f of COURSE.straightMile.furlongPoles) {
+    if (f.line) {                        // (real courses, 22 Nov) across the track from the rail at the pole, however the rail lies
+      const [lx, lz, ax, az, w] = f.line, mx = lx + ax * w / 2, mz = lz + az * w / 2;
+      const geo = new THREE.PlaneGeometry(1.4, w + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, 0.015 + groundY(mx, mz), mz);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity: 0.26, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
+      m.renderOrder = -1; LAYERS.ground.push(m); scene.add(m);
+    } else if (!(f.turn !== undefined && Math.abs(f.at[1]) > W + 3)) strip(f.at[0], 1.4, 0.26);
+  }
+  // a second winning line (Sandown's sprint course finishes at its own post): across the track at 'at' along 'across'
+  for (const e of COURSE.extraPosts || []) {
+    const [ax, az] = e.across, mx = e.at[0] + ax * W / 2, mz = e.at[1] + az * W / 2;
+    const geo = new THREE.PlaneGeometry(2.2, W + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, 0.015 + groundY(mx, mz), mz);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity: 0.55, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
+    m.renderOrder = -1; LAYERS.ground.push(m); scene.add(m);
+  }
 }
 
 // The Ascot running rail, as in the owner's photo and the finish study: a broad white board facing the track,
@@ -1030,7 +1090,7 @@ function placeProps(gltf) {
   else byName("rail_module").traverse((o) => { if (o.isMesh) parts.push(o); });
   // The finish-line assembly brings its own 30 m of rail on the far side at the post.
   const SKIP = COURSE.rails.skip || [[-16.7, 16.3, -COURSE.rails.gap]];          // [x from, x to, z]
-  const gap = (x, z) => SKIP.some(([x0, x1, zz]) => Math.abs(z - zz) < 1.5 && x > x0 && x < x1);
+  const gap = (x, z) => SKIP.some(([x0, x1, zz, tol]) => Math.abs(z - zz) < (tol || 1.5) && x > x0 && x < x1);
   const spots = [];
   const railLines = COURSE.rails.lines.map((l) => [l, onTrack]).concat(NEIGH && NEIGH.rails ? NEIGH.rails.map((l) => [l, onNeigh]) : []);
   for (const [line, onTurf] of railLines) {
@@ -1051,19 +1111,25 @@ function placeProps(gltf) {
       let [a, b] = [pts[i], pts[i + 1]];
       if (flip) [a, b] = [b, a];
       if (gap((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
-      spots.push([a[0], a[1], Math.atan2(-(b[1] - a[1]), b[0] - a[0])]);
+      // on sloping ground (Goodwood, owner 17 Nov: "smooth the rails where the slopes are") each bay's rail runs from the
+      // ground at one end to the ground at the other, its posts still upright (a shear, not a tilt): no steps
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      spots.push([a[0], a[1], Math.atan2(-(b[1] - a[1]), b[0] - a[0]), GROUND ? (groundY(b[0], b[1]) - groundY(a[0], a[1])) / L : 0]);
     }
   }
   // in chunks of 20, so the rail out of shot isn't drawn
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3();
+  const shear = new THREE.Matrix4();
   const CHUNK = 20;
   for (const part of parts) {
     for (let c0 = 0; c0 < spots.length; c0 += CHUNK) {
       const n = Math.min(CHUNK, spots.length - c0);
       const rails = new THREE.InstancedMesh(part.geometry, part.material, n);
       for (let i = 0; i < n; i++) {
-        const [x, z, yaw] = spots[c0 + i];
-        rails.setMatrixAt(i, m.compose(p.set(x, groundY(x, z), z), q.setFromAxisAngle(up, yaw), one));
+        const [x, z, yaw, slope] = spots[c0 + i];
+        m.compose(p.set(x, groundY(x, z), z), q.setFromAxisAngle(up, yaw), one);
+        if (slope) m.multiply(shear.set(1, 0, 0, 0, slope, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1));   // y rises with the bay's length (local x)
+        rails.setMatrixAt(i, m);
       }
       rails.computeBoundingSphere();
       rails.castShadow = rails.receiveShadow = true;
@@ -1116,9 +1182,16 @@ function buildStalls(gltf, kit) {
   const byMat = new Map();
   const keep = (g) => { for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k); return g; };
   gltf.scene.updateMatrixWorld(true);
-  for (const [name, m] of place) {
+  // on a left-handed course the row's frame (outer rail, up, running direction) is a mirror image, which read the
+  // stalls' boards backwards (Epsom, 18 Nov): there each piece is mirrored once more about its own middle, so the
+  // pieces stand in the same places the right way round
+  const mirrored = row.determinant() < 0;
+  const widthOf = (name) => name === "stall_tower" ? T : name === "stall_bay" ? P : 0;
+  for (const [name, m0] of place) {
     const node = gltf.scene.getObjectByName(name);
     if (!node) continue;
+    const w = widthOf(name);
+    const m = mirrored ? m0.clone().multiply(new THREE.Matrix4().makeTranslation(w / 2, 0, 0)).multiply(new THREE.Matrix4().makeScale(-1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(-w / 2, 0, 0)) : m0;
     const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
     node.traverse((o) => {
       if (!o.isMesh) return;
@@ -1149,7 +1222,19 @@ function buildStalls(gltf, kit) {
       STALL_GATES.push({ mesh, row, hinge: (k) => left(k) + kit.gateHinge[side], sign });
     });
   }
-  if (GROUND) { const [sx0, sz0] = startWorld(COURSE.trackWidth / 2, 0); stallsGroup.position.y = groundY(sx0, sz0); }
+  if (GROUND && !VIEW.stallsOnSlope) { const [sx0, sz0] = startWorld(COURSE.trackWidth / 2, 0); stallsGroup.position.y = groundY(sx0, sz0); }
+  else if (GROUND) {
+    // (view.stallsOnSlope, Goodwood; owner, 18 Nov: "stalls are on the wonk and should align to the turf"): stood on the ground's own slope across
+    // the track and along it, not level at the middle's height. A vertical shear, so the bays stay upright and every
+    // foot meets the turf (as the rails on slopes).
+    const W = COURSE.trackWidth, [cx, cz] = startWorld(W / 2, 0), gy = groundY(cx, cz);
+    const sAcross = (groundY(x0 + ox * W, z0 + oz * W) - groundY(x0, z0)) / W;
+    const sAlong = (groundY(cx + rx * 4, cz + rz * 4) - groundY(cx - rx * 4, cz - rz * 4)) / 8;
+    const a = sAcross * ox + sAlong * rx, b = sAcross * oz + sAlong * rz;            // the ground's slope, in x and z
+    stallsGroup.matrixAutoUpdate = false;
+    stallsGroup.matrix.set(1, 0, 0, 0, a, 1, b, gy - a * cx - b * cz, 0, 0, 1, 0, 0, 0, 0, 1);
+    stallsGroup.matrixWorldNeedsUpdate = true;
+  }
   scene.add(stallsGroup);
   LAYERS.stalls.push(stallsGroup);
   setGates(0);
@@ -1233,15 +1318,18 @@ function placeBaked(gltf, B, dressing) {
 // course, in the same light (see buildTurf); the paler strips at the line and the furlongs; the field's shadows.
 function buildPlainGround(G) {
   const o = G.outside, tf = G.turf || [0.12, 0.3, 0.06];
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), turfLook(groundDetail(new THREE.MeshBasicMaterial({ color: new THREE.Color(o[0], o[1], o[2]), ...GROUND_UNDER }), 0.2), "far"));
-  far.rotation.x = -Math.PI / 2; far.position.set(700, -0.06, -400);
+  // (the flat far ground only ever fills where no ground has been drawn, also on a course with hills: where the real
+  // ground dips below its level it would otherwise cover the track, the horses and the rails)
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), turfLook(groundDetail(new THREE.MeshBasicMaterial({ color: new THREE.Color(o[0], o[1], o[2]), ...GROUND_SKIP }), 0.2), "far"));
+  far.rotation.x = -Math.PI / 2; far.position.set(700, (G.farY || 0) - 0.06, -400);   // (Goodwood: at its ground grid's edges)
   far.renderOrder = LEGACY_GROUND ? -3 : -1;
+  if (VIEW.farLand) far.visible = false;            // (the far land carries the real ground on beyond the grid instead)
   scene.add(far);
   LAYERS.ground.push(far);
   if (GROUND) {                                   // the site's ground over the grid, drawn first: the flat far ground fills beyond it
     const g = GROUND, w = g.cell * (g.nx - 1), d = g.cell * (g.nz - 1);
     const geo = new THREE.PlaneGeometry(w, d, g.nx - 1, g.nz - 1).rotateX(-Math.PI / 2).translate(g.x0 + w / 2, -0.06, g.z0 + d / 2);
-    const site = new THREE.Mesh(drape(geo), far.material);
+    const site = new THREE.Mesh(drape(geo), RELIEF ? turfLook(groundDetail(new THREE.MeshBasicMaterial({ color: new THREE.Color(o[0], o[1], o[2]), ...GROUND_UNDER }), 0.2), "far") : far.material);
     site.renderOrder = LEGACY_GROUND ? -3.5 : -1.5;
     scene.add(site); LAYERS.ground.push(site);
   }
@@ -1358,7 +1446,16 @@ function placeBelts(gltf, planting, treeLib, withHedge = true) {
   if (!planting) return;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const byDesign = new Map();
-  for (const b of planting.boards) { if (!byDesign.has(b[3])) byDesign.set(b[3], []); byDesign.get(b[3]).push(b); }
+  // no two boards may overlap, on any course (owner, 21 Nov: at York boards 8.4 m wide stood every 6 m, and two boards
+  // in the same plane flicker through each other): a board nearer another than half their two widths is left out
+  const keptBoards = [];
+  for (const b of planting.boards) {
+    const w = 6 * (b[4] || 1);
+    if (keptBoards.some((o) => Math.hypot(b[0] - o[0], b[1] - o[1]) < (w + 6 * (o[4] || 1)) / 2 - 0.05)) continue;
+    keptBoards.push(b);
+  }
+  if (keptBoards.length < planting.boards.length) console.log("boards:", planting.boards.length - keptBoards.length, "overlapping left out");
+  for (const b of keptBoards) { if (!byDesign.has(b[3])) byDesign.set(b[3], []); byDesign.get(b[3]).push(b); }
   for (const [design, list] of byDesign) {
     const node = gltf.scene.getObjectByName("board_" + design);
     if (!node) continue;
@@ -1518,7 +1615,7 @@ function placeTrees(gltf, dressing) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   // Soft shadows on the grass, falling away from the sun.
   console.log("trees:", spots.length);
-  const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), spots.length * 2);
+  const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }), spots.length * 2);
   const sunFlat = new THREE.Vector2(-SUN_OFFSET.x, -SUN_OFFSET.z).normalize();
   const ang = Math.atan2(sunFlat.y, sunFlat.x);
   spots.forEach((t, i) => {
@@ -1593,6 +1690,91 @@ function buildBunting(runs) {
   console.log("bunting:", flags.length, "pennants,", poles.length, "poles");
 }
 
+// The long views (Goodwood: tools/course/goodwood/farland.py, owner 17 Nov: "the more longer range scenery that is
+// iconic with goodwood"). Beyond the ground grid, the real ground out to about 10 km as one light mesh in its fields,
+// woods and towns' colours, lit by the sun so the Downs show their shape, and hazed more and more with distance in the
+// day's own haze; the Trundle's masts and Chichester Cathedral on it. Beyond that, a panorama of the far distance (the
+// coastal plain, the sea, the Isle of Wight) hung round the camera behind everything, hazed by the same colour.
+function buildFarLand(F) {
+  const xs = F.xs, zs = F.zs, nx = xs.length, nz = zs.length, n = nx * nz;
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new THREE.Color();
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i;
+    pos[k * 3] = xs[i]; pos[k * 3 + 1] = F.y[k]; pos[k * 3 + 2] = zs[j];
+    c.setRGB(F.colour[k * 3] / 255, F.colour[k * 3 + 1] / 255, F.colour[k * 3 + 2] / 255, THREE.SRGBColorSpace);
+    col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+  }
+  const idx = [], [hx0, hz0, hx1, hz1] = F.hole;
+  for (let j = 0; j + 1 < nz; j++) for (let i = 0; i + 1 < nx; i++) {
+    const xm = (xs[i] + xs[i + 1]) / 2, zm = (zs[j] + zs[j + 1]) / 2;
+    if (xm > hx0 && xm < hx1 && zm > hz0 && zm < hz1) continue;           // the ground grid's own
+    const a = j * nx + i, b = a + 1, cc = a + nx, d = cc + 1;
+    idx.push(a, cc, b, b, cc, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+  // the air: on top of the usual haze, the far land fades into the haze colour over the kilometres
+  // (in screen colour, after the haze: the soft look's own sky horizon, or the view's haze)
+  const air = (UPLIFT && UPLIFT.airColours && UPLIFT.airColours().horizon) ||
+    (() => { const h = (scene.fog ? scene.fog.color : new THREE.Color(0.9, 0.9, 0.9)).clone().convertLinearToSRGB(); return new THREE.Vector3(h.r, h.g, h.b); })();
+  const airy = (m) => { m.onBeforeCompile = (sh) => { sh.uniforms.farAir = { value: air };
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 farAir;").replace("#include <fog_fragment>",
+    "#include <fog_fragment>\n#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, farAir, smoothstep(400.0, 11000.0, vFogDepth) * 0.7);\n#endif"); };
+    m.customProgramCacheKey = () => "farair"; return m; };
+  const mat = airy(new THREE.MeshLambertMaterial({ vertexColors: true, ...GROUND_FIRST }));
+  const land = new THREE.Mesh(geo, mat);
+  land.renderOrder = LEGACY_GROUND ? 0.5 : -0.5;                        // after the ground grid: it only shows beyond it
+  scene.add(land); LAYERS.ground.push(land);
+  // the landmarks
+  const L = F.landmarks || {}, stone = airy(new THREE.MeshLambertMaterial({ color: "#d8d2c4" })), steel = airy(new THREE.MeshLambertMaterial({ color: "#a4a7a6" }));   // (mid grey: read against the pale sky)
+  const parts = [];
+  for (const [x, z, y, h] of L.masts || []) {
+    parts.push(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.2, h, 4).translate(x, y + h / 2, z), steel));
+    parts.push(new THREE.Mesh(new THREE.BoxGeometry(4, 2.6, 3).translate(x + 4, y + 1.3, z + 3), stone));
+  }
+  if (L.cathedral) {
+    const [x, z, y] = L.cathedral;
+    parts.push(new THREE.Mesh(new THREE.BoxGeometry(70, 20, 20).translate(x, y + 10, z), stone));          // the nave
+    parts.push(new THREE.Mesh(new THREE.BoxGeometry(13, 34, 13).translate(x, y + 17, z), stone));          // the tower
+    parts.push(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 6.5, 50, 8).translate(x, y + 34 + 25, z), stone));   // the spire
+  }
+  for (const m of parts) { scene.add(m); LAYERS.buildings.push(m); }
+  // the panorama beyond, round the camera, behind everything (where the sky is)
+  const P = F.panorama;
+  if (P) {
+    const tl = new THREE.TextureLoader(), tex = (f, srgb) => { const t = tl.load("assets/course/" + f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+    const SEG = 720, R = 1000, lo = THREE.MathUtils.degToRad(P.lo), hi = THREE.MathUtils.degToRad(P.hi);
+    const v = [], uv = [], ix = [];
+    for (let s = 0; s <= SEG; s++) {
+      const b = (s / SEG) * Math.PI * 2, se = Math.sin(b), cn = Math.cos(b);
+      const wx = se * P.east[0] + cn * P.north[0], wz = se * P.east[1] + cn * P.north[1];
+      v.push(wx * R, Math.tan(hi) * R, wz * R, wx * R, Math.tan(lo) * R, wz * R); uv.push(s / SEG, 1, s / SEG, 0);
+      if (s < SEG) { const a = s * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { tc: { value: tex(P.colour, true) }, th: { value: tex(P.haze, false) }, hz: { value: air } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); p.z = p.w * 0.999995; gl_Position = p; }",
+      fragmentShader: `uniform sampler2D tc, th; uniform vec3 hz; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tc, vUv); if (c.a < 0.01) discard; float h = texture2D(th, vUv).r;
+          gl_FragColor = vec4(c.rgb, c.a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, hz, h);
+        }`,
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false,
+    }));
+    m.renderOrder = 1000.5;                               // after the sky (it writes no depth), before the clouds
+    m.frustumCulled = false;
+    m.onBeforeRender = (r, sc, cam) => { m.position.copy(cam.position); m.updateMatrixWorld(); };
+    scene.add(m); LAYERS.sky.push(m);
+  }
+  if (F.cameraFar) { camera.far = F.cameraFar; camera.updateProjectionMatrix(); }     // (the TV camera takes the same, below)
+  console.log("far land:", idx.length / 3, "triangles,", (L.masts || []).length, "masts", P ? ", panorama" : "");
+}
+
 // A course drawn live, with nothing baked yet (Newmarket: courses/<id>-scenery.json, tools/course/newmarket/to_race_view.py):
 // the stands and site pieces from Blender in their own matte clay colours, lit live like the horses; the finish-line
 // assembly; walls and hedges as boxes; paving and gravel; the grassy banks; the trees, with soft shadows; the boards.
@@ -1619,7 +1801,8 @@ function placeScenery(SC, models, treeLib, belts) {
     for (const mesh of meshesOf(node)) {
       const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
       const inst = new THREE.InstancedMesh(geo, clayOf(mesh.material), list.length);
-      list.forEach(([, , x, z, turn, sx, s], i) => inst.setMatrixAt(i, m4.compose(p.set(x, groundY(x, z), z), q.setFromAxisAngle(up, turn * Math.PI / 180), sc.set(sx, s, s))));
+      // (an 8th value, when given, is the height it stands at: joined stands share one level)
+      list.forEach(([, , x, z, turn, sx, s, y], i) => inst.setMatrixAt(i, m4.compose(p.set(x, y != null ? y : groundY(x, z), z), q.setFromAxisAngle(up, turn * Math.PI / 180), sc.set(sx, s, s))));
       // (soft look: pastel colours for canvas, stripes and flags, each copy its own, on every course)
       if (UPLIFT) UPLIFT.festivalInstanced(inst, mesh.material.name || "", piece, list);
       inst.computeBoundingSphere();
@@ -1647,12 +1830,14 @@ function placeScenery(SC, models, treeLib, belts) {
     scene.add(inst); LAYERS.buildings.push(inst);
   }
   // paving and gravel, flat on the grass, in the ground's own unlit light
+  // (just in front of the ground by a fixed step, polygonOffsetFactor 0: one that grew with how edge-on they were seen
+  // pulled Goodwood's roads and fields in the valleys through the hill in front of them, owner 22 Nov)
   for (const [colour, list] of Object.entries(SC.flats || {})) {
     const geos = list.map(({ y, pts }) => {
       const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, y, 0);
       return GROUND ? drape(TESSELLATE.modify(g.toNonIndexed())) : g;          // cut fine, so it follows the ground
     });
-    const m = new THREE.Mesh(mergeGeometries(geos), groundLight(groundDetail(new THREE.MeshBasicMaterial({ color: colour, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 0.15)));
+    const m = new THREE.Mesh(mergeGeometries(geos), groundLight(groundDetail(new THREE.MeshBasicMaterial({ color: colour, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.15)));
     m.renderOrder = -1; scene.add(m); LAYERS.ground.push(m);
   }
   // grassy banks: rows of points across each bank, shaded by their slope towards the sun (the flat matches the grass)
@@ -1694,22 +1879,76 @@ function placeScenery(SC, models, treeLib, belts) {
     // (soft look: a short grass pile on the bank, near the camera)
     if (UPLIFT) UPLIFT.pile(m, { nr, nc, scene, LAYERS, quality: qLevel, make: (mat) => turfLook(groundDetail(mat, 0.2), "far") });
   }
+  // the woods beyond the belts of trees (Goodwood: tools/course/goodwood/perimeter.py): each a light mesh on the ground,
+  // its edge at the foot and rising steeply to a lumpy roof of leaves, graded dark low down to light on top, in the
+  // trees' own greens; lit as the trees are, so it reads as the far side of a wood whose near edge the belt makes
+  if (SC.canopies && SC.canopies.length) try {
+    const pal = (UPLIFT && UPLIFT.leafPalette && UPLIFT.leafPalette()) || { leaf: ["#3f6c45", "#6b9d57", "#b6d187"], heart: "#2e5138" };
+    const cs = [pal.heart, ...pal.leaf].map((h) => new THREE.Color(h));
+    const geos = SC.canopies.map(({ v, i }) => {
+      const pos = new Float32Array(v), col = new Float32Array(v.length), uph = new Float32Array(v.length / 3);
+      for (let k = 0; k < pos.length; k += 3) {
+        const x = pos[k], h = pos[k + 1], z = pos[k + 2];
+        const hash = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;          // each crown its own tone
+        const t = THREE.MathUtils.clamp(h / 15, 0, 1.25), mot = (0.8 + 0.22 * hash) * (0.95 + 0.05 * Math.sin(x * 0.09) * Math.sin(z * 0.11));   // (owner, 18 Nov: no chunks of darker planting: close to the crowns' own tone)
+        const a = t < 0.5 ? cs[0].clone().lerp(cs[1], 0.5 + t) : t < 1.05 ? cs[1].clone().lerp(cs[2], (t - 0.5) / 0.55 * 0.8) : cs[1].clone().lerp(cs[2], 0.8).lerp(cs[3], Math.min(1, (t - 1.05) / 0.2) * 0.3);
+        col[k] = a.r * mot; col[k + 1] = a.g * mot; col[k + 2] = a.b * mot;
+        uph[k / 3] = Math.max(0, h) * 0.7;                // how high up the wood this point is, on the trees' scale (a crown's 2.4 to 10.6)
+        pos[k + 1] = h + groundY(x, z);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(i);
+      g.setAttribute("aUpH", new THREE.BufferAttribute(uph, 1));
+      return g;
+    });
+    const geo = mergeGeometries(geos); geo.computeVertexNormals();
+    // the roof read as crowns: a cell of about 8 m each, lighter in its middle, deep in the gaps between
+    const cmat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    cmat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vCanW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCanW = position.xz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+        varying vec2 vCanW;
+        vec2 canHash(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+        float canCrowns(vec2 w) { vec2 c = floor(w / 8.0), f = w / 8.0 - c; float d = 9.0, s = 0.0;
+          for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = vec2(float(i), float(j)), h = canHash(c + g);
+            float r = length(g + 0.2 + 0.6 * h - f) / (0.55 + 0.35 * h.x); if (r < d) { d = r; s = h.y; } }
+          return (1.0 - smoothstep(0.35, 1.0, d)) * (0.85 + 0.3 * s); }`)
+        .replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb *= mix(0.72, 1.08, canCrowns(vCanW));");
+    };
+    cmat.customProgramCacheKey = () => "canopy";
+    // (owner, 22 Nov: "bushes in the far distance are showing bluer than other stuff.. again we've been over this"): the
+    // woods were lit as plain surfaces, so far off they stayed dark and full while the trees beside them turned paler and
+    // flatter, and the haze made them blue-grey. They now take the trees' own shading (soft look): graded up their height,
+    // modelled on the sunny side, and easing into the far trees' pale flat tones with distance, as every tree does
+    cmat.userData.flatTrees = true;
+    const m = new THREE.Mesh(geo, cmat);
+    m.receiveShadow = true; m.userData.canopy = true;
+    scene.add(m); LAYERS.trees.push(m);
+    console.log("scenery:", SC.canopies.length, "canopies,", geo.index.count / 3, "triangles");
+  } catch (e) { console.warn("canopies skipped:", e); }
   // the boards (as the planting belts'), then the trees
   if (belts && SC.boards) placeBelts(belts, { boards: SC.boards, trees: [] }, null, false);
   if (treeLib && SC.trees) {
     // (belt 2: scrub, e.g. along the Dyke's crest: light crowns only, no trunks, so hundreds of bushes stay cheap)
     const spots = SC.trees.map(([x, z, tree, s, turn, belt, dy]) => ({ x, z, tree, s, turn: turn || 0, belt: belt === 1, scrub: belt === 2, dy: dy || 0 }));
     instanceTrees(treeLib, spots);
-    const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), spots.length * 2);
+    const shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1f3318", transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }), spots.length * 2);
     const sunFlat = new THREE.Vector2(-SUN_OFFSET.x, -SUN_OFFSET.z).normalize(), ang = Math.atan2(sunFlat.y, sunFlat.x);
+    // (owner, 22 Nov: at Goodwood "some strange geometry of plains overlapping on some portions of the track") each patch
+    // lies on the slope under it, not level (on a hillside one side was buried and the other floated), and is drawn
+    // just in front of the ground by a fixed step: the step that grew with how edge-on it was seen pulled whole rows of
+    // patches in a valley 400 m off through the hill in front of them (polygonOffsetFactor, now 0)
+    const qFlat = new THREE.Quaternion(), qTilt = new THREE.Quaternion(), nrm = new THREE.Vector3();
+    const onSlope = (x, z) => { nrm.set(groundY(x - 1, z) - groundY(x + 1, z), 2, groundY(x, z - 1) - groundY(x, z + 1)).normalize(); return qTilt.setFromUnitVectors(up, nrm).multiply(qFlat); };
     spots.forEach((t, i) => {
       const h = 11 * t.s;
       const sx_ = t.x + sunFlat.x * h * 0.35, sz_ = t.z + sunFlat.y * h * 0.35;
-      q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, -ang, "YXZ"));
+      qFlat.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, -ang, "YXZ")); q.copy(onSlope(sx_, sz_));
       shadows.setMatrixAt(i, m4.compose(p.set(sx_, 0.04 + groundY(sx_, sz_), sz_), q, sc.set(t.dy ? 0 : h * 0.95, h * 0.6, 1)));   // (none under sunk trees or the Dyke's scrub)
       // a darker patch right round the trunk, so every tree sits on the ground (owner, 10 Nov: "the trees are still a bit
       // floating"); trees raised onto a bank (dy > 0) get it on the bank, a little smaller
       const k = t.scrub || t.dy < 0 ? 0 : t.dy > 0 ? 0.32 : 0.42;
+      q.copy(onSlope(t.x, t.z));
       shadows.setMatrixAt(spots.length + i, m4.compose(p.set(t.x, 0.06 + groundY(t.x, t.z) + Math.max(0, t.dy), t.z), q, sc.set(h * k, h * k, 1)));
     });
     shadows.frustumCulled = false; scene.add(shadows); LAYERS.trees.push(shadows);
@@ -2172,6 +2411,9 @@ function setGrade(on) {
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 4000);   // near 0.5 (was 0.2): 2.5 times the depth precision far off
 const focus = new THREE.Vector3();
 const RCAMS = VIEW.raceCameras, SET = VIEW.setPieces;
+// a race that finishes at its own post (Sandown's sprint course, owner 19 Nov): the view file's race names the cameras
+// that stand in for the stand camera, the head-on and the side-on replay there (races[id].cameraSwap {grandstand: id, ...})
+for (const [k, v] of Object.entries(RACE.cameraSwap || {})) if (RCAMS[v]) RCAMS[k] = RCAMS[v];
 // The runners' card shows for the prelude: long enough to read (setPieces.prelude.list: seconds, plus so many a runner).
 if (SET.prelude.list) SET.prelude.seconds = (SET.prelude.cardAfter || 0) + SET.prelude.list[0] + SET.prelude.list[1] * RUNNERS_N();
 // (setPieces.prelude.cardAfter: seconds of the view on its own before the runners' card comes up; owner, 9 Nov late)
@@ -2232,6 +2474,11 @@ function directorShot(d, leadU) {
   if (state.cam !== "auto" && RCAMS[state.cam] && state.cam !== "sideon") return state.cam;
   if (d < 0) return "grandstand";                                    // past the line: stay on the grandstand camera
   if (TERR_CUT && !tvDrawing && state.phase === "race" && state.t >= TERR_CUT.t0 && state.t < TERR_CUT.t1) return TERR_CUT.id;
+  // a run of fixed cameras round the course, as the course's TV coverage cuts it (Epsom, owner 18 Nov: from his Racing
+  // TV Derby): raceDirector.shots (round races) or shotsStraight, each [from, to, camera]: that camera while the leader
+  // has fewer than 'from' and more than 'to' metres to go. Where no shot fits, the course's other rules below.
+  const SHOTS = RACE.course === "straight" ? DIR_.shotsStraight : DIR_.shots;
+  if (SHOTS) for (const [from, to, sid] of SHOTS) if (d <= from && d > to && RCAMS[sid]) return sid;
   // one path (Newmarket): the tracking car down the leg and round the bend, the drone along the stand side up the straight,
   // the head-on long lens from beyond the line for a stretch, then the stand camera to the line (raceDirector.path)
   if (PATH) {
@@ -2306,7 +2553,8 @@ function startTarget(now) {
   });
   // 'ahead' lists the distances to try, nearest first: the first from which the whole row fits the screen (a
   // phone held upright needs the camera further off). Chosen once a run, so the shot never creeps.
-  const eyeAt = (a) => { const [ex, ez] = startWorld(COURSE.trackWidth + c.side, a); return new THREE.Vector3(ex, c.height, ez); };
+  // (raceCameras.start.inside: from inside the inside rail, as Epsom's start camera, so the picture's backdrop is the far side)
+  const eyeAt = (a) => { const [ex, ez] = startWorld(c.inside ? -c.side : COURSE.trackWidth + c.side, a); return new THREE.Vector3(ex, c.height, ez); };
   if (state.startFor !== camera.aspect) {
     const list = [].concat(c.ahead), mid = new THREE.Box3().setFromPoints(ends).getCenter(new THREE.Vector3());
     state.startAhead = list.find((a) => fitFov(eyeAt(a), mid, ends, c.fov, 1.04) < c.fov[1] * 0.95) ?? list[list.length - 1];
@@ -2409,7 +2657,9 @@ function cameraTarget(now) {
       const out = c.railSide === "outer";
       const [x, z] = toWorld(leadU + a, out ? HALF_W + c.side : -HALF_W - c.side);
       let y = c.height;
-      for (const [x0, x1, h] of c.raise || []) {
+      for (const [x0, x1, h, z0, z1] of c.raise || []) {
+        // (optional z from, z to: only that side of the course, Chester's infield crowd along the home straight)
+        if (z0 !== undefined && (z < z0 || z > z1)) continue;
         const k = Math.min(THREE.MathUtils.smoothstep(x, x0 - 40, x0), 1 - THREE.MathUtils.smoothstep(x, x1, x1 + 40));
         y = Math.max(y, c.height + (h - c.height) * k);
       }
@@ -2714,7 +2964,11 @@ try {
   const json = (url) => optional(fetch(url).then((r) => { if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }), url);
   const file = (path) => "assets/course/" + path.split("/").pop();
   // a course drawn live (Newmarket) lists its scenery and the Blender pieces it uses; Ascot's is baked
+  window.__stage = "the scenery file";
   const SC = VIEW.scenery ? await json(file(VIEW.scenery)) : null;
+  window.__stage = "the far land file";
+  const FARL = VIEW.farLand ? await json(file(VIEW.farLand)) : null;      // the long views (Goodwood: farland.py)
+  window.__stage = "the models (horse, trees, crowd, stands)";
   const [props, horse, world, trees, belts, crowd, bakeInfo, dressing, planting, areas, spots, palette, stalls, stallKit, horseLight, scModels] = await Promise.all([
     optional(loadModel("assets/course", "course-props"), "Course furniture"),
     HORSE_V === "v2" ? HorseV2.loadHorse(loadModel, "assets/model-v2", (url, srgb) => { const t = texLoader.load(url); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; })
@@ -2746,10 +3000,12 @@ try {
     HORSE_V === "v1" && !params.has("nolod") ? optional(loadModel("assets/model", "racehorse_lod"), "Light horse") : null,
     SC ? Promise.all((SC.models || []).map((m) => optional(loadModel(ARCH, m), m))) : null,
   ]);
+  window.__stage = "building the stalls and the scenery";
   if (stalls && stallKit) buildStalls(stalls, stallKit);
   if (props) placeProps(props);
   if (world && bakeInfo) placeBaked(world, bakeInfo, dressing);
   if (SC) { buildPlainGround(VIEW.ground); placeScenery(SC, scModels || [], trees, belts); }
+  if (FARL) { try { buildFarLand(FARL); } catch (e) { console.warn("far land skipped:", e); } }
   if (belts && !SC) placeBelts(belts, planting, trees);
   if (trees && !SC) placeTrees(trees, dressing);
   if (VIEW.festival && VIEW.festival.bunting) buildBunting(VIEW.festival.bunting);
@@ -2812,15 +3068,18 @@ try {
   // the uplift test, once everything stands in the scene (the horses too): the sun's shadow pictures, and its light on everything
   if (UPLIFT) UPLIFT.afterBuild({ scene, LAYERS, shadowCatcher, crowd: CROWD.figs, crowdShare: QUALITY[qLevel].crowd, sunOffset: SUN_OFFSET, renderer, quality: qLevel });
   setGrade(GRADE.on);
-  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn("compile", e); }
+  window.__stage = "preparing the graphics (shaders)";
+  // (never wait more than 12 s for the graphics chip to prepare its shaders: some drivers never report back)
+  try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { console.warn("compile", e); }
+  window.__stage = "the first picture";
   document.getElementById("loading").hidden = true;
 } catch (err) {
   console.error(err);
-  document.getElementById("loading").textContent = "The course didn't load. Refresh to try again.";
+  document.getElementById("loading").textContent = "The course didn't load (" + ((err && err.message) || err) + "). Refresh to try again. Browser: " + navigator.userAgent;
 }
 
 // ---------- Contact shadows under the horses ----------
-const contact = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1a2410", transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 64);
+const contact = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1a2410", transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }), 64);
 contact.frustumCulled = false; contact.count = 0; contact.renderOrder = 1;
 scene.add(contact);
 
@@ -2988,7 +3247,7 @@ function updateCamera(now, dt) {
 // the TV director's picture in a corner, as the big screens at the course. The director runs twice a frame: once for the
 // TV picture (its own running state kept here, swapped in and out), once for the terrace.
 function isTerrace(id) { return !!(RCAMS[id] && RCAMS[id].kind === "terrace"); }
-const TV = { cam: new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 4000), focus: new THREE.Vector3(), snap: true, lastShot: null,
+const TV = { cam: new THREE.PerspectiveCamera(30, 16 / 9, 0.5, camera.far), focus: new THREE.Vector3(), snap: true, lastShot: null,
   lookOff: null, ahead: 0, aheadFor: null, on: false, rect: null, el: document.getElementById("tvBox") };
 function updateTV(now, dt) {
   TV.on = isTerrace(state.cam) && (state.phase === "stalls" || state.phase === "race");
@@ -3099,7 +3358,9 @@ const DOCK = (() => {
   el("circle", { cx: sx, cy: sz, r: unit * 3.2, fill: "#f4ead2", stroke: "#1f5a38", "stroke-width": unit * 1.2 }, mapG);           // the start
   el("rect", { x: -unit * 1.2, y: -unit * 6, width: unit * 2.4, height: unit * 12, fill: "#b5523b" }, mapG);                     // the winning post
   const dots = [];
-  for (let i = 0; i < RUNNERS; i++) dots.push(el("circle", { r: unit * 6.5, fill: silkFor(i).colour, stroke: "#fff", "stroke-width": unit * 1.6 }, mapG));   // inside the turned group (owner, 21 Nov: on York's turned map the dots sat off the course)
+  // (in the turned group with the lines, so the dots turn with the map: in the bare svg a turned map (York, Epsom: mapTurn
+  // 180) had them drawn off its edge until the field came back to the post, the one point the turn leaves in place)
+  for (let i = 0; i < RUNNERS; i++) dots.push(el("circle", { r: unit * 6.5, fill: silkFor(i).colour, stroke: "#fff", "stroke-width": unit * 1.6 }, mapG));
 
   // --- running order: a chip per runner (position, silks, number, lengths behind), sliding into place
   const chips = [], spacer = document.createElement("div");      // gives the strip its scroll width (the chips are placed by transform)
@@ -3335,7 +3596,10 @@ const CALLER = (() => {
   }
   // the course: past the stand with a circuit to go, round the home turn, into the straight, the last two furlongs
   if (PATH && RACE.course !== "straight") {                // one path: round the bend at its top, into the straight
-    const [b0, b1] = COURSE.path.bends[0];
+    // (a course with routes, 19 Nov: the home turn is the route's last bend, the nearest the post; the generic Downs'
+    // 1m4f called "into the straight" at the end of its first bend, 7f out)
+    const BL = COURSE.path.bends.filter((b) => b[2] > 0);
+    const [b0, b1] = COURSE.routes && BL.length ? BL.reduce((a, b) => (b[1] < a[1] ? b : a)) : COURSE.path.bends[0];
     add(when(DIST - (b0 + b1) / 2), `Round the turn, ${name(order(frameAt(when(DIST - (b0 + b1) / 2)))[0][1])} in front.`, 8);
     add(when(DIST - b1), `Into the straight! ${furl(b1)} to run.`, 8);
   } else if (RACE.course !== "straight") {

@@ -12,19 +12,23 @@
 // kind, as on the board.
 // =====================================================================================================================
 const TEAM_POINTS = 6, TEAM_OFFER = 3;
+// Five races (owner, 22 Nov: "5 races ... for all versions of the game ... amend rules to suit"): the numbers that count
+// races or money come in two sizes, the ten-race game's and the five-race game's, and the game in hand picks (isFive in
+// rules.js). The team itself (6 points, one of each role) is the same.
+const byFive = (ten, five) => new Proxy(ten, { get: (t, k) => Reflect.get(typeof isFive === "function" && isFive() ? five : ten, k) });
 const TEAM_ROLES = ["Owner", "Trainer", "Jockey"];
 const TIER_NAME = ["", "Bronze", "Silver", "Gold"], TIER_NUM = ["", "I", "II", "III"];
 
 // ---------- the numbers (easy to change after playtesting) ----------
 // Owner cards (owner, 10 Nov, second round): each pushes you towards breeding or the sales. No card pays income
 // ("too computer sim luck based"); the mares sale turns over 2 mares for everyone.
-const POWERHOUSE = [0, 150000, 300000, 450000];          // added to the budget (to be levelled against the others)
+const POWERHOUSE = byFive([0, 150000, 300000, 450000], [0, 75000, 150000, 225000]);   // added to the budget (half in a five-race game, as the budget is)
 const ELITE_SEE = [2, 3, 4, 5];                          // mares turned over at the mares sale: 2 for everyone, more with Elite Mares
 const OWNED_STARS = [0, 3, 4, 5], OWNED_DRAW = 3, OWNED_FREE = 2;   // Stallion Owner: three of these stars drawn, keep one, two free nominations
 const PEDIGREE_LOOKS = [0, 2, 4, 99];                    // Pedigree Expert: unproven stallions whose true stars you learn
 // Sales Scout (owner, 11 Nov: in place of Trade Terms, "refining the books": pick the races you still need horses for,
 // the game works out which lots won't be useful, and special lots primed for those races)
-const SCOUT_RACES = [0, 2, 3, 4];                        // races you brief him for
+const SCOUT_RACES = byFive([0, 2, 3, 4], [0, 1, 2, 3]);  // races you brief him for
 const SCOUT_LOTS = [0, 1, 2, 4];                         // his own finds added to the catalogue, each bred for one of them
 const AGENT_BAND = [0, 15, 10, 5];                       // Bloodstock Agent: his projection is within this many points either way
 const VET_USES = [0, 1, 2, 3], VET_REFUND = [0, 0.8, 0.9, 1];   // Vet's Report: send a yearling back once you've seen it
@@ -43,7 +47,7 @@ const FORM_BOOST = [0, 1, 2, 2], FORM_JOBS = [0, 0, 0, 1];   // Stable Form: eve
 // Jockey cards (owner, 14 Nov: "boosts to riding styles and boosts to distances ... champion jockey is just an all over
 // boost"): booked race by race at entries. A rating boost on the day where his speciality fits, or (the two style
 // jockeys) a riding skill in the race engine worth about the same when the horse runs his way.
-const JOCKEY_RIDES = [0, 3, 4, 5];                       // how many of your races he can ride
+const JOCKEY_RIDES = byFive([0, 3, 4, 5], [0, 1, 2, 3]); // how many of your races he can ride (of ten; of five)
 const JOCKEY_LEVEL = [0, 3, 4, 5];                       // his skill in the race engine (1 to 5); your own yard's is random
 const CHAMPION_BOOST = [0, 2, 3, 4];                     // Champion Jockey: in every race he rides
 const SPECIAL_BOOST = [0, 3, 4, 6];                      // trip, big-race and going specialists: where they shine
@@ -52,7 +56,7 @@ const SPECIAL_BOOST = [0, 3, 4, 6];                      // trip, big-race and g
 const ANYWHERE_BOOST = [0, 1, 1, 1];   // (not the Big-Race Jockey: most races on a card are Group races, so he was
                                          // worth more than the Champion with it, 14 Nov tests)
 // specialists are only dealt when the card has at least this many of their races
-const SPECIALIST_MIN = 2;
+const SPECIALIST_MIN_TEN = 2, specialistMin = () => typeof isFive === "function" && isFive() ? 1 : SPECIALIST_MIN_TEN;
 const PARTNER_BOOST = 1;
 const MUD_EXTRA = 2;                                     // the Mud Lark: this much more than the other specialists (the going is a gamble)                                 // a trainer and jockey of the same trip, in races at that trip
 // The style jockeys in the race engine (race-engine/engine.js: paceTank, lateKick), measured with
@@ -153,8 +157,8 @@ const held = kind => teamOn() ? teamCards().find(c => c.kind === kind && c.role 
 function cardFits(c) {
   if (c.role === "Owner") return true;
   const K = c.role === "Jockey" ? JOCKEY_KINDS[c.kind] : TRAINER_KINDS[c.kind];
-  if (K.trips) return RACES.filter(r => K.trips.includes(raceTrip(r))).length >= (c.role === "Jockey" ? SPECIALIST_MIN : 1);
-  if (c.kind === "bigrace") return RACES.filter(r => r.grade.startsWith("Group")).length >= SPECIALIST_MIN;
+  if (K.trips) return RACES.filter(r => K.trips.includes(raceTrip(r))).length >= (c.role === "Jockey" ? specialistMin() : 1);
+  if (c.kind === "bigrace") return RACES.filter(r => r.grade.startsWith("Group")).length >= specialistMin();
   if (c.kind === "juvenile") return RACES.some(r => r.ages[1] === 2);
   if (c.kind === "burner") return RACES.some(r => r.ages[0] <= 4 && r.ages[1] >= 4);
   return true;

@@ -231,3 +231,43 @@ each would be even), 2,000 races a season:
 
 The game check (each meeting's own cards and fields through the engine in headless Chrome over a staged `dist/`) is a
 script outside the repo for now; `check/balance.mjs` stays the quick check.
+
+## 22 Nov 2026 (evening): boxed-in horses get out
+
+The owner's two top-rated runners on the day's Newmarket card ran badly: the Cambridgeshire (hold-up, 2nd of 21 on
+ratings, 16th, beaten 8 L) and the Cesarewitch (front-runner, top-rated, 6th, beaten 9½ L). Rebuilt from the daily card
+(`dailySeed("2026-11-22")`), both winning times and winners matched the game to the hundredth. The engine had kept them
+shut in far too long: the Cambridgeshire horse sat behind a wall of horses for 26 s (7.7 L lost, a quarter of its energy
+unused at the line), the Cesarewitch horse was boxed on the rail behind two tiring leaders with a horse alongside for
+18 s (16.8 L lost), then finished fastest of all. The 15 Nov calmer-traffic rules kept a boxed horse too patient.
+
+`settings.json` → `balance` → `_boxed`: from `DESPERATE_AFTER` (2.5 s) held up in the run for home, those rules fade over
+`DESPERATE_OVER` (1.5 s): a second between switches, any way there's room, back the other way at most twice; boxed with no
+room either side for `BOX_EASE_AFTER` (2 s), the jockey takes a pull (`BOX_EASE` 4%) to drop off the horse alongside and
+switch round it. The same two races now: 5th beaten 4.7 L (2 switches) and 3rd beaten 5.3 L. In the game's own cards
+(2,000 races a season) the running-style balance is unchanged (Ascot 23.6 / 28.1 / 24.9 / 23.2 winners per 100, Newmarket
+19.8 / 27.4 / 25.9 / 26.8); switches a horse a race 0.65–1.2 → 0.8–1.3, the most by one horse 6–8 → 8–10.
+
+## 22 Nov 2026 (later): an even pace at Ascot
+
+Owner: "not sure a big field at even pace is the worst situation for a hold up horse … definitely look to fix those".
+Split by field size, hold-up horses at an even pace won 20–23 per 100 at Ascot whatever the size (Newmarket 21–27), so it
+was Ascot's short home straight: the round mile, 1m2f and the 5f/6f sprints. A course file can now carry its own engine
+figures (`"engine"` in its JSON, laid over `settings.json`). `courses/ascot.json` (and its copy in
+`race-view/assets/course/`) has `RUN_BOOST`, rating points by the pace as run: slow [0, 0, 0.5, 1.5], even
+[-0.8, -0.6, 1.1, 1.8], strong [0, 0, 0, 0.3], fast [0.5, 0.5, -0.5, -1]. Ascot, winners per 100 (front / prominent /
+midfield / hold-up), 3,000 races: even 29 / 28 / 22 / 22 → 26 / 25 / 26 / 24 (front half of the field 52 / 54 / 47 / 40 →
+50 / 50 / 49 / 44%); slow 35 / 38 / 21 / 10; strong 20 / 26 / 29 / 27; fast 16 / 15 / 34 / 47; all races 22.6 / 26.4 /
+26.4 / 24.5. Newmarket unchanged. A tool that rewrites `ascot.json` must keep its `engine` entry.
+
+## 22 Nov 2026 (night): York, horses sliding back from the stalls
+
+The owner, after a York season: "quite a lot of sliding of horses back and shuffling at certain points in a few races …
+horses getting very strung out early even on the straight course". A tracer (`runRace(…, { trace: true })` →
+`result.trace`: per frame and runner, B held behind a slower horse, S switching, T easing to tuck in, t pushing on to
+cross, P taking a pull when boxed, K in the run for home, E out of energy, e the first 200 m) on the day's York card showed
+the tuck-in easing (4%) starting straight out of the stalls: York's round course begins with gentle kinks of 11–20° (126 m
+into the 1m2f, 378 m into the 7f chute), which counted as "the first bend". Now the tuck-in counts from the first bend of
+`TUCK_MIN_DEG` (15°) or more and never in the first `TUCK_AFTER` (200) m. First to last after a furlong at York 3.5–3.8 L
+(was 4.4–7.0) with no early slides; Ascot's first-bend widths as before. The slides left are in the run for home
+(held behind slower horses, switching, a pull when boxed) and the stringing-out of strongly run races.

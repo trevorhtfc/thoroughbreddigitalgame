@@ -1086,6 +1086,25 @@ are not correctly disguising the edges. The advert boards are overlapping and fl
   (`#b9c587`, was a beige that read as sand under the haze). The 7f chute has boards and a belt along its inside and a
   deep belt across its far end, so the tracking car's look back at the field ends in trees, not open farmland.
 - Rebuild York with `python3 tools/course/york/to_race_view.py` (needs numpy and shapely).
+- **Every course (22 Nov, owner: "ensure these typical changes are also implemented in all courses"):** the race view
+  leaves out any board that overlaps another, on any course (it found three crossing pairs on Ascot's far bend); the
+  Rowley Mile's camera car stays 3 m up until the crowd at the rail about 1.2f out (its climb began at x 720, about 3.5f
+  out, as Ascot's did; `tools/course/newmarket/to_race_view.py` and `newmarket-view.json`); Newmarket's clipped hedges
+  (boxes) take the green of the foot of the trees' crowns, not the dark heart. The July Course's climb already began only
+  at the stand camera's cut, and York's car has none. The map dots and the hedge shading were already shared by all.
+
+### The same fixes on every course on this branch (22 Nov 2026, branch `claude/all-courses-fixes`)
+This branch is `claude/generic-courses` (all the courses: Ascot, York, both Newmarkets, Goodwood, Doncaster, Newbury,
+Epsom, Sandown, Chester and the 20 generic layouts) with the live game merged in, so it carries tonight's shared fixes
+(hedges shaded as trees, map dots, the board guard in the view). On top:
+- **Boards**: every course but Ascot, Newmarket and York had 8.4 m boards every 6 m (Doncaster 740 overlapping pairs,
+  Newbury 925, the generic courses about 1,000 each). The scripts now space them 8.8 m apart (`real/perimeter.py`
+  `BOARD_GAP`, Epsom's and Goodwood's perimeter scripts), and `tools/course/space_boards.py` re-spaced the built scenery
+  files along the same lines, edge to edge, without rebuilding anything else: none overlap on any course now.
+- **Cameras**: every course already uses the tracking car 3 m up all the way (path.tracking), with no early climb.
+- Left for the owner: Goodwood's early views run out to an open horizon over the downs; at Epsom the camera car passes
+  through the crowd on the hill about 5f out.
+
 
 ## Better horses in the quick game (21 Nov 2026)
 
@@ -1107,3 +1126,135 @@ Owner: "the sprint mile middle stater logic isn't quite making sense.. a horse m
 - Wherever a horse meets a race (the planner, entries, the horse list, the picker), Beginner says what the trip costs in words: "1f shorter than his best of 8–9f: −5" (`tripCost`). The cost is still 5 a step on the ladder, so 9f to 12f is 3f but two steps, −10.
 - The race view's racecard shows the Beginner trip the same way. Simple and Plus are unchanged (1m, 1m1f and so on).
 - Owner, 00:32, with a phone screenshot of the draw: "Doesn't look live to me" (only the card's capitalised top line had changed, as "MILE · 8F"). The race cards' ladder now numbers every step in furlongs (5 6 7 8 9 10 12 14 16+), the race's own bold and green, the kinds named under the numbers; the top line keeps a small f ("Mile · 8f"). 00:40: "Add f on the bars and furlongs at the top of the cards": the bars read 5f 6f … 16f+ (the tightest cards drop the f except on the race's own); the top line says "8 furlongs" (the kind is named under the ladder just below), "8f" on a card under 270 px wide (a container query on `.rcd`).
+
+## Glorious Goodwood and the Grand Tour (22 Nov 2026)
+
+Owner, 22 Nov: "Can you add the glorious goodwood meeting please to the game. For the other courses.. I wonder about just
+creating now a mix? Exclude generic courses for now. Use all courses and races through the year such that we do end up
+playing all the courses a bit to help design them?"
+
+- **All the courses on one line first.** The courses branch had been cut from Goodwood before its stands went in (17 Nov):
+  Goodwood had no grandstand, the Trundle or the owner's 18 Nov notes. `claude/goodwood`, `claude/epsom` (the owner's 18 Nov
+  19:24 notes), `claude/sandown` (stands set into the ground) and `claude/chester` (the city behind the walls, the festival
+  to just past the post) are now merged in; each built scenery file is the course's own latest, its boards re-spaced
+  (`tools/course/space_boards.py`). Every course branch is now part of main.
+- **Glorious Goodwood** (`js/meetings/goodwood.js`): the fourth season. Ten races, two on each of the festival's five days
+  (Goodwood Cup Day, Sussex Stakes Day, Nassau Day, King George Day, Stewards' Cup Day), from the real 2025 programme: the
+  three Group 1s, the Group 2s and 3s and the big handicaps. At least two Group 1s and three handicaps on a card; usually
+  quick ground; Goodwood's stalls take 22.
+- **The Grand Tour** (`js/meetings/tour.js`): the fifth. Ten races through the Flat season on all ten real courses (Ascot,
+  the Rowley Mile, the July Course, York, Goodwood, Doncaster, Newbury, Epsom, Sandown, Chester; no generic courses), two at
+  each of five stages of the year (Spring, Early Summer, High Summer, Late Summer, Autumn), 62 real races to draw from
+  (the Lincoln and the Guineas to the St Leger and Champions Day). Every card has at least 8 different courses and never
+  two races at one course in a stage (`mix.courses`, `mix.dayCourses` in `mixOK`). A horse may run once at each stage, as
+  at Newmarket. In 300 dealt cards: 8.4 courses on average, every course came up (Chester least, about 1 card in 1.5).
+- **Rules** (`js/rules.js`): a race may name its own race in the view file (`view`: the Portland's 5f140y at Doncaster);
+  `round` picks a course's round-course race on multi-course seasons too ("8r": Ascot's and Doncaster's round mile); a
+  course's `max` caps the field at its stalls (Epsom 20). Screens say "week" or "season" from the season's own `bestWord`.
+- **Cover**: five season buttons, three then two on a phone (`.menu-where`). Pictures: `img/goodwood-cover.jpg` and
+  `-still.jpg` (Goodwood's racecard view), `img/tour-cover.jpg` (Chester's) and `-still.jpg` (Epsom's).
+- **Build and server**: `game/tools/stage.py` packs the six new courses, their stands and Goodwood's long-view file and its
+  pictures; `server/worker.js` takes scores for goodwood and tour (Plus, Simple and Beginner boards).
+- **Checked**: every one of the 80 races (Goodwood's 20, the tour's 60 more) run by the race engine on its own course,
+  with sensible times (the Derby 2:34, the Sussex 1:37, the Stewards' Cup 1:10); both seasons open with no errors and the
+  engine loads all ten courses; the race view runs on each new course from the built game. Not checked on a real phone.
+
+## Five races for everyone; Simple goes (22 Nov 2026)
+
+Owner, 10:02: "5 races is actually enough for all versions of the game so I'd say we can get rid of all 10 race versions now and amend rules to suit this means we don't need simple mode probs now just beginner and plus". Asked: Plus money and mares the same as Beginner; Plus keeps racing distances (1m, 1m1f); fresh leaderboards for the five-race Plus.
+
+- **Every new game** (Beginner or Plus, every season, the daily card too) has five races, one a day, £625,000 and three mares (one from each Weatherbys deck) plus the extra mare to buy (`S.five`, `isFive()` in rules.js; the race mix is Beginner's: at least one Group 1 and one handicap). The Grand Tour's five races are each at a different course.
+- **Plus** is Beginner with the team cards, and racing distances. The team numbers that count races or money have a five-race size (`byFive` in team.js): Powerhouse £75,000 / £150,000 / £225,000 (half); a jockey rides 1 / 2 / 3 of your races (was 3 / 4 / 5 of ten); the Sales Scout takes 1 / 2 / 3 races (was 2 / 3 / 4); a trip or Big-Race Jockey needs one race of his kind on the card (was two). Trainer jobs, the draft (6 points) and the other owner cards are unchanged.
+- **Simple** is gone from the cover and the "How do you want to play?" choice. Whoever had chosen Simple gets Beginner (the other way to play without a team); someone new starts on Beginner.
+- **Games already under way** finish as they were started: a ten-race Plus or Simple game keeps its ten races, budget and six mares, its words say ten (`bw` turns the meetings' five-race words back), and it posts to the old board. Titles go by half the prize money in a five-race game.
+- **Leaderboards**: five-race Plus posts to new boards (`royal-ascot-plus`, `newmarket-plus`, `york-plus`, `goodwood-plus`, `tour-plus`; server/worker.js); the cover shows those. Beginner's boards were always five races and carry on. The old ten-race Plus and Simple boards stay for the games started before.
+- The meetings' words (draw, lede, how to play) now say five races, one a day.
+
+## Goodwood: cambers, run-in boards, distant woods and the "overlapping planes" (22 Nov 2026, evening)
+
+Owner, 22 Nov (phone screenshots of Glorious Goodwood): "the cambers are too intense in areas the final straight is wild
+in its slope across the track? The advert boards on that high straight are still wrong and hidden in the trees ...
+Bushes in the far distance are showing bluer than other stuff.. And there is also some strange geometry of plains
+overlapping on some portions of the track."
+
+- **Cambers** (`tools/course/goodwood/calm_camber.py`): the turf lay on the real ground (a height every 20 m), so the
+  slope across the track was the hillside's: 6-7% on average, 16% on the run-in, 25% past the post. The ground grid is now
+  10 m and, across the track, keeps a quarter of the real slope and never more than 3% (the run-in: 1.5% on average, 3%
+  at most); the middle of the track stays at each route's own height, so the race and every rise and fall along the
+  course are unchanged; it eases back into the real hillside over 35 m beyond the rails. The crowd moves with the
+  ground; the stands moved under 0.3 m.
+- **Run-in hoardings** (`tools/course/goodwood/run_in_boards.py`): the 22 big boards in angled pairs 13-17 m out on the
+  wooded slope (92 trees within 18 m of them) are now 24 in one even row 11 m beyond the far rail, 12 m wide with 8 m
+  gaps, each turned halfway towards the stand camera (at most 30 degrees), standing in front of the slope's trees.
+- **"Overlapping planes" and the bluish band**: the ground layers each skipped spots on screen that an earlier layer had
+  claimed (a stencil). From Goodwood's crest the turf 400 m off, behind the hill, was drawn first, so the hillside in
+  front was skipped and the far turf and the trunks and dark undergrowth of the trees in the valley showed through it, as
+  dark plates and a slate band. On a course with real ground (`drapeTurf`: Goodwood, Epsom, Sandown, Chester, Doncaster,
+  Newbury) the ground and turf are now drawn by depth (`RELIEF` in final-furlong.html; the flat far ground still only
+  fills where no ground is). The turf there is the track's one outline cut into 5 m pieces on the ground, not six route
+  strips over one another (`?turf=routes` brings the strips back for checking).
+- **Distant woods**: Goodwood's woodland canopies were lit as plain surfaces, so far off they stayed darker and fuller
+  than the trees beside them; they now take the trees' own shading (graded up their height, paler and flatter far off).
+- **Everywhere**: the tree patches, flats (roads, paving, fields), line strips and the field's shadows are drawn a fixed
+  step in front of the ground (`polygonOffsetFactor` 0, was -1 or -2: that part grew with how edge-on they were seen);
+  each tree's patch lies on the slope under it. Ascot, York and the Rowley Mile render identically before and after.
+- Goodwood's build (`to_race_view.py`) runs both new steps after writing its files (`after_build`).
+- **Course maps the right way up (22 Nov, owner: "Newbury course diagram is upside down")**: Newbury, Doncaster and Chester,
+  and the 11 left-handed generic courses, had the stands above the straight on the dock's map; `mapTurn` 180 now (in
+  `tools/course/real/<id>.json` -> view, and `tools/course/generic/dressing.py` for the generic ones), so every course's
+  map has its home straight along the bottom and the stands below it, as Ascot's, York's and Epsom's. The July Course and
+  Sandown are left as they are: their stands are on the same side as the rest of the course.
+- **No more missed breaks (22 Nov, owner: "sack off missing the break it's pointless and annoying")**: `MISS_P_KEEN` and
+  `MISS_P_CALM` are 0 in `race-engine/settings.json` (and its copy in `race-view/assets/engine/`, and the bench's): no
+  horse misses the break (it was 5.5% of keen horses and 0.4% of calm ones, 0.5 to 1 s slow away). Checked: 2,000 races
+  on five courses, none. The rule is still in the engine, so the Race Lab can turn it back on for a test.
+- **Sandown and Doncaster tidied (22 Nov, owner's screenshots)**:
+  - *The rails' shape* (Sandown: "all bent and wobbly and not realistic"; Doncaster: "some odd shape where the course
+    meets the straight"): OpenStreetMap's outline had the rails turning the wrong way for 50 to 100 m at a time (a 16
+    degree S in Sandown's back straight, a kink just before Doncaster's home bend). `tools/course/real/fair_rails.py`
+    (switched on by `view.fairRails` in the course's source) makes each route turn one way only, keeps every point its
+    distance from the post, and works the heights and bends out again. Doncaster's straight mile is now dead straight and
+    the world turned 1.2 degrees onto it, so the stands, the walk and the lawn line up with it. Par times recalibrated.
+  - *Furlong poles* (Doncaster: "scattered in the middle of the track"): they stood a fixed 27 m off the x axis. Every
+    course's poles are now k furlongs round its own rail, just past the outer edge of the turf, turned along it, with the
+    painted line across the track from there (`line`). Newbury, Chester and the generic courses mended without a rebuild
+    (`tools/course/fix_poles.py`): Chester's had stood up to 400 m out in the fields.
+  - *Nothing on the turf*: paving and trodden ground cut back off the track, and no festival piece, person or tree on it.
+  - *Doncaster's boards* ("massive"): the run-in hoardings are the size of every other board (were 2.4 times, 14 m
+    wide), every 20 m, 5 m behind the far rail.
+  - *Doncaster's festival* ("all over the place … facing the wrong way and barely any crowd"): the big pieces in rows
+    along the rail, every one square to the track (`rows`, `faceTrack`), three times the crowd, most of it round the
+    pieces and facing the racing, a deeper crowd on the rail.
+  - *Sandown's cameras* ("on the wrong side on the round course"): the tracking car runs outside the course, 7 m off the
+    rail, all the way round; the finish is from the stand side like every other course (it had been in the infield,
+    among the balloon pods); the first time past the stands is the head-on from the west bend. The infield car is still
+    in the code, out of the running order.
+  - *Sandown's surroundings* ("trees and hoardings needlessly far from the track"; "trees in the middle … individual
+    floating"): boards 12 m off the turf (were 20), the belt of trees 17 to 47 m (were 25 to 55); boards along the
+    inside rail round the far side, which the tracking car now looks across at; the golf course's trees in copses of 5
+    to 11. Boards and trees in the fixed cameras' sight lines to the track are cleared (backs of boards had stood in
+    front of the field).
+
+## Stayers (22 Nov 2026)
+
+Owner: "goal distances are coming in typically lower than the parents' average … it's almost impossible to get a
+staying horse let alone a good one … very few opportunities to get them at auction, and they are typically not good
+enough for the Group 1 races". Measured over every legal mating (40 foals each): parents averaging 1m–1m2f gave foals
+0.3–0.9 of a trip-step shorter than themselves (the board game's SPEED_PULL 0.6 leans to the faster parent); from 1m2f
+parents only 1 foal in 10 reached 1m6f+, 3–4% were 1m6f+ and rated 115+; the Gold Cup's field came from the same bands as
+any Group 1 (its winners rated 125 median). `STAY` in js/rules.js, for seasons from now (`S.stay`; daily card from
+23 Nov): `speedPull` 0.5 (the foal's best trip lands in the true middle of its parents' when neither is a sprinter; a
+sprint parent still often wins out), the stayer's boost 1m6f +5 / 2m+ +8 (was +3 / +5), pattern and conditions races at
+1m6f+ draw their fields 5 points lower (`bandDrop`; their colour bands with them; handicaps unchanged), and two staying
+pedigrees guaranteed in each Tattersalls Book (was one). After: middle-distance parents' foals −0.4 to +0.5 steps of
+them; 1m2f+ parents 1m6f+ 53% (was 19%); 1m6f+ and 115+ from 1m4f+ parents 16–27% (was 11–16%); the best staying
+matings (Sea The Stars or Nathaniel on a 4–5★ staying mare) 85–93%; Gold Cup winners' race-day rating median 125 → 120;
+staying lots (both parents 1m4f+) at a sale 7 → 10.
+
+Then (owner: "the match means more towards them … don't always give me a staying mare, but we do need to ensure that
+there are mares or lots that have staying pedigrees"): when both parents' best trips are 1m4f or more the foal goes a
+step shorter than their middle only 12% of the time and a step longer 45% (`STAY.leanShort` / `leanLong`; a third each
+before): 1m4f+ parents now 1m6f+ 90% and 2m+ 62% of the time (1m6f+ and 115+: 28%). The dealt hand stays the luck of the
+draw (a 1m4f+ mare in it about 3 hands in 4); when the card has a race at 1m6f or further, the extra mare you may buy is
+always offered with a stayer among the two turned over, whichever deck (`STAY.offerStayer`; was about 2 in 3), and each
+Tattersalls Book holds about 2.5 staying lots (both parents 1m4f+; was about 2).

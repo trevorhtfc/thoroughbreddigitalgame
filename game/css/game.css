@@ -549,7 +549,7 @@ details.tm-at>summary h2::after{content:" ▾";color:var(--tb-gold)}details.tm-a
 .tm-claim{white-space:normal;font-size:14px;line-height:1.25;padding-top:8px;padding-bottom:8px}
 .lot-ins{min-width:0;overflow-wrap:anywhere}
 .lot{min-width:0}
-@media (prefers-reduced-motion:reduce){[data-season=newmarket] .menu{background-image:url("../img/newmarket-cover.jpg")}[data-season=york] .menu{background-image:url("../img/york-cover.jpg")}}
+@media (prefers-reduced-motion:reduce){[data-season=newmarket] .menu{background-image:url("../img/newmarket-cover.jpg")}[data-season=york] .menu{background-image:url("../img/york-cover.jpg")}[data-season=goodwood] .menu{background-image:url("../img/goodwood-cover.jpg")}[data-season=tour] .menu{background-image:url("../img/tour-cover.jpg")}}
 .tm-own{display:grid;gap:6px;margin-top:6px}
 .tm-own .tb-btn{display:grid;justify-items:start;text-align:left;padding:7px 10px;line-height:1.25;white-space:normal}
 .tm-own .tb-btn small{font-weight:500;font-size:12px;color:var(--tb-muted)}
@@ -1980,3 +1980,7 @@ details.fold > summary > span{font-size:13px}
 .rf-lad b.fl.on{color:#7f9e8a}
 .rf-lad b.fl.hit{color:var(--tb-green);font-weight:800;font-size:12px}
 @media (max-width:760px){ .rf-lad b.fl{font-size:8.5px} .rf-lad b.fl.hit{font-size:10.5px} }
+
+/* five seasons (22 Nov: Goodwood and the Grand Tour join): one row on a wide screen; on a narrower one three, then two */
+.menu-where{display:grid;grid-template-columns:repeat(5,auto)}
+@media (max-width:760px){.menu-where{grid-template-columns:repeat(3,1fr);width:100%}.menu-where button:nth-child(3n+1){border-left:0}.menu-where button:nth-child(n+4){border-top:1px solid rgba(232,207,142,.4)}.menu-where button:nth-child(5):last-child{grid-column:span 2}}

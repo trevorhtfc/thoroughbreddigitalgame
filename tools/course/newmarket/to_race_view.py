@@ -210,8 +210,9 @@ class Scene:
     def G(s, x, z):
         return ground_at(s.ground, x, z)
 
-    def piece(s, model, piece, x, z, turn=0.0, sx=1.0, sc=1.0):
-        s.pieces.append([model, piece, r2(x), r2(z), r2(turn), r2(sx), r2(sc)])
+    def piece(s, model, piece, x, z, turn=0.0, sx=1.0, sc=1.0, y=None):
+        """y: the height it stands at, when it is not the ground's at (x, z) (joined stands share one level)."""
+        s.pieces.append([model, piece, r2(x), r2(z), r2(turn), r2(sx), r2(sc)] + ([r2(y)] if y is not None else []))
 
     def box(s, colour, x, z, length, depth, y0, y1, yaw=0.0):
         s.boxes.setdefault(colour, []).append([r2(x), r2(z), r2(length), r2(depth), r2(y0), r2(y1), round(yaw, 3)])
@@ -223,17 +224,27 @@ class Scene:
         """y above the ground: the ground's own height at (x, z) is added, or g (the height a building stands at)."""
         s.people += [r2(x), r2(y + (s.G(x, z) if g is None else g)), r2(z), f]
 
-    def stand_people(s, info, ox, oz, turn, sx=1.0, sc=1.0, dens=1.6):
+    def stand_people(s, info, ox, oz, turn, sx=1.0, sc=1.0, dens=1.6, g=None):
         """Spectators in a piece's crowd areas ([x0, x1, y0, y1, floor] in the piece's axes), facing its front."""
         a = math.radians(turn); ca, sa = math.cos(a), math.sin(a)
         f = face(math.sin(a), math.cos(a))
-        g = s.G(ox, oz)                                                # the building stands at its origin's height
-        for x0, x1, y0, y1, fz in info["crowd"]:
+        if g is None: g = s.G(ox, oz)                                  # the building stands at its origin's height
+        for c in info["crowd"]:
+            x0, x1, y0, y1, fz = c[:5]
+            if len(c) > 5:                       # a stretch turned c[5] degrees about (c[6], c[7]) in the piece's axes (a kink)
+                tr = math.radians(c[5]); ct, st = math.cos(tr), math.sin(tr)
+                fk = face(math.sin(a + tr), math.cos(a + tr))
+                for u0, v0 in s.spots(x0 * sc, x1 * sc, y0 * sc, y1 * sc, dens):
+                    u, v = c[6] * sc + u0 * ct - v0 * st, c[7] * sc + u0 * st + v0 * ct
+                    s.person(ox + u * ca - v * sa, fz * sc, oz - (u * sa + v * ca), fk, g)
+                continue
             for u, v in s.spots(x0 * sx * sc, x1 * sx * sc, y0 * sc, y1 * sc, dens):
                 s.person(ox + u * ca - v * sa, fz * sc, oz - (u * sa + v * ca), f, g)
 
     def footprint(s, info, ox, oz, turn, sx=1.0, sc=1.0, pad=0.5):
         a = math.radians(turn); ca, sa = math.cos(a), math.sin(a); hw = info["width"] / 2 * sx * sc
+        if info.get("outline"):                  # a footprint that is not a rectangle (Newbury's kinked stand)
+            s.nogo.append([(ox + u * sc * ca - v * sc * sa, oz - (u * sc * sa + v * sc * ca)) for u, v in info["outline"]]); return
         s.nogo.append([(ox + u * ca - v * sa, oz - (u * sa + v * ca)) for u, v in ((-hw, -pad), (hw, -pad), (hw, info["depth"] * sc), (-hw, info["depth"] * sc))])
 
     def blocked(s, x, z):
@@ -597,6 +608,41 @@ def view_file(cid, L, course, stalls, stands_side, cams, prelude, postlude, dire
     return out
 
 
+def level_stall_pads(ground, starts, W, behind=18.0, ahead=10.0, side=8.0):
+    """The rule for every course (owner, 19 Nov 2026, 13:46, Chester: "stalls should be aligned to the topo.. again you can
+    flatten the track in key zones if needed. this needs to be a rule in general across all courses"): the ground under
+    each start's stalls is a level pad. The race view stands the stalls as one rigid set at the ground's height at the
+    middle of the track, so a cross-fall or a slope along the track buried one end and left the other in the air. Every
+    grid point within a cell (and a bit) of the pad (the track's width plus 'side' each way, 'behind' metres behind the
+    gate line for the stalls and the horses standing in, 'ahead' in front) takes the height at the pad's middle; the
+    next ring of points goes half way. starts: {key: {insideRailAt, runningDirection, towardsOuterRail}} in world x, z.
+    Returns the biggest change made, in metres."""
+    from shapely.geometry import Polygon as _P, Point as _Pt
+    g = ground; c = g["cell"]; nx, nz = g["nx"], g["nz"]; H = g["h"]
+    def hat(x, z):
+        fx, fz = (x - g["x0"]) / c, (z - g["z0"]) / c
+        i = int(min(max(math.floor(fx), 0), nx - 2)); j = int(min(max(math.floor(fz), 0), nz - 2))
+        a, b = min(max(fx - i, 0), 1), min(max(fz - j, 0), 1)
+        return (H[j * nx + i] * (1 - a) + H[j * nx + i + 1] * a) * (1 - b) + (H[(j + 1) * nx + i] * (1 - a) + H[(j + 1) * nx + i + 1] * a) * b
+    worst = 0.0
+    for s in starts.values():
+        (x, z), (tx, tz), (ox, oz) = s["insideRailAt"], s["runningDirection"], s["towardsOuterRail"]
+        corner = lambda u, v: (x + tx * u + ox * v, z + tz * u + oz * v)
+        pad = _P([corner(-behind, -side), corner(ahead, -side), corner(ahead, W + side), corner(-behind, W + side)])
+        mx, mz = corner((ahead - behind) / 2, W / 2); h0 = hat(mx, mz)
+        inner, outer = pad.buffer(c * 1.42), pad.buffer(c * 2.6)
+        i0 = max(0, int((pad.bounds[0] - g["x0"]) / c) - 4); i1 = min(nx, int((pad.bounds[2] - g["x0"]) / c) + 5)
+        j0 = max(0, int((pad.bounds[1] - g["z0"]) / c) - 4); j1 = min(nz, int((pad.bounds[3] - g["z0"]) / c) + 5)
+        for j in range(j0, j1):
+            for i in range(i0, i1):
+                p = _Pt(g["x0"] + i * c, g["z0"] + j * c); k = j * nx + i
+                if inner.contains(p): new = h0
+                elif outer.contains(p): new = (H[k] + h0) / 2
+                else: continue
+                worst = max(worst, abs(H[k] - new)); H[k] = round(new, 2)
+    return round(worst, 2)
+
+
 def overview_after(prelude):
     """After the race (owner, 10 Nov: "maybe we also use the overview shot for the results page"): the racecard's view
     again behind the results, drifting back the other way."""
@@ -627,8 +673,8 @@ def cameras(W, side, stand_cam, sideon, headon_x, sun, drone=(20, 15)):
         "_sun": sun,
         "track_straight": {"label": "Tracking", "kind": "track", "course": "straight", "side": 5, "height": 3.0, "fov": [8, 50],
                            "railSide": "outer" if side > 0 else "inside", "ahead": [6, 12, 20, 30, 45, 65, 90],
-                           "raise": [[-200, 720, 9]], "frame": "field", "leadRoom": 2,
-                           "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height)"},
+                           "raise": [[-200, 240, 9]], "frame": "field", "leadRoom": 2,
+                           "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height; owner, 21 Nov: \"as if filmed from a van moving alongside the track\": it stays 3 m up until the crowd at the rail, about 1.2f out, was from x 720)"},
         "track_loop": {"label": "Tracking", "kind": "track", "course": "round", "side": 12, "height": 3.2, "fov": [6, 45],
                        "ahead": [6, 12, 20, 30, 45, 65, 90], "railSide": "outer" if side > 0 else "inside", "frame": "field", "leadRoom": 2,
                        "note": "the car down the leg and round the bend, on the stand side of the track (the outside of the bend at the "

@@ -1,0 +1,977 @@
+{
+ "_about": "Chester (the Roodee) for tools/course/real/layout.py. Ring 1 = OSM's inner edge of the turf, taken as the inside rail (offset 0); its points run anticlockwise, the running direction. Ring 0 = the outer edge. The home straight is the long north-east side under the County Stand and Nun's Road (the enclosures and parade ring are in the infield beside it); the far side runs along the railway (west) and the river (south). The chute is the wedge at the south-east corner by Grosvenor Road (the 1m2f75y and 2m2f147y, 'in a chute at the top of the home straight', geegeez): its outer edge (points 39 to 38) is the chute's outer rail. The spur off the north corner is not used. Chester is nearly circular, 1,654 m round OSM's inner edge (1m73y), so most races go round more than once: each route runs the laps it needs and the post is found on its last lap (searchLast). Starts in At The Races' order, all twelve on or beside a bend (only the chute starts are on a straight).",
+ "name": "Chester",
+ "date": "18 Nov 2026",
+ "hand": -1,
+ "trackWidth": 26.0,
+ "runOut": 60.0,
+ "ease": 40,
+ "post": {
+  "route": "round",
+  "x": 45.0,
+  "searchLast": 500,
+  "note": "on the home straight under the County Stand (x metres east of lat 53.187 lon -2.899). Set so both chute starts fall in the chute (1m2f75y 109 m in, 2m2f147y 81 m in) with a run-in of about 215 m from the end of the home turn (geegeez: 239 yards)"
+ },
+ "routes": {
+  "round": {
+   "note": "round the circuit, laps as needed",
+   "pieces": [
+    {
+     "ring": 1,
+     "from": 5,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    },
+    {
+     "ring": 1,
+     "from": 5,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    },
+    {
+     "ring": 1,
+     "from": 5,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    }
+   ],
+   "arrows": [
+    1200,
+    600
+   ]
+  },
+  "chute": {
+   "note": "1m2f75y from the chute at the south-east corner, once round",
+   "pieces": [
+    {
+     "lead": 10
+    },
+    {
+     "ring": 0,
+     "from": 39,
+     "to": 38,
+     "dir": -1,
+     "offset": 24
+    },
+    {
+     "ring": 1,
+     "from": 64,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    },
+    {
+     "ring": 1,
+     "from": 5,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    }
+   ]
+  },
+  "chute2": {
+   "note": "2m2f147y from the chute, twice round",
+   "pieces": [
+    {
+     "lead": 10
+    },
+    {
+     "ring": 0,
+     "from": 39,
+     "to": 38,
+     "dir": -1,
+     "offset": 24
+    },
+    {
+     "ring": 1,
+     "from": 64,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    },
+    {
+     "ring": 1,
+     "from": 5,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    },
+    {
+     "ring": 1,
+     "from": 5,
+     "to": 4,
+     "dir": 1,
+     "offset": 0
+    }
+   ]
+  }
+ },
+ "starts": {
+  "5f16y": {
+   "route": "round",
+   "expected": "on the river bend (south-west), past the 5f110y"
+  },
+  "5f110y": {
+   "route": "round",
+   "expected": "on the bend at the bottom of the railway side (west)"
+  },
+  "6f18y": {
+   "route": "round",
+   "expected": "on the railway side, where it starts to bend"
+  },
+  "7f2y": {
+   "route": "round",
+   "expected": "at the top of the railway side, below the north corner"
+  },
+  "7f122y": {
+   "route": "round",
+   "expected": "round the north corner by New Crane Street, a little past the post"
+  },
+  "1m2f75y": {
+   "route": "chute",
+   "expected": "in the chute at the south-east corner by Grosvenor Road (top of the home straight)"
+  },
+  "1m3f79y": {
+   "route": "round",
+   "expected": "on the river side (south), towards the home turn"
+  },
+  "1m4f66y": {
+   "route": "round",
+   "expected": "on the river side (south)"
+  },
+  "1m5f89y": {
+   "route": "round",
+   "expected": "with the 5f16y"
+  },
+  "1m6f91y": {
+   "route": "round",
+   "expected": "with the 6f18y"
+  },
+  "1m7f195y": {
+   "route": "round",
+   "expected": "with the 7f122y"
+  },
+  "2m2f147y": {
+   "route": "chute2",
+   "expected": "in the chute, 28 m behind the 1m2f75y"
+  }
+ },
+ "view": {
+  "mapTurn": 180,
+  "_mapTurn": "owner, 22 Nov 2026: the course diagram was upside down: turned so the home straight runs along the bottom with the stands below it, as the other courses",
+  "defaultRace": "1m2f75y",
+  "feature": "1m2f75y",
+  "routeWords": {
+   "round": "Round the Roodee",
+   "chute": "From the chute, once round",
+   "chute2": "From the chute, twice round"
+  },
+  "targets": {
+   "1m2f75y": 130.0,
+   "2m2f147y": 247.0
+  },
+  "tv": {
+   "note": "Chester (owner, 18 Nov 22:11, his TV recording of the Huxley Stakes, 1m2f75y from the chute): the start beside the chute with the car park strip beyond; head-on as they come up the home straight the first time; the infield car side-on past the stands and their crowd; head-on round the north corner; the infield car again round the corner; a low head-on down the railway side (the inside rail in front, the boards and trees beyond); wide from the railway side across the infield; the infield car all along the river side (the trees and the houses over the river behind); head-on as they turn for home; high head-on into the straight; then the stand camera.",
+   "cams": {
+    "track_inside": {
+     "copy": "track_loop",
+     "label": "Tracking (infield)",
+     "railSide": "inside",
+     "side": 6,
+     "height": 2.6,
+     "fov": [
+      5,
+      40
+     ],
+     "note": "the car in the infield just inside the inside rail: the stands and their crowd the first time past, the river trees on the far side (the video's 17-27 s, 31-41 s and 63-111 s) [19 Nov: up to 6.5 m along the home straight, over the infield's rail crowd]",
+     "raise": [
+      [
+       -130,
+       460,
+       6.5,
+       -80,
+       160
+      ]
+     ]
+    },
+    "home_headon": {
+     "label": "Home straight, head-on",
+     "route": "round",
+     "d": 1680,
+     "off": -1.5,
+     "h": 4.0,
+     "fov": [
+      4,
+      26
+     ],
+     "note": "beyond the post, head-on down the home straight as they come past the stands the first time (11-17 s) [19 Nov: on the inside rail, 4 m up, over the infield's rail crowd; the wall terraces and the trees behind]"
+    },
+    "corner_headon": {
+     "label": "North corner",
+     "route": "round",
+     "d": 1560,
+     "off": -3.0,
+     "h": 15.0,
+     "fov": [
+      3,
+      24
+     ],
+     "note": "round the north corner, head-on, the field coming at it round the curving rail (27-31 s) [16:17: on a 15 m camera tower inside the corner, over the infield's rail crowd; from the post to 45 m out the festival is the rail crowd only, so its line down the straight stays clear]"
+    },
+    "rail_headon": {
+     "label": "Railway side, head-on",
+     "route": "round",
+     "d": 1150,
+     "off": -6,
+     "h": 3.0,
+     "fov": [
+      2,
+      24
+     ],
+     "note": "low in the infield ahead of them on the railway side: the inside rail in front, the boards and trees beyond (43-57 s); just inside the inside rail, clear of the infield festival [19 Nov: lower, so the stands, walls and trees show behind the field]"
+    },
+    "west_wide": {
+     "label": "Across the infield",
+     "route": "round",
+     "d": 1200,
+     "off": 44,
+     "h": 18,
+     "fov": [
+      30,
+      50
+     ],
+     "note": "from the railway side, wide across the infield (57-63 s): a camera on the Roodee Viaduct, above the trees planted in front of it"
+    },
+    "turn_headon": {
+     "label": "Home turn",
+     "route": "round",
+     "d": 300,
+     "off": -8,
+     "h": 3.5,
+     "fov": [
+      2.5,
+      26
+     ],
+     "note": "head-on as they swing for home past the chute (101-107 s); from inside the bend (the city wall runs close outside it here) [19 Nov: lower, so the stands, walls and trees show behind the field]"
+    },
+    "straight_high": {
+     "label": "Into the straight, high",
+     "route": "round",
+     "d": 120,
+     "off": 22,
+     "h": 7.0,
+     "fov": [
+      3,
+      28
+     ],
+     "note": "high up the straight, head-on as they come off the turn (111-119 s)"
+    },
+    "grandstand": {
+     "copy": "grandstand",
+     "at": [
+      -5,
+      14,
+      -30
+     ],
+     "note": "a camera gantry on the lawn in front of the County Stand, on the line, 14 m up (owner, 19 Nov: from the roof the picture was only grass)",
+     "fov": [
+      6,
+      42
+     ]
+    }
+   },
+   "shots": [
+    [
+     1960,
+     1870,
+     "home_headon"
+    ],
+    [
+     1870,
+     1720,
+     "track_inside"
+    ],
+    [
+     1720,
+     1660,
+     "corner_headon"
+    ],
+    [
+     1660,
+     1500,
+     "track_inside"
+    ],
+    [
+     1500,
+     1250,
+     "rail_headon"
+    ],
+    [
+     1250,
+     1150,
+     "west_wide"
+    ],
+    [
+     1150,
+     480,
+     "track_inside"
+    ],
+    [
+     480,
+     390,
+     "turn_headon"
+    ],
+    [
+     390,
+     330,
+     "track_inside"
+    ],
+    [
+     330,
+     240,
+     "straight_high"
+    ],
+    [
+     240,
+     -1,
+     "grandstand"
+    ]
+   ],
+   "menu": {
+    "round": [
+     [
+      "track_inside",
+      "Tracking"
+     ],
+     [
+      "track_loop",
+      "Outside"
+     ],
+     [
+      "grandstand",
+      "Stand"
+     ],
+     [
+      "drone_straight",
+      "Drone"
+     ]
+    ]
+   },
+   "clearAround": {
+    "cams": [
+     "rail_headon",
+     "turn_headon"
+    ],
+    "radius": 30.0,
+    "note": "keep the head-on cameras' foregrounds clear of the infield festival; 'boards': the boards beyond the outer rail cleared from behind the field for these cameras (they filled the long lens); 'trees': the trees cleared in front of these (the viaduct camera)",
+    "ahead": 350.0,
+    "width": 6.0,
+    "boardsAhead": 400.0,
+    "trees": [
+     "west_wide"
+    ],
+    "boards": [
+     "rail_headon",
+     "turn_headon"
+    ]
+   }
+  },
+  "lede": "Chester's track in 3D: left-handed, just over a mile round, on its real outline and ground. The stand side modelled from your photos and sheets: the brick block at the bend, the County Stand bending round the kink, Tattersalls' gabled stands, the city wall with its terraces, covered stands and lantern, packed with people, and the city behind. Round the far side: the Roodee Viaduct's arches along the railway, the railway's bridge over the Dee, the river with the houses over it, Grosvenor Road and its bridge, and the castle at the home turn. The infield is one festival; the TV cameras cut as in your Huxley Stakes video.",
+  "prelude": {
+   "eye": [
+    [
+     300,
+     16,
+     22
+    ],
+    [
+     284,
+     15,
+     17
+    ]
+   ],
+   "at": [
+    [
+     20,
+     6,
+     -32
+    ],
+    [
+     12,
+     6,
+     -34
+    ]
+   ],
+   "fov": 30,
+   "note": "owner, 19 Nov 2026 (option 1 of four): the overview behind the runners card, and after the race, down the home straight from the castle end: the stands and the wall terraces with their crowd on the right, the balloons and the festival on the left; drifting in towards the stands"
+  },
+  "stallsAway": true,
+  "stallsAwayNote": "the stalls taken away once the field is clear of them (Chester: every race comes round past the chute and its starts again)"
+ },
+ "levelTurf": {
+  "margin": 6,
+  "above": 0.3,
+  "note": "the Roodee is flat throughout (At The Races), but its outer rail runs under banks (the city walls, Grosvenor Road's embankment, the railway): the 20 m ground tiles blur those into the turf, so the turf is brought down to the infield's level; the banks beyond it stay",
+  "osmFeatures": [
+   {
+    "file": "osm-edges.json",
+    "name": "Roodee Viaduct",
+    "buffer": 24.0
+   },
+   {
+    "file": "osm-edges.json",
+    "name": "River Dee Viaduct",
+    "buffer": 24.0
+   }
+  ],
+  "flatAround": {
+   "r": 160.0,
+   "ease": 140.0
+  },
+  "flatNote": "owner, 19 Nov 13:45 ('you can rationalise the topo a bit from reality to make it easier'): the ground dead flat at the turf's level within 160 m of the turf, easing to the real ground over the next 140 m, so the walls, the stands, the stalls and the city sit on one level"
+ },
+ "perimeter": {
+  "infieldBoards": false,
+  "infieldTrees": false,
+  "runInBoards": null,
+  "festivals": [],
+  "note": "basic rules for now; the urban edges (city walls, County Stand, viaduct, river) replace the outside belt as the views need them",
+  "lawnX": [
+   -90,
+   270
+  ],
+  "lawnDepth": [
+   2.5,
+   9.0
+  ],
+  "lawnDens": 0.0,
+  "lawnDensWas": 0.75,
+  "festivalsWas": [
+   {
+    "name": "the infield (owner, 22:08: 'the centre area will just be festival')",
+    "kit": "infield",
+    "poly": "infield",
+    "offTurf": 10.0,
+    "dens": 0.02,
+    "kitScale": 0.6,
+    "railCrowd": {
+     "from": 11.0,
+     "to": 17.0,
+     "dens": 0.3
+    },
+    "note": "the rail crowd stands back 11-17 m so the infield tracking car (6 m in) runs clear in front of it",
+    "balloonRows": {
+     "n": 5,
+     "gap": 10,
+     "every": 140,
+     "in": 8,
+     "start": 60,
+     "end": 60
+    }
+   }
+  ]
+ },
+ "stands": {
+  "_about": "Owner, 23:20 'I think make detailed models from the photos', 23:34 his kinked grandstand sheet, 00:04 'the stand when it kinks shouldnt break' and his wall terraces sheet, 00:39 'Yeah looks decent embed this into the course please then build the festival crowd etc and bring it to life'. The pieces are chester_stands_kit (tools/blender/build_chester_stands.py): the brick block at the bend, the County Stand (its kink at the bend end, past the post), Tattersalls' gabled stands. The wall terraces, the plain wall and the city behind are placed along OSM's lines by edges_chester.py ('extra').",
+  "front": 10.0,
+  "pieces": [
+   {
+    "piece": "chester_brick_block",
+    "at": [
+     -78.0,
+     -42.0
+    ],
+    "turn": 22.0,
+    "toTurf": 9.0,
+    "dens": 0.9,
+    "note": "the brick block at the bend by the Watergate"
+   },
+   [
+    "chester_county_stand",
+    22.0,
+    3,
+    1.3
+   ],
+   [
+    "chester_tattersalls",
+    104.0,
+    2,
+    1.4
+   ]
+  ],
+  "extra": [
+   "chester_wall_bay",
+   "chester_wt_steps",
+   "chester_wt_steps_rail",
+   "chester_wt_stand",
+   "chester_wt_stand_lantern",
+   "chester_wt_tower",
+   "chester_wt_taper",
+   "chester_terrace_row",
+   "chester_city_block",
+   "chester_viaduct_bay",
+   "chester_viaduct_span",
+   "chester_grosvenor_bridge",
+   "chester_castle_range",
+   "chester_agricola_tower",
+   "chester_pagoda_run",
+   "chester_big_screen",
+   "chester_bar_pavilion",
+   "chester_lamp_speaker",
+   "chester_sky_spire",
+   "chester_sky_cathedral",
+   "chester_sky_town_hall",
+   "chester_sky_roofs",
+   "chester_sky_roofs_b",
+   "chester_city_row_a",
+   "chester_city_row_b",
+   "chester_city_row_c",
+   "chester_city_block_a",
+   "chester_city_block_b"
+  ]
+ },
+ "edges": {
+  "script": "edges_chester",
+  "clear": [
+   [
+    -150,
+    -420,
+    520,
+    90
+   ],
+   [
+    -260,
+    -420,
+    -150,
+    10
+   ]
+  ],
+  "mainWall": {
+   "terracesFrom": 132.0,
+   "gap": 14.0,
+   "gapTerraces": 24.0,
+   "gapNote": "owner, 19 Nov 13:45 (the wall broken over the track at the castle-end bend): OSM's wall line pushed out to at least 'gap' m from the turf (gapTerraces where the wall terraces' 14 m of steps stand in front of it) and smoothed"
+  },
+  "terraceDens": 1.5,
+  "note": "the city side of the home straight and the home turn (world box x -150..520, z -420..90, outside the infield): the placeholder trees and boards cleared; the walls from OSM (the terraces along x 70-300, past the stands); the buildings beyond the wall as boxes",
+  "wallDens": 0.45,
+  "far": {
+   "riverBox": [
+    -420,
+    -500,
+    820,
+    820
+   ],
+   "farBankMin": 70,
+   "farBankMax": 260,
+   "houseBack": 28
+  },
+  "belts": [
+   [
+    [
+     [
+      448,
+      42
+     ],
+     [
+      520,
+      32
+     ],
+     [
+      600,
+      24
+     ],
+     [
+      665,
+      22
+     ]
+    ],
+    [
+     0,
+     9,
+     18
+    ],
+    1.2,
+    1.6
+   ]
+  ],
+  "beltsNote": "owner, 19 Nov (the cameras): a belt of trees beyond the castle-end wall, behind the home straight's head-on",
+  "forecourt": {
+   "x": [
+    -100.0,
+    300.0
+   ],
+   "depth": 30.0,
+   "railBand": 4.0,
+   "railDens": 0.95,
+   "dens": 0.42,
+   "colour": "#aaa69e",
+   "note": "owner, 19 Nov 13:44: the stands bleed into a paved forecourt with the crowd right up to the track; tarmac grey, as his aerial of the stand side (13:50)"
+  },
+  "festival": {
+   "straight": [
+    -45.0,
+    310.0
+   ],
+   "bar": 150.0,
+   "screen": 292.0,
+   "clearspans": [],
+   "deepDens": 0.15,
+   "restDens": 0.0,
+   "note": "owner, 19 Nov 13:50, his race-day photos of the infield: the rail crowd solid down the home straight, pagoda runs behind it, the two-storey bar, glazed marquees, the big screen at the far end; white marquees and kiosks deeper in; the rest open grass [19 Nov: nothing tall before 80 m to go, so the north-corner head-on stays clear; the solid crowd stops before the home turn's head-on] [16:17: 'the festival zone needs to go all the way up to and slightly past the finish line.. bring the crowd to the rail and festival area.. don't spot them around the middle of the course': the enclosure from 45 m past the post to the home turn; no picnic groups in the open middle]",
+   "pagodas": [
+    65,
+    100,
+    195,
+    230,
+    265
+   ],
+   "restBand": [
+    9.0,
+    14.0
+   ],
+   "lampsFrom": 120.0,
+   "whiteLine": [
+    60,
+    95,
+    125,
+    180,
+    210,
+    245,
+    280
+   ],
+   "whiteOff": 31.0,
+   "deepKit": [
+    [
+     "marquee_peaks",
+     14,
+     13.0
+    ],
+    [
+     "big_top",
+     3,
+     11.0
+    ],
+    [
+     "pagoda_kiosk",
+     18,
+     3.5
+    ],
+    [
+     "kiosk_awning",
+     14,
+     3.5
+    ],
+    [
+     "pergola_picnic",
+     14,
+     5.0
+    ],
+    [
+     "picnic_table",
+     50,
+     1.6
+    ],
+    [
+     "stand_open",
+     5,
+     8.5
+    ],
+    [
+     "marquee_clearspan",
+     4,
+     11.0
+    ],
+    [
+     "terrace_deck",
+     5,
+     6.0
+    ]
+   ]
+  },
+  "balloonRows": [],
+  "wallEmbed": {
+   "treeEvery": 2,
+   "note": "owner, 19 Nov 13:51 (the view down the straight in real life): a grass bank at the foot of the plain wall, big trees behind it"
+  },
+  "skyline": [
+   [
+    "chester_sky_cathedral",
+    -60,
+    -400,
+    1.0
+   ],
+   [
+    "chester_sky_town_hall",
+    -200,
+    -340,
+    1.0
+   ],
+   [
+    "chester_sky_spire",
+    330,
+    -235,
+    1.0
+   ],
+   [
+    "chester_sky_roofs",
+    -150,
+    -285,
+    1.0
+   ],
+   [
+    "chester_sky_roofs_b",
+    -60,
+    -305,
+    1.0
+   ],
+   [
+    "chester_sky_roofs",
+    40,
+    -292,
+    1.0
+   ],
+   [
+    "chester_sky_roofs_b",
+    130,
+    -272,
+    1.0
+   ],
+   [
+    "chester_sky_roofs",
+    225,
+    -255,
+    1.0
+   ],
+   [
+    "chester_sky_roofs_b",
+    -265,
+    -190,
+    1.0
+   ],
+   [
+    "chester_sky_spire",
+    -430,
+    80,
+    0.9
+   ],
+   [
+    "chester_sky_roofs",
+    -440,
+    -40,
+    1.0
+   ],
+   [
+    "chester_sky_roofs_b",
+    -450,
+    190,
+    1.0
+   ],
+   [
+    "chester_sky_roofs",
+    700,
+    -60,
+    1.0
+   ],
+   [
+    "chester_sky_roofs_b",
+    725,
+    70,
+    1.0
+   ],
+   [
+    "chester_sky_spire",
+    780,
+    420,
+    1.0
+   ],
+   [
+    "chester_sky_roofs",
+    150,
+    705,
+    1.0
+   ],
+   [
+    "chester_sky_roofs_b",
+    320,
+    690,
+    1.0
+   ],
+   [
+    "chester_sky_roofs",
+    -20,
+    690,
+    1.0
+   ],
+   [
+    "chester_sky_roofs",
+    -220,
+    -455,
+    1.2
+   ],
+   [
+    "chester_sky_roofs_b",
+    -130,
+    -470,
+    1.2
+   ],
+   [
+    "chester_sky_roofs",
+    -40,
+    -480,
+    1.2
+   ],
+   [
+    "chester_sky_roofs_b",
+    50,
+    -475,
+    1.2
+   ],
+   [
+    "chester_sky_roofs",
+    140,
+    -465,
+    1.2
+   ],
+   [
+    "chester_sky_roofs_b",
+    230,
+    -455,
+    1.2
+   ],
+   [
+    "chester_sky_roofs",
+    320,
+    -440,
+    1.2
+   ],
+   [
+    "chester_sky_roofs_b",
+    410,
+    -425,
+    1.2
+   ],
+   [
+    "chester_sky_spire",
+    120,
+    -490,
+    1.15
+   ],
+   [
+    "chester_sky_town_hall",
+    260,
+    -470,
+    0.9
+   ]
+  ],
+  "skylineNote": "owner, 19 Nov 13:44/13:47: distant architecture above the trees to close every vista: the cathedral and the town hall's spire over the city behind the stands, a church spire by the castle end, Handbridge's spire over the river, strips of city roofs",
+  "farBelts": [
+   [
+    [
+     [
+      -330,
+      -120
+     ],
+     [
+      -360,
+      150
+     ],
+     [
+      -340,
+      460
+     ]
+    ],
+    [
+     0,
+     12,
+     24
+    ],
+    1.3,
+    1.8
+   ],
+   [
+    [
+     [
+      640,
+      -220
+     ],
+     [
+      700,
+      -40
+     ],
+     [
+      720,
+      150
+     ]
+    ],
+    [
+     0,
+     12
+    ],
+    1.3,
+    1.8
+   ],
+   [
+    [
+     [
+      -150,
+      640
+     ],
+     [
+      150,
+      670
+     ],
+     [
+      450,
+      650
+     ],
+     [
+      700,
+      560
+     ]
+    ],
+    [
+     0,
+     12
+    ],
+    1.3,
+    1.8
+   ]
+  ],
+  "cityFill": {
+   "boxes": [
+    [
+     -280,
+     -420,
+     560,
+     40
+    ],
+    [
+     600,
+     -260,
+     840,
+     200
+    ]
+   ],
+   "block": [
+    46.0,
+    32.0,
+    9.0
+   ],
+   "start": 30.0,
+   "minFromTurf": 55.0,
+   "behindWall": 16.0,
+   "nearBand": 150.0,
+   "blocks": 0.25,
+   "green": 0.12,
+   "note": "owner, 19 Nov 15:39 ('you didnt really bother with the city scape'): a street grid of terraces and blocks with trees, behind the walls",
+   "farScale": [
+    1.0,
+    1.35
+   ]
+  }
+ }
+}

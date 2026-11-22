@@ -743,7 +743,7 @@ function resultBody(wins, losses, prize) {
       <div class="rec-titles">${TITLES.map(t => `<div class="rt ${t.cls} ${counts[t.name] ? "got" : ""}"><b>${counts[t.name] ? "×" + counts[t.name] : "?"}</b><span>${t.name}</span></div>`).join("")}</div>
       ${hist.length ? `<table class="rec-t"><thead><tr><th>#</th><th>Card</th><th>Prize money</th><th>Wins</th><th>Title</th></tr></thead><tbody>${hist.slice(0, 10).map((w, k) =>
         `<tr class="${w.seed === S.seed && w.prize === prize ? "me" : ""}"><td>${k + 1}</td><td>${w.day ? "Daily, " + dayText(w.day) : w.seed}</td><td><b>${money(w.prize)}</b></td><td>${w.wins}/${w.races}</td><td>${w.title}</td></tr>`).join("")}</tbody></table>
-      <p class="rec-n">${hist.length} ${MEETING.id === "royal-ascot" ? "week" : "season"}${hist.length === 1 ? "" : "s"} played${rank ? ` · this one ranks <b>${ord(rank)}</b>` : ""}. Collect every title.</p>` : ""}
+      <p class="rec-n">${hist.length} ${MEETING.words.bestWord || "season"}${hist.length === 1 ? "" : "s"} played${rank ? ` · this one ranks <b>${ord(rank)}</b>` : ""}. Collect every title.</p>` : ""}
     </section>`;
 }
 function resultAfter(prize) {

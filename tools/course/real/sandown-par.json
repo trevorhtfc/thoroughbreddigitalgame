@@ -1,0 +1,47 @@
+{
+ "_about": "Written by calibrate.mjs: the par (seconds) the race engine uses at sandown, so its winning times match the targets.",
+ "par": {
+  "s5f6y": 60.23,
+  "s7f16y": 89.28,
+  "s1m14y": 102.58,
+  "s1m1f": 115.82,
+  "s1m1f209y": 127.86,
+  "s1m3f91y": 147.81,
+  "s1m6f": 184.41,
+  "s2m78y": 220.05
+ },
+ "measured": {
+  "s5f6y": {
+   "winning time (before the last step)": 61.01,
+   "target": 61
+  },
+  "s7f16y": {
+   "winning time (before the last step)": 89.5,
+   "target": 89.5
+  },
+  "s1m14y": {
+   "winning time (before the last step)": 102.52,
+   "target": 102.5
+  },
+  "s1m1f": {
+   "winning time (before the last step)": 115.52,
+   "target": 115.5
+  },
+  "s1m1f209y": {
+   "winning time (before the last step)": 127.48,
+   "target": 127.5
+  },
+  "s1m3f91y": {
+   "winning time (before the last step)": 146.97,
+   "target": 147
+  },
+  "s1m6f": {
+   "winning time (before the last step)": 182.97,
+   "target": 183
+  },
+  "s2m78y": {
+   "winning time (before the last step)": 218.01,
+   "target": 218
+  }
+ }
+}
