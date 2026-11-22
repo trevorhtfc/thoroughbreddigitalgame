@@ -1086,3 +1086,9 @@ are not correctly disguising the edges. The advert boards are overlapping and fl
   (`#b9c587`, was a beige that read as sand under the haze). The 7f chute has boards and a belt along its inside and a
   deep belt across its far end, so the tracking car's look back at the field ends in trees, not open farmland.
 - Rebuild York with `python3 tools/course/york/to_race_view.py` (needs numpy and shapely).
+- **Every course (22 Nov, owner: "ensure these typical changes are also implemented in all courses"):** the race view
+  leaves out any board that overlaps another, on any course (it found three crossing pairs on Ascot's far bend); the
+  Rowley Mile's camera car stays 3 m up until the crowd at the rail about 1.2f out (its climb began at x 720, about 3.5f
+  out, as Ascot's did; `tools/course/newmarket/to_race_view.py` and `newmarket-view.json`); Newmarket's clipped hedges
+  (boxes) take the green of the foot of the trees' crowns, not the dark heart. The July Course's climb already began only
+  at the stand camera's cut, and York's car has none. The map dots and the hedge shading were already shared by all.

@@ -941,7 +941,9 @@ export function dressBoxes(colour, list, kit, { scene, LAYERS, groundY, quality 
     inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst);
   });
   console.log("uplift: clipped hedges dressed with", count, "tufts");
-  return GC.heart;
+  // (owner, 21 Nov: hedges should match the trees' brightness) the box under the tufts takes the green of the foot of
+  // the trees' crowns, not the dark heart
+  return new THREE.Color(GC.leaf[0]).lerp(new THREE.Color(GC.leaf[1]), 0.3);
 }
 
 // ---------- The pile ----------

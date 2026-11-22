@@ -627,8 +627,8 @@ def cameras(W, side, stand_cam, sideon, headon_x, sun, drone=(20, 15)):
         "_sun": sun,
         "track_straight": {"label": "Tracking", "kind": "track", "course": "straight", "side": 5, "height": 3.0, "fov": [8, 50],
                            "railSide": "outer" if side > 0 else "inside", "ahead": [6, 12, 20, 30, 45, 65, 90],
-                           "raise": [[-200, 720, 9]], "frame": "field", "leadRoom": 2,
-                           "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height)"},
+                           "raise": [[-200, 240, 9]], "frame": "field", "leadRoom": 2,
+                           "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height; owner, 21 Nov: \"as if filmed from a van moving alongside the track\": it stays 3 m up until the crowd at the rail, about 1.2f out, was from x 720)"},
         "track_loop": {"label": "Tracking", "kind": "track", "course": "round", "side": 12, "height": 3.2, "fov": [6, 45],
                        "ahead": [6, 12, 20, 30, 45, 65, 90], "railSide": "outer" if side > 0 else "inside", "frame": "field", "leadRoom": 2,
                        "note": "the car down the leg and round the bend, on the stand side of the track (the outside of the bend at the "

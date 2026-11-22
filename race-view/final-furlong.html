@@ -1358,7 +1358,16 @@ function placeBelts(gltf, planting, treeLib, withHedge = true) {
   if (!planting) return;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const byDesign = new Map();
-  for (const b of planting.boards) { if (!byDesign.has(b[3])) byDesign.set(b[3], []); byDesign.get(b[3]).push(b); }
+  // no two boards may overlap, on any course (owner, 21 Nov: at York boards 8.4 m wide stood every 6 m, and two boards
+  // in the same plane flicker through each other): a board nearer another than half their two widths is left out
+  const keptBoards = [];
+  for (const b of planting.boards) {
+    const w = 6 * (b[4] || 1);
+    if (keptBoards.some((o) => Math.hypot(b[0] - o[0], b[1] - o[1]) < (w + 6 * (o[4] || 1)) / 2 - 0.05)) continue;
+    keptBoards.push(b);
+  }
+  if (keptBoards.length < planting.boards.length) console.log("boards:", planting.boards.length - keptBoards.length, "overlapping left out");
+  for (const b of keptBoards) { if (!byDesign.has(b[3])) byDesign.set(b[3], []); byDesign.get(b[3]).push(b); }
   for (const [design, list] of byDesign) {
     const node = gltf.scene.getObjectByName("board_" + design);
     if (!node) continue;
