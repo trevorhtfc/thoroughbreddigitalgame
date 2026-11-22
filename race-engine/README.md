@@ -214,3 +214,20 @@ more often (`PACE`, `PACE_ROUND_SCALE` 1, `PACE_STRONG_FRONT` 0.27, `PACE_FAST_F
 After, in the game: Royal Ascot 0.96 / 1.15 / 0.89 / 1.00; round mile hold-up 1.01, 1m2f 0.82; strongly or fast-run races
 38% (was 25%), 18% of them collapsing (was 9%); off the pace in a fast race 1.71 times its share (was 1.34). Newmarket
 0.75 / 1.03 / 0.96 / 1.25 (was 0.75 / 1.06 / 1.04 / 1.16): front-runners there still a little low.
+
+Then (22 Nov; owner: "any horse to win from any position evenly, with race tactics and pace dictating the way it's run"),
+the straight-course figures eased back towards the front (`KICK_REACH_STRAIGHT`, `BURST_STYLE_STRAIGHT`, `DRAFT_STRAIGHT`
+0.1) and midfield's round-course sprint up. Winners per 100 races in the game, front / prominent / midfield / hold-up (25
+each would be even), 2,000 races a season:
+
+| | Before (live 21 Nov) | After |
+|---|---|---|
+| Royal Ascot, all races | 26 / 32 / 19 / 23 | 23.5 / 28.7 / 24.7 / 22.9 |
+| Newmarket, all races | 19 / 27 / 26 / 28 | 19.7 / 27.2 / 26.2 / 26.9 |
+| Ascot, slowly run | 22 / 40 / 21 / 14 | 32 / 38 / 23 / 10 |
+| Ascot, even | 29 / 32 / 18 / 22 | 28 / 28 / 22 / 21 |
+| Ascot, strong | 24 / 30 / 23 / 24 | 21 / 28 / 28 / 25 |
+| Ascot, fast | 22 / 17 / 23 / 43 | 15 / 15 / 35 / 48 |
+
+The game check (each meeting's own cards and fields through the engine in headless Chrome over a staged `dist/`) is a
+script outside the repo for now; `check/balance.mjs` stays the quick check.
