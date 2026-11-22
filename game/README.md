@@ -1126,3 +1126,35 @@ Owner: "the sprint mile middle stater logic isn't quite making sense.. a horse m
 - Wherever a horse meets a race (the planner, entries, the horse list, the picker), Beginner says what the trip costs in words: "1f shorter than his best of 8–9f: −5" (`tripCost`). The cost is still 5 a step on the ladder, so 9f to 12f is 3f but two steps, −10.
 - The race view's racecard shows the Beginner trip the same way. Simple and Plus are unchanged (1m, 1m1f and so on).
 - Owner, 00:32, with a phone screenshot of the draw: "Doesn't look live to me" (only the card's capitalised top line had changed, as "MILE · 8F"). The race cards' ladder now numbers every step in furlongs (5 6 7 8 9 10 12 14 16+), the race's own bold and green, the kinds named under the numbers; the top line keeps a small f ("Mile · 8f"). 00:40: "Add f on the bars and furlongs at the top of the cards": the bars read 5f 6f … 16f+ (the tightest cards drop the f except on the race's own); the top line says "8 furlongs" (the kind is named under the ladder just below), "8f" on a card under 270 px wide (a container query on `.rcd`).
+
+## Glorious Goodwood and the Grand Tour (22 Nov 2026)
+
+Owner, 22 Nov: "Can you add the glorious goodwood meeting please to the game. For the other courses.. I wonder about just
+creating now a mix? Exclude generic courses for now. Use all courses and races through the year such that we do end up
+playing all the courses a bit to help design them?"
+
+- **All the courses on one line first.** The courses branch had been cut from Goodwood before its stands went in (17 Nov):
+  Goodwood had no grandstand, the Trundle or the owner's 18 Nov notes. `claude/goodwood`, `claude/epsom` (the owner's 18 Nov
+  19:24 notes), `claude/sandown` (stands set into the ground) and `claude/chester` (the city behind the walls, the festival
+  to just past the post) are now merged in; each built scenery file is the course's own latest, its boards re-spaced
+  (`tools/course/space_boards.py`). Every course branch is now part of main.
+- **Glorious Goodwood** (`js/meetings/goodwood.js`): the fourth season. Ten races, two on each of the festival's five days
+  (Goodwood Cup Day, Sussex Stakes Day, Nassau Day, King George Day, Stewards' Cup Day), from the real 2025 programme: the
+  three Group 1s, the Group 2s and 3s and the big handicaps. At least two Group 1s and three handicaps on a card; usually
+  quick ground; Goodwood's stalls take 22.
+- **The Grand Tour** (`js/meetings/tour.js`): the fifth. Ten races through the Flat season on all ten real courses (Ascot,
+  the Rowley Mile, the July Course, York, Goodwood, Doncaster, Newbury, Epsom, Sandown, Chester; no generic courses), two at
+  each of five stages of the year (Spring, Early Summer, High Summer, Late Summer, Autumn), 62 real races to draw from
+  (the Lincoln and the Guineas to the St Leger and Champions Day). Every card has at least 8 different courses and never
+  two races at one course in a stage (`mix.courses`, `mix.dayCourses` in `mixOK`). A horse may run once at each stage, as
+  at Newmarket. In 300 dealt cards: 8.4 courses on average, every course came up (Chester least, about 1 card in 1.5).
+- **Rules** (`js/rules.js`): a race may name its own race in the view file (`view`: the Portland's 5f140y at Doncaster);
+  `round` picks a course's round-course race on multi-course seasons too ("8r": Ascot's and Doncaster's round mile); a
+  course's `max` caps the field at its stalls (Epsom 20). Screens say "week" or "season" from the season's own `bestWord`.
+- **Cover**: five season buttons, three then two on a phone (`.menu-where`). Pictures: `img/goodwood-cover.jpg` and
+  `-still.jpg` (Goodwood's racecard view), `img/tour-cover.jpg` (Chester's) and `-still.jpg` (Epsom's).
+- **Build and server**: `game/tools/stage.py` packs the six new courses, their stands and Goodwood's long-view file and its
+  pictures; `server/worker.js` takes scores for goodwood and tour (Plus, Simple and Beginner boards).
+- **Checked**: every one of the 80 races (Goodwood's 20, the tour's 60 more) run by the race engine on its own course,
+  with sensible times (the Derby 2:34, the Sussex 1:37, the Stewards' Cup 1:10); both seasons open with no errors and the
+  engine loads all ten courses; the race view runs on each new course from the built game. Not checked on a real phone.

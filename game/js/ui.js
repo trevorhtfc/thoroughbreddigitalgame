@@ -531,14 +531,14 @@ function museumBody() {
   return `${T ? `<section class="trophy ${T.cls}"><div class="tr-k">${W.where} ${MEETING.year} · ${seasonName(S, true)}</div><div class="tr-t">${T.name}</div>
       <p>${T.note} ${money(prizeWon())} in prize money, ${winsNow()} win${winsNow() === 1 ? "" : "s"} from ${RACES.length} races.</p>
       <div class="tr-cup"><svg viewBox="0 0 512 512">${ICON["laurels-trophy"]}</svg></div></section>` : ""}
-    <div class="tb-head"><p class="tb-lede">The National Horseracing Museum keeps every ${W.playedNoun} you've played: the titles you've won, your best ${MEETING.id === "royal-ascot" ? "weeks" : "seasons"} and the horses that won for you.</p></div>
+    <div class="tb-head"><p class="tb-lede">The National Horseracing Museum keeps every ${W.playedNoun} you've played: the titles you've won, your best ${(MEETING.words.bestWord || "season") + "s"} and the horses that won for you.</p></div>
     <section class="rec"><h2 class="tb-h2">YOUR TITLES</h2>
       <div class="rec-titles">${TITLES.map(t => `<div class="rt ${t.cls} ${counts[t.name] ? "got" : ""}"><b>${counts[t.name] ? "×" + counts[t.name] : "?"}</b><span>${t.name}</span><small>${t.min ? money(t.min) + "+" : "under " + money(TITLES[TITLES.length - 2].min)}</small></div>`).join("")}</div>
-      ${best ? `<p class="rec-n">Your best ${MEETING.id === "royal-ascot" ? "week" : "season"}: <b>${money(best.prize)}</b> (${seasonName(best, true)}, ${best.wins} win${best.wins === 1 ? "" : "s"}).</p>` : ""}
+      ${best ? `<p class="rec-n">Your best ${MEETING.words.bestWord || "season"}: <b>${money(best.prize)}</b> (${seasonName(best, true)}, ${best.wins} win${best.wins === 1 ? "" : "s"}).</p>` : ""}
     </section>
     ${hist.length ? `<section class="rec"><h2 class="tb-h2">${W.playedPlural}</h2><table class="rec-t"><thead><tr><th>#</th><th>Season</th><th>Prize money</th><th>Wins</th><th>Title</th></tr></thead><tbody>${hist.slice(0, 12).map((w, k) =>
         `<tr class="${w.seed === S.seed ? "me" : ""}"><td>${k + 1}</td><td>${w.day ? "Daily, " + dayText(w.day) : w.seed}</td><td><b>${money(w.prize)}</b></td><td>${w.wins}/${w.races}</td><td>${w.title}</td></tr>`).join("")}</tbody></table>
-      <p class="rec-n">${hist.length} ${MEETING.id === "royal-ascot" ? "week" : "season"}${hist.length === 1 ? "" : "s"} played. Collect every title.</p></section>` : ""}
+      <p class="rec-n">${hist.length} ${MEETING.words.bestWord || "season"}${hist.length === 1 ? "" : "s"} played. Collect every title.</p></section>` : ""}
     ${hon.length ? `<section class="rec"><h2 class="tb-h2">ROLL OF HONOUR</h2><ul class="honours">${hon.slice(0, 30).map(x => `<li>${silkImg(x.silks || 0)}<b>${esc2(x.horse)}</b><span>${esc2(x.race)}</span><small>${esc2(x.grade)} · ${seasonName(x, true)}</small></li>`).join("")}</ul></section>` : ""}
     <section class="rec how"><h2 class="tb-h2">HOW THE SEASON GOES</h2><p class="rec-n">The season step by step, with your team cards and how the titles are won.</p>
       <button class="tb-btn ghost" type="button" data-howto="1">How to play <span aria-hidden="true">›</span></button></section>`;

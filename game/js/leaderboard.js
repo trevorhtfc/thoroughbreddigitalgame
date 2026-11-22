@@ -124,7 +124,7 @@ async function lbResult() {
   const d = await lbLoad(view, true, typeof boardFor === "function" ? boardFor(S.play) : MEETING.id), el2 = document.getElementById("lbLine"); if (!el2) return;
   if (!d) { el2.textContent = "The leaderboard can't be reached just now. Your result will be sent when it can."; return; }
   if (!d.me) { el2.textContent = ""; return; }
-  el2.innerHTML = view === "best" ? `Your best ${MEETING.id === "royal-ascot" ? "week" : "season"} is <b>${lbOrd(d.me.rank)}</b> of ${d.count} on the best-ever board.` : `${view === "today" ? "Today's" : "Yesterday's"} card: you are <b>${lbOrd(d.me.rank)}</b> of ${d.count} stable${d.count === 1 ? "" : "s"}.`;
+  el2.innerHTML = view === "best" ? `Your best ${MEETING.words.bestWord || "season"} is <b>${lbOrd(d.me.rank)}</b> of ${d.count} on the best-ever board.` : `${view === "today" ? "Today's" : "Yesterday's"} card: you are <b>${lbOrd(d.me.rank)}</b> of ${d.count} stable${d.count === 1 ? "" : "s"}.`;
 }
 document.addEventListener("click", e => {
   const t = e.target.closest && e.target.closest("[data-lbview],[data-lbmore]"); if (!t) return;

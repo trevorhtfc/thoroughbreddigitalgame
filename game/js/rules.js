@@ -255,12 +255,13 @@ const isOpenRace = r => r.grade === "Handicap" || r.grade === "Conditions";
 // straight course, 18-20 round the bend; Group races 10-18 on the straight, 8-14 round the bend; Listed and
 // Conditions races 10-16. The round mile (starting in the chute) counts as round the bend.
 const FIELD_SIZE = MEETING.fieldSize;
-const onStraight = r => (MEETING.courses ? r.f <= courseOf(r).straightUpTo : r.f < MEETING.straightUpTo || (r.f === MEETING.straightUpTo && !r.round));
+const onStraight = r => (MEETING.courses ? r.f <= courseOf(r).straightUpTo && !r.round : r.f < MEETING.straightUpTo || (r.f === MEETING.straightUpTo && !r.round));
 function fieldSize(r) {
-  if (r.ages[1] === 2) return FIELD_SIZE.twoYO;
-  if (r.grade === "Handicap") return onStraight(r) ? FIELD_SIZE.hcapStraight : FIELD_SIZE.hcapRound;
-  if (r.grade.startsWith("Group")) return onStraight(r) ? FIELD_SIZE.groupStraight : FIELD_SIZE.groupRound;
-  return FIELD_SIZE.other;
+  const fs = r.ages[1] === 2 ? FIELD_SIZE.twoYO : r.grade === "Handicap" ? (onStraight(r) ? FIELD_SIZE.hcapStraight : FIELD_SIZE.hcapRound)
+    : r.grade.startsWith("Group") ? (onStraight(r) ? FIELD_SIZE.groupStraight : FIELD_SIZE.groupRound) : FIELD_SIZE.other;
+  // a season on several courses (the Grand Tour, 22 Nov): no more runners than the race's own course has stalls (Epsom 20)
+  const max = MEETING.courses && courseOf(r).max;
+  return max ? [Math.min(fs[0], max), Math.min(fs[1], max)] : fs;
 }
 let RACES = [];
 // Draw the card's ten races: two a day, in race-time order.
@@ -279,7 +280,11 @@ const isMiddle = r => r.grade === "Group 2" || r.grade === "Group 3" || r.grade 
 function mixOK(pick) {
   const n = f => pick.filter(f).length;
   return n(r => r.grade === "Group 1") >= MIX.group1 && n(r => r.grade === "Handicap") >= MIX.handicaps && n(isMiddle) >= MIX.middle
-    && n(r => r.sex === "F") >= MIX.fillies && n(r => r.sex === "C") >= MIX.colts && n(r => !!r.sex) <= MIX.maxSingleSex;
+    && n(r => r.sex === "F") >= MIX.fillies && n(r => r.sex === "C") >= MIX.colts && n(r => !!r.sex) <= MIX.maxSingleSex
+    // a season on many courses (the Grand Tour, owner 22 Nov: "we do end up playing all the courses a bit"): at least
+    // MIX.courses different courses on the card, and never two races at the same course on one day
+    && (!MIX.courses || new Set(pick.map(r => r.course)).size >= MIX.courses)
+    && (!MIX.dayCourses || pick.every((r, i) => !pick.some((q, j) => j < i && q.day === r.day && q.course === r.course)));
 }
 function drawDays(R) {
   const pick = [];
@@ -326,7 +331,9 @@ const STEP_OF = { 5: 0, 6: 1, 7: 2, 8: 3, 9: 4, 10: 5, 12: 6, 13: 6, 14: 7, 16: 
 const courseOf = r => (MEETING.courses ? MEETING.courses[r.course] : { name: MEETING.name, file: MEETING.course, straightUpTo: MEETING.straightUpTo, views: MEETING.viewRaces });
 const courseFile = r => courseOf(r).file;
 const courseName = r => (MEETING.courses ? courseOf(r).name : "");
-const viewKey = r => (MEETING.courses ? courseOf(r).views[r.f] : (r.round && MEETING.viewRaces[r.f + "r"]) || MEETING.viewRaces[r.f]);
+// (a race may name its own race in the view file, 'view': the Portland's 5f140y at Doncaster; and 'round' takes the
+// course's round-course race at that trip, "8r": the round mile at Ascot or Doncaster)
+const viewKey = r => r.view || (MEETING.courses ? (r.round && courseOf(r).views[r.f + "r"]) || courseOf(r).views[r.f] : (r.round && MEETING.viewRaces[r.f + "r"]) || MEETING.viewRaces[r.f]);
 
 
 // The four rating bands of each race (the board game's decks): the field is drawn across them, and the lowest is the
