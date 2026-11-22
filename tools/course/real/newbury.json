@@ -269,6 +269,8 @@
  "numberEvery": 1,
  "legend": "center",
  "view": {
+  "mapTurn": 180,
+  "_mapTurn": "owner, 22 Nov 2026: the course diagram was upside down: turned so the home straight runs along the bottom with the stands below it, as the other courses",
   "defaultRace": "1m4f5y",
   "feature": [
    "1m",

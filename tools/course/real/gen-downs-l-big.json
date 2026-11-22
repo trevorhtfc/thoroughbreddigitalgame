@@ -12573,6 +12573,7 @@
   ]
  },
  "view": {
+  "mapTurn": 180,
   "defaultRace": "1m4f",
   "feature": [
    "6f",

@@ -7459,6 +7459,7 @@
   ]
  },
  "view": {
+  "mapTurn": 180,
   "defaultRace": "1m2f",
   "feature": [
    "5f",

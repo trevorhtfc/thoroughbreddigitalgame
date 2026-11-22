@@ -196,6 +196,9 @@ def dress(cid, fid, hand, size, S, L, C):
                     "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands "
                             "on one side and the festival on the other"},
         "stallsAway": True,
+        # (owner, 22 Nov 2026: Newbury's course diagram "upside down") the map turned so the home straight runs along the
+        # bottom with the stands below it: the left-handed layouts were drawn the other way up
+        "mapTurn": 180 if hand < 0 else 0,
         "lede": f"{S['name']}, {'left' if hand < 0 else 'right'}-handed: one of the five generic courses that every course "
                 f"without its own build races on for now ({S['kind']}), with the {'bigger' if big else 'smaller'} of its two stand sides. "
                 f"{S['about']} Dressed as a {mix_name.lower()}.",

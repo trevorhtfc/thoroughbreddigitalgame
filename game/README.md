@@ -1199,3 +1199,8 @@ overlapping on some portions of the track."
   step in front of the ground (`polygonOffsetFactor` 0, was -1 or -2: that part grew with how edge-on they were seen);
   each tree's patch lies on the slope under it. Ascot, York and the Rowley Mile render identically before and after.
 - Goodwood's build (`to_race_view.py`) runs both new steps after writing its files (`after_build`).
+- **Course maps the right way up (22 Nov, owner: "Newbury course diagram is upside down")**: Newbury, Doncaster and Chester,
+  and the 11 left-handed generic courses, had the stands above the straight on the dock's map; `mapTurn` 180 now (in
+  `tools/course/real/<id>.json` -> view, and `tools/course/generic/dressing.py` for the generic ones), so every course's
+  map has its home straight along the bottom and the stands below it, as Ascot's, York's and Epsom's. The July Course and
+  Sandown are left as they are: their stands are on the same side as the rest of the course.
