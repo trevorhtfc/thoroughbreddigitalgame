@@ -540,8 +540,8 @@ function goRacing(S) {
     // the jockey's word, and the run kept in the horse's record and the yard's results
     const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
     if (jk) { const J = jocks(S), by = J.by[h.id] = J.by[h.id] || {}; by[jk.id] = (by[jk.id] || 0) + 1; jk.rides++; jk.mine++; if (m.pos === 1) { jk.wins++; jk.myWins++; }
-      const share = Math.round((m.pos === 1 ? 0.08 : m.pos <= 4 ? 0.04 : 0) * m.prize);
-      pay(S, "Jockeys", `${jk.n} rode ${h.n}: fee ${money(JFEE[jk.lv])}${share ? ` and ${money(share)} of the prize` : ""}`, -(JFEE[jk.lv] + share), h.id); }
+      const share = Math.round((m.pos === 1 ? 0.08 : m.pos <= 4 ? 0.04 : 0) * m.prize), fee = J.ret === jk.id ? 0 : JFEE[jk.lv];   // (your retained jockey: no riding fee, the retainer covers it)
+      if (fee + share) pay(S, "Jockeys", `${jk.n} rode ${h.n}: ${fee ? "fee " + money(fee) : "retained"}${share ? ` and ${money(share)} of the prize` : ""}`, -(fee + share), h.id); }
     if (h.book) delete h.book[r.m.date];
     const run1 = { jockey: jk ? jk.n : "", yr: S.yr, s: S.season, day: r.m.date, rid: r.id, hid: h.id, name: h.n, pos: m.pos, of: res.run.length, btn: m.pos === 1 ? -(res.run[1] ? res.run[1].btn : 0) : me.btn,
       going: r.m.aw ? "Standard" : (goingOf(S, r) || ""), or0, or1: m.orNew, prize: m.prize, odds: me.od, jock, say: m.say, winner: res.run[0].you ? null : res.run[0].n };
