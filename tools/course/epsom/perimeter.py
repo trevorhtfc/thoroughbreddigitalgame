@@ -352,7 +352,7 @@ def perimeter(S, C, turf, grid_box, sp, rnd=None, put=None):
     ring = turf.buffer(BOARD_OFF, join_style=1).boundary
     nb = 0
     for seg in getattr(ring, "geoms", [ring]):
-        for s in np.arange(3.0, seg.length - 2.0, 6.0):
+        for s in np.arange(3.0, seg.length - 2.0, 8.8):  # (owner, 21 Nov: boards 8.4 m wide set every 6 m overlapped and flickered: now edge to edge, 6 x 1.4 + 0.4)
             q = seg.interpolate(s)
             if infield.buffer(2).contains(q) or STANDS_PLOT.buffer(8).contains(q) or not inside_grid.contains(q): continue
             if q.x < -40 and q.y < 120 and q.y > -60: continue           # the pull-up past the post: open

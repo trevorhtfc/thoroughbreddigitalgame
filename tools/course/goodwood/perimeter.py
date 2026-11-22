@@ -157,7 +157,7 @@ def perimeter(S, turf, grid_box, sp, rnd=None):
         k = 0; n = 0
         for seg in getattr(line, "geoms", [line]):
             if seg.geom_type != "LineString" or seg.length < 12: continue
-            for s in np.arange(3.0, seg.length - 2.0, 6.0):
+            for s in np.arange(3.0, seg.length - 2.0, 8.8):  # (owner, 21 Nov: boards 8.4 m wide set every 6 m overlapped and flickered: now edge to edge, 6 x 1.4 + 0.4)
                 q = seg.interpolate(s)
                 a, _ = nearest_points(turf, q)
                 fx, fz = a.x - q.x, a.y - q.y; L = math.hypot(fx, fz) or 1

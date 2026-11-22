@@ -1092,3 +1092,15 @@ are not correctly disguising the edges. The advert boards are overlapping and fl
   out, as Ascot's did; `tools/course/newmarket/to_race_view.py` and `newmarket-view.json`); Newmarket's clipped hedges
   (boxes) take the green of the foot of the trees' crowns, not the dark heart. The July Course's climb already began only
   at the stand camera's cut, and York's car has none. The map dots and the hedge shading were already shared by all.
+
+### The same fixes on every course on this branch (22 Nov 2026, branch `claude/all-courses-fixes`)
+This branch is `claude/generic-courses` (all the courses: Ascot, York, both Newmarkets, Goodwood, Doncaster, Newbury,
+Epsom, Sandown, Chester and the 20 generic layouts) with the live game merged in, so it carries tonight's shared fixes
+(hedges shaded as trees, map dots, the board guard in the view). On top:
+- **Boards**: every course but Ascot, Newmarket and York had 8.4 m boards every 6 m (Doncaster 740 overlapping pairs,
+  Newbury 925, the generic courses about 1,000 each). The scripts now space them 8.8 m apart (`real/perimeter.py`
+  `BOARD_GAP`, Epsom's and Goodwood's perimeter scripts), and `tools/course/space_boards.py` re-spaced the built scenery
+  files along the same lines, edge to edge, without rebuilding anything else: none overlap on any course now.
+- **Cameras**: every course already uses the tracking car 3 m up all the way (path.tracking), with no early climb.
+- Left for the owner: Goodwood's early views run out to an open horizon over the downs; at Epsom the camera car passes
+  through the crowd on the hill about 5f out.
