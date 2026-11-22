@@ -351,9 +351,27 @@ body.pre .dock { display: none; }
   window.addEventListener("error", (e) => {
     if (e.target && e.target !== window && e.target.tagName !== "SCRIPT") return;        // an image or font: not fatal
     if (e.target && e.target.src && e.target.src.includes("es-module-shims")) return;     // the shim itself is optional
-    show("The course didn't start: " + (e.message || "a script failed to load") + ".");
+    // (a bare "Script error." is a script from another site whose error the browser hides from us, e.g. the Safari
+    // shim: not ours, and the course may well start regardless; if it doesn't, the 20 s note below says so)
+    if (e.target === window && /^Script error\.?$/.test(e.message || "") && !e.filename) { console.warn("a script from another site failed (hidden by the browser)"); return; }
+    show("The course didn't start: " + (e.message || "a script failed to load") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : "") + ".");
   }, true);
   window.addEventListener("unhandledrejection", (e) => show("The course didn't start: " + ((e.reason && e.reason.message) || e.reason) + "."));
+  // what went wrong along the way, and how far setting up got (the module sets window.__stage): shown if it stalls
+  window.__problems = [];
+  const keep = (kind, a) => { try { window.__problems.push(kind + ": " + Array.from(a).map((x) => (x && x.message) || String(x)).join(" ").slice(0, 160)); } catch {} };
+  const ce = console.error.bind(console), cw = console.warn.bind(console);
+  console.error = (...a) => { keep("error", a); ce(...a); };
+  console.warn = (...a) => { if (!/GPU stall|deprecated/i.test(String(a[0]))) keep("warn", a); cw(...a); };
+  window.addEventListener("error", (e) => keep("page", [e.message + (e.filename ? " " + e.filename.split("/").pop() + ":" + e.lineno : "")]), true);
+  setTimeout(function stalled() {
+    const el = document.getElementById("loading");
+    if (!el || el.hidden || !window.__started) return;
+    el.style.pointerEvents = "auto"; el.style.font = "500 13px/1.45 Jost, Helvetica, Arial, sans-serif"; el.style.letterSpacing = "0";
+    el.style.textAlign = "left"; el.style.padding = "0 24px"; el.style.whiteSpace = "pre-wrap"; el.style.userSelect = "text";
+    el.textContent = "Still setting up after 30 seconds. Stuck at: " + (window.__stage || "?") + "\n" +
+      (window.__problems.slice(-8).join("\n") || "(no errors reported)") + "\nBrowser: " + navigator.userAgent;
+  }, 30000);
   setTimeout(() => {
     if (window.__started) return;
     const maps = typeof HTMLScriptElement !== "undefined" && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap");
@@ -363,7 +381,7 @@ body.pre .dock { display: none; }
 </script>
 <!-- import maps for older Safari (before 16.4): a standard shim that does nothing where they're supported -->
 <script src="silks-paint.js"></script><!-- paints a player's own colours for the 3D jockey -->
-<script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script async crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -398,6 +416,7 @@ import { runRace } from "./assets/engine/engine.js";
 import { randomField } from "./assets/engine/field.js";
 
 window.__started = true;
+window.__stage = "the course files (layout, view, silks catalogue, standards, stalls)";
 const params = new URLSearchParams(location.search);
 // In the game (Thoroughbred Ascot opens this page with ?game=1): ask the game for the race and wait for it. The game
 // sends the race (a key of courses/ascot-view.json -> races), the going, the seed and every runner's racecard in stall
@@ -1049,7 +1068,7 @@ function placeProps(gltf) {
   else byName("rail_module").traverse((o) => { if (o.isMesh) parts.push(o); });
   // The finish-line assembly brings its own 30 m of rail on the far side at the post.
   const SKIP = COURSE.rails.skip || [[-16.7, 16.3, -COURSE.rails.gap]];          // [x from, x to, z]
-  const gap = (x, z) => SKIP.some(([x0, x1, zz]) => Math.abs(z - zz) < 1.5 && x > x0 && x < x1);
+  const gap = (x, z) => SKIP.some(([x0, x1, zz, tol]) => Math.abs(z - zz) < (tol || 1.5) && x > x0 && x < x1);
   const spots = [];
   const railLines = COURSE.rails.lines.map((l) => [l, onTrack]).concat(NEIGH && NEIGH.rails ? NEIGH.rails.map((l) => [l, onNeigh]) : []);
   for (const [line, onTurf] of railLines) {
@@ -1181,7 +1200,19 @@ function buildStalls(gltf, kit) {
       STALL_GATES.push({ mesh, row, hinge: (k) => left(k) + kit.gateHinge[side], sign });
     });
   }
-  if (GROUND) { const [sx0, sz0] = startWorld(COURSE.trackWidth / 2, 0); stallsGroup.position.y = groundY(sx0, sz0); }
+  if (GROUND && !VIEW.stallsOnSlope) { const [sx0, sz0] = startWorld(COURSE.trackWidth / 2, 0); stallsGroup.position.y = groundY(sx0, sz0); }
+  else if (GROUND) {
+    // (view.stallsOnSlope, Goodwood; owner, 18 Nov: "stalls are on the wonk and should align to the turf"): stood on the ground's own slope across
+    // the track and along it, not level at the middle's height. A vertical shear, so the bays stay upright and every
+    // foot meets the turf (as the rails on slopes).
+    const W = COURSE.trackWidth, [cx, cz] = startWorld(W / 2, 0), gy = groundY(cx, cz);
+    const sAcross = (groundY(x0 + ox * W, z0 + oz * W) - groundY(x0, z0)) / W;
+    const sAlong = (groundY(cx + rx * 4, cz + rz * 4) - groundY(cx - rx * 4, cz - rz * 4)) / 8;
+    const a = sAcross * ox + sAlong * rx, b = sAcross * oz + sAlong * rz;            // the ground's slope, in x and z
+    stallsGroup.matrixAutoUpdate = false;
+    stallsGroup.matrix.set(1, 0, 0, 0, a, 1, b, gy - a * cx - b * cz, 0, 0, 1, 0, 0, 0, 0, 1);
+    stallsGroup.matrixWorldNeedsUpdate = true;
+  }
   scene.add(stallsGroup);
   LAYERS.stalls.push(stallsGroup);
   setGates(0);
@@ -1672,10 +1703,10 @@ function buildFarLand(F) {
   land.renderOrder = LEGACY_GROUND ? 0.5 : -0.5;                        // after the ground grid: it only shows beyond it
   scene.add(land); LAYERS.ground.push(land);
   // the landmarks
-  const L = F.landmarks || {}, stone = airy(new THREE.MeshLambertMaterial({ color: "#d8d2c4" })), steel = airy(new THREE.MeshLambertMaterial({ color: "#dcdcd8" }));
+  const L = F.landmarks || {}, stone = airy(new THREE.MeshLambertMaterial({ color: "#d8d2c4" })), steel = airy(new THREE.MeshLambertMaterial({ color: "#a4a7a6" }));   // (mid grey: read against the pale sky)
   const parts = [];
   for (const [x, z, y, h] of L.masts || []) {
-    parts.push(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.1, h, 4).translate(x, y + h / 2, z), steel));
+    parts.push(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.2, h, 4).translate(x, y + h / 2, z), steel));
     parts.push(new THREE.Mesh(new THREE.BoxGeometry(4, 2.6, 3).translate(x + 4, y + 1.3, z + 3), stone));
   }
   if (L.cathedral) {
@@ -1825,7 +1856,7 @@ function placeScenery(SC, models, treeLib, belts) {
   // the woods beyond the belts of trees (Goodwood: tools/course/goodwood/perimeter.py): each a light mesh on the ground,
   // its edge at the foot and rising steeply to a lumpy roof of leaves, graded dark low down to light on top, in the
   // trees' own greens; lit as the trees are, so it reads as the far side of a wood whose near edge the belt makes
-  if (SC.canopies && SC.canopies.length) {
+  if (SC.canopies && SC.canopies.length) try {
     const pal = (UPLIFT && UPLIFT.leafPalette && UPLIFT.leafPalette()) || { leaf: ["#3f6c45", "#6b9d57", "#b6d187"], heart: "#2e5138" };
     const cs = [pal.heart, ...pal.leaf].map((h) => new THREE.Color(h));
     const geos = SC.canopies.map(({ v, i }) => {
@@ -1833,7 +1864,7 @@ function placeScenery(SC, models, treeLib, belts) {
       for (let k = 0; k < pos.length; k += 3) {
         const x = pos[k], h = pos[k + 1], z = pos[k + 2];
         const hash = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;          // each crown its own tone
-        const t = THREE.MathUtils.clamp(h / 15, 0, 1.25), mot = (0.62 + 0.36 * hash) * (0.9 + 0.1 * Math.sin(x * 0.09) * Math.sin(z * 0.11));   // (lit from above it reads paler than the crowns: set deeper)
+        const t = THREE.MathUtils.clamp(h / 15, 0, 1.25), mot = (0.8 + 0.22 * hash) * (0.95 + 0.05 * Math.sin(x * 0.09) * Math.sin(z * 0.11));   // (owner, 18 Nov: no chunks of darker planting: close to the crowns' own tone)
         const a = t < 0.5 ? cs[0].clone().lerp(cs[1], 0.5 + t) : t < 1.05 ? cs[1].clone().lerp(cs[2], (t - 0.5) / 0.55 * 0.8) : cs[1].clone().lerp(cs[2], 0.8).lerp(cs[3], Math.min(1, (t - 1.05) / 0.2) * 0.3);
         col[k] = a.r * mot; col[k + 1] = a.g * mot; col[k + 2] = a.b * mot;
         pos[k + 1] = h + groundY(x, z);
@@ -1854,14 +1885,14 @@ function placeScenery(SC, models, treeLib, belts) {
           for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = vec2(float(i), float(j)), h = canHash(c + g);
             float r = length(g + 0.2 + 0.6 * h - f) / (0.55 + 0.35 * h.x); if (r < d) { d = r; s = h.y; } }
           return (1.0 - smoothstep(0.35, 1.0, d)) * (0.85 + 0.3 * s); }`)
-        .replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb *= mix(0.5, 1.12, canCrowns(vCanW));");
+        .replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb *= mix(0.72, 1.08, canCrowns(vCanW));");
     };
     cmat.customProgramCacheKey = () => "canopy";
     const m = new THREE.Mesh(geo, cmat);
     m.receiveShadow = true; m.userData.canopy = true;
     scene.add(m); LAYERS.trees.push(m);
     console.log("scenery:", SC.canopies.length, "canopies,", geo.index.count / 3, "triangles");
-  }
+  } catch (e) { console.warn("canopies skipped:", e); }
   // the boards (as the planting belts'), then the trees
   if (belts && SC.boards) placeBelts(belts, { boards: SC.boards, trees: [] }, null, false);
   if (treeLib && SC.trees) {
@@ -2893,8 +2924,11 @@ try {
   const json = (url) => optional(fetch(url).then((r) => { if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }), url);
   const file = (path) => "assets/course/" + path.split("/").pop();
   // a course drawn live (Newmarket) lists its scenery and the Blender pieces it uses; Ascot's is baked
+  window.__stage = "the scenery file";
   const SC = VIEW.scenery ? await json(file(VIEW.scenery)) : null;
+  window.__stage = "the far land file";
   const FARL = VIEW.farLand ? await json(file(VIEW.farLand)) : null;      // the long views (Goodwood: farland.py)
+  window.__stage = "the models (horse, trees, crowd, stands)";
   const [props, horse, world, trees, belts, crowd, bakeInfo, dressing, planting, areas, spots, palette, stalls, stallKit, horseLight, scModels] = await Promise.all([
     optional(loadModel("assets/course", "course-props"), "Course furniture"),
     HORSE_V === "v2" ? HorseV2.loadHorse(loadModel, "assets/model-v2", (url, srgb) => { const t = texLoader.load(url); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; })
@@ -2926,11 +2960,12 @@ try {
     HORSE_V === "v1" && !params.has("nolod") ? optional(loadModel("assets/model", "racehorse_lod"), "Light horse") : null,
     SC ? Promise.all((SC.models || []).map((m) => optional(loadModel(ARCH, m), m))) : null,
   ]);
+  window.__stage = "building the stalls and the scenery";
   if (stalls && stallKit) buildStalls(stalls, stallKit);
   if (props) placeProps(props);
   if (world && bakeInfo) placeBaked(world, bakeInfo, dressing);
   if (SC) { buildPlainGround(VIEW.ground); placeScenery(SC, scModels || [], trees, belts); }
-  if (FARL) buildFarLand(FARL);
+  if (FARL) { try { buildFarLand(FARL); } catch (e) { console.warn("far land skipped:", e); } }
   if (belts && !SC) placeBelts(belts, planting, trees);
   if (trees && !SC) placeTrees(trees, dressing);
   if (VIEW.festival && VIEW.festival.bunting) buildBunting(VIEW.festival.bunting);
@@ -2993,11 +3028,14 @@ try {
   // the uplift test, once everything stands in the scene (the horses too): the sun's shadow pictures, and its light on everything
   if (UPLIFT) UPLIFT.afterBuild({ scene, LAYERS, shadowCatcher, crowd: CROWD.figs, crowdShare: QUALITY[qLevel].crowd, sunOffset: SUN_OFFSET, renderer, quality: qLevel });
   setGrade(GRADE.on);
-  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn("compile", e); }
+  window.__stage = "preparing the graphics (shaders)";
+  // (never wait more than 12 s for the graphics chip to prepare its shaders: some drivers never report back)
+  try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { console.warn("compile", e); }
+  window.__stage = "the first picture";
   document.getElementById("loading").hidden = true;
 } catch (err) {
   console.error(err);
-  document.getElementById("loading").textContent = "The course didn't load. Refresh to try again.";
+  document.getElementById("loading").textContent = "The course didn't load (" + ((err && err.message) || err) + "). Refresh to try again. Browser: " + navigator.userAgent;
 }
 
 // ---------- Contact shadows under the horses ----------
