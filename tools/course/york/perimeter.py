@@ -31,6 +31,13 @@ from shapely.ops import unary_union
 REPO = Path(__file__).resolve().parents[3]
 KX, KY = 111320.0 * math.cos(math.radians(53.937)), 110574.0
 DESIGNS = ["green", "cream", "navy", "white"]
+# The boards are 6 m wide at scale 1 and stand at scale 1.4 here: 8.4 m. They were set every 6 m, so each overlapped the
+# next by 2.4 m in the same plane, and the two flickered through each other (owner, 21 Nov: "the advert boards are
+# overlapping and flashing"). Now one every 8.8 m, edge to edge with a small gap, and none may overlap another.
+BOARD_SCALE = 1.4
+BOARD_W = 6.0 * BOARD_SCALE
+BOARD_STEP = BOARD_W + 0.4
+HEDGE = ("hedge",)          # a hedge: not a tree in the kit, so the soft look draws it as a run of the trees' own foliage
 KINDS = ("oak_a", "oak_b", "oak_c", "wide_a", "wide_b")
 
 
@@ -117,8 +124,8 @@ def perimeter(S, C, W, sp, rnd=None):
             (bx, bz), nrm = r.at(d, BOARD_OFF)
             if boards_on:
                 # facing the track: back along the normal; turn = atan2(fx, fz)
-                boards.append([r2(bx), r2(bz), r2(math.degrees(math.atan2(-nrm[0], -nrm[1]))), DESIGNS[k % 4], 1.4]); k += 1
-            d += 6.0
+                boards.append([r2(bx), r2(bz), r2(math.degrees(math.atan2(-nrm[0], -nrm[1]))), DESIGNS[k % 4], BOARD_SCALE]); k += 1
+            d += BOARD_STEP
         d = lo
         while d <= hi:
             for _ in range(2):
@@ -139,13 +146,30 @@ def perimeter(S, C, W, sp, rnd=None):
     belt("straight", rs.d_at_x(1222), rs.d_at_x(898), depth=(25, 46))                         # G3: the straight course
     r7 = R["chute7f"]
     belt("chute7f", r7.d1 - 5, r7.d1 - 220, depth=(25, 40))                                  # G4: along the 7f chute
+    # (owner, 21 Nov: York's 7f "trees and bushes being odd"): the tracking car runs outside the chute, ahead of the field,
+    # looking back at it across the chute: beyond them was open farmland with a few trees and its hedges. Now the inside of
+    # the chute has the spur's treatment (boards 14 m inside the inside rail, a belt of trees behind them) and a deep belt
+    # stands across the chute's far end, behind the stalls
+    lo7, hi7 = r7.d1 - 230.0, r7.d1 - 1.0; k = 0
+    for d in np.arange(lo7, hi7, BOARD_STEP):
+        (bx, bz), nrm = r7.at(d, -W - 14.0)
+        boards.append([r2(bx), r2(bz), r2(math.degrees(math.atan2(nrm[0], nrm[1]))), DESIGNS[k % 4], BOARD_SCALE]); k += 1
+    for d in np.arange(lo7, hi7, 5.0):
+        for _ in range(2):
+            (x, z), _n = r7.at(d + rnd.uniform(-2.5, 2.5), -W - rnd.uniform(22, 50))
+            if free(x, z): tree(x, z, rnd.uniform(1.1, 1.6), belt=1)
+    taken.append(LineString([tuple(r7.at(d_, -W - 14.0)[0]) for d_ in np.arange(lo7, hi7, 5.0)]).buffer(4.0))
+    tx7, tz7 = r7.t[-1]                                       # the running direction at the far end (back past it: -t)
+    for _ in range(170):
+        (x, z), _n = r7.at(r7.d1, rnd.uniform(-W - 55.0, 45.0)); back = rnd.uniform(22.0, 80.0)
+        if free(x - tx7 * back, z - tz7 * back): tree(x - tx7 * back, z - tz7 * back, rnd.uniform(1.1, 1.6), belt=1)
 
     # inside the 1m6f spur (the tracking car is outside it, looking in across the track): boards 14 m inside the inside
     # rail and a belt of trees behind them, so the long races' early pictures end in planting, not open common
     lo, hi = d_x(-140, 1500, 2900), rf.d1 - 2; k = 0
-    for d in np.arange(lo, hi, 6.0):
+    for d in np.arange(lo, hi, BOARD_STEP):
         (bx, bz), nrm = rf.at(d, -W - 14.0)
-        boards.append([r2(bx), r2(bz), r2(math.degrees(math.atan2(nrm[0], nrm[1]))), DESIGNS[k % 4], 1.4]); k += 1
+        boards.append([r2(bx), r2(bz), r2(math.degrees(math.atan2(nrm[0], nrm[1]))), DESIGNS[k % 4], BOARD_SCALE]); k += 1
     for d in np.arange(lo, hi, 6.0):
         for _ in range(2):
             (x, z), _n = rf.at(d + rnd.uniform(-3, 3), -W - rnd.uniform(22, 45))
@@ -238,22 +262,26 @@ def perimeter(S, C, W, sp, rnd=None):
     for kind, p in fields:                                                        # the fields and their hedges
         for g in getattr(p, "geoms", [p]):
             if g.area < 800: continue
-            S.flat("#c6c78e" if kind == "farmland" else "#b4c98a", list(g.exterior.coords)[:-1], 0.02)
+            # (owner, 21 Nov: "trees and bushes being odd"): the fields read as a pale beige band under the haze, and their
+            # hedges were rows of little trees on stalks. The fields are a greener stubble now, and the hedges are hedges:
+            # a continuous run of the trees' own foliage (belt 2, a kind the tree kit doesn't have: see HEDGE)
+            S.flat("#b9c587" if kind == "farmland" else "#b4c98a", list(g.exterior.coords)[:-1], 0.02)
             ring = LineString(list(g.exterior.coords))
-            for s in np.arange(0, ring.length, 5.0):
+            for s in np.arange(0, ring.length, 2.6):
                 q = ring.interpolate(s)
-                if free(q.x, q.y) and rnd.random() < 0.8:
-                    tree(q.x, q.y, rnd.uniform(0.45, 0.65), kinds=("oak_a", "oak_b", "wide_a", "wide_b"))
+                if free(q.x, q.y) and rnd.random() < 0.94:
+                    tree(q.x, q.y, rnd.uniform(0.8, 1.0), belt=2, kinds=HEDGE)
                 if rnd.random() < 0.03:
                     tree(q.x + rnd.uniform(-2, 2), q.y + rnd.uniform(-2, 2), rnd.uniform(1.2, 1.6))
     for t, rs in osm:                                                             # roads and hedges
         if t.get("b") == "hedge" or t.get("n") == "tree_row":
             for r_ in rs:
                 ln = LineString(r_)
-                for s in np.arange(0, ln.length, 3.5 if t.get("b") else 9.0):
+                for s in np.arange(0, ln.length, 2.6 if t.get("b") else 9.0):
                     q = ln.interpolate(s)
                     if box.contains(q) and free(q.x, q.y):
-                        tree(q.x, q.y, rnd.uniform(0.45, 0.65) if t.get("b") else rnd.uniform(1.1, 1.5))
+                        if t.get("b"): tree(q.x, q.y, rnd.uniform(0.8, 1.0), belt=2, kinds=HEDGE)
+                        else: tree(q.x, q.y, rnd.uniform(1.1, 1.5))
         h = t.get("h")
         if h in ("trunk", "primary", "secondary", "tertiary", "unclassified"):
             w = {"trunk": 14.0, "primary": 9.0, "secondary": 8.0}.get(h, 6.5)
@@ -274,60 +302,78 @@ def perimeter(S, C, W, sp, rnd=None):
 
     filler1 = len(trees)
     # ------------------------------------------------------------------ light purple: the car parks, as a lighter festival
-    def park(poly, seed_pieces, balloons=0, face=(0.0, 1.0), strip=70.0):
-        """a car park on race day, as a lighter festival: a strip along the side facing the course (marquees, a big top,
-        kiosks, flags, a thinner crowd on trodden ground), a loose line of trees behind it"""
-        poly = poly.difference(turf.buffer(14.0))
-        g = max(getattr(poly, "geoms", [poly]), key=lambda q: q.area)
-        front = g.intersection(turf.buffer(14.0 + strip))
-        front = max(getattr(front, "geoms", [front]), key=lambda q: q.area)
-        S.flat("#d6cfa2", list(front.exterior.coords)[:-1], 0.03)                 # trodden ground
-        x0, z0, x1, z1 = front.bounds
-        placed = []
-        def ok(x, z, r):
-            return front.buffer(-r).contains(Point(x, z)) and all(math.hypot(x - a, z - b) > r + rb + 3 for a, b, rb in placed)
-        fx, fz = face; turn = math.degrees(math.atan2(fx, fz)) % 360
-        for piece, count, r in seed_pieces:
-            for _ in range(count):
-                for _try in range(80):
-                    x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
-                    if ok(x, z, r):
-                        sp(piece, x, z, turn + rnd.choice([0, 0, 0, 90, 180]) if piece not in ("big_top", "balloon_pod") else rnd.uniform(0, 360), people=0.5)
-                        placed.append((x, z, r)); break
-        for _ in range(balloons):
-            for _try in range(80):
-                x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
-                if ok(x, z, 4.0):
-                    sp("balloon_pod", x, z, rnd.uniform(0, 360), people=0.3); placed.append((x, z, 4.0)); break
-        for _ in range(int(front.area * 0.025)):                                   # a thinner crowd
-            x, z = rnd.uniform(x0, x1), rnd.uniform(z0, z1)
-            if front.contains(Point(x, z)) and not S.blocked(x, z):
-                S.person(x, 0.0, z, round(rnd.uniform(-3.14, 3.14), 2))
-        # (owner, 16 Nov evening: "lets remove the cars we dont need them") behind the strip, a loose line of trees
-        # closes the view; the rest stays grass
-        n = 0
-        edge = turf.buffer(14.0 + strip + 10.0).exterior
-        for s_ in np.arange(0, edge.length, 9.0):
-            q = edge.interpolate(s_)
-            for _ in range(2):
-                x, z = q.x + rnd.uniform(-5, 5), q.y + rnd.uniform(-5, 5)
-                if g.contains(Point(x, z)) and free(x, z) and rnd.random() < 0.8:
-                    tree(x, z, rnd.uniform(1.1, 1.6), belt=1); n += 1
-        taken.append(g)
-        return g, n
-    kit = [("big_top", 1, 11.0), ("marquee_peaks", 3, 13.0), ("marquee_clearspan", 2, 11.0), ("kiosk_row_arched", 3, 6.0),
-           ("pagoda_kiosk", 5, 3.0), ("kiosk_awning", 4, 3.5), ("viewing_tower", 1, 5.0), ("picnic_table", 10, 1.5),
-           ("pergola_picnic", 2, 5.0), ("banner_flag", 8, 1.0)]
-    lp1, n1 = park(Polygon([(428, -45), (893, -45), (893, -120), (760, -230), (428, -230)]), kit, face=(0.0, 1.0))
-    lp2, n2 = park(Polygon([(-262, 0), (-262, 320), (-420, 300), (-560, -40), (-330, -70)]), kit, balloons=4, face=(1.0, 0.0))
-    print("   car parks: trees behind the strips", n1, "and", n2)
-    # boards along the car parks' fronts, facing the course
-    for g, (fx, fz) in ((lp1, (0.0, 1.0)), (lp2, (0.8, 0.6))):
-        ring = LineString(list(g.exterior.coords)); k = 0
-        for s in np.arange(0, ring.length, 7.0):
-            q = ring.interpolate(s)
-            if turf.distance(q) < 40 and rnd.random() < 0.9:
-                boards.append([r2(q.x), r2(q.y), r2(math.degrees(math.atan2(fx, fz))), DESIGNS[k % 4], 1.4]); k += 1
+    # (owner, 21 Nov: "the festival zones seem to be all over the place and are not correctly disguising the edges"): they
+    # were a broad patch of trodden ground with their pieces dropped anywhere at any angle, boards along the car park's
+    # own edge (not the course's), and a loose line of trees with open haze behind. Each is now set out along the course
+    # like a street of tents, everything at fixed distances beyond the outer rail:
+    #   BOARD_OFF      the boards, as the belts' (the tracking car's lane is inside them)
+    #   +4 .. +4+depth trodden ground; along its front a row of marquees and kiosks facing the course, edge to edge, with
+    #                  flags and picnic tables in the gaps; the big top, viewing tower and balloon pods in a row behind
+    #   behind, and round both ends: a deep belt of trees (Ascot's planting), so every view ends in leaves
+    SIZES = getattr(sp, "sizes", {})
+    def park(route, da, db, balloons=0, depth=40.0):
+        r = R[route]; lo, hi = sorted((da, db))
+        F0 = BOARD_OFF + 4.0; F1 = F0 + depth
+        face = lambda d: (lambda n: math.degrees(math.atan2(-n[0], -n[1])) % 360)(r.at(d)[1])     # towards the course
+        ring = [tuple(r.at(d, F0)[0]) for d in np.arange(lo, hi + 1e-6, 4.0)] + [tuple(r.at(d, F1)[0]) for d in np.arange(hi, lo - 1e-6, -4.0)]
+        ground = Polygon(ring).buffer(0)
+        S.flat("#d6cfa2", list(ground.exterior.coords)[:-1], 0.03)                               # trodden ground
+        k = 0
+        for d in np.arange(lo, hi + 1e-6, BOARD_STEP):                                            # the boards
+            (bx, bz), _n = r.at(d, BOARD_OFF)
+            boards.append([r2(bx), r2(bz), r2(face(d)), DESIGNS[k % 4], BOARD_SCALE]); k += 1
+        width = lambda pc: SIZES.get(pc, (8.0, 8.0))[0]
+        deep = lambda pc: SIZES.get(pc, (8.0, 8.0))[1]
+        # the front row: marquees and kiosks in a steady rhythm, a flag and a pair of picnic tables in each gap
+        front = ["marquee_peaks", "kiosk_row_arched", "pagoda_kiosk", "marquee_clearspan", "kiosk_awning", "pergola_picnic",
+                 "marquee_peaks", "pagoda_kiosk", "kiosk_row_arched", "marquee_clearspan", "kiosk_awning", "pagoda_kiosk"]
+        d, i = lo + 6.0, rnd.randrange(len(front))
+        while True:
+            pc = front[i % len(front)]; w = width(pc); i += 1
+            if d + w > hi - 6.0: break
+            (x, z), _n = r.at(d + w / 2, F0 + 3.0 + deep(pc) / 2)
+            sp(pc, x, z, face(d + w / 2), people=0.5)
+            gap = rnd.uniform(5.0, 8.0)
+            (x, z), _n = r.at(d + w + gap / 2, F0 + 1.5)
+            sp("banner_flag", x, z, face(d + w + gap / 2), people=0)
+            for j in (-1, 1):
+                (x, z), _n = r.at(d + w + gap / 2 + j * 1.6, F0 + 6.5)
+                if gap > 6.0: sp("picnic_table", x, z, face(d + w), people=0.6)
+            d += w + gap
+        # the back row: the big top, the viewing tower, the balloon pods and a clear-span marquee, spread along it
+        back = ["big_top", "viewing_tower"] + ["balloon_pod"] * balloons + ["marquee_clearspan", "pergola_picnic"]
+        rnd.shuffle(back)
+        n = len(back)
+        for j, pc in enumerate(back):
+            dd = lo + (hi - lo) * (j + 0.5) / n + rnd.uniform(-6, 6)
+            (x, z), _n = r.at(dd, F1 - 3.0 - deep(pc) / 2)
+            sp(pc, x, z, face(dd), people=0.4 if pc != "big_top" else 0)
+        # a thinner crowd among them, more of them towards the front
+        for _ in range(int(ground.area * 0.03)):
+            dd, oo = rnd.uniform(lo, hi), F0 + depth * rnd.random() ** 1.6
+            (x, z), _n = r.at(dd, oo)
+            if not S.blocked(x, z): S.person(x, 0.0, z, round(rnd.uniform(-3.14, 3.14), 2))
+        # the belt behind and round both ends (the ends from the boards back, so nothing shows past the tents)
+        nt = 0
+        for dd in np.arange(lo - 34.0, hi + 34.0, 5.0):
+            end = dd < lo or dd > hi
+            for _ in range(3 if end else 2):
+                oo = rnd.uniform(BOARD_OFF + 3.0, F1 + 36.0) if end else F1 + rnd.uniform(2.0, 34.0)
+                (x, z), _n = r.at(dd + rnd.uniform(-2.5, 2.5), oo)
+                if free(x, z):
+                    tree(x, z, rnd.uniform(1.1, 1.6), belt=1); nt += 1
+        zone = Polygon([tuple(r.at(d_, BOARD_OFF - 2)[0]) for d_ in np.arange(lo - 36, hi + 36.1, 6)]
+                       + [tuple(r.at(d_, F1 + 38)[0]) for d_ in np.arange(hi + 36, lo - 36.1, -6)]).buffer(0)
+        taken.append(zone)
+        return nt
+    # beside the run-in, beyond the stand-side rail (was the car park east of the stands, x 428 to 893)
+    n1 = park("straight", R["straight"].d_at_x(430.0), R["straight"].d_at_x(890.0))
+    # beyond the top bend past the post (was the car park west of it): where the 2m's circuit passes it
+    rl = R["loop"]
+    lp2 = Polygon([(-262, 0), (-262, 320), (-420, 300), (-560, -40), (-330, -70)])
+    ds = [d for d in np.arange(rl.d0, rl.d1, 5.0) if lp2.contains(Point(*rl.at(d, BOARD_OFF + 24.0)[0]))]
+    n2 = park("loop", min(ds), max(ds), balloons=4) if ds else 0
+    print("   car parks: trees behind and round the festival strips", n1, "and", n2)
 
     # ------------------------------------------------------------------ the far end of the straight course: closed off
     # (the head-on camera's long lens looks straight up the course to it): a long grassy mound across the end, boards on
@@ -341,8 +387,8 @@ def perimeter(S, C, W, sp, rnd=None):
             row += [r2(x), r2(hh if 0 < j < 12 else -0.05), r2(zz)]
         rows.append(row)
     banks.append({"rows": rows})
-    for zz in np.arange(-80, 100, 6.0):
-        boards.append([1246.0, r2(zz), -90.0, DESIGNS[int(zz) // 6 % 4], 1.4])
+    for k, zz in enumerate(np.arange(-80, 100, BOARD_STEP)):
+        boards.append([1246.0, r2(zz), -90.0, DESIGNS[k % 4], BOARD_SCALE])
     for _ in range(70):
         zz = rnd.uniform(-90, 110); x = rnd.uniform(1262, 1320)
         if not turf.buffer(22).contains(Point(x, zz)): tree(x, zz, rnd.uniform(1.1, 1.6), belt=1, dy=max(0.0, 4.0 * math.sin(math.pi * min(max((x - 1250) / 40, 0), 1)) ** 0.8 - 0.3))
@@ -362,4 +408,10 @@ def perimeter(S, C, W, sp, rnd=None):
         elif far.contains(q) and rnd.random() < 0.22:
             t[3] = r2(t[3] * 1.15); kept.append(t)
     print("   perimeter trees:", len(trees), "->", len(kept))
-    return kept, boards, banks
+    # no two boards may overlap, wherever they came from (two in one place flicker through each other): a board closer
+    # than a board's width to one already kept is left out
+    out = []
+    for b in boards:
+        if all(math.hypot(b[0] - o[0], b[1] - o[1]) >= BOARD_W + 0.05 for o in out): out.append(b)
+    print("   boards:", len(boards), "->", len(out), "(overlaps left out)")
+    return kept, out, banks

@@ -951,3 +951,144 @@ chance of heavy and softer but still typically quicker or good; the July Cup the
   10%); the July Festival as Royal Ascot.
 - Games started before this keep their old going (`S.ground` unset); the daily card uses the new going from 17 Nov, so
   everyone on 16 Nov's card has the same ground.
+
+## Beginner fixes: the stud, the planner's way on, entries back (18 Nov 2026, branch `claude/beginner-fixes`)
+Owner, 18 Nov, from testers of Beginner: the mares page confusing (decks, no draw, a "to the stallions" button and then
+the mares appear); 5 mares, not 6, in Beginner; the race planner can't be reached or pressed from many pages, stuck at
+the Jockey Club and the auction; By horse not working. "All the buttons HAVE to work."
+- **Entries were broken for everyone since 16 Nov**: the York commit rebuilt `index.html` from a stale
+  `src/index.src.html`, which dropped `js/entries.js` (and the cover's Beginner switch). With it gone the Jockey Club's
+  Plan and enter view threw (`enBody is not defined`), so the Jockey Club drew nothing after the sales and By horse at
+  entries did nothing. Both are back in `src/index.src.html` and `index.html`; **`stage.py` now stops the build if a
+  published game script isn't loaded by the page, or the page loads one that isn't published.**
+- **A first game chosen as Beginner opened as Simple** (ten races, the full budget): `playRandom` returned early on the
+  random game a first visit opens on. It now takes the way to play just chosen.
+- **The stud** (`studView`, `deckStrip`, `flipWrap` in ui-parts.js): the hand is dealt from three small Weatherbys decks
+  straight into Your mares, flying in and turning over (after the key points close); each mare card is the button, with
+  **Breed her ›** on it. No "To the stallions" step (`UI.mareShow`, `dealView` and `data-mdone` are gone). The footer
+  says "Tap a mare to breed her"; leaving for the sales is the quiet button until every mare is covered ("On to
+  Tattersalls" then). Tattersalls' "Leave the sales" is the quiet button while you have fewer horses than races.
+- **Beginner's hand is 5 mares** (`HAND_BEGINNER` 2 Blue-blooded, 2 Useful, 1 Moderate; `handSize()`), and no extra
+  mare to buy. Simple and Plus keep 2-2-2 and the extra mare.
+- **Tabs out of the scroller**: the first tab bar in a sheet (The stud | Race planner, The sale ring | Race planner,
+  The programme | Race planner, Your string | Race planner) is moved by `paintSheet` into `#shTabs`, fixed between the
+  header and the scrolling page, so nothing scrolls under it and it is never a sticky bar inside a scroller (iPhone hit
+  tests sticky bars in scrollers badly).
+- **Every sheet has a way on** (`wayOn` in ui.js): a sheet with no footer of its own (the Jockey Club's planner during
+  the stud or the sales, Your Stables, Palace House mid-season) shows "Step N of 5 · …" and **On to <the place you're
+  at>** (`data-goplace`).
+- **No dead buttons**: a "Scroll down to read on" button now scrolls the panel on when tapped (it was disabled); the new
+  foal's pop-up has **Skip to his/her options** while the card is revealed, a tap anywhere but the name skips too, and
+  the hidden options can't be hit before they show.
+- **Fill empty races** develops horses where a race needs an older one (only horses not entered anywhere, your flagged
+  horse first, best rating next), so it works when every horse is still a 2-year-old.
+- **Race cards on iPhone showed their back through their face** (owner's screenshot: "NEWMARKET / Group 3" mirrored over
+  each card in the draw). Safari doesn't reliably hide the back of a card whose back has layered pieces, so each side
+  is now switched off outright halfway through the turn (`.dc-back` / `.dc-face` visibility, end of game.css). The
+  mares' cards keep their backs hidden except while turning, and drop them once face up.
+- Words: the stud's card on the map, the key points and How to play no longer talk about buying mares at the mares sale;
+  the entries line only mentions training, the Grid and jockeys where they exist.
+- Checked headless (Chrome, phone 390×844 with touch, iPad 820×1180, 1280×800): Beginner at Royal Ascot from the cover
+  to Palace House by taps (draw, deal, breed, foal, planner and back, sales, an auction, entries By race and By horse,
+  Fill, race week, sim, standings, home); Newmarket Beginner and Royal Ascot Simple studs. Every control on each screen
+  checked as pressable (nothing on top of it). Not checked on a real iPhone.
+
+### The sweep of the other ways to play (19 Nov 2026)
+Owner, 19 Nov: "sweep through the other versions and ensure any smaller mistakes are sorted out". Played by taps on a
+phone (390×844) from the cover to Palace House: Royal Ascot Simple and Plus, Newmarket Simple and Plus, York Simple,
+Plus and Beginner (with the team draft in Plus, an auction, entries By race, By horse and Jockeys, Fill, race week, the
+standings). No page errors and no control covered on any screen. Fixed:
+- Plus: the draw's button said "To the National Stud" but the team is drafted next at the Jockey Club: it says **Draft
+  your team** there, and the draw's summary says so.
+- Races for 3-year-olds and up that are for fillies (the Yorkshire Oaks, the Sun Chariot) said "Fillies": a 4-year-old
+  filly is a mare, so any fillies' race open to 4-year-olds now says **F & M** / Fillies & mares (`r.ages[1] >= 4`).
+- Stable Form I and II (no trainer jobs, a flat boost) showed "0 of 0 jobs left · All his jobs are spent" at entries: now
+  "No jobs to give: every horse in your stable runs +N better on the day", and no Warren Hill line.
+- The planner's "<horse> is in your planner" banner from the last foal came back when the planner was opened by hand,
+  even at Tattersalls: it's cleared by the stud / sale ring tabs and on leaving the stud.
+- Watching a race on a phone: the race view's name plate ran under the game's Racecard button and hid the terraces
+  button. In the game, on phones, the plate stops short of it (race-view/final-furlong.html, the end of its style).
+
+### The race cards' backs, again (20 Nov 2026)
+Owner, 20 Nov, iPhone screenshot of the draw: the backs' "ROYAL ASCOT / Group 2" still mirrored over the faces after the
+18 Nov fix (which only hid the back with `visibility`; iPhone still drew the back's lettering). Now a card that has
+turned over keeps no back at all: `turnUp` (ui.js) takes the back out of the page as the card is edge-on, halfway
+through its turn, and once it has landed the card goes flat (`.dc.done`: no 3D transform left). A card dealt at once
+(reopening the Jockey Club, Skip, reduced motion) never keeps its back. The horse card (card.html) hides its back once
+face up too. Chrome and WebKitGTK never showed the fault, so it can't be watched here: the fix doesn't depend on how a
+browser draws 3D.
+- **Version marks**: `stage.py` now asks for every style and script with `?v=<fingerprint of its contents>` in the
+  published pages (index.html, final-furlong.html, card.html, lab.html), so a phone can't keep an old copy after an
+  update.
+
+### Beginner deals 3 mares (20 Nov 2026)
+Owner, 20 Nov: "We also said 3 mares drawn not 6 in beginner mode" (18 Nov had said 5). `HAND_BEGINNER` is now one from
+each deck (Blue-blooded, Useful, Moderate). A Beginner game already dealt a bigger hand puts the extra mares still waiting
+back when the game opens and when the stud opens (`fitHand`, rules.js), keeping the first dealt from each deck; mares
+already bred count towards the three and stay bred (owner, 20 Nov: "I opened a previous game and still have 5 mares"). How to play and the key
+points say three.
+
+### The planner before any horse, and Beginner's extra mare (20 Nov 2026)
+Owner, 20 Nov: "the race planner doesn't work until you breed.. so we can't see what races" and "we used to be able to
+buy an extra mare?.. with a choice of 2?.. what happened to that?"
+- With no horses yet, the race planner shows **your races** day by day (`pnPlanner` → `pnRaceList`), each opening to what
+  it needs ("No horses yet. It's for 4YO+ over Middle distance, rated 90+"), under a line saying every horse you breed or
+  buy drops in under each race it could run. It was a blank "No horses yet" page.
+- **Beginner has the extra mare again** (pay a deck's price, see two, keep one), as Simple and Plus: it had been taken
+  out of Beginner on 18 Nov. `fitHand` runs once per game (`mh().fitted`), only on a hand dealt bigger than three, and
+  never on a game that has bought its extra mare, so a bought mare is never put back.
+
+### The new horse's card is big (20 Nov 2026)
+Owner, 20 Nov (iPhone screenshot of a foal's reveal): "This needs to be bigger for the reveal including all versions of
+the game. The card should be full screen with just name and sex for the reveal before collapsing a bit for the other
+bits.. the card should always be big though".
+- **The reveal** (`.foal.pn-foal:not(.compact)`, every way to play, bred or bought): the card fills the screen, with only
+  the sex and the name under it. No kicker, no Skip button (a tap anywhere but the name still skips), and the outlook,
+  options and buttons are left out until it's done. On a computer the same, with the card filling the height.
+- **After it** (`.compact`): on phones and iPads in portrait (to 1000px) the card stays big (54% of the screen high)
+  with everything under it; the old 112×164 thumbnail beside the name is gone. A horse's card from the planner opens the
+  same way. On a computer, the card sits big on the left with everything beside it.
+- card.html draws the card at 92% of its box (was 84%).
+
+## Three things from a Beginner race at Ascot (21 Nov 2026)
+
+- **2m6f** starts on the straight mile, and runs up it and once round, as the real race does. It had started on the round course.
+- **Wide on the first bend**: horses no longer fan out 5 or 6 wide going into the first turn. See race-engine/README.md.
+- **Camera**: The director no longer opens out to the whole field every 15 seconds. The zoom opens out more slowly. On a phone held upright, a moving camera stays within 58 degrees and no more than 30 m ahead of the leader: the back runners drop out of the picture rather than the camera zooming out. The tracking car stays within 52 m, the straight-course drone flies 9 m up (was 15) and the bend camera 10 m (was 14).
+
+## Ascot's straight camera, hedges, and York's surroundings (21 Nov 2026, evening)
+
+Owner, 21 Nov (phone screenshots of Ascot and York): "the camera tracking down the straight is still up in the air.. it
+should be as if filmed from a van moving alongside the track.. it's also revealing the empty space behind the trees";
+"the hedges are not aligning brightness to trees when in the foreground"; York: "trees and bushes being odd.. the course
+icon on the bottom should move with the race and has a strange dot: the festival zones seem to be all over the place and
+are not correctly disguising the edges. The advert boards are overlapping and flashing."
+
+- **Ascot's straight course camera** (`courses/ascot-view.json` and its copy in `race-view/assets/course/`): the TV
+  director's straight-course camera is the tracking car (`raceDirector.straight.camera: track_straight`, 3 m up, 5 m
+  outside the stand-side rail, looking across at the far boards and trees) instead of the 9 m drone. Its climb over the
+  crowd now starts at x 230 (about 200 yards out, where the crowd reaches the rail), not x 720, so it no longer rises
+  for the last stretch before the stand camera takes over at 3f. The drone is still in the Controls menu.
+- **The hedge** (`race-view/uplift.js`, `dressHedge`): its heart was a fixed dark green, never graded or hazed like the
+  trees. It is now shaded as tree foliage (a neutral grey the trees' grading turns into the same greens as the foot of
+  the crowns behind it), so hedge and trees match near and far.
+- **The course map** (`final-furlong.html`, the dock): the runners' dots are drawn inside the map's turned group. York's
+  map is turned round (`mapTurn` 180), and the dots were outside it, so they sat off the course and didn't follow the race.
+- **York's boards** (`tools/course/york/perimeter.py`): 8.4 m wide boards had been set every 6 m, overlapping in the same
+  plane, so they flickered. Now every 8.8 m (`BOARD_STEP`), and a last pass leaves out any board closer than a board's
+  width to another. 330 boards, 316 overlapping pairs, became 262 with none.
+- **York's festival car parks**: set out along the course like a street of tents (boards 20 m beyond the outer rail,
+  trodden ground behind them, a row of marquees and kiosks facing the course edge to edge with flags and picnic tables
+  in the gaps, the big top, viewing tower and balloon pods in a row behind), with a deep belt of trees behind and round
+  both ends. They were a broad tan patch with pieces at random angles and a loose line of trees with haze behind.
+- **York's trees and bushes**: the field and OSM hedges were rows of little trees on stalks; they are now hedges (kind
+  `hedge`, belt 2: the soft look draws them as a run of the trees' own foliage). The farmland is a greener stubble
+  (`#b9c587`, was a beige that read as sand under the haze). The 7f chute has boards and a belt along its inside and a
+  deep belt across its far end, so the tracking car's look back at the field ends in trees, not open farmland.
+- Rebuild York with `python3 tools/course/york/to_race_view.py` (needs numpy and shapely).
+- **Every course (22 Nov, owner: "ensure these typical changes are also implemented in all courses"):** the race view
+  leaves out any board that overlaps another, on any course (it found three crossing pairs on Ascot's far bend); the
+  Rowley Mile's camera car stays 3 m up until the crowd at the rail about 1.2f out (its climb began at x 720, about 3.5f
+  out, as Ascot's did; `tools/course/newmarket/to_race_view.py` and `newmarket-view.json`); Newmarket's clipped hedges
+  (boxes) take the green of the foot of the trees' crowns, not the dark heart. The July Course's climb already began only
+  at the stand camera's cut, and York's car has none. The map dots and the hedge shading were already shared by all.

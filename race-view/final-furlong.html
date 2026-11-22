@@ -279,6 +279,16 @@ body.pre .dock { display: none; }
   .rr { left: 12px; right: 12px; width: auto; top: calc(env(safe-area-inset-top, 0px) + 60px); padding: 12px 14px; }
   .rr-t { font-size: 1.3rem; margin-bottom: 6px; }
 }
+/* In the game on a phone, the name plate stops short of the game's Racecard button at the top right, so neither covers
+   the other's buttons (18 Nov: the terraces button sat under Racecard) */
+@media (max-width: 600px) {
+  .in-game .plate { max-width: calc(100vw - 140px); gap: 7px; padding: 6px 9px 7px; }
+  .in-game .plate h1 { font-size: 1rem; } .in-game .plate .togo strong { font-size: .95rem; }
+  .in-game .plate > div:first-child { min-width: 0; }
+  .in-game .plate h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .in-game .plate .togo { padding-left: 8px; flex: none; }
+  .in-game .plate .snd { flex: none; }
+}
 </style>
 
 <canvas id="scene"></canvas>
@@ -1381,7 +1391,16 @@ function placeBelts(gltf, planting, treeLib, withHedge = true) {
   if (!planting) return;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const byDesign = new Map();
-  for (const b of planting.boards) { if (!byDesign.has(b[3])) byDesign.set(b[3], []); byDesign.get(b[3]).push(b); }
+  // no two boards may overlap, on any course (owner, 21 Nov: at York boards 8.4 m wide stood every 6 m, and two boards
+  // in the same plane flicker through each other): a board nearer another than half their two widths is left out
+  const keptBoards = [];
+  for (const b of planting.boards) {
+    const w = 6 * (b[4] || 1);
+    if (keptBoards.some((o) => Math.hypot(b[0] - o[0], b[1] - o[1]) < (w + 6 * (o[4] || 1)) / 2 - 0.05)) continue;
+    keptBoards.push(b);
+  }
+  if (keptBoards.length < planting.boards.length) console.log("boards:", planting.boards.length - keptBoards.length, "overlapping left out");
+  for (const b of keptBoards) { if (!byDesign.has(b[3])) byDesign.set(b[3], []); byDesign.get(b[3]).push(b); }
   for (const [design, list] of byDesign) {
     const node = gltf.scene.getObjectByName("board_" + design);
     if (!node) continue;
@@ -2519,6 +2538,9 @@ function cameraTarget(now) {
   const leadU = leaderAt(now);
   const id = directorShot(DIST - leadU, leadU);
   const c = RCAMS[id], R = rangeFor(c.fov);
+  // a moving camera on a phone held upright never goes wider than 58 degrees (owner, 21 Nov: random zooms out): the
+  // ones at the back drop out of the picture first, as on a wide screen
+  if ((c.kind === "track" || c.kind === "drone") && camera.aspect < 1) R[1] = Math.max(R[0], Math.min(R[1], 58));
   // a terrace camera keeps at least 'hfov' degrees across the screen (on a phone held upright, more of the stand and sky)
   if (c.hfov) R[0] = Math.min(Math.max(R[0], 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(c.hfov) / 2) / camera.aspect))), R[1]);
   // The finish (owner, 7 Nov): once the winner is past the post the grandstand camera stops following it and holds on
@@ -2544,8 +2566,10 @@ function cameraTarget(now) {
   // behind the leader (about 15 lengths on a wide screen, was 8), and every so often in the TV director's cut every
   // camera opens out to the whole field for a few seconds (raceDirector.breathe: [every, for] seconds), so the ones at
   // the back are seen; only the last 300 m stays on the leaders
-  const B = DIR_.breathe || [15, 5], tb = state.t - 9;
-  const breathe = state.cam === "auto" && state.phase === "race" && c.frame !== "leaders" && tb > 0 && tb % B[0] < B[1] && DIST - leadU > 300;
+  // (owner, 21 Nov: "the camera keeps popping out to strange long range shots.. it's like 0.5 zoom": the opening out is
+  // off unless a course's view file asks for it)
+  const B = DIR_.breathe, tb = state.t - 9;
+  const breathe = !!B && state.cam === "auto" && state.phase === "race" && c.frame !== "leaders" && tb > 0 && tb % B[0] < B[1] && DIST - leadU > 300;
   const span = c.frame === "all" || breathe ? Infinity : moving ? THREE.MathUtils.clamp(8 + 16 * camera.aspect, 18, 40) : camera.aspect < 1 && !straightNow ? 16 : Infinity;
   let pts = c.frame === "leaders" ? field.filter((p, i) => i < 2 || leadU - p.u <= (c.window || 12))
     : field.filter((p, i) => i < 3 || leadU - p.u <= span);
@@ -2582,8 +2606,11 @@ function cameraTarget(now) {
   };
   let eye;
   if (c.ahead) {
-    let want = c.ahead[c.ahead.length - 1];
-    for (const a of c.ahead) if (fitFov(eyeAt(a), centre, pts, R) < R[1] * 0.8) { want = a; break; }
+    // on a phone held upright the tracking car and the drone stay close (no further than 30 m ahead of the leader):
+    // further out the field is a strip of specks (owner, 21 Nov: "tracking cam ... too high up and random zooms")
+    const aheads = camera.aspect < 1 && c.kind !== "start" && c.ahead.some((a) => a <= 30) ? c.ahead.filter((a) => a <= 30) : c.ahead;
+    let want = aheads[aheads.length - 1];
+    for (const a of aheads) if (fitFov(eyeAt(a), centre, pts, R) < R[1] * 0.8) { want = a; break; }
     if (state.aheadFor !== id || snap) { state.aheadFor = id; state.ahead = want; }
     state.ahead += (want - state.ahead) * (1 - Math.exp(-(state.dt || 0.016) * 0.7));   // ease, never jump
     eye = eyeAt(state.ahead);
@@ -3129,7 +3156,9 @@ function updateCamera(now, dt) {
     const guard = fitFov(T.eye, focus, T.guard, T.range, 1.12);
     let f = Math.max(T.fov, guard);
     if (snap) camera.fov = f;
-    else camera.fov += (f - camera.fov) * (1 - Math.exp(-dt * (f > camera.fov ? 6 : 0.9)));
+    // (owner, 21 Nov: "random zooms": the zoom opens out more gently, at under half the old rate; the guard below still
+    // keeps the leaders in)
+    else camera.fov += (f - camera.fov) * (1 - Math.exp(-dt * (f > camera.fov ? 2.4 : 0.9)));
     camera.fov = Math.max(camera.fov, guard);
   } else { focus.copy(T.look); camera.fov = T.fov; }
   camera.updateProjectionMatrix();

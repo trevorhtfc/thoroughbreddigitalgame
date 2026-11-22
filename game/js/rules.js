@@ -700,7 +700,7 @@ function dailySave(play) { try { const v = JSON.parse(localStorage.getItem(slotK
 function load(mode, play) {
   mode = mode || "random";
   try { const v = JSON.parse(renamed(localStorage.getItem(slotKey(mode, play)) || "null")); if (v && v.seed && Array.isArray(v.stable)) {
-    S = v; S.open = null; S.mode = mode === "daily" && S.day ? "daily" : "random"; S.pileN = S.pileN || {}; S.play = S.play || "plus"; CARD = makeCard(S.seed, S.mix, S.ground); ownLuck(); migrate();
+    S = v; S.open = null; S.mode = mode === "daily" && S.day ? "daily" : "random"; S.pileN = S.pileN || {}; S.play = S.play || "plus"; CARD = makeCard(S.seed, S.mix, S.ground); ownLuck(); migrate(); if (typeof fitHand === "function") fitHand();
     // left in the middle of an auction: that lot has gone through the ring without you
     if (S.ring) { S.sale = (S.sale || []).filter(x => x.id !== S.ring); S.ring = null; save(); }
     return true; } } catch (e) {}
@@ -855,6 +855,11 @@ function keepOffer(name) {
 // don't want to breed from for half her pile's price, so a player who'd rather shop at Tattersalls can. Games saved
 // before the hand (S.mh.legacy) keep buying their mares.
 const HAND = { hi: 2, mid: 2, lo: 2 }, EXTRA_MARES = 1, SEND_BACK = 0.5;
+// Beginner (owner, 20 Nov: "3 mares drawn not 6 in beginner mode"; 18 Nov it had been 5): one from each deck, Blue-blooded,
+// Useful and Moderate, and the extra mare to buy (a choice of two) as in Simple and Plus (owner, 20 Nov: "we used to be
+// able to buy an extra mare?.. with a choice of 2?.. what happened to that?")
+const HAND_BEGINNER = { hi: 1, mid: 1, lo: 1 };
+const handSize = () => isBeginner() ? HAND_BEGINNER : HAND;
 const mh = () => (S.mh = S.mh || { dealt: false, extra: 0, up: 0, sent: [] });
 const handOn = () => !(S.mh && S.mh.legacy);
 const extraLeft = () => handOn() ? EXTRA_MARES - (mh().extra || 0) : 99;
@@ -866,16 +871,33 @@ const handDrawn = id => ((mh().drawn || {})[id]) || 0;
 const handDone = () => !handOn() || !!mh().dealt;
 function drawHandMare(id) {
   if (!handOn() || mh().dealt || S.step !== 1) return null;
-  const p = PILES.find(x => x.id === id); if (!p || handDrawn(id) >= (HAND[id] || 0)) return null;
+  const p = PILES.find(x => x.id === id); if (!p || handDrawn(id) >= (handSize()[id] || 0)) return null;
   const top = pileOrder(p, "hand|" + p.id)[0], n = top && top.name; if (!n) return null;
   S.hand.push(n); mh().drawn = Object.assign({}, mh().drawn, { [id]: handDrawn(id) + 1 }); mh().hand = (mh().hand || []).concat(n);
-  if (PILES.every(q => handDrawn(q.id) >= (HAND[q.id] || 0) || !pileLeft(q).length)) mh().dealt = true;
+  if (PILES.every(q => handDrawn(q.id) >= (handSize()[q.id] || 0) || !pileLeft(q).length)) mh().dealt = true;
   save(); return n;
+}
+// A Beginner game dealt a bigger hand before the hand was cut (5 or 6 mares): the extra mares still waiting go back to
+// their decks, keeping the first dealt from each
+function fitHand() {
+  // (20 Nov: also once a mare or two has been bred: the mares already covered count towards the three, and only the
+  // ones still waiting go back)
+  if (!isBeginner() || !handOn() || !mh().dealt || S.step !== 1 || S.foal || S.offer || mh().fitted || mh().extra) return;
+  const want = handSize(), kept = {}, keep = [], dealt = Object.values(mh().drawn || {}).reduce((a, n) => a + n, 0);
+  // only a hand dealt bigger than Beginner's three, once (a mare bought as the extra is never put back)
+  if (dealt <= want.hi + want.mid + want.lo) { mh().fitted = true; return; }
+  for (const n of S.usedMares) { const p = pileOf(n), id = p && p.id; if (id) kept[id] = (kept[id] || 0) + 1; }
+  for (const n of S.hand) { const p = pileOf(n), id = p && p.id; if (id && (kept[id] || 0) < (want[id] || 0)) { kept[id] = (kept[id] || 0) + 1; keep.push(n); } }
+  mh().fitted = true;
+  if (keep.length === S.hand.length) { save(); return; }
+  S.hand = keep; mh().hand = (mh().hand || []).filter(n => keep.includes(n) || S.usedMares.includes(n)); mh().drawn = kept;
+  if (S.selMare && !keep.includes(S.selMare)) { S.selMare = null; S.selStallion = null; }
+  save();
 }
 // the rest of the hand at once
 function dealHand() {
   if (!handOn() || mh().dealt || S.step !== 1) return false;
-  for (const p of PILES) while (handDrawn(p.id) < (HAND[p.id] || 0) && drawHandMare(p.id));
+  for (const p of PILES) while (handDrawn(p.id) < (handSize()[p.id] || 0) && drawHandMare(p.id));
   mh().dealt = true; save(); return true;
 }
 // (owner, 14 Nov evening: "the mares are still showing that you can return your mares" → no returns. Kept switched
