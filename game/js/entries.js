@@ -85,8 +85,8 @@ function enAct(h, r, o, head) {
   const dev = o.age > h.age, trip = o.v === "t", stars = trip ? o.tv : o.v, at = o.c;
   let say;
   if (trip) say = `Outside ${p.p} best trip (${tripText(tripAt(h, o.age))}). Trip work from your trainer gets ${p.o} in${dev ? ` once developed to ${o.age}` : ""}: ${ord(at.rank)} of ${at.of} on ratings.`;
-  else if (dev) say = `Develop to ${o.age}: rated <b>${ratingAt(h, h.age)} → ${ratingAt(h, o.age)}</b>, best ${tripText(tripAt(h, o.age))}. Then rated <b>${at.day}</b> in this race (top class ${r.bands[0]}+), ${ord(at.rank)} of ${at.of}.`;
-  else if (ready) say = `Ready as a ${h.age}-year-old: rated <b>${now.day}</b> in this race (top class ${r.bands[0]}+)${now.steps ? `, −${now.steps * 5} for the trip` : ""}, ${ord(now.rank)} of ${now.of}.`;
+  else if (dev) say = `Develop to ${o.age}: rated <b>${ratingAt(h, h.age)} → ${ratingAt(h, o.age)}</b>, best ${tripText(tripAt(h, o.age))}. Then rated <b>${at.day}</b> in this race (top class ${r.bands[0]}+)${at.steps ? `, ${tripCost(h, r, at, o.age, " for the trip")}` : ""}, ${ord(at.rank)} of ${at.of}.`;
+  else if (ready) say = `Ready as a ${h.age}-year-old: rated <b>${now.day}</b> in this race (top class ${r.bands[0]}+)${now.steps ? `, ${tripCost(h, r, now, 0, " for the trip")}` : ""}, ${ord(now.rank)} of ${now.of}.`;
   else say = esc2(now.why || "Can't run as he is");
   if (o.tune) say += ` A tune-up (+${o.tune.b}) would make ${p.o} ${ord(o.tune.rank)}.`;
   const other = RACES.find(x => x !== r && pnFlagged(h, x) && !S.entries[x.id]);

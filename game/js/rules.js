@@ -175,10 +175,19 @@ function breedPure(stallion, mare, rnd) {
    third as likely to reach 120+), so a horse gets a boost to its rating at any age its best trip reaches 1m6f or 2m+.
    breedPure stays exactly the board game's; every foal in this game comes through breedFoal. Indexes into DISTANCES. */
 const STAYER_BOOST = { 7: 3, 8: 5 };   // 1m6f: +3, 2m+: +5
+/* Digital game only (owner, 21 Nov 2026: "you get a lot of shit horses that can't do much … raise the lower threshold a
+   bit … and the top end should make up a little as well: we get loads of 90-100 rated and it's tricky to get much
+   higher"): every foal's ratings go up by RATING_LIFT.all, and a foal whose peak would be under RATING_LIFT.under by a
+   share (RATING_LIFT.share) of the gap as well, the same at every age (so it still improves as it did). Seasons started
+   before then are left as they were (S.lift unset), and so is the daily card until 22 Nov. */
+const RATING_LIFT = { all: 3, under: 96, share: 0.4 }, LIFT_DAILY_FROM = "2026-11-22";
+const liftRuleFor = day => (day && day < LIFT_DAILY_FROM ? 0 : 1);
+function ratingLift(peak) { return Math.round(RATING_LIFT.all + RATING_LIFT.share * Math.max(0, RATING_LIFT.under - peak)); }
 function breedFoal(stallion, mare, rnd) {
   const f = breedPure(stallion, mare, rnd);
   f.stay = f.d.map(trip => STAYER_BOOST[Math.max(...trip)] || 0);
-  f.r = f.r.map((v, i) => v + f.stay[i]);
+  f.lift = typeof S !== "undefined" && S && S.lift ? ratingLift(f.r[2]) : 0;
+  f.r = f.r.map((v, i) => v + f.stay[i] + f.lift);
   return f;
 }
 function verdictFor(h) {
@@ -460,10 +469,29 @@ const goingKnown = () => S.step >= 4;
 const TRIP_KIND = [0, 0, 1, 1, 1, 2, 2, 3, 3], TRIP_KINDS = ["Sprint", "Mile", "Middle distance", "Staying"];
 const kindOf = i => TRIP_KIND[Math.max(0, Math.min(DISTANCES.length - 1, i))];
 const kindsText = d => { const ks = [...new Set(d.map(kindOf))].sort((a, b) => a - b); return ks.length === 1 ? TRIP_KINDS[ks[0]] : TRIP_KINDS[ks[0]] + "–" + TRIP_KINDS[ks[ks.length - 1]]; };
-const tripText = (d) => d.length ? (isBeginner() ? kindsText(d) : d.length === 1 ? DISTANCES[d[0]] : DISTANCES[d[0]] + "–" + DISTANCES[d[d.length - 1]]) : "";
-// a race's trip, and a stallion's or mare's distance ("1m4f"), as the screens show it
-const distShow = r => isBeginner() ? TRIP_KINDS[kindOf(r.step)] : r.dist;
-const distWord = name => { if (!isBeginner()) return name; const i = DISTANCES.indexOf(String(name || "").trim()); return i >= 0 ? TRIP_KINDS[kindOf(i)] : name; };
+// Beginner counts every trip in plain furlongs, with its kind beside it (owner, 22 Nov: a miler is lower rated over 7f, but
+// both races said "Mile"; "it's in full furlongs and we sort of just have sprint middle long distance tags ... but you
+// also get the distance"): 5f 6f 7f 8f 9f 10f 12f 14f 16f+
+const FURLONGS = [5, 6, 7, 8, 9, 10, 12, 14, 16];
+const furText = i => FURLONGS[i] + "f" + (i === FURLONGS.length - 1 ? "+" : "");
+const furRange = d => { const lo = Math.min(...d), hi = Math.max(...d); return lo === hi ? furText(lo) : FURLONGS[lo] + "–" + furText(hi); };
+const tripText = (d) => d.length ? (isBeginner() ? `${furRange(d)} (${kindsText(d)})` : d.length === 1 ? DISTANCES[d[0]] : DISTANCES[d[0]] + "–" + DISTANCES[d[d.length - 1]]) : "";
+// a trip's label under a bar: "8f" in Beginner, "1m" otherwise
+const distLab = i => isBeginner() ? furText(i) : DISTANCES[i];
+// a race's trip, and a stallion's or mare's distance ("1m4f"), as the screens show it: Beginner "Mile · 7f" on labels,
+// "7f (Mile)" in a sentence
+const distShow = r => isBeginner() ? `${TRIP_KINDS[kindOf(r.step)]} · ${furText(r.step)}` : r.dist;
+const distSay = r => isBeginner() ? `${furText(r.step)} (${TRIP_KINDS[kindOf(r.step)]})` : r.dist;
+const distWord = name => { if (!isBeginner()) return name; const i = DISTANCES.indexOf(String(name || "").trim()); return i >= 0 ? `${furText(i)} (${TRIP_KINDS[kindOf(i)]})` : name; };
+// Beginner: what the trip costs a horse in a race, in plain words ("1f shorter than his best of 8f: −5"); elsewhere "−5 trip"
+function tripCost(h, race, c, age, tail = " trip") {
+  if (!c || !c.steps) return "";
+  if (!isBeginner() || (c.train && c.train.shift)) return `−${c.steps * 5}${tail}`;
+  const best = tripAt(h, age || h.age), lo = Math.min(...best), hi = Math.max(...best);
+  if (race.step >= lo && race.step <= hi) return `−${c.steps * 5}${tail}`;
+  const near = race.step < lo ? lo : hi, f = Math.abs(FURLONGS[race.step] - FURLONGS[near]);
+  return `${f}f ${race.step < lo ? "shorter" : "longer"} than ${h.sex === "F" ? "her" : "his"} best of ${furRange(best)}: −${c.steps * 5}`;
+}
 const ratingAt = (h, age) => h.r[Math.min(4, age) - 2];
 const tripAt = (h, age) => h.d[Math.min(4, age) - 2];
 function check(h, race) {
@@ -477,7 +505,7 @@ function check(h, race) {
   // your trainer (js/team.js): a tune-up for this race, Stable Form (trip work and the rest change the horse itself)
   const train = typeof trainFor === "function" ? trainFor(h, race, steps0) : { boost: 0, shift: 0, cards: [] };
   const steps = Math.max(0, steps0 - train.shift);
-  if (steps > 3) return { why: isBeginner() ? `Too far from its best trip: a ${tripText(best).toLowerCase()} horse` : `More than 3 steps from its best trip (${tripText(best)})` };
+  if (steps > 3) return { why: isBeginner() ? `Too far from its best trip, ${tripText(best)}` : `More than 3 steps from its best trip (${tripText(best)})` };
   const eff = ratingAt(h, h.age) + train.boost - steps * 5;
   if (eff < needFor(race)) return { eff, steps, train, why: `Rated ${eff} here: this race needs ${needFor(race)}+` };
   // Before race week the going isn't known, so the race-day rating is the rating at this trip; then the ground counts too
@@ -651,7 +679,7 @@ function newCard(seed, day) {
     team: { picks: [], offer: null, done: false, choice: {}, used: {}, trains: {}, book: {}, income: 0, incomeLog: [] } };
   S.play = playPref(); if (S.play !== "plus") S.team = noTeam();
   if (S.play === "beginner") S.budget = S.start = BEGINNER_BUDGET;
-  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
+  S.mix = CARD_MIX; S.ground = groundRuleFor(S.day); S.lift = liftRuleFor(S.day); CARD = makeCard(S.seed, S.mix, S.ground); ownLuck();
   // No starting mares: every mare is bought at the mares sale, choosing one of three
   S.selMare = null;
   save();

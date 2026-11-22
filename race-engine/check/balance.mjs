@@ -47,7 +47,7 @@ for (const key of KEYS) {
   for (let s = 0; s < N; s++) {
     const seed = `${COURSE}-${key}-${s}`, rr = makeRandom("size:" + seed), n = Math.min(sizeFor(R, rr), data.stalls.maxRunners);
     const runners = gameField(n, seed, R.distance);
-    const going = ["Good", "Good", "Quicker", "Softer", "Quick", "Heavy"][rr.int(0, 6)];
+    const goingPick = ["Good", "Good", "Quicker", "Softer", "Quick", "Heavy"][rr.int(0, 6)], going = process.env.GOING || goingPick;
     const { timeline, result } = runRace({ course: R.course, distance: R.distance, start: R.start, going, seed }, runners, data);
     const D = R.distance, fr = timeline.frames;
     const rankAt = (toGo) => {

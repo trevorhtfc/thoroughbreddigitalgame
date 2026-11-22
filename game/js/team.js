@@ -77,7 +77,7 @@ const OWNER_KINDS = {
 };
 // The trips the specialists cover (the board's trainer cards' trips; the jockeys share them, so the two can pair up)
 const TRIPS = { speed: ["5f", "6f"], miler: ["7f", "1m", "1m1f"], middle: ["1m2f", "1m4f"], staying: ["1m6f", "2m+"] };
-const tripWords = v => v.join(", ").replace(/, ([^,]*)$/, " and $1");
+const tripWords = v => (typeof isBeginner === "function" && isBeginner() ? v.map(d => furText(DISTANCES.indexOf(d))) : v).join(", ").replace(/, ([^,]*)$/, " and $1");
 const raceTrip = race => DISTANCES[race.step];
 const JOCKEY_KINDS = {
   champion: { title: "Champion Jockey", text: t => `The best in the weighing room: every horse he rides runs ${CHAMPION_BOOST[t]} better, whatever the race.` },
@@ -85,7 +85,7 @@ const JOCKEY_KINDS = {
   closer: { title: "Late Closer", style: "back", text: t => `Times his run from behind: a midfield or hold-up horse finishes ${["", "a little", "much", "far"][t]} stronger.` },
   speed: { title: "Sprint Jockey", trips: TRIPS.speed, text: t => `Quick out of the stalls and sharp in a finish: ${SPECIAL_BOOST[t]} better in ${tripWords(TRIPS.speed)} races, ${ANYWHERE_BOOST[t]} better anywhere else.` },
   miler: { title: "Mile Jockey", trips: TRIPS.miler, text: t => `At home over a mile: ${SPECIAL_BOOST[t]} better in ${tripWords(TRIPS.miler)} races, ${ANYWHERE_BOOST[t]} better anywhere else.` },
-  staying: { title: "Staying Jockey", trips: TRIPS.middle.concat(TRIPS.staying), text: t => `Patient and strong in a long finish: ${SPECIAL_BOOST[t]} better in races of 1m2f and further, ${ANYWHERE_BOOST[t]} better anywhere else.` },
+  staying: { title: "Staying Jockey", trips: TRIPS.middle.concat(TRIPS.staying), text: t => `Patient and strong in a long finish: ${SPECIAL_BOOST[t]} better in races of ${typeof isBeginner === "function" && isBeginner() ? "10f" : "1m2f"} and further, ${ANYWHERE_BOOST[t]} better anywhere else.` },
   bigrace: { title: "Big-Race Jockey", text: t => `Never better than on the big day: ${SPECIAL_BOOST[t]} better in Group races, nothing extra in the others.` },
   mudlark: { title: "Mud Lark", text: t => `Loves it when the rain comes: ${SPECIAL_BOOST[t] + MUD_EXTRA} better on Softer or Heavy going, ${ANYWHERE_BOOST[t]} better on firmer. You book him before the going is declared.` },
 };
@@ -476,8 +476,8 @@ function trainerNotes(h) {
   if (h.temper === "keen") out.push("Keen: fights for his head early. Settle him and he's a different horse.");
   const runs = runsOf(h).length ? runsOf(h) : RACES.filter(r => (S.targets || {})[r.id] === h.id);
   for (const r of runs) { const d = tripAt(h, h.age), lo = Math.min(...d), hi = Math.max(...d);
-    if (r.step < lo) out.push(`Best at ${tripText(d)}, but the ${r.name} is ${raceTrip(r)}: trip work would bring it nearer.`);
-    else if (r.step > hi) out.push(`Best at ${tripText(d)}, but the ${r.name} is ${raceTrip(r)}: stretch him out.`); }
+    if (r.step < lo) out.push(`Best at ${tripText(d)}, but the ${r.name} is ${distSay(r)}: trip work would bring it nearer.`);
+    else if (r.step > hi) out.push(`Best at ${tripText(d)}, but the ${r.name} is ${distSay(r)}: stretch him out.`); }
   if (h.grounds.length === 1) out.push(`Only likes ${h.grounds[0]} ground: a gamble on the weather.`);
   if (h.age < h.peakAge && h.age < 4) out.push(`Bred to peak at ${h.peakAge}: there may be more to come.`);
   return out.slice(0, 2);
