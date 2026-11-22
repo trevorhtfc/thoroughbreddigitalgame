@@ -1169,3 +1169,19 @@ Owner, 10:02: "5 races is actually enough for all versions of the game so I'd sa
 - **Games already under way** finish as they were started: a ten-race Plus or Simple game keeps its ten races, budget and six mares, its words say ten (`bw` turns the meetings' five-race words back), and it posts to the old board. Titles go by half the prize money in a five-race game.
 - **Leaderboards**: five-race Plus posts to new boards (`royal-ascot-plus`, `newmarket-plus`, `york-plus`, `goodwood-plus`, `tour-plus`; server/worker.js); the cover shows those. Beginner's boards were always five races and carry on. The old ten-race Plus and Simple boards stay for the games started before.
 - The meetings' words (draw, lede, how to play) now say five races, one a day.
+
+## Stayers (22 Nov 2026)
+
+Owner: "goal distances are coming in typically lower than the parents' average … it's almost impossible to get a
+staying horse let alone a good one … very few opportunities to get them at auction, and they are typically not good
+enough for the Group 1 races". Measured over every legal mating (40 foals each): parents averaging 1m–1m2f gave foals
+0.3–0.9 of a trip-step shorter than themselves (the board game's SPEED_PULL 0.6 leans to the faster parent); from 1m2f
+parents only 1 foal in 10 reached 1m6f+, 3–4% were 1m6f+ and rated 115+; the Gold Cup's field came from the same bands as
+any Group 1 (its winners rated 125 median). `STAY` in js/rules.js, for seasons from now (`S.stay`; daily card from
+23 Nov): `speedPull` 0.5 (the foal's best trip lands in the true middle of its parents' when neither is a sprinter; a
+sprint parent still often wins out), the stayer's boost 1m6f +5 / 2m+ +8 (was +3 / +5), pattern and conditions races at
+1m6f+ draw their fields 5 points lower (`bandDrop`; their colour bands with them; handicaps unchanged), and two staying
+pedigrees guaranteed in each Tattersalls Book (was one). After: middle-distance parents' foals −0.4 to +0.5 steps of
+them; 1m2f+ parents 1m6f+ 53% (was 19%); 1m6f+ and 115+ from 1m4f+ parents 16–27% (was 11–16%); the best staying
+matings (Sea The Stars or Nathaniel on a 4–5★ staying mare) 85–93%; Gold Cup winners' race-day rating median 125 → 120;
+staying lots (both parents 1m4f+) at a sale 7 → 10.
