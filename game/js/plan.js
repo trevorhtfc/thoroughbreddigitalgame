@@ -160,7 +160,7 @@ function pnRowComment(h, o, isBest) {
   const r = o.r, b = r.bands, where = `${ord(o.c.rank)} of ${o.c.of} on ratings`, big = r.grade === "Group 1";
   // off the horse's best trip: say so, and what it costs (owner, 16 Nov: "why is this horse best fit a race he doesn't run
   // the distance of?")
-  const st = o.c.steps || 0, day = st ? `${o.c.day} (${st === 1 ? "a step" : st + " steps"} ${o.r.step > Math.max(...tripAt(h, o.age)) ? "beyond" : "short of"} ${p.p} best trip, −${st * 5})` : o.c.day;
+  const st = o.c.steps || 0, day = st && isBeginner() ? `${o.c.day} (${tripCost(h, o.r, o.c, o.age, " for the trip")})` : st ? `${o.c.day} (${st === 1 ? "a step" : st + " steps"} ${o.r.step > Math.max(...tripAt(h, o.age)) ? "beyond" : "short of"} ${p.p} best trip, −${st * 5})` : o.c.day;
   const tune = o.tune ? ` A tune-up from ${o.tune.who} (+${o.tune.b}) would make ${p.o} ${["", "Outside", "Good", "Strong"][o.tune.v]}.` : "";
   if (o.v === "t") return `Outside ${p.p} best trip. Trip work from your trainer would get ${p.o} in: rated ${day}, ${["", "an outside chance", "a good chance", "a strong chance"][o.tv]} (${where}).`;
   if (o.v === 3) return `${isBest && big ? "The big one. " : ""}Rated ${day} here: top class for this race (${b[0]}+), ${where}.${isBest ? " Go for it." : ""}`;
@@ -327,7 +327,7 @@ function pnRace(r) {
   const sum = fh ? `<span class="pn-sum1">${PN_FLAG}<b>${esc2(fh.name)}</b>${fo ? pnStars(fo.v, "sm") : ""}</span>${pnAlsoFl(fh, r)}`
     : fits.length ? `<span class="pn-sum1 amber">No flag yet · ${fits.length} could run</span>` : `<span class="pn-sum1 none">Nobody yet</span>`;
   const shown = UI.pn.more[r.id] ? fits : fits.slice(0, 2), rest = fits.length - shown.length;
-  const empty = `<p class="pn-empty">${S.stable.length ? "Nobody can run here yet." : "No horses yet."} It's for ${esc2(r.ageLabel)} over ${distShow(r)}, rated ${needFor(r)}+${r.grade === "Handicap" ? ` and no more than ${HCAP_MAX}` : ""}.</p>`;
+  const empty = `<p class="pn-empty">${S.stable.length ? "Nobody can run here yet." : "No horses yet."} It's for ${esc2(r.ageLabel)} over ${distSay(r)}, rated ${needFor(r)}+${r.grade === "Handicap" ? ` and no more than ${HCAP_MAX}` : ""}.</p>`;
   return `<article class="pn-race ${open ? "open" : ""}" data-race="${r.id}">
     <button class="pn-rh" type="button" data-ropen="${r.id}" aria-expanded="${open}">
       <span class="pn-r1"><i class="pn-dot ${dot}" aria-hidden="true"></i><span class="pn-rname">${esc2(r.name)}</span><span class="g ${g.cls} full">${r.grade}</span><i class="pn-chev" aria-hidden="true"></i></span>

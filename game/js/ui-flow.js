@@ -22,7 +22,7 @@ function hrow(h, race, canAct, opts = {}) {
   if (race) {
     const why = whyNot(h, race), c = why ? null : check(h, race);
     if (why || !c.ok) { cant = true; verdict = `<span class="hr-v no">${esc2(why || c.why)}</span>`; }
-    else verdict = `<span class="hr-v">${rkChip(c)}<small>${rankText(c)}${c.steps ? ` · −${c.steps * 5} trip` : ""}${c.ground ? ` · ${c.ground > 0 ? "+" : "−"}${Math.abs(c.ground)} going` : ""}${teamNote(c)}</small></span>`;
+    else verdict = `<span class="hr-v">${rkChip(c)}<small>${rankText(c)}${c.steps ? ` · ${tripCost(h, race, c)}` : ""}${c.ground ? ` · ${c.ground > 0 ? "+" : "−"}${Math.abs(c.ground)} going` : ""}${teamNote(c)}</small></span>`;
     if (canAct) act = here ? `<button class="tb-btn ghost sm" data-unpick="${race.id}">Take out</button>`
       : !cant ? `<button class="tb-btn sm" data-pick="${h.id}" data-race="${race.id}">${inRace ? "Move here" : "Enter"}</button>` : "";
     // too young for this race: develop it from right here, then enter it

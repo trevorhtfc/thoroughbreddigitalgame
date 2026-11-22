@@ -263,9 +263,9 @@ export function runRace(race, runners, data, options = {}) {
   const S = P.LENGTH / (ppl * D);                              // speed per rating point, as a share of par
   const CHECK_DV = P.CHECK_DV_BY_COURSE[straight ? "straight" : "round"];
   // cover (a horse tucked in behind another saves a little energy): its own figure on the straight course if set
-  const draft = straight && P.DRAFT_STRAIGHT != null ? P.DRAFT_STRAIGHT : P.DRAFT;
-  const kickReach = straight && P.KICK_REACH_STRAIGHT ? P.KICK_REACH_STRAIGHT : P.KICK_REACH;   // the straight course's own, if set
-  const burstStyle = straight && P.BURST_STYLE_STRAIGHT ? P.BURST_STYLE_STRAIGHT : P.BURST_STYLE;
+  // a figure's own value on the straight course (NAME_STRAIGHT) or round a bend (NAME_ROUND), where set (null: the usual)
+  const byKind = (k) => (straight ? P[k + "_STRAIGHT"] : P[k + "_ROUND"]) ?? P[k];
+  const draft = byKind("DRAFT"), kickReach = byKind("KICK_REACH"), burstStyle = byKind("BURST_STYLE"), kickStyle = byKind("KICK_STYLE"), burstExp = byKind("BURST_DIST_EXP");
   const H = P.HORSE;
 
   // --- the runners as they go to post
@@ -370,12 +370,12 @@ export function runRace(race, runners, data, options = {}) {
     vp[i] = (PAR * paceA[gi.pace] * (1 - P.GROUP_WATCH) + PAR * paceA[paceAll] * P.GROUP_WATCH) * paceNoise * classK;
     vR[i] = PAR * (1 + (R[i] - P.RATING_REF) * S);
     vC[i] = vR[i] * P.COMFORT; ref[i] = (1 - P.COMFORT) * vR[i]; vK0[i] = vR[i] * P.TOP;
-    burst[i] = vR[i] * (P.BURST + P.SHADE_TOP * c.shade + burstStyle[c.ridden] * pow(D / P.MILE, P.BURST_DIST_EXP));
+    burst[i] = vR[i] * (P.BURST + P.SHADE_TOP * c.shade + burstStyle[c.ridden] * pow(D / P.MILE, burstExp));
     E[i] = E0[i] = (P.TANK * tscale / going.sapping) * (1 - P.SHADE_TANK * c.shade) * (c.ridden <= 1 ? 1 + c.paceTank : 1);
     if (c.ridden >= 2 && c.lateKick) burst[i] += vR[i] * c.lateKick;
     settle[i] = P.SETTLE[c.ridden]; follow[i] = P.FOLLOW[c.ridden]; own[i] = vR[i] * P.OWN;
     // when the jockey goes for home; those ridden to be held up wait longer (KICK_STYLE, owner 7 Nov: more coming from the back)
-    kickAt[i] = clip(P.KICK_FROM / P.MILE * D, P.KICK_MIN, P.KICK_MAX) * (P.KICK_STYLE ? P.KICK_STYLE[c.ridden] : 1) + rnd.normal(0, P.JUDGE_SD) * (1 - 0.6 * c.reader);
+    kickAt[i] = clip(P.KICK_FROM / P.MILE * D, P.KICK_MIN, P.KICK_MAX) * (kickStyle ? kickStyle[c.ridden] : 1) + rnd.normal(0, P.JUDGE_SD) * (1 - 0.6 * c.reader);
   }
 
   // --- run it
@@ -434,7 +434,7 @@ export function runRace(race, runners, data, options = {}) {
     for (let i = 0; i < n; i++) {
       if (!live[i]) continue;
       const toGo = D - x[i];
-      let vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, covered = false;
+      let zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, covered = false;
       const zo = z[i] + P.LANE_STEP, zi = z[i] - P.LANE_STEP;
       for (let j = 0; j < n; j++) {
         if (j === i || !live[j]) continue;
@@ -446,6 +446,7 @@ export function runRace(race, runners, data, options = {}) {
         if (dx > -P.GAP_BEHIND && dx < P.GAP_AHEAD) { if (Math.abs(z[j] - zo) < BW) occOut = true; if (Math.abs(z[j] - zi) < BW) occIn = true; }
         if (dx > 0 && dx < P.SEE_AHEAD && adz < BW) { trouble = true; if (v[j] < vSee) vSee = v[j]; }
         if (adx < P.SEE_AHEAD) { if (dz > 0 && dz < 4) crowdOut++; else if (dz < 0 && dz > -4) crowdIn++; }
+        if (P.SWING_FROM && dx > 0 && dx < P.SWING_LOOK && dz > -BW && z[j] > zWall) zWall = z[j];
         if (adx < BL && adz < P.REPEL_W) rep += -sign(dz + 1e-6) * (P.REPEL_W - adz) * P.REPEL_GAIN;
         if (dx > 0 && dx < P.FAN_LOOK && adz < P.FAN_LANE_W) inlane = true;
         if (adx < BL && dz > 0 && dz < SW) sideOut = true;
@@ -499,6 +500,19 @@ export function runRace(race, runners, data, options = {}) {
       else if (P.HOLD_LINE_S && straight && kick[i]) tz = z[i] + (tz - z[i]) * 0.2;
       // and, once it has had to switch, never steers back into a lane that's taken (it would only be held up against the horse there)
       if (P.HOLD_LINE_S && nSw[i] && ((tz < z[i] - 0.05 && !cIn) || (tz > z[i] + 0.05 && !cOut))) tz = z[i];
+      // racing in a pack, not single file (owner, 21 Nov: hold-up horses still never won; in a big field on the round course
+      // the field strung out nose to tail along the rail, the back of it 14 lengths behind 4f out and stuck there): before
+      // the run for home, past the chute, a horse that is held behind a slower one, with room outside, sits up at its
+      // quarters (out to PACK_W metres from the rail); and none steers in onto the rail where it is taken
+      if (P.PACK_W && !straight && toGo <= join && !kick[i] && x[i] > P.EARLY && rank[i] >= P.LEADERS_ON_RAIL) {
+        if (tz < z[i] - 0.05 && !cIn) tz = z[i];
+        if (blocked[i] && card[i].ridden <= 2 && cOut && z[i] + P.LANE_STEP <= Z0 + P.PACK_W) tz = z[i] + P.LANE_STEP;
+      }
+      // swinging wide for a run (owner, 21 Nov: hold-up horses never came from behind; they were shut in behind a wall
+      // of horses in the short Ascot straight): from SWING_FROM metres before the home straight, a midfield or hold-up
+      // horse that has horses in front of it (within SWING_LOOK m) angles out to the outside of them
+      if (P.SWING_FROM && !straight && card[i].ridden >= 2 && toGo < home + P.SWING_FROM && toGo > P.SWING_UNTIL && Number.isFinite(zWall) && rank[i] >= P.LEADERS_ON_RAIL)
+        tz = Math.max(tz, Math.min(zWall + P.LANE_STEP, Z1));
       // from the off to the end of the first bend a jockey drawn wide angles in more firmly, to find a place on the
       // rail or tucked in behind before the turn (owner, 21 Nov: horses ran 5 or 6 wide round the early bends)
       const steerMax = !straight && P.EARLY_STEER_MAX && bends.length && toGo > bends[0][1] ? P.EARLY_STEER_MAX : P.STEER_MAX;
@@ -515,8 +529,12 @@ export function runRace(race, runners, data, options = {}) {
       if (!straight) {
         // stuck wide with a horse on its inside as a bend comes up: a jockey drops in behind it (or, riding forward, goes
         // on to cross): the TUCK_ figures where set (owner, 21 Nov), else the bench's EASE / PUSH from SETTLE_FROM out
+        // (owner, 21 Nov late: that easing was meant for the first bend; applied all the way round it dropped every
+        // midfield and hold-up horse caught two wide to the back of a big field, single file and out of the race:
+        // from the end of the first bend the gentler AFTER_EASE / AFTER_PUSH, null = the bench's EASE / PUSH)
+        const firstBend = bends.length && toGo > bends[0][1];
         const settling = z[i] > P.SETTLE_WIDE && alongside && toGo <= join + (P.TUCK_FROM ?? P.SETTLE_FROM) && toGo > home && !kick[i] && x[i] > P.SETTLE_MIN_X;
-        if (settling) want[i] *= card[i].ridden >= 2 ? 1 - (P.TUCK_EASE ?? P.EASE) : 1 + (P.TUCK_PUSH ?? P.PUSH);
+        if (settling) want[i] *= card[i].ridden >= 2 ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
         if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
       }
       if (switchT[i] > 0 && kick[i]) want[i] *= 1 - P.SWITCH_COST * (1 - 0.5 * card[i].reader);

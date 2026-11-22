@@ -397,11 +397,18 @@ const gradeWord = r => { const g = GRADE[r.grade]; return g.short === "Hcap" ? "
 const LAD_KINDS = [["Sprint", 1, 3, "Spr"], ["Mile", 3, 6, "Mile"], ["Middle", 6, 8, "Mid"], ["Staying", 8, 10, "Stay"]];
 function tripLadder(r) {
   const k = kindOf(r.step);
-  return `<div class="rf-lad" title="${r.dist}">${DISTANCES.map((d, i) => `<i class="${kindOf(i) === k ? "on" : ""}${i === r.step ? " hit" : ""}${i && kindOf(i) !== kindOf(i - 1) ? " gap" : ""}" style="grid-column:${i + 1}"></i>`).join("")}${LAD_KINDS.map(([n, a, b, sh], j) => `<span class="${j === k ? "on" : ""}" style="grid-column:${a} / ${b}"><em class="lg">${n}</em><em class="sh">${sh}</em></span>`).join("")}</div>`;
+  // Beginner (owner, 22 Nov: "doesn't look live"): every step of the ladder numbered in furlongs under it, the race's own
+  // in bold, the kinds named under the numbers
+  const fl = isBeginner() ? DISTANCES.map((d, i) => `<b class="fl${i === r.step ? " hit" : ""}${kindOf(i) === k ? " on" : ""}" style="grid-column:${i + 1}">${FURLONGS[i]}<small>f</small>${i === FURLONGS.length - 1 ? "+" : ""}</b>`).join("") : "";
+  return `<div class="rf-lad${fl ? " fur" : ""}" title="${r.dist}">${DISTANCES.map((d, i) => `<i class="${kindOf(i) === k ? "on" : ""}${i === r.step ? " hit" : ""}${i && kindOf(i) !== kindOf(i - 1) ? " gap" : ""}" style="grid-column:${i + 1}"></i>`).join("")}${fl}${LAD_KINDS.map(([n, a, b, sh], j) => `<span class="${j === k ? "on" : ""}" style="grid-column:${a} / ${b}"><em class="lg">${n}</em><em class="sh">${sh}</em></span>`).join("")}</div>`;
 }
 function raceFace(r) {
   const x = r.sex === "C" ? "C" : r.sex === "F" ? "F" : "O";
-  const trip = isBeginner() ? ["Sprint", "Mile", "Middle", "Staying"][kindOf(r.step)] : r.dist;
+  // Beginner (owner, 22 Nov 00:40: "furlongs at the top of the cards"): "8 furlongs" on the top line; its kind is named
+  // under the ladder just below
+  // (a narrow card, on an iPad or a computer's five-a-row, says "8f")
+  const plus = r.step === FURLONGS.length - 1 ? "+" : "";
+  const trip = isBeginner() ? `<span class="fur fur-l">${FURLONGS[r.step]}${plus} furlongs</span><span class="fur fur-s">${FURLONGS[r.step]}f${plus}</span>` : r.dist;
   const sexWord = x === "C" ? "Colts" : x === "F" ? (r.ages[1] >= 4 ? "F & M" : "Fillies") : "Open";
   const sexTitle = x === "C" ? "Colts only" : x === "F" ? (r.ages[1] >= 4 ? "Fillies and mares" : "Fillies only") : "Open to colts and fillies";
   const course = courseName(r) ? courseName(r).split(" ")[0] : "";
