@@ -247,3 +247,15 @@ room either side for `BOX_EASE_AFTER` (2 s), the jockey takes a pull (`BOX_EASE`
 switch round it. The same two races now: 5th beaten 4.7 L (2 switches) and 3rd beaten 5.3 L. In the game's own cards
 (2,000 races a season) the running-style balance is unchanged (Ascot 23.6 / 28.1 / 24.9 / 23.2 winners per 100, Newmarket
 19.8 / 27.4 / 25.9 / 26.8); switches a horse a race 0.65–1.2 → 0.8–1.3, the most by one horse 6–8 → 8–10.
+
+## 22 Nov 2026 (later): an even pace at Ascot
+
+Owner: "not sure a big field at even pace is the worst situation for a hold up horse … definitely look to fix those".
+Split by field size, hold-up horses at an even pace won 20–23 per 100 at Ascot whatever the size (Newmarket 21–27), so it
+was Ascot's short home straight: the round mile, 1m2f and the 5f/6f sprints. A course file can now carry its own engine
+figures (`"engine"` in its JSON, laid over `settings.json`). `courses/ascot.json` (and its copy in
+`race-view/assets/course/`) has `RUN_BOOST`, rating points by the pace as run: slow [0, 0, 0.5, 1.5], even
+[-0.8, -0.6, 1.1, 1.8], strong [0, 0, 0, 0.3], fast [0.5, 0.5, -0.5, -1]. Ascot, winners per 100 (front / prominent /
+midfield / hold-up), 3,000 races: even 29 / 28 / 22 / 22 → 26 / 25 / 26 / 24 (front half of the field 52 / 54 / 47 / 40 →
+50 / 50 / 49 / 44%); slow 35 / 38 / 21 / 10; strong 20 / 26 / 29 / 27; fast 16 / 15 / 34 / 47; all races 22.6 / 26.4 /
+26.4 / 24.5. Newmarket unchanged. A tool that rewrites `ascot.json` must keep its `engine` entry.

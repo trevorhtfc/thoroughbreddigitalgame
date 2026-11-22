@@ -238,7 +238,8 @@ export function raceDayRating(P, runner, race) {
 // ---------------------------------------------------------------------------------------------- the race
 export function runRace(race, runners, data, options = {}) {
   const keepFrames = options.timeline !== false;                 // { timeline: false } for bulk checks: the result only
-  const P = flatSettings(data.settings);
+  // a course can carry its own engine figures (its 'engine' entry, owner 22 Nov: Ascot's short home straight), over the settings
+  const P = Object.assign(flatSettings(data.settings), data.course.engine || {});
   const n = runners.length;
   const start = data.stalls.starts[race.start];
   if (!start) throw new Error(`No start '${race.start}' in the stalls file`);
