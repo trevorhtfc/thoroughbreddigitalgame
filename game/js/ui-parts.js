@@ -58,7 +58,7 @@ function fitFor(h, r) {
   if (h.age > r.ages[1]) return { t: "Too old now", later: true };
   if (h.age < r.ages[0]) return { t: `Needs to be ${r.ages[0]}YO`, later: true };
   const c = check(h, r);
-  if (c.ok) return { ok: true, eff: c.eff, t: `${c.day} now · ${rankText(c)}${c.steps ? `, −${c.steps * 5} trip` : ""}` };
+  if (c.ok) return { ok: true, eff: c.eff, t: `${c.day} now · ${rankText(c)}${c.steps ? `, ${tripCost(h, r, c)}` : ""}` };
   return { t: c.why || "Can't run now", later: true };
 }
 function plannerView() {
@@ -121,7 +121,9 @@ function pips(n, variable) {
   return `<span class="pips" role="img" aria-label="${n} star ability">${o}</span>`;
 }
 // (Beginner: the kind of trip it's best at, and how far its range runs, in plain words)
-const hcTrip = x => isBeginner() ? `<div class="hc-trip kind"><b>${distWord(x.optimumDistance)}</b>${distWord(x.minDistance) !== distWord(x.maxDistance) ? `<small>can run ${distWord(x.minDistance).toLowerCase()} to ${distWord(x.maxDistance).toLowerCase()}</small>` : ""}</div>`
+// (22 Nov: in furlongs, its kind beside it: "Mile · 8f", "can run 6f–10f")
+const dIdx = n => DISTANCES.indexOf(String(n || "").trim());
+const hcTrip = x => isBeginner() ? ((o, lo, hi) => `<div class="hc-trip kind"><b>${o >= 0 ? `${TRIP_KINDS[kindOf(o)]} · ${furText(o)}` : esc2(x.optimumDistance)}</b>${lo >= 0 && hi > lo ? `<small>can run ${FURLONGS[lo]}–${furText(hi)}</small>` : ""}</div>`)(dIdx(x.optimumDistance), dIdx(x.minDistance), dIdx(x.maxDistance))
   : `<div class="hc-trip"><span>${x.minDistance}</span><i>|</i><b>${x.optimumDistance}</b><i>|</i><span>${x.maxDistance}</span></div>`;
 function mareCard(name, cta) {
   const m = byName(name), on = S.selMare === name;
@@ -147,7 +149,7 @@ function studView() {
   rows.sort(S.sort === "stars" ? (a, b) => b.shownStars - a.shownStars || a.fee - b.fee : S.sort === "trip" ? (a, b) => DISTANCES.indexOf(a.optimumDistance) - DISTANCES.indexOf(b.optimumDistance) || a.fee - b.fee : (a, b) => a.fee - b.fee || b.shownStars - a.shownStars);
   if (m) rows = rows.filter(s => !pairProblem(s, m)).concat(rows.filter(s => pairProblem(s, m)));
   const st = S.selStallion && stallion(S.selStallion), ok = st && m && !pairProblem(st, m), fee = st ? feeFor(st) : 0, afford = st && fee <= S.budget, ln = ok ? lineNote(st, m) : null;
-  const trips = isBeginner() ? [["all", "All"], ["sprint", "Sprint"], ["mile", "Mile"], ["middle", "Middle distance"], ["staying", "Staying"]]
+  const trips = isBeginner() ? [["all", "All"], ["sprint", "Sprint 5–6f"], ["mile", "Mile 7–9f"], ["middle", "Middle 10–12f"], ["staying", "Staying 14f+"]]
     : [["all", "All"], ["sprint", "Sprint 5–6f"], ["mile", "Mile 7f–1m1f"], ["middle", "Middle 1m2f–1m4f"], ["staying", "Staying 1m6f+"]];
   if (!m && !studCount()) return `${teamAtStud()}${maresSale()}<section class="sect"><div class="sect-h"><h2 class="tb-h2">YOUR MARES</h2><span>0 of ${MARE_CAP}</span></div>
     <p class="tb-empty">${handOn() ? `No mares left to breed.${extraLeft() > 0 ? " You can still buy one more above." : ""} Tattersalls is next.` : `No mares yet. Buy your first above: pick a pile, then choose one of the ${offerSize()} mares turned over.`}</p></section>`;
@@ -451,7 +453,7 @@ function profileHTML(h, race) {
   }
   return `<div class="hp" role="img" aria-label="Rating by distance: best ${tripText(best)} at ${base}${pj ? `; projected peak at ${tripText(pj.trip)}` : ""}">${proj}${DISTANCES.map((d, i) => {
     const v = base - 5 * step(i), far = step(i) > 3, ht = Math.max(8, Math.round((v - floor) / 45 * 100)), isBest = !step(i);
-    return `<div class="hp-c ${isBest ? "best" : ""} ${race && race.step === i ? "here" : ""} ${far ? "far" : ""}" style="--f:${(ht / 100).toFixed(3)}"><span class="hp-v">${far ? "" : v}</span><i class="t-${tierOf(v)}"></i><span class="hp-d">${d}</span></div>`;
+    return `<div class="hp-c ${isBest ? "best" : ""} ${race && race.step === i ? "here" : ""} ${far ? "far" : ""}" style="--f:${(ht / 100).toFixed(3)}"><span class="hp-v">${far ? "" : v}</span><i class="t-${tierOf(v)}"></i><span class="hp-d">${distLab(i)}</span></div>`;
   }).join("")}</div>`;
 }
 function targetBox(h, sel) {
@@ -486,7 +488,7 @@ function hcard(h, race, canAct, opts) {
   if (race) {
     const why = whyNot(h, race), c = why ? null : check(h, race);
     if (why || !c.ok) { cant = true; verdict = `<div class="hv no"><b>–</b><span>${esc2(why || c.why)}</span></div>`; }
-    else verdict = `<div class="hv rk-${rkCls(c)}"><b>${c.day}</b><span>${rankText(c)}${c.steps ? ` · −${c.steps * 5} for the trip` : ""}${c.ground ? ` · ${c.ground > 0 ? "+" : "−"}${Math.abs(c.ground)} for the going` : ""}${teamNote(c)}</span></div>`;
+    else verdict = `<div class="hv rk-${rkCls(c)}"><b>${c.day}</b><span>${rankText(c)}${c.steps ? ` · ${tripCost(h, race, c, 0, " for the trip")}` : ""}${c.ground ? ` · ${c.ground > 0 ? "+" : "−"}${Math.abs(c.ground)} for the going` : ""}${teamNote(c)}</span></div>`;
     if (canAct) acts += here ? `<button class="tb-btn ghost" data-unpick="${race.id}">Take out</button>`
       : !cant ? `<button class="tb-btn" data-pick="${h.id}" data-race="${race.id}">${inRace ? "Move here" : "Enter"}</button>` : "";
   }
@@ -536,7 +538,7 @@ function hcardC(h, race, canAct, opts) {
   if (race) {
     const why = whyNot(h, race), c = why ? null : check(h, race);
     if (why || !c.ok) { cant = true; verdict = `<div class="hv no"><b>–</b><span>${esc2(why || c.why)}</span></div>`; }
-    else verdict = `<div class="hv rk-${rkCls(c)}"><b>${c.day}</b><span>${rankText(c)}${c.steps ? ` · −${c.steps * 5} for the trip` : ""}${c.ground ? ` · ${c.ground > 0 ? "+" : "−"}${Math.abs(c.ground)} for the going` : ""}${teamNote(c)}</span></div>`;
+    else verdict = `<div class="hv rk-${rkCls(c)}"><b>${c.day}</b><span>${rankText(c)}${c.steps ? ` · ${tripCost(h, race, c, 0, " for the trip")}` : ""}${c.ground ? ` · ${c.ground > 0 ? "+" : "−"}${Math.abs(c.ground)} for the going` : ""}${teamNote(c)}</span></div>`;
     if (canAct) acts += here ? `<button class="tb-btn ghost" data-unpick="${race.id}">Take out</button>`
       : !cant ? `<button class="tb-btn" data-pick="${h.id}" data-race="${race.id}">${inRace ? "Move here" : "Enter"}</button>` : "";
   }
@@ -623,12 +625,12 @@ function picker(r) {
     .sort((a, b) => (b.c.ok ? 1 : 0) - (a.c.ok ? 1 : 0) || (b.c.day || b.c.eff || 0) - (a.c.day || a.c.eff || 0));
   if (!rows.length) return `<div class="picker"><p>None of your horses can run in this race (${r.ageLabel}). Develop a horse to the right age, or breed more.</p></div>`;
   const usedIn = h => clashFor(h, r);
-  return `<div class="picker"><p>${r.ageLabel}, ${distShow(r)}.</p><div class="opts">
+  return `<div class="picker"><p>${r.ageLabel}, ${distSay(r)}.</p><div class="opts">
     ${rows.map(({ h, c }) => { const u = usedIn(h), sel = S.entries[r.id] === h.id;
       return `<button class="opt ${sel ? "sel" : ""}" data-pick="${h.id}" data-race="${r.id}" ${c.ok ? "" : "disabled"}>
         ${c.ok ? rkChip(c) : `<span class="deck none">Can't run</span>`}
         <span class="who"><b>${esc2(h.name)}</b><small>${h.age}yo ${sexWord(h)} · best ${tripText(tripAt(h, h.age))} · likes ${h.grounds.join("/")}
-          ${c.steps ? ` · <span class="note">trip −${c.steps * 5}</span>` : ""}${c.ok ? (c.suits ? ` · <span class="ok">suits the going</span>` : "") : ` · <span class="note">${c.why}</span>`}
+          ${c.steps ? ` · <span class="note">${isBeginner() ? tripCost(h, r, c) : `trip −${c.steps * 5}`}</span>` : ""}${c.ok ? (c.suits ? ` · <span class="ok">suits the going</span>` : "") : ` · <span class="note">${c.why}</span>`}
           ${u ? ` · <span class="note">entered in the ${u.name}</span>` : ""}${sel ? ` · <span class="ok">entered here</span>` : ""}</small></span>
         <span class="rt">${c.eff != null ? c.eff : "–"}<small>RATED</small></span></button>`; }).join("")}
     ${S.entries[r.id] ? `<button class="tb-btn ghost sm" data-unpick="${r.id}" style="justify-self:start">Take out of this race</button>` : ""}
@@ -817,7 +819,7 @@ function watch(i) {
     sound: !!(window.BOARD && BOARD.Sound.on),   // the game's Sound setting: the race view's crowd and horses follow it
     kicker: MEETING.courses ? `${DAYS[race.day]} · ${courseName(race)} · Race ${i + 1} of ${RACES.length}` : `${DAYS[race.day]} · Race ${i + 1} of ${RACES.length} · ${race.grade}`,
     // for the view's own racecard and result panels (game mode): the race's conditions and prizes, your colours
-    card: { grade: race.grade, dist: race.dist, day: DAYS[race.day], meeting: MEETING.courses ? `${DAYS[race.day]}, ${courseName(race)}` : MEETING.name, prizes: race.prizes, conditions: race.ageLabel, next: i + 1 < RACES.length && !S.results[RACES[i + 1].id] ? RACES[i + 1].name : "", silkImg: mySilks().img },
+    card: { grade: race.grade, dist: distShow(race), day: DAYS[race.day], meeting: MEETING.courses ? `${DAYS[race.day]}, ${courseName(race)}` : MEETING.name, prizes: race.prizes, conditions: race.ageLabel, next: i + 1 < RACES.length && !S.results[RACES[i + 1].id] ? RACES[i + 1].name : "", silkImg: mySilks().img },
     // and, for the dock and the racecard: the owner's own graphic silks, the price and the race-day colour card
     runners: field.map((h, k) => ({ ...engineRunner(h), ...(h.mine && MY ? { silk: "own", silkSpec: MY.spec, silk2d: MY.img } : { silk: SILK3D[h.sk], silk2d: SILKS[h.sk].img }), odds: mkt[k].odds, card: mkt[k].card, coat: { body: h.coat[0], points: h.coat[1] }, mine: !!h.mine })) };
 }

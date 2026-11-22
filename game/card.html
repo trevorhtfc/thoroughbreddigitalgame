@@ -189,6 +189,8 @@ body{display:flex;align-items:center;justify-content:center;font-family:"Figtree
 (() => {
 "use strict";
 const DIST = ["5f","6f","7f","1m","1m1f","1m2f","1m4f","1m6f","2m+"];
+// Beginner counts in plain furlongs (owner, 22 Nov), the kinds blocked behind the bars and named under the numbers
+const FUR = ["5f","6f","7f","8f","9f","10f","12f","14f","16f+"];
 const stars = r => r>=120?4:r>=110?3:r>=100?2:1;
 const $ = id => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -222,21 +224,25 @@ function setWindow(h){
   if(!idx.length) return;
   const lo=Math.min(...idx), hi=Math.max(...idx);
   WIN=Math.max(0, Math.min(DIST.length-NWIN, Math.round((lo+hi)/2 - (NWIN-1)/2)));
-  bars.forEach((b,i)=>{ b.lab.textContent=h.kinds ? "" : DIST[WIN+i]; });
+  bars.forEach((b,i)=>{ b.lab.textContent=h.kinds ? FUR[WIN+i] : DIST[WIN+i]; });
   drawKinds(h);
 }
 /* Beginner (owner, 15 Nov night: "show the same actual graph but rather than specific distance we can block the
    background sections into sprint mile etc"): the bars stay, their distance labels go, and the background behind them
-   is blocked into the kinds of trip, each named underneath */
+   is blocked into the kinds of trip, each named underneath; from 22 Nov the bars keep their trips in plain furlongs
+   (5f 6f 7f 8f 9f 10f 12f 14f 16f+) and the kinds are named at the top of their blocks */
 const KIND_OF = [0,0,1,1,1,2,2,3,3], KIND_NAME = ["Sprint","Mile","Middle","Staying"], KIND_FILL = ["#22363a","#b7975a"];
 function drawKinds(h){
   const g=$("kinds"); g.innerHTML=""; if(!h || !h.kinds) return;
+  // the names sit above the highest bar's value and diamond (as high as just under the sire and dam's line)
+  const top=Math.max(Number(h.rating)||0, Number(h.projection&&h.projection.rating)||0);
+  const ly=Math.max(1460, Math.min(BASE-HMAX-50, BASE-hOf(top)-104));
   let start=0;
   for(let i=1;i<=NWIN;i++){
     if(i<NWIN && KIND_OF[WIN+i]===KIND_OF[WIN+start]) continue;
     const k=KIND_OF[WIN+start], x0=X0+SLOT*start+6, x1=X0+SLOT*i-6, cx=(x0+x1)/2;
-    const r=document.createElementNS(NS,"rect"); set(r,{x:x0,y:BASE-HMAX-40,width:x1-x0,height:HMAX+40+70,rx:18,fill:KIND_FILL[k%2],"fill-opacity":k%2?.16:.08});
-    const tx=document.createElementNS(NS,"text"); set(tx,{x:cx,y:BASE+52,"text-anchor":"middle","font-size":i-start>1?44:38,"font-weight":700,fill:"#22363a","letter-spacing":"1"}); tx.textContent=KIND_NAME[k];
+    const r=document.createElementNS(NS,"rect"); set(r,{x:x0,y:ly-40,width:x1-x0,height:BASE+70-(ly-40),rx:18,fill:KIND_FILL[k%2],"fill-opacity":k%2?.16:.08});
+    const tx=document.createElementNS(NS,"text"); set(tx,{x:cx,y:ly,"text-anchor":"middle","font-size":i-start>1?38:32,"font-weight":700,fill:"#22363a","letter-spacing":"1"}); tx.textContent=KIND_NAME[k];
     g.append(r,tx); start=i;
   }
 }

@@ -460,10 +460,29 @@ const goingKnown = () => S.step >= 4;
 const TRIP_KIND = [0, 0, 1, 1, 1, 2, 2, 3, 3], TRIP_KINDS = ["Sprint", "Mile", "Middle distance", "Staying"];
 const kindOf = i => TRIP_KIND[Math.max(0, Math.min(DISTANCES.length - 1, i))];
 const kindsText = d => { const ks = [...new Set(d.map(kindOf))].sort((a, b) => a - b); return ks.length === 1 ? TRIP_KINDS[ks[0]] : TRIP_KINDS[ks[0]] + "–" + TRIP_KINDS[ks[ks.length - 1]]; };
-const tripText = (d) => d.length ? (isBeginner() ? kindsText(d) : d.length === 1 ? DISTANCES[d[0]] : DISTANCES[d[0]] + "–" + DISTANCES[d[d.length - 1]]) : "";
-// a race's trip, and a stallion's or mare's distance ("1m4f"), as the screens show it
-const distShow = r => isBeginner() ? TRIP_KINDS[kindOf(r.step)] : r.dist;
-const distWord = name => { if (!isBeginner()) return name; const i = DISTANCES.indexOf(String(name || "").trim()); return i >= 0 ? TRIP_KINDS[kindOf(i)] : name; };
+// Beginner counts every trip in plain furlongs, with its kind beside it (owner, 22 Nov: a miler is lower rated over 7f, but
+// both races said "Mile"; "it's in full furlongs and we sort of just have sprint middle long distance tags ... but you
+// also get the distance"): 5f 6f 7f 8f 9f 10f 12f 14f 16f+
+const FURLONGS = [5, 6, 7, 8, 9, 10, 12, 14, 16];
+const furText = i => FURLONGS[i] + "f" + (i === FURLONGS.length - 1 ? "+" : "");
+const furRange = d => { const lo = Math.min(...d), hi = Math.max(...d); return lo === hi ? furText(lo) : FURLONGS[lo] + "–" + furText(hi); };
+const tripText = (d) => d.length ? (isBeginner() ? `${furRange(d)} (${kindsText(d)})` : d.length === 1 ? DISTANCES[d[0]] : DISTANCES[d[0]] + "–" + DISTANCES[d[d.length - 1]]) : "";
+// a trip's label under a bar: "8f" in Beginner, "1m" otherwise
+const distLab = i => isBeginner() ? furText(i) : DISTANCES[i];
+// a race's trip, and a stallion's or mare's distance ("1m4f"), as the screens show it: Beginner "Mile · 7f" on labels,
+// "7f (Mile)" in a sentence
+const distShow = r => isBeginner() ? `${TRIP_KINDS[kindOf(r.step)]} · ${furText(r.step)}` : r.dist;
+const distSay = r => isBeginner() ? `${furText(r.step)} (${TRIP_KINDS[kindOf(r.step)]})` : r.dist;
+const distWord = name => { if (!isBeginner()) return name; const i = DISTANCES.indexOf(String(name || "").trim()); return i >= 0 ? `${furText(i)} (${TRIP_KINDS[kindOf(i)]})` : name; };
+// Beginner: what the trip costs a horse in a race, in plain words ("1f shorter than his best of 8f: −5"); elsewhere "−5 trip"
+function tripCost(h, race, c, age, tail = " trip") {
+  if (!c || !c.steps) return "";
+  if (!isBeginner() || (c.train && c.train.shift)) return `−${c.steps * 5}${tail}`;
+  const best = tripAt(h, age || h.age), lo = Math.min(...best), hi = Math.max(...best);
+  if (race.step >= lo && race.step <= hi) return `−${c.steps * 5}${tail}`;
+  const near = race.step < lo ? lo : hi, f = Math.abs(FURLONGS[race.step] - FURLONGS[near]);
+  return `${f}f ${race.step < lo ? "shorter" : "longer"} than ${h.sex === "F" ? "her" : "his"} best of ${furRange(best)}: −${c.steps * 5}`;
+}
 const ratingAt = (h, age) => h.r[Math.min(4, age) - 2];
 const tripAt = (h, age) => h.d[Math.min(4, age) - 2];
 function check(h, race) {
@@ -477,7 +496,7 @@ function check(h, race) {
   // your trainer (js/team.js): a tune-up for this race, Stable Form (trip work and the rest change the horse itself)
   const train = typeof trainFor === "function" ? trainFor(h, race, steps0) : { boost: 0, shift: 0, cards: [] };
   const steps = Math.max(0, steps0 - train.shift);
-  if (steps > 3) return { why: isBeginner() ? `Too far from its best trip: a ${tripText(best).toLowerCase()} horse` : `More than 3 steps from its best trip (${tripText(best)})` };
+  if (steps > 3) return { why: isBeginner() ? `Too far from its best trip, ${tripText(best)}` : `More than 3 steps from its best trip (${tripText(best)})` };
   const eff = ratingAt(h, h.age) + train.boost - steps * 5;
   if (eff < needFor(race)) return { eff, steps, train, why: `Rated ${eff} here: this race needs ${needFor(race)}+` };
   // Before race week the going isn't known, so the race-day rating is the rating at this trip; then the ground counts too

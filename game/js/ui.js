@@ -401,7 +401,7 @@ function tripLadder(r) {
 }
 function raceFace(r) {
   const x = r.sex === "C" ? "C" : r.sex === "F" ? "F" : "O";
-  const trip = isBeginner() ? ["Sprint", "Mile", "Middle", "Staying"][kindOf(r.step)] : r.dist;
+  const trip = isBeginner() ? `${["Sprint", "Mile", "Middle", "Staying"][kindOf(r.step)]} · ${furText(r.step)}` : r.dist;
   const sexWord = x === "C" ? "Colts" : x === "F" ? (r.ages[1] >= 4 ? "F & M" : "Fillies") : "Open";
   const sexTitle = x === "C" ? "Colts only" : x === "F" ? (r.ages[1] >= 4 ? "Fillies and mares" : "Fillies only") : "Open to colts and fillies";
   const course = courseName(r) ? courseName(r).split(" ")[0] : "";

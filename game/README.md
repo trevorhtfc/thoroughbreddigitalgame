@@ -1086,3 +1086,12 @@ are not correctly disguising the edges. The advert boards are overlapping and fl
   (`#b9c587`, was a beige that read as sand under the haze). The 7f chute has boards and a belt along its inside and a
   deep belt across its far end, so the tracking car's look back at the field ends in trees, not open farmland.
 - Rebuild York with `python3 tools/course/york/to_race_view.py` (needs numpy and shapely).
+
+## Beginner counts trips in furlongs (22 Nov 2026)
+
+Owner: "the sprint mile middle stater logic isn't quite making sense.. a horse may be a miler but in reality is lower rated for 7f". Agreed: plain furlongs, with the kinds kept as tags.
+
+- Every trip in Beginner is a plain count of furlongs: 5f 6f 7f 8f 9f 10f 12f 14f 16f+ (`FURLONGS`, `furText` in rules.js). A race reads "Mile · 7f" on cards and labels, and "7f (Mile)" in sentences (`distShow`, `distSay`). A horse's best trip is "8–9f (Mile)" (`tripText`). A stallion or mare is "Mile · 8f, can run 6–10f" (`hcTrip`). The stallion filters are "Sprint 5–6f", "Mile 7–9f", "Middle 10–12f" and "Staying 14f+".
+- The horse card (card.html) keeps the Sprint / Mile / Middle / Staying blocks behind the bars, now named at the top of each block, and puts the furlongs back under the bars.
+- Wherever a horse meets a race (the planner, entries, the horse list, the picker), Beginner says what the trip costs in words: "1f shorter than his best of 8–9f: −5" (`tripCost`). The cost is still 5 a step on the ladder, so 9f to 12f is 3f but two steps, −10.
+- The race view's racecard shows the Beginner trip the same way. Simple and Plus are unchanged (1m, 1m1f and so on).
