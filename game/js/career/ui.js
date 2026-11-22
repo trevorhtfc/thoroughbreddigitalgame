@@ -401,7 +401,7 @@ function horseView(h, kind, lot) {
       ${mine ? `<div class="kfacts">${freshHtml(h)}${formHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
     <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>Your trainer's estimate. The pale band is what ${he(h)} could become, the solid band what ${he(h)} can run to now. Gallops and runs narrow them.</p></div>
-    ${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
+    ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if (h.big.length) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
   if (kind === "lot" && lot) b += `<div class="sec"><h2>In the ring</h2></div>${lotCard(lot, true)}`;
   if (mine) { const opts = optGroups(h, [4, 2, 2]); b += `<div class="sec"><h2>Races to suit</h2><span>this week and the next two</span></div>${opts || `<div class="empty">${h.inj > 0 ? "Nothing until " + he(h) + " is sound again." : "Nothing suitable in the next three weeks. Look further ahead in the calendar."}</div>`}`; }
@@ -458,17 +458,17 @@ function lotCard(l, bare) {
   if (l.m) { const m = l.m; top = `<span class="id"><b>${esc(m.n)}</b><i>Broodmare, ${m.age}yo</i></span>`; mid = `<span class="tk">${mareLine(m)}</span>`; }
   else { const h = l.h, sire = R.sireOf(h.sire);
     top = `<span class="id"><b>${esc(h.n)}</b><i>${l.kind === "hit" ? `${h.age}yo ${C.sexWord(h)} in training, rated ${h.or}` : `${KINDW[l.kind]} ${h.sex === "f" ? "filly" : "colt"}`} · by ${esc(h.sire)} (${starTxt(h.ss)}) out of a ${starTxt(h.ds)} mare</i></span>`;
-    if (l.kind === "hit") { mid = `${starsHtml(h)}<span class="tk">${h.runs} runs, ${h.wins} win${h.wins === 1 ? "" : "s"} · best at ${R.tripLabel(h.trip)} · ${LAB.con[h.con]}, ${LAB.temp[h.temp].toLowerCase()}</span>`; say = "You know what you're getting. Ready to run."; }
-    else { mid = `${starsHtml(h)}<span class="tk">${LOOKS[h.looks]} · bred for ${R.tripLabel(h.gs.trip)}${sire ? " · sire's stock like " + R.groundLabel(sire.gr).toLowerCase() : ""}${l.secs ? ` · breezed two furlongs in ${l.secs.toFixed(2)}s` : ""}</span>`; say = WH[l.wh]; } }
+    if (l.kind === "hit") { mid = `${starsHtml(h)}${formHtml(h)}<span class="tk">${h.runs} runs, ${h.wins} win${h.wins === 1 ? "" : "s"} · best at ${R.tripLabel(h.trip)} · ${LAB.con[h.con]}, ${LAB.temp[h.temp].toLowerCase()}</span>`; say = l.read || "You know what you're getting. Ready to run."; }
+    else { mid = `${starsHtml(h)}<span class="tk">${LOOKS[h.looks]} · bred for ${R.tripLabel(h.gs.trip)}${sire ? " · sire's stock like " + R.groundLabel(sire.gr).toLowerCase() : ""}${l.secs ? ` · breezed two furlongs in ${l.secs.toFixed(2)}s` : ""}</span>`; say = WH[l.wh] + (l.read ? " " + l.read : ""); } }
   let actn;
   if (l.done === "you") actn = `<div class="plan run"><div class="p"><b>Yours for ${money(l.price)}.</b>${l.m ? "She is in your paddocks." : toStud ? "At the stud until two." : "In the yard."}</div></div>`;
   else if (l.done) actn = `<div class="plan"><div class="p">Sold to ${esc(l.by)} for ${money(l.price)}.</div></div>`;
-  else { const full = l.m ? C.paddocksFree(S) <= 0 : toStud ? C.youngRoom(S) <= 0 : C.boxesFree(S) <= 0, poor = nb > S.cash;
-    actn = `<div class="plan"><div class="p">${l.lead === "riv" ? `<b>${esc(l.by)} bids ${money(l.price)}.</b>` : ""}${full ? (l.m ? "No paddock free." : toStud ? "No room at the stud." : "No box free in the yard.") : poor ? "More than the bank holds." : l.lead ? "" : "No bid yet."}</div>
+  else { const full = l.m ? C.paddocksFree(S) <= 0 : toStud ? C.youngRoom(S) <= 0 : C.boxesFree(S) <= 0, poor = nb > S.cash - (S.sale.reserve || 0);
+    actn = `<div class="plan"><div class="p">${l.lead === "riv" ? `<b>${esc(l.by)} bids ${money(l.price)}.</b>` : ""}${full ? (l.m ? "No paddock free." : toStud ? "No room at the stud." : "No box free in the yard.") : poor ? (S.sale.reserve ? "Beyond what you can spend." : "More than the bank holds.") : l.lead ? "" : "No bid yet."}</div>
       <button class="btn sm" type="button" data-act="bid" data-l="${l.id}" ${full || poor ? "disabled" : ""}>Bid ${money(nb)}</button><button class="btn sm line" type="button" data-act="passLot" data-l="${l.id}">${l.lead ? "Let it go" : "Pass"}</button></div>`; }
   if (bare) return `<div class="hcard">${actn}</div>`;
   return `<div class="hcard ${l.done && l.done !== "you" ? "gone" : ""}"><${l.h ? `button type="button" data-act="lot" data-l="${l.id}"` : "div"} class="top"><span class="lotn">Lot<b>${l.id}</b></span>${top}<span class="mark"><b>${money(l.guide).replace(",000", "k")}</b><i>Guide</i></span></${l.h ? "button" : "div"}>
-    <div class="kfacts">${mid}</div>${say ? `<p class="say">“${say}”</p>` : ""}${actn}</div>`;
+    <div class="kfacts">${mid}</div>${say ? `<p class="say">“${esc(say)}”</p>` : ""}${l.vet ? `<p class="kvet"><b>The vet:</b> ${esc(l.vet)}</p>` : ""}${actn}</div>`;
 }
 SCREEN.tatts = () => {
   if (UI.lot) { const l = S.sale && S.sale.lots.find((x) => x.id === UI.lot); if (l && l.h) return horseView(l.h, "lot", l); UI.lot = null; }
@@ -477,7 +477,7 @@ SCREEN.tatts = () => {
   const sell = S.horses.map((h) => `<tr><td><b>${esc(h.n)}</b><i>${who(h)}${h.or != null ? " · rated " + h.or : ""}</i></td><td><button class="btn sm bad" type="button" data-act="askSell" data-h="${h.id}">Sell · ${money(C.valueOf(S, h))}</button></td></tr>`).join("");
   const bf = C.boxesFree(S), pf = C.paddocksFree(S);
   return `${S.sale ? `<div class="banner"><i>${weekName(S.week)} · ${S.sale.lots.filter((l) => !l.done).length} lots to come</i><b>${esc(S.sale.name)}</b><span>${esc(S.sale.blurb)}</span></div>
-      <p class="lede"><b>${money(S.cash)}</b> to spend · <b>${Math.max(0, bf)}</b> box${bf === 1 ? "" : "es"} free · <b>${pf}</b> paddock${pf === 1 ? "" : "s"} free. You know the pedigree, the look of them and what your trainer whispers. Another buyer wants every lot: bid until one of you stops.</p>
+      <p class="lede">${S.sale.reserve ? `<b>${money(Math.max(0, S.cash - S.sale.reserve))}</b> to spend (${money(S.sale.reserve)} kept back for the keep) ·` : `<b>${money(S.cash)}</b> to spend ·`} <b>${Math.max(0, bf)}</b> box${bf === 1 ? "" : "es"} free · <b>${pf}</b> paddock${pf === 1 ? "" : "s"} free. You know the pedigree, the look of them and what your trainer whispers. Another buyer wants every lot: bid until one of you stops.</p>
       <div class="rows">${S.sale.lots.map((l) => lotCard(l)).join("")}</div>`
     : `<div class="empty"><b>No sale at Tattersalls this week.</b><br>The sales come round through the year: the breeze-ups in spring, the yearlings in October, the mares in December.</div>`}
     <div class="sec"><h2>The sales this year</h2></div><div class="panel"><table class="kv">${list}</table></div>
@@ -780,7 +780,7 @@ function drawPicker() {
 }
 
 // ---------------------------------------------------------------- every tap
-const BIDS = { cash: "You can't afford the next bid.", full: "No room for this one." };
+const BIDS = { cash: "You can't afford the next bid.", full: "No room for this one.", reserve: "That would dip into the £15,000 kept back for the keep." };
 const ACT = {
   open: (d) => open(d.sheet, d.tab), close, tab: (d) => { UI.tab[UI.sheet] = d.tab; if (d.tab === "season") UI.scrollTo = "#wk-" + S.week; render(); if (d.tab !== "season") $("shBody").scrollTop = 0; },
   dock: () => { UI.dockShut = !UI.dockShut; drawDock(); fitBoard(); },

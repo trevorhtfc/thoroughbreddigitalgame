@@ -95,20 +95,28 @@ function news(S, kind, title, body, go) { S.news.unshift({ s: S.yr, w: S.week, k
 const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
 // a homebred at the stud: a foal (age 0) or a yearling (age 1), waiting to come into training at two
 function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(s, m, { bred: 1, cost: Math.round(s.fee * 0.4) }); y.age = age; y.stage = age ? "yearling" : "foal"; return extras(S, y); }
+// THE START (owner, 22 Nov: "how do we start that gives you the agency to kick on, and not just be reliant on luck of
+// the first horses?"): one honest old handicapper, a gift from your first owner, so there is always something to run;
+// £75,000 in the bank, of which £15,000 is kept back for the keep; and the opening sale at Tattersalls (openingSale),
+// a catalogue of horses in training and breeze-up two-year-olds with everything known about them shown, dealt so
+// there are fair buys at every price. The stud (two mares, a foal, a yearling) is as before.
 function newGame(seed, stable) {
-  const S = { v: 2, seed: seed | 0 || 20261120, yr: 1, week: 4, stable: stable || "Your stable", cash: 60000, ledger: [], news: [], trophies: [], going: {}, sale: null, gallops: 0, last: null, rd: null,
-    year: { in: {}, out: {}, runs: 0, wins: 0, places: 0, start: 60000 }, stats: { runs: 0, wins: 0 }, rivals: [], goals: [] };
+  const S = { v: 2, seed: seed | 0 || 20261120, yr: 1, week: 4, stable: stable || "Your stable", cash: 75000, ledger: [], news: [], trophies: [], going: {}, sale: null, gallops: 0, last: null, rd: null,
+    year: { in: {}, out: {}, runs: 0, wins: 0, places: 0, start: 75000 }, stats: { runs: 0, wins: 0 }, rivals: [], goals: [] };
   R.init(S, S.seed);
   S.rivals = D.rivals.map((r) => ({ name: r.name, tier: r.tier, pic: r.pic, pts: Math.round([0, 1500 + rnd(S) * 1500, 620 + rnd(S) * 820, 150 + rnd(S) * 380, 8 + rnd(S) * 110][r.tier]) }));
-  // the rules' three to start: an honest handicapper with a mark, a sharp two-year-old colt and a slower-burning filly
-  const st = R.starters(); st.forEach((h, i) => extras(S, h, { fromSale: i > 0 })); S.horses.push(...st);
+  // the gift: the rules' honest handicapper with a mark (their other two starters are not used: you buy your own)
+  const st = R.starters(), gift = st[0]; for (const h of st.slice(1)) delete S.used[h.n];
+  extras(S, gift, { gift: 1 }); gift.cost = 0; S.horses.push(gift);
   // the hub's stud: a mare to cover this spring with a foal at foot, an older mare about to foal, and a yearling
   const mare = (st, age) => { const m = pick(S, R.D.mares.filter((x) => x.stars === st && !S.mares.some((y) => y.n === x.n))); return { id: S.nid++, n: m.n, stars: m.stars, opt: m.opt, peak: m.peak, gr: m.gr, age, cover: null, foals: 1, inFoal: null }; };
   const m1 = mare(2, 8), m2 = mare(1, 11); m2.inFoal = { sire: "Mehmas", due: 1 }; S.mares.push(m1, m2);
   S.young.push(bornTo(S, "Havana Grey", m1, 0), bornTo(S, "Study Of Man", m2, 1));
   S.goals = makeGoals(S);
   startWeek(S, true);
-  news(S, "note", "Welcome to Newmarket", "Three horses in the yard, two mares at the stud and £60,000 in the bank. The Craven Breeze-Up is on at Tattersalls this week, and you have a box free.", "stables");
+  if (S.sale) freeNames(S, S.sale.lots);
+  S.sale = openingSale(S); S.saleSeen = false;
+  news(S, "sale", "Welcome to Newmarket", `Your first owner has sent you ${gift.n}, an honest ${gift.age}-year-old rated ${gift.or}. There is ${money(S.cash)} in the bank: ${money(S.cash - S.sale.reserve)} to spend at the Opening Sale at Tattersalls this week, and ${money(S.sale.reserve)} kept back for the keep. Two mares, a foal and a yearling are at the stud.`, "tatts");
   return S;
 }
 function makeGoals(S) {
@@ -142,6 +150,52 @@ const SALES = { 4: { name: "The Craven Breeze-Up Sale", lots: [["breeze", 8]], b
   31: { name: "October Yearling Sale, Books 3 and 4", lots: [["yearling", 10, 3]], blurb: "The bargain books: cheap yearlings, and now and then a good one." },
   32: { name: "The Autumn Horses in Training Sale", lots: [["hit", 10]], blurb: "The big clear-out: horses of every age and rating." },
   34: { name: "The December Sale", lots: [["mare", 6], ["foal", 4]], blurb: "Broodmares and foals: the stud's shopping week." } };
+// ---------------------------------------------------------------- the opening sale: the first week's shopping
+// Horses in training (ready to run, with a rating and form) and breeze-up two-year-olds (unraced, with a time), in three
+// price bands. In each band one lot is a fair buy (its rival buyer is less keen), and one unexposed three-year-old
+// is better than his mark (the trainer's read hints at it). Each lot carries a vet's note and the trainer's first read.
+function openingSale(S) {
+  use(S); const pool = [], ys = [], keep = [];
+  for (let k = 0; k < 30; k++) for (const l of R.genSale()) (l.ty === "t" && l.h.age >= 3 ? pool : l.ty === "y" ? ys : keep).push(l);
+  const fair = (l) => { l.rmax = l.guide * (0.72 + rnd(S) * 0.1); };
+  const priced = (l) => { const h = l.h, d = Math.round(R.ability(h, 1) - R.ability(h)); if (d) { h.or -= d; h.peak = h.or; h.perfs = [h.or]; }
+    l.guide = R.nice(R.valueOf(h)); l.rmax = l.guide * Math.exp(R.gauss() * 0.2); return l; };
+  pool.forEach(priced);
+  // the dearer band: a few made better (and priced as such)
+  const dear = pool.splice(0, 3); for (const l of dear) { const h = l.h, up = 10 + Math.floor(rnd(S) * 8); h.pot += up; h.k.pe += up; h.or = Math.round(R.ability(h) + R.gauss() * 2 - 1); h.peak = h.or; h.perfs = [h.or]; priced(l); }
+  const band = (lo, hi, n) => { const got = pool.filter((l) => l.guide >= lo && l.guide < hi).slice(0, n); for (const l of got) pool.splice(pool.indexOf(l), 1); return got; };
+  const cheap = band(0, 12000, 4), mid = band(12000, 30000, 4);
+  // one unexposed three-year-old in the middle band is better than his mark: the trainer half sees it
+  const un = pool.find((l) => l.h.age === 3 && l.guide >= 9000 && l.guide < 30000) || pool.find((l) => l.h.age === 3) || pool.find((l) => l.guide < 30000);
+  if (un) { pool.splice(pool.indexOf(un), 1); const h = un.h; h.runs = 3; h.wins = 0; h.form = [5, 3, 4]; h.pot += 7; h.k.pe += 3; un.gem = 1; mid.push(un); }
+  const hits = [cheap, mid, dear];
+  for (const b of hits) if (b.length) fair(b[Math.floor(rnd(S) * b.length)]);
+  // three breeze-up two-year-olds, as at the Craven
+  ys.sort((a, b) => a.guide - b.guide); const pick3 = [ys[Math.floor(ys.length * 0.3)], ys[Math.floor(ys.length * 0.6)], ys[Math.floor(ys.length * 0.85)]].filter(Boolean);
+  for (const l of pick3) { const h = l.h; h.age = 2; R.evid(h, 0.3); l.guide = R.nice(l.guide * 1.2); l.rmax *= 1.2; l.secs = Math.round((23.6 - (h.k.pe - 80) / 30 + (rnd(S) - 0.5) * 0.16) * 100) / 100; l.kind = "breeze"; }
+  const lots = [];
+  for (const b of hits) for (const l of b.sort((a, c) => a.guide - c.guide)) { l.kind = "hit"; lots.push(l); }
+  lots.push(...pick3);
+  lots.forEach((l, i) => { l.id = i + 1; l.vet = vetNote(l.h); l.read = firstRead(l.h, l); });
+  freeNames(S, pool.concat(ys.filter((l) => !pick3.includes(l))).concat(keep.filter((l) => l.h)));
+  return { week: S.week, name: "The Opening Sale", blurb: "Horses in training and breeze-up two-year-olds: your first string. Everything known about each lot is in the catalogue.", lots, opening: 1, reserve: 15000 };
+}
+// the vet's word on a lot (it tells you its constitution, which is then known)
+function vetNote(h) {
+  if (h.k) { h.k.con = 2; h.gs.con = h.con; }
+  return h.con === "tough" ? "Clean bill of health. Sound as a pound." : h.con === "del" ? "Has had a few niggles. Needs careful handling, and time between races." : "Passed the vet. Nothing to worry about.";
+}
+// The trainer's first read on a new horse (the build order's step 4): what he thinks of its trip, its potential and
+// how it will develop, from what is known so far (a guess is said as a guess)
+function firstRead(h, l) {
+  const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", k = h.k, out = [];
+  const lo = R.potWord(R.potStar(k.pe - k.pw)), hi = R.potWord(R.potStar(k.pe + k.pw));
+  out.push(`${k.trip >= 2 ? "A" : "Looks a"} ${R.tripLabel(h.gs.trip)} horse${k.trip >= 2 ? "" : ", I think"}.`);
+  if (h.or != null) { const d = R.estAb(h) - h.or; out.push(l && l.gem ? `I think ${he}'s better than ${his(h)} mark of ${h.or}. Lightly raced, and still learning.` : d >= 4 ? `Could be ahead of ${his(h)} mark.` : d <= -4 ? `${He} has to find a bit to win off ${h.or}.` : `Fairly rated on ${h.or}. ${He} should win a race or two at ${his(h)} level.`); }
+  else out.push(lo === hi ? `${lo}, I'd say.` : `Somewhere between ${lo.toLowerCase()} and ${hi.toLowerCase()}.`);
+  if (h.age <= 3 && k.mat >= 1) out.push(h.gs.mat === "e" ? `Forward: ${he}'ll be ready to win early.` : h.gs.mat === "l" ? `A big frame to fill. ${He}'ll be better next year.` : `Should keep improving through the season.`);
+  return out.join(" ");
+}
 // names of lots nobody of yours bought go back in the hat
 const freeNames = (S, lots) => { for (const l of lots) if (l.h && l.done !== "you") delete S.used[l.h.n]; };
 function makeSale(S, def) {
@@ -161,7 +215,7 @@ function makeSale(S, def) {
         if (kind === "breeze") { h.age = 2; R.evid(h, 0.3); scale(l, 1.2); l.secs = Math.round((23.6 - (h.k.pe - 80) / 30 + (rnd(S) - 0.5) * 0.16) * 100) / 100; }
         else if (kind === "foal") { h.age = 0; scale(l, 0.6); } }
       spare.push(...pool.filter((l) => !got.includes(l))); }
-    for (const l of got) { l.kind = kind; l.id = lots.length + 1; lots.push(l); }
+    for (const l of got) { l.kind = kind; l.id = lots.length + 1; lots.push(l); if (l.h) { l.read = firstRead(l.h, l); if (kind === "hit") l.vet = vetNote(l.h); } }
   }
   freeNames(S, spare);
   return { week: S.week, name: def.name, blurb: def.blurb, lots };
@@ -486,11 +540,12 @@ const lotName = (l) => (l.m ? l.m.n : l.h.n);
 // to the stud until they are two, so they need room there instead.
 function bid(S, lotId) {
   use(S); const l = lotOf(S, lotId); if (!l || l.done) return null;
+  if (S.sale.reserve && R.nextBid(l) > S.cash - S.sale.reserve) return "reserve";
   const toStud = l.kind === "yearling" || l.kind === "foal"; if (toStud && youngRoom(S) <= 0) return "full";
   const yard = S.horses; if (toStud) S.horses = [];              // (so the rules' "is there a box?" does not apply to one bound for the stud)
   let r; try { r = noted({ cat: "Horses bought", text: `${lotName(l)}${l.m ? ", a broodmare" : l.h.age ? `, ${l.h.age}yo ${SEXN[l.h.sex]} by ${l.h.sire}` : `, a foal by ${l.h.sire}`} (${S.sale.name})`, hid: l.h ? l.h.id : 0 }, () => R.bid(l)); }
   finally { if (toStud) { const got = S.horses; S.horses = yard; S.young.push(...got); } }
-  if (r === "won" && l.h) { extras(S, l.h, { fromSale: l.kind !== "hit" }); if (toStud) l.h.stage = l.kind; }
+  if (r === "won" && l.h) { extras(S, l.h, { fromSale: l.kind !== "hit" }); if (toStud) l.h.stage = l.kind; if (l.read) l.h.read = l.read; }
   return r;
 }
 function pass(S, lotId) { use(S); const l = lotOf(S, lotId); if (l) R.pass(l); }
@@ -520,7 +575,7 @@ function cover(S, mid, sireName) {
   if (!noted({ cat: "Stud fees", text: `${m.n} covered by ${s.n}` }, () => R.setCover(mid, s.n))) return "Not enough in the bank";
   m.cover = null; m.inFoal = { sire: s.n, due: S.yr + (S.week >= 37 ? 2 : 1) }; return null;   // (kept out of the rules' own new-year foaling: the hub foals its mares in the spring)
 }
-function moveToYard(S, hid) { use(S); const j = S.young.findIndex((h) => h.id === hid); if (j < 0 || R.boxesFree() <= 0) return false; const h = S.young.splice(j, 1)[0]; delete h.stage; h.fresh = 100; h.joined = [S.yr, S.week]; S.horses.push(h); return true; }
+function moveToYard(S, hid) { use(S); const j = S.young.findIndex((h) => h.id === hid); if (j < 0 || R.boxesFree() <= 0) return false; S.young[j].read = firstRead(S.young[j]); const h = S.young.splice(j, 1)[0]; delete h.stage; h.fresh = 100; h.joined = [S.yr, S.week]; S.horses.push(h); return true; }
 
 // ---------------------------------------------------------------- what needs doing, and moving on a week
 function weeklyCost(S) {
@@ -599,7 +654,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, weeklyCost, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
