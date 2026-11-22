@@ -1968,6 +1968,13 @@ details.fold > summary > span{font-size:13px}
 
 /* Beginner (22 Nov): the ladder numbered in furlongs, the race's own bold; the kinds under the numbers; "6f" keeps a small f in the capitals */
 .fur{text-transform:none;letter-spacing:.04em}
+.rcd-k .fur-l{text-transform:uppercase;letter-spacing:inherit}
+.fur-s{display:none}
+.rcd{container-type:inline-size}
+.rf-lad b.fl small{font-size:inherit;font-weight:inherit}
+@container (max-width:270px){ .rcd-k .fur-l{display:none} .rcd-k .fur-s{display:inline} }
+@container (max-width:200px){ .rf-lad b.fl:not(.hit) small{display:none} }
+.rf-lad.fur{column-gap:1px}
 .rf-lad.fur span{grid-row:3}
 .rf-lad b.fl{grid-row:2;font-family:var(--tb-display);font-size:10px;line-height:1;font-weight:500;color:#b9b09a;text-align:center;white-space:nowrap}
 .rf-lad b.fl.on{color:#7f9e8a}
