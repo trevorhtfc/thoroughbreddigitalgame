@@ -1008,3 +1008,81 @@ standings). No page errors and no control covered on any screen. Fixed:
   even at Tattersalls: it's cleared by the stud / sale ring tabs and on leaving the stud.
 - Watching a race on a phone: the race view's name plate ran under the game's Racecard button and hid the terraces
   button. In the game, on phones, the plate stops short of it (race-view/final-furlong.html, the end of its style).
+
+### The race cards' backs, again (20 Nov 2026)
+Owner, 20 Nov, iPhone screenshot of the draw: the backs' "ROYAL ASCOT / Group 2" still mirrored over the faces after the
+18 Nov fix (which only hid the back with `visibility`; iPhone still drew the back's lettering). Now a card that has
+turned over keeps no back at all: `turnUp` (ui.js) takes the back out of the page as the card is edge-on, halfway
+through its turn, and once it has landed the card goes flat (`.dc.done`: no 3D transform left). A card dealt at once
+(reopening the Jockey Club, Skip, reduced motion) never keeps its back. The horse card (card.html) hides its back once
+face up too. Chrome and WebKitGTK never showed the fault, so it can't be watched here: the fix doesn't depend on how a
+browser draws 3D.
+- **Version marks**: `stage.py` now asks for every style and script with `?v=<fingerprint of its contents>` in the
+  published pages (index.html, final-furlong.html, card.html, lab.html), so a phone can't keep an old copy after an
+  update.
+
+### Beginner deals 3 mares (20 Nov 2026)
+Owner, 20 Nov: "We also said 3 mares drawn not 6 in beginner mode" (18 Nov had said 5). `HAND_BEGINNER` is now one from
+each deck (Blue-blooded, Useful, Moderate). A Beginner game already dealt a bigger hand puts the extra mares still waiting
+back when the game opens and when the stud opens (`fitHand`, rules.js), keeping the first dealt from each deck; mares
+already bred count towards the three and stay bred (owner, 20 Nov: "I opened a previous game and still have 5 mares"). How to play and the key
+points say three.
+
+### The planner before any horse, and Beginner's extra mare (20 Nov 2026)
+Owner, 20 Nov: "the race planner doesn't work until you breed.. so we can't see what races" and "we used to be able to
+buy an extra mare?.. with a choice of 2?.. what happened to that?"
+- With no horses yet, the race planner shows **your races** day by day (`pnPlanner` → `pnRaceList`), each opening to what
+  it needs ("No horses yet. It's for 4YO+ over Middle distance, rated 90+"), under a line saying every horse you breed or
+  buy drops in under each race it could run. It was a blank "No horses yet" page.
+- **Beginner has the extra mare again** (pay a deck's price, see two, keep one), as Simple and Plus: it had been taken
+  out of Beginner on 18 Nov. `fitHand` runs once per game (`mh().fitted`), only on a hand dealt bigger than three, and
+  never on a game that has bought its extra mare, so a bought mare is never put back.
+
+### The new horse's card is big (20 Nov 2026)
+Owner, 20 Nov (iPhone screenshot of a foal's reveal): "This needs to be bigger for the reveal including all versions of
+the game. The card should be full screen with just name and sex for the reveal before collapsing a bit for the other
+bits.. the card should always be big though".
+- **The reveal** (`.foal.pn-foal:not(.compact)`, every way to play, bred or bought): the card fills the screen, with only
+  the sex and the name under it. No kicker, no Skip button (a tap anywhere but the name still skips), and the outlook,
+  options and buttons are left out until it's done. On a computer the same, with the card filling the height.
+- **After it** (`.compact`): on phones and iPads in portrait (to 1000px) the card stays big (54% of the screen high)
+  with everything under it; the old 112×164 thumbnail beside the name is gone. A horse's card from the planner opens the
+  same way. On a computer, the card sits big on the left with everything beside it.
+- card.html draws the card at 92% of its box (was 84%).
+
+## Three things from a Beginner race at Ascot (21 Nov 2026)
+
+- **2m6f** starts on the straight mile, and runs up it and once round, as the real race does. It had started on the round course.
+- **Wide on the first bend**: horses no longer fan out 5 or 6 wide going into the first turn. See race-engine/README.md.
+- **Camera**: The director no longer opens out to the whole field every 15 seconds. The zoom opens out more slowly. On a phone held upright, a moving camera stays within 58 degrees and no more than 30 m ahead of the leader: the back runners drop out of the picture rather than the camera zooming out. The tracking car stays within 52 m, the straight-course drone flies 9 m up (was 15) and the bend camera 10 m (was 14).
+
+## Ascot's straight camera, hedges, and York's surroundings (21 Nov 2026, evening)
+
+Owner, 21 Nov (phone screenshots of Ascot and York): "the camera tracking down the straight is still up in the air.. it
+should be as if filmed from a van moving alongside the track.. it's also revealing the empty space behind the trees";
+"the hedges are not aligning brightness to trees when in the foreground"; York: "trees and bushes being odd.. the course
+icon on the bottom should move with the race and has a strange dot: the festival zones seem to be all over the place and
+are not correctly disguising the edges. The advert boards are overlapping and flashing."
+
+- **Ascot's straight course camera** (`courses/ascot-view.json` and its copy in `race-view/assets/course/`): the TV
+  director's straight-course camera is the tracking car (`raceDirector.straight.camera: track_straight`, 3 m up, 5 m
+  outside the stand-side rail, looking across at the far boards and trees) instead of the 9 m drone. Its climb over the
+  crowd now starts at x 230 (about 200 yards out, where the crowd reaches the rail), not x 720, so it no longer rises
+  for the last stretch before the stand camera takes over at 3f. The drone is still in the Controls menu.
+- **The hedge** (`race-view/uplift.js`, `dressHedge`): its heart was a fixed dark green, never graded or hazed like the
+  trees. It is now shaded as tree foliage (a neutral grey the trees' grading turns into the same greens as the foot of
+  the crowns behind it), so hedge and trees match near and far.
+- **The course map** (`final-furlong.html`, the dock): the runners' dots are drawn inside the map's turned group. York's
+  map is turned round (`mapTurn` 180), and the dots were outside it, so they sat off the course and didn't follow the race.
+- **York's boards** (`tools/course/york/perimeter.py`): 8.4 m wide boards had been set every 6 m, overlapping in the same
+  plane, so they flickered. Now every 8.8 m (`BOARD_STEP`), and a last pass leaves out any board closer than a board's
+  width to another. 330 boards, 316 overlapping pairs, became 262 with none.
+- **York's festival car parks**: set out along the course like a street of tents (boards 20 m beyond the outer rail,
+  trodden ground behind them, a row of marquees and kiosks facing the course edge to edge with flags and picnic tables
+  in the gaps, the big top, viewing tower and balloon pods in a row behind), with a deep belt of trees behind and round
+  both ends. They were a broad tan patch with pieces at random angles and a loose line of trees with haze behind.
+- **York's trees and bushes**: the field and OSM hedges were rows of little trees on stalks; they are now hedges (kind
+  `hedge`, belt 2: the soft look draws them as a run of the trees' own foliage). The farmland is a greener stubble
+  (`#b9c587`, was a beige that read as sand under the haze). The 7f chute has boards and a belt along its inside and a
+  deep belt across its far end, so the tracking car's look back at the field ends in trees, not open farmland.
+- Rebuild York with `python3 tools/course/york/to_race_view.py` (needs numpy and shapely).

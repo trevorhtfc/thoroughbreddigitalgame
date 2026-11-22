@@ -293,6 +293,7 @@ def york_scenery(W, ground, C):
             trees.append([NM.r2(tx), NM.r2(tz), rnd.choice(kinds), NM.r2(rnd.uniform(1.0, 1.5)), rnd.randrange(360)])
     # the surroundings (owner, 16 Nov evening): tools/course/york/perimeter.py
     import perimeter as PM
+    sp.sizes = sizes                                                            # (the car parks' festival packs its pieces by size)
     more, boards, banks = PM.perimeter(S, C, W, sp, rnd)
     trees += more
     return S, trees, boards, banks
