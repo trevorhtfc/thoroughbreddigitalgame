@@ -432,7 +432,68 @@ const goingOf = (S, r) => (r.m.week === S.week ? S.going[r.m.i] : null);
 const raceOf = (S, r) => { use(S); return J.raceFor(S, r, r.m.aw ? null : goingOf(S, r)); };
 function whyNot(S, h, r) { use(S); if (h.inj > 0) return "On the easy list"; return barred(S, h, r) || (R.eligible(h, raceOf(S, r)) ? null : "Not qualified for this race"); }
 // the trainer's view (the rules'), with what the hub adds: the entry fee, the claiming price, the going if it is known
-function view(S, h, r) { useLuck(); h.jx = expectedAdj(S, h, r) + (fac(S).hill ? 1 : 0); let v; try { v = R.view(h, raceOf(S, r)); } finally { delete h.jx; } return Object.assign({}, v, { key: v.lv, chip: v.label, fee: entryFee(r), claim: isClaim(r) ? claimPrice(r) : 0, going: goingOf(S, r) }); }
+// ---------------------------------------------------------------- WEIGHTS: allowances and penalties
+// Owner, 23 Nov: "rules around penalties and allowances: Group 1 winners carrying a penalty in lower rated races
+// depending on the conditions of the race; also age and sex allowances". Handicaps already weigh every horse by its
+// rating (the rules take its mark off its figure), so these are for the other races, as the BHA does:
+//   - weight for age: in a race for more than one age, the younger horses get weight from the older ones, most early
+//     in the year and over a trip, shrinking through the season (WFA_T: lb at the start of March and lb lost a month;
+//     a two-year-old against older horses gets far more). Group 1s and Classics included.
+//   - fillies and mares: 3 lb from colts and geldings in races open to both (2 lb as two-year-olds).
+//   - penalties: in Group 2, Group 3, Listed and conditions races, a horse that has won a better race this season or
+//     last carries extra (PEN); in a novice race, 7 lb for a win, 14 for two. None in Group 1s or handicaps.
+// They count in the races (your horse's pounds, h.jx, and the rivals' stars, who have ages and records) and in the
+// trainer's chances, and show on the racecards as the weight each runner carries.
+const WFA_T = [[5, 8, 1.4], [6, 9, 0.8], [7, 11, 1.0], [8, 12, 1.25], [10, 14, 1.5], [12, 16, 1.5], [14, 18, 1.5], [16, 20, 1.5]];
+const monthOf = (d) => +d.slice(5, 7) + (+d.slice(8, 10) - 1) / 31;
+function wfa3(f, d) { let row = WFA_T[0]; for (const t of WFA_T) if (f >= t[0] - 0.5) row = t; const m = monthOf(d); return Math.max(0, Math.round(row[1] - row[2] * (Math.max(3, m < 3 ? 3 : m) - 3))); }
+const wfa2 = (f, d) => wfa3(f, d) + Math.max(0, Math.round(30 - 1.5 * (monthOf(d) - 5)));
+function ageAllow(age, r) {
+  if (r.hcap || !/\+$/.test(r.ages)) return 0; const lo = parseInt(r.ages, 10);
+  return age === 2 && lo === 2 ? wfa2(r.f, r.m.date) : age === 3 && lo <= 3 ? wfa3(r.f, r.m.date) : 0;
+}
+const sexAllow = (sex, r) => (r.hcap || sex !== "f" || r.sex === "F" || r.sex === "C" ? 0 : r.ages === "2yo" ? 2 : 3);
+const PEN = { "Group 2": { "Group 1": 5, "Group 2": 3 }, "Group 3": { "Group 1": 7, "Group 2": 5, "Group 3": 3 }, Listed: { "Group 1": 7, "Group 2": 7, "Group 3": 5, Listed: 3 },
+  Conditions: { "Group 1": 7, "Group 2": 7, "Group 3": 7, Listed: 5, win: 3 } };
+const PEN2 = { "Group 2": { "Group 1": 3, "Group 2": 3 }, "Group 3": { "Group 1": 5, "Group 2": 5, "Group 3": 3 }, Listed: { "Group 1": 5, "Group 2": 5, "Group 3": 3, Listed: 3 }, Conditions: { "Group 1": 5, "Group 2": 5, "Group 3": 5, Listed: 3, win: 3 } };
+const winKind = (t) => (/^Group [123]$/.test(t) || t === "Listed" ? t : "win");
+function penaltyFor(wins, r) {
+  if (r.hcap || !wins.length) return 0;
+  if (r.type === "Novice") return wins.length >= 2 ? 14 : 7;
+  const t = (r.ages === "2yo" ? PEN2 : PEN)[r.type]; if (!t) return 0;
+  let p = 0; for (const w of wins) p = Math.max(p, t[w] != null ? t[w] : t.win || 0); return p;
+}
+// what your horse has won this season and last (the kinds of race), and a star's (from its standing: the stars run the big races)
+const winsOf = (S, h) => (h.rec || []).filter((x) => x.pos === 1 && x.yr >= S.yr - 1 && RACES[x.rid]).map((x) => winKind(RACES[x.rid].type));
+function starWins(s) { const b = s.base; if (s.ag === 2) return b >= 106 ? ["Group 2"] : b >= 101 ? ["Group 3"] : b >= 97 ? ["win"] : [];
+  return b >= 120 ? ["Group 1"] : b >= 114 ? ["Group 2"] : b >= 108 ? ["Group 3"] : b >= 102 ? ["Listed"] : ["win"]; }
+const PENT = { "Group 1": "Group 1", "Group 2": "Group 2", "Group 3": "Group 3", Listed: "Listed", win: "race" };
+// a runner's weight: lb it gets (+) or gives (-), and why. who: your horse, or a field entry (a star has an age, sex and record)
+function weightOf(S, r, who, mine) {
+  let age, sex, wins;
+  if (mine) { age = who.age; sex = who.sex; wins = winsOf(S, who); }
+  else { const s = who.star && (S.stars || []).find((q) => q.n === who.n);
+    if (s) { age = s.ag; sex = s.sex; wins = starWins(s); }
+    else { const u = jhash(who.n, "age"), lo = parseInt(r.ages, 10) || 3; age = /\+$/.test(r.ages) ? (lo === 2 ? (u < 0.15 ? 2 : u < 0.4 ? 3 : 4) : lo === 3 ? (u < 0.3 ? 3 : 4) : lo) : lo;
+      sex = r.sex === "F" ? "f" : r.sex === "C" ? "c" : jhash(who.n, "sex") < 0.25 ? "f" : "c"; wins = []; } }
+  const a = ageAllow(age, r), x = sexAllow(sex, r), p = penaltyFor(wins, r), why = [];
+  if (a) why.push(`${a}lb for age`); if (x) why.push(`${x}lb fillies' allowance`); if (p) why.push(`${p}lb penalty${r.type === "Novice" ? "" : `: a ${PENT[wins.reduce((m, w) => ((r.ages === "2yo" ? PEN2 : PEN)[r.type] && ((r.ages === "2yo" ? PEN2 : PEN)[r.type][w] || 0) > ((r.ages === "2yo" ? PEN2 : PEN)[r.type][m] || 0) ? w : m), wins[0])]} winner`}`);
+  return { adj: a + x - p, allow: a + x, pen: p, why, age, sex };
+}
+// the weight carried, in stones and pounds: level weights from the race's base, a handicap from its top weight
+const BASE_LB = (r) => (/\+$/.test(r.ages) ? 133 : 128);
+const stLb = (lb) => `${Math.floor(lb / 14)}-${lb % 14}`;
+function carried(S, r, race, who, mine) {
+  if (race.cap != null) { const ors = race.field.map((x) => x.or || 0).concat(mine ? [] : [who.or || 0]), top = Math.max(...ors, mine ? who.or || 0 : 0), or = who.or || 0;
+    const lb = Math.max(112, 136 - (top - or)); return { lb, text: stLb(lb), why: or && 136 - (top - or) < 112 ? [`${112 - (136 - (top - or))}lb out of the handicap`] : [] }; }
+  const w = weightOf(S, r, who, mine), lb = BASE_LB(r) - w.allow + w.pen; return { lb, text: stLb(lb), why: w.why };
+}
+// the race with the stars' weights in their figures (the stored card is left as it is)
+function weighed(S, r, race) {
+  if (race.cap != null || r.hcap) return race;
+  return Object.assign({}, race, { field: race.field.map((x) => (x.star ? Object.assign({}, x, { ab: x.ab + weightOf(S, r, x, false).adj }) : x)) });
+}
+function view(S, h, r) { useLuck(); h.jx = expectedAdj(S, h, r) + (fac(S).hill ? 1 : 0) + weightOf(S, r, h, true).adj; let v; try { v = R.view(h, weighed(S, r, raceOf(S, r))); } finally { delete h.jx; } return Object.assign({}, v, { key: v.lv, chip: v.label, fee: entryFee(r), claim: isClaim(r) ? claimPrice(r) : 0, going: goingOf(S, r) }); }
 // Sellers and claimers: every runner is for sale at the race's set price. A horse too good for the race wins it and
 // is very likely bought by another stable.
 function standard(r) { if (hcapLike(r)) return { hi: r.top }; const m = /(\d+)\D+(\d+)/.exec(r.ratings); if (m) return { hi: +m[2] }; return { hi: ({ 1: 100, 2: 92, 3: 86, 4: 80, 5: 74, 6: 66 }[r.cls] || 74) - (r.ages === "2yo" ? 6 : 0) }; }
@@ -1148,7 +1209,7 @@ function goRacing(S) {
     let jk = bookedFor(S, h, r); if (!jk || jockWhy(S, jk, r, h)) jk = autoBook(S, h, r);
     const jx = jk ? { lv: jk.lv, adj: jockAdj(S, jk, r, h) } : null;
     useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race, jx), craft0 = h.craft, or0 = h.or, gIdx = race.g;
-    h.jx = (jx ? jx.adj : 0) + (fac(S).hill ? 1 : 0); let res; try { res = R.runRace(race, [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; } const m = res.mine[0];
+    h.jx = (jx ? jx.adj : 0) + (fac(S).hill ? 1 : 0) + weightOf(S, r, h, true).adj; let res; try { res = R.runRace(weighed(S, r, race), [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; } const m = res.mine[0];
     if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events); if (w && !m.inj) m.say += " " + w; }
     // the jockey's word, and the run kept in the horse's record and the yard's results
     const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
@@ -1399,7 +1460,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

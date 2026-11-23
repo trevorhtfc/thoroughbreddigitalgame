@@ -660,3 +660,7 @@ body.starting .tb-toast{z-index:100}
 .cs-acct{margin-top:4px}
 .cs-card.remote{border-style:dashed}
 .chip.abroad{background:#1f3a5a;color:#fff}
+/* the weight each runner carries */
+.rcl .wt{flex:none;text-align:right;min-width:44px;margin-left:auto;padding-left:8px}
+.rcl .wt b{display:block;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.rcl .wt i{display:block;font-style:normal;font-size:10.5px;color:var(--tb-muted);white-space:nowrap}

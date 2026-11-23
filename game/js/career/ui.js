@@ -123,6 +123,25 @@ function typeChip(r) {
 const SEXT = { F: " fillies", C: " colts & geldings", CF: " colts & fillies", "": "" };
 const cond = (r) => `${r.dist} · ${r.ages}${SEXT[r.sex]} · ${r.lo}–${r.hi} runners`;
 const abroadChip = (m) => { const r = m.races[0], a = r && C.abroadOf(r); return a ? `<span class="chip abroad">${esc(a.n)}</span>` : ""; };
+// the race's conditions in a line: weight for age, the fillies' allowance, the penalties
+function conditions(r) {
+  if (r.hcap) return "a handicap: each horse carries weight by its rating, the top-rated the most.";
+  const out = [], plus = /\+$/.test(r.ages), lo = parseInt(r.ages, 10);
+  if (plus) { const a3 = C.wfa3(r.f, r.m.date); if (lo === 2) out.push(`two-year-olds get ${C.wfa2(r.f, r.m.date)}lb from older horses${a3 ? `, three-year-olds ${a3}lb` : ""}`); else if (lo === 3 && a3) out.push(`three-year-olds get ${a3}lb from older horses`); }
+  if (r.sex !== "F" && r.sex !== "C") out.push(`fillies get ${r.ages === "2yo" ? 2 : 3}lb`);
+  const T = (r.ages === "2yo" ? { "Group 2": "Group 1 and 2 winners carry 3lb", "Group 3": "Group 1 and 2 winners carry 5lb, Group 3 winners 3lb", Listed: "Group winners carry 5lb, Listed winners 3lb", Conditions: "Group winners carry 5lb, other winners 3lb" }
+    : { "Group 2": "Group 1 winners carry 5lb, Group 2 winners 3lb", "Group 3": "Group 1 winners carry 7lb, Group 2 winners 5lb, Group 3 winners 3lb", Listed: "Group 1 and 2 winners carry 7lb, Group 3 winners 5lb, Listed winners 3lb", Conditions: "Group winners carry 7lb, Listed winners 5lb, other winners 3lb" })[r.type];
+  if (T) out.push(`${T} (wins this season or last)`); if (r.type === "Novice") out.push("winners carry 7lb, double winners 14lb");
+  if (r.type === "Group 1" && !out.length) out.push("level weights");
+  return out.length ? out.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "";
+}
+// the weight a runner carries on the card (core.js carried: level weights, less its allowances and plus any penalty; a
+// handicap's from its rating), with the reason underneath
+function wtCell(r, race, x) {
+  const mine = !!x.you, who = mine ? C.horse(S, x.hid) || x : x, w = C.carried(S, r, race, who, mine);
+  const short = w.why.map((t) => t.replace(/lb for age/, "lb age").replace(/lb fillies' allowance/, "lb filly").replace(/lb penalty.*/, "lb pen").replace(/lb out of the handicap/, "lb out"));
+  return `<span class="wt"><b>${w.text}</b>${short.length ? `<i>${esc(short.join(" · "))}</i>` : ""}</span>`;
+}
 const kindChip = (m) => abroadChip(m) + (m.kind === "Festival" ? `<span class="chip fest">Festival</span>` : m.kind === "Premier" ? `<span class="chip prem">Premier</span>` : m.kind === "Feature" ? `<span class="chip prem">Feature race</span>` : "")
   + (m.evening ? `<span class="chip eve">Evening</span>` : "") + (m.aw ? `<span class="chip aw">All-weather</span>` : "");
 // the trainer's chance chip, and how the trip, the ground and the track fit (✓ suits, ~ so-so, ✕ against, ? untested;
@@ -754,7 +773,7 @@ SCREEN.raceday = () => {
     const dec = (t) => (t === "Evens" ? 1 : ((a) => a[0] / a[1])(t.split("/").map(Number))), list = X.run.slice().sort((a, b) => dec(a.od) - dec(b.od) || hash(a.n) - hash(b.n));
     footer(`<button class="ghostb" type="button" data-act="rdResult">Just the result</button><button class="gold" type="button" data-act="rdWatch">Watch the race${ARR}</button>`);
     return `${head}<p class="explain"><b>Pace forecast.</b> ${PACE[X.pace]}</p>
-      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span><span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
+      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span>${wtCell(r, C.raceOf(S, r), x)}<span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
   }
   if (u.stage === "run") {
     UI.after = () => playRace(X);
@@ -956,12 +975,13 @@ function drawPicker() {
       if (close) return `<button class="kopt" type="button" disabled><span class="t"><b>${esc(h.n)}</b><i>${esc(close)}</i></span></button>`;
       const v = C.view(S, h, r), cur = h.entries[r.m.date] === r.id, other = h.entries[r.m.date] != null && !cur ? C.RACES[h.entries[r.m.date]] : null;
       return `<button class="kopt ${cur ? "cur" : ""}" type="button" data-act="${cur ? "withdraw" : "enter"}" data-h="${h.id}" data-r="${r.id}"><span class="t"><b>${esc(h.n)}</b><i>${who(h)}${h.or != null ? " · rated " + h.or : ""}</i>
-        <span class="ln">${fitRow(v)}${freshHtml(h)}</span>${other ? `<i>Would switch from the ${esc(other.name)} at ${esc(other.m.course)}</i>` : ""}${v.low ? `<i>Rated below this race</i>` : ""}</span>
+        <span class="ln">${fitRow(v)}${freshHtml(h)}</span>${(() => { const w = C.carried(S, r, race, h, true); return `<i>Would carry ${w.text}${w.why.length ? `: ${esc(w.why.join(", "))}` : ""}</i>`; })()}${other ? `<i>Would switch from the ${esc(other.name)} at ${esc(other.m.course)}</i>` : ""}${v.low ? `<i>Rated below this race</i>` : ""}</span>
         <span class="r">${chipHtml(v)}<small>${cur ? "Entered: tap to withdraw" : "Fee " + money(v.fee)}</small></span></button>`; }).join("") || `<div class="empty">No horses in training.</div>`);
+    { const cs = conditions(r); if (cs) body += `<p class="pk-note"><b>Weights:</b> ${cs}</p>`; }
     if (ab) body += `<p class="pk-note"><b>Racing abroad:</b> ${ab.paid ? "the organisers pay the way" : `the trip costs ${money(ab.travel)}, paid with the entry and back if you withdraw`}.${ab.long ? " A long flight home takes something out of a horse: give it time after." : ""}</p>`;
     if (C.isClaim(r)) body += `<p class="pk-note"><b>${r.type}:</b> every runner is for sale at ${money(C.claimPrice(r))}. A horse worth more than that will very likely be bought.</p>`;
     const fld = race.field.slice().sort((a, b) => (b.ab - (hc ? b.or : 0)) - (a.ab - (hc ? a.or : 0)) + ((hash(a.n) % 7) - (hash(b.n) % 7)) * 0.9);
-    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
+    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${wtCell(r, race, x)}${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
       <p class="pk-note">The chip is your trainer's view of the chance, from what you know so far. A ? means untested; an outlined mark is a guess.</p>`;
   } else if (p.kind === "horse") {
     const h = C.horse(S, p.hid), opts = optGroups(h, [6, 4, 4]);
