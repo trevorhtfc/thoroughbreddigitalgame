@@ -489,11 +489,22 @@ const mareLine = (m) => `${starTxt(m.stars)} · ${R.tripLabel(Math.min(6, m.opt)
 const KINDW = { yearling: "Yearling", breeze: "Two-year-old", foal: "Foal" };
 function lotCard(l, bare) {
   const nb = R.nextBid(l), toStud = l.kind === "yearling" || l.kind === "foal"; let top, mid, say = "";
-  if (l.m) { const m = l.m; top = `<span class="id"><b>${esc(m.n)}</b><i>Broodmare, ${m.age}yo</i></span>`; mid = `<span class="tk">${mareLine(m)}</span>`; }
+  // what a buyer looks at depends on the sale (owner, 23 Nov): yearlings the pedigree; breeze-ups the time against the
+  // others breezing, and the pedigree; horses in training the form, and the pedigree; mares their record and family
+  const tags = C.lotTags(l).map(([k, v]) => `<span class="ltag"><i>${k}</i>${esc(v)}</span>`).join(""), ag = C.agentRead(S, l), pick = C.agentPick(S) === l;
+  let ped = "", extra = "";
+  if (l.m) { const m = l.m; top = `<span class="id"><b>${esc(m.n)}</b><i>Broodmare, ${m.age}yo</i></span>`;
+    mid = `<span class="tk">${mareLine(m)}</span>`;
+    extra = `<p class="lped">${m.peakOR ? `Raced to a rating of ${m.peakOR}. ` : ""}${m.foals ? `${m.foals} foal${m.foals > 1 ? "s" : ""} so far.` : "Her first foal is to come."}${m.inFoal ? ` In foal to ${esc(m.inFoal.sire)}.` : ""}</p>`; }
   else { const h = l.h, sire = R.sireOf(h.sire);
-    top = `<span class="id"><b>${esc(h.n)}</b><i>${l.kind === "hit" ? `${h.age}yo ${C.sexWord(h)} in training, rated ${h.or}` : `${KINDW[l.kind]} ${h.sex === "f" ? "filly" : "colt"}`} · by ${esc(h.sire)} (${starTxt(h.ss)}) out of a ${starTxt(h.ds)} mare</i></span>`;
+    ped = `<p class="lped"><b>By ${esc(h.sire)}</b> (${starTxt(h.ss)}${sire ? ` · his stock best at ${R.tripLabel(sire.opt)}, ${sire.peak === "e" ? "early types" : sire.peak === "l" ? "late developers" : "improving with time"}, ${R.groundLabel(sire.gr).toLowerCase()}` : ""})<br><b>Out of ${esc(h.dam)}</b> (${starTxt(h.ds)} · ${["", "a modest family", "a winning family", "a good family", "a black-type family", "a top-class family"][h.ds]})</p>`;
+    top = `<span class="id"><b>${esc(h.n)}</b><i>${l.kind === "hit" ? `${h.age}yo ${C.sexWord(h)} in training, rated ${h.or}` : `${KINDW[l.kind]} ${h.sex === "f" ? "filly" : "colt"}`} · by ${esc(h.sire)}</i></span>`;
     if (l.kind === "hit") { mid = `${starsHtml(h)}${formHtml(h)}<span class="tk">${h.runs} runs, ${h.wins} win${h.wins === 1 ? "" : "s"} · best at ${R.tripLabel(h.trip)} · ${LAB.con[h.con]}, ${LAB.temp[h.temp].toLowerCase()}</span>`; say = l.read || "You know what you're getting. Ready to run."; }
-    else { mid = `${starsHtml(h)}<span class="tk">${LOOKS[h.looks]} · bred for ${R.tripLabel(h.gs.trip)}${sire ? " · sire's stock like " + R.groundLabel(sire.gr).toLowerCase() : ""}${l.secs ? ` · breezed two furlongs in ${l.secs.toFixed(2)}s` : ""}</span>`; say = WH[l.wh] + (l.read ? " " + l.read : ""); } }
+    else if (l.kind === "breeze") { const bz = C.breezeRank(S, l);
+      mid = `<span class="tk btime"><b>${l.secs.toFixed(2)}s</b> for two furlongs${bz ? ` · ${bz.pos === 1 ? "the fastest" : `${bz.pos}${ordinal(bz.pos)} fastest`} of ${bz.of}${bz.pos > 1 ? `, ${bz.off.toFixed(2)}s off the quickest` : ""}` : ""}</span><span class="tk">${LOOKS[h.looks]}</span>`; say = WH[l.wh] + (l.read ? " " + l.read : ""); }
+    else { mid = `<span class="tk">${LOOKS[h.looks]}</span>`; say = WH[l.wh] + (l.read ? " " + l.read : ""); } }
+  mid = `${mid}</div><div class="ltags">${tags}`;
+  extra += ped + (ag ? `<p class="lagent${ag.cheap ? " good" : ag.dear ? " bad" : ""}"><b>${esc(ag.who)}${pick ? " · his pick of the sale" : ""}:</b> ${esc(ag.say)}</p>` : "");
   let actn;
   if (l.done === "you") actn = `<div class="plan run"><div class="p"><b>Yours for ${money(l.price)}.</b>${l.m ? "She is in your paddocks." : toStud ? "At the stud until two." : "In the yard."}</div></div>`;
   else if (l.done) actn = `<div class="plan"><div class="p">Sold to ${esc(l.by)} for ${money(l.price)}.</div></div>`;
@@ -502,7 +513,21 @@ function lotCard(l, bare) {
       <button class="btn sm" type="button" data-act="bid" data-l="${l.id}" ${full || poor ? "disabled" : ""}>Bid ${money(nb)}</button><button class="btn sm line" type="button" data-act="passLot" data-l="${l.id}">${l.lead ? "Let it go" : "Pass"}</button></div>`; }
   if (bare) return `<div class="hcard">${actn}</div>`;
   return `<div class="hcard ${l.done && l.done !== "you" ? "gone" : ""}"><${l.h ? `button type="button" data-act="lot" data-l="${l.id}"` : "div"} class="top"><span class="lotn">Lot<b>${l.id}</b></span>${top}<span class="mark"><b>${money(l.guide).replace(",000", "k")}</b><i>Guide</i></span></${l.h ? "button" : "div"}>
-    <div class="kfacts">${mid}</div>${say ? `<p class="say">“${esc(say)}”</p>` : ""}${l.vet ? `<p class="kvet"><b>The vet:</b> ${esc(l.vet)}</p>` : ""}${actn}</div>`;
+    <div class="kfacts">${mid}</div>${extra}${say ? `<p class="say">“${esc(say)}”</p>` : ""}${l.vet ? `<p class="kvet"><b>The vet:</b> ${esc(l.vet)}</p>` : ""}${actn}</div>`;
+}
+// a bloodstock agent (owner, 23 Nov): three standards; the better he is, the closer his read of a horse's talent
+function agentPanel() {
+  const cur = C.agentOf(S);
+  return `<div class="sec"><h2>Your bloodstock agent</h2><span>${cur ? `${esc(cur.n)} · ${money(cur.fee)} a month + ${Math.round(cur.com * 100)}% of what he buys` : "None: your trainer's eye only"}</span></div>
+    <div class="rows">${C.AGENTS.map((a, i) => { if (!a) return ""; const on = S.agent === i, can = !a.tier || C.tierOf(S) >= a.tier;
+      return `<div class="hcard fac${on ? " have" : ""}"><div class="plan${on ? " run" : ""}"><div class="p"><b>${esc(a.n)}</b>${esc(a.w)}. He reads each lot's talent beyond its pedigree${a.noise <= 0.35 ? ", very closely" : a.noise <= 0.8 ? ", closely" : ", roughly"}, and what's learned comes with the horse.<i class="facc">${money(a.fee)} a month, and ${Math.round(a.com * 100)}% commission${a.tier && !can ? ` · works for ${an(C.TIERS[a.tier].n)} or bigger` : ""}</i></div>
+        <button class="btn sm${on ? " line" : ""}" type="button" data-act="hireAgent" data-i="${on ? 0 : i}" ${can ? "" : "disabled"}>${on ? "Let go" : "Hire"}</button></div></div>`; }).join("")}</div>`;
+}
+// your own horses this sale will take (a week's notice of every sale is in the post)
+function sellPanel() {
+  const L = C.sellable(S); if (!L.length) return "";
+  return `<div class="sec"><h2>Sell at this sale</h2><span>the rival trainers bid on pedigree, looks and form; your homebreds fetch more as your name grows</span></div>
+    <div class="panel"><table class="kv">${L.map((x) => `<tr><td><b>${esc(x.n)}</b><i>${esc(x.what)}</i></td><td><button class="btn sm bad" type="button" data-act="ring" data-k="${x.kind}" data-id="${x.id}">Into the ring</button></td></tr>`).join("")}</table></div>`;
 }
 SCREEN.tatts = () => {
   if (UI.lot) { const l = S.sale && S.sale.lots.find((x) => x.id === UI.lot); if (l && l.h) return horseView(l.h, "lot", l); UI.lot = null; }
@@ -512,7 +537,8 @@ SCREEN.tatts = () => {
   const bf = C.boxesFree(S), pf = C.paddocksFree(S);
   return `${S.sale ? `<div class="banner"><i>${weekName(S.week)} · ${S.sale.lots.filter((l) => !l.done).length} lots to come</i><b>${esc(S.sale.name)}</b><span>${esc(S.sale.blurb)}</span></div>
       <p class="lede">${S.sale.reserve ? `<b>${money(Math.max(0, S.cash - S.sale.reserve))}</b> to spend (${money(S.sale.reserve)} kept back for the keep) ·` : `<b>${money(S.cash)}</b> to spend ·`} <b>${Math.max(0, bf)}</b> box${bf === 1 ? "" : "es"} free · <b>${pf}</b> paddock${pf === 1 ? "" : "s"} free. You know the pedigree, the look of them and what your trainer whispers. Another buyer wants every lot: bid until one of you stops.</p>
-      <div class="rows">${S.sale.lots.map((l) => lotCard(l)).join("")}</div>`
+      ${agentPanel()}
+      <div class="rows">${S.sale.lots.map((l) => lotCard(l)).join("")}</div>${sellPanel()}`
     : `<div class="empty"><b>No sale at Tattersalls this week.</b><br>The sales come round through the year: the breeze-ups in spring, the yearlings in October, the mares in December.</div>`}
     <div class="sec"><h2>The sales this year</h2></div><div class="panel"><table class="kv">${list}</table></div>
     <div class="sec"><h2>Sell a horse</h2></div>
@@ -841,6 +867,8 @@ const ACT = {
   askNew: () => { UI.picker = { kind: "new" }; drawPicker(); },
   unpick: () => { UI.picker = null; drawPicker(); },
   buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
+  hireAgent: (d) => { const i = +d.i, a = C.AGENTS[i], err = act(() => C.hireAgent(S, i)); toast(err || (i ? `${a.n} is your bloodstock agent. His word is on every lot.` : "Your agent is let go."), !!err); },
+  ring: (d) => { const r = act(() => C.sellAtSale(S, d.k, +d.id)); if (!r) return; if (r.out === "sold") { toast(`${r.x.n} sold to ${r.by} for ${money(r.price)}${r.home ? " (a homebred from a yard with a name)" : ""}.`); if (B.Sound.gavel) B.Sound.gavel(); } else toast(`${r.x.n} didn't make ${money(Math.round(r.est * 0.7))} and is bought back in.`, true); },
   jsort: (d) => { UI.jsort = d.k; render(); },
   pickJock: (d) => { UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
   bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },

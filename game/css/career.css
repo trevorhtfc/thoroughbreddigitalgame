@@ -557,3 +557,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--tb-gold);outline-of
 /* the yard's facilities (23 Nov) */
 .hcard.fac .plan{border-top:0}
 .hcard.fac .p .facc{display:block;font-style:normal;font-size:12.5px;color:#8a8373;margin-top:3px}
+/* the sales (23 Nov): tags, pedigree, the breeze time, the agent */
+.ltags{display:flex;flex-wrap:wrap;gap:5px;padding:2px 14px 8px}
+.ltag{display:inline-flex;gap:5px;align-items:baseline;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:#f1ece0;color:var(--tb-ink)}
+.ltag i{font-style:normal;font-weight:600;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8a8373}
+.lped{margin:0 14px 8px;font-size:13.5px;line-height:1.45;color:#4f4a3f}
+.lagent{margin:0 14px 10px;padding:8px 10px;border-radius:6px;background:#eef1f4;font-size:13.5px;line-height:1.4}
+.lagent.good{background:#e3efe6} .lagent.bad{background:#f4e8de}
+.tk.btime b{font-family:var(--tb-serif);font-size:15px}

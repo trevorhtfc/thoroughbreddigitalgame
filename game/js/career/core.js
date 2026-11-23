@@ -220,6 +220,80 @@ function firstRead(h, l) {
 // the trainer bidding against you for a lot: the bigger the price, the bigger the yard
 function bidderFor(S, l) { const T = trainers(S), tier = l.guide >= 60000 ? 1 : l.guide >= 25000 ? 2 : l.guide >= 9000 ? 3 : 4, pool = T.list.filter((t) => Math.abs(t.tier - tier) <= 1);
   return pool[Math.floor(jhash((l.h ? l.h.n : l.m.n) + S.yr, "bid") * pool.length)].n; }
+// ---------------------------------------------------------------- the sales (the build order's step 7)
+// Owner, 23 Nov: "the option to hire a bloodstock agent (maybe even of different standards) to talk about potential";
+// "the sales [should show] the correct information: yearlings more pedigree, breeze-ups the time (versus the others
+// breezing) and pedigree, horses in training form and pedigree". Owner, 20 Nov: tags (standard, bloodline quality,
+// pedigree, build); rival buyers judge by pedigree and bloodline record; a chance to choose what to sell before each
+// sale; reputation lifts yearling prices and stallion bookings.
+//
+// The rival trainers bid on what they can see: the pedigree and the look of a horse (the guide price is made from those).
+// What they can't see is the horse's own talent beyond its pedigree (rules: h.res). Your trainer's whisper guesses at it;
+// a bloodstock agent guesses better, the better the agent. That is where a bargain is found.
+const AGENTS = [null,
+  { n: "Tom Rawle", w: "A young agent: keen, cheap, still learning", fee: 300, com: 0.03, noise: 1.3, learn: 0.1 },
+  { n: "Harriet Stanhope", w: "An established agent with a good eye", fee: 900, com: 0.04, noise: 0.7, learn: 0.18 },
+  { n: "Sir Anthony Kerr", w: "One of the best judges in the business", fee: 2500, com: 0.05, noise: 0.3, learn: 0.25, tier: 3 }];
+const agentOf = (S) => AGENTS[S.agent || 0];
+function hireAgent(S, i) {
+  use(S); const a = AGENTS[i]; if (!i) { const was = agentOf(S); S.agent = 0; return was ? null : "No agent to let go"; }
+  if (!a) return "No such agent"; if (a.tier && R.tier() < a.tier) return `He only works for ${TIERS[a.tier].n}s and bigger`;
+  S.agent = i; return null;
+}
+// a horse's breeding, in tags a buyer reads at a glance
+function lotTags(l, sale) {
+  const h = l.h; if (!h) { const m = l.m; return [["Bloodline", ["", "Modest", "Good", "Strong", "Black type", "Elite"][m.stars]], ["Bred for", R.tripLabel(m.opt)]]; }
+  const sum = (h.ss || 1) + (h.ds || 1), sire = R.sireOf(h.sire);
+  return [["Standard", l.guide >= 90000 ? "Premier" : l.guide >= 35000 ? "Select" : l.guide >= 12000 ? "Standard" : "Bargain"],
+    ["Bloodline", sum >= 8 ? "Elite" : sum >= 6 ? "Strong" : sum >= 4 ? "Good" : "Modest"],
+    ["Pedigree", R.tripLabel(h.gs.trip != null ? h.gs.trip : h.trip) + (sire ? (sire.peak === "e" ? ", early" : sire.peak === "l" ? ", late maturing" : "") : "")],
+    ["Build", R.LAB.build[h.build]]];
+}
+// a breeze-up time against the others breezing at the same sale
+function breezeRank(S, l) {
+  const B = (S.sale ? S.sale.lots : []).filter((x) => x.secs).sort((a, b) => a.secs - b.secs), i = B.indexOf(l);
+  return i < 0 ? null : { pos: i + 1, of: B.length, off: Math.round((l.secs - B[0].secs) * 100) / 100 };
+}
+// the agent's word on a lot: what he thinks it could be rated in time, and whether it's worth the money
+function agentRead(S, l) {
+  const a = agentOf(S); if (!a || !l.h) return null; const h = l.h;
+  const z = h.res / 9.5 + (jhash(h.n, "agent" + S.agent) - 0.5) * 3.4 * a.noise, mean = 47 + 7 * (h.ss || 1) + 6.5 * (h.ds || 1);
+  const est = l.kind === "hit" ? h.pot + (jhash(h.n, "agentH" + S.agent) - 0.5) * 20 * a.noise : mean + z * 9.5, w = Math.round(9.5 * a.noise * 1.2);
+  const lo = Math.round(est - w), hi = Math.round(est + w), He = h.sex === "f" ? "She" : "He";
+  const worth = R.nice(R.yearlingValue(Object.assign({}, h, { looks: 1 })) * Math.exp((est - mean) / 9)), cheap = worth > l.guide * 1.6, dear = worth < l.guide * 0.6;
+  const say = (z > 1.2 ? `${He}'s the real thing.` : z > 0.4 ? `I like ${h.sex === "f" ? "her" : "him"} a lot.` : z > -0.4 ? `Nothing wrong with ${h.sex === "f" ? "her" : "him"}.` : `Not for us.`)
+    + ` I'd have ${h.sex === "f" ? "her" : "him"} rated about ${lo}–${hi}${l.kind === "hit" ? " at best" : " when fully grown"}.` + (cheap ? " The others are bidding on the pedigree: there's value here." : dear ? " You're paying for the pedigree, not the horse." : "");
+  return { lo, hi, z, cheap, dear, say, who: a.n };
+}
+// the agent's pick of the sale: the lot he rates most for its price
+function agentPick(S) { if (!agentOf(S) || !S.sale) return null; let best = null, bv = -1e9; for (const l of S.sale.lots) { if (!l.h || l.done) continue; const r = agentRead(S, l), v = (r.lo + r.hi) / 2 - Math.log(l.guide) * 6; if (v > bv) { bv = v; best = l; } } return best; }
+// ---------------------------------------------------------------- selling at the sales: your own lots
+// What each sale takes: horses in training at the horses-in-training sales, yearlings at the October books, mares and
+// foals in December. A horse is entered from the Tattersalls screen while the sale is on; it goes into the ring at once.
+const SALE_KINDS = (def) => new Set(def.lots.map((x) => x[0]));
+function sellable(S) {
+  if (!S.sale || S.sale.opening) return []; const k = SALE_KINDS(SALES[S.sale.week] || { lots: [] }), out = [];
+  if (k.has("hit")) for (const h of S.horses) out.push({ kind: "h", id: h.id, n: h.n, what: `${h.age}yo ${SEXN[h.sex]} in training${h.or != null ? ", rated " + h.or : ""}` });
+  if (k.has("yearling")) for (const y of S.young.filter((x) => x.stage === "yearling")) out.push({ kind: "y", id: y.id, n: y.n, what: `Yearling ${y.sex === "f" ? "filly" : "colt"} by ${y.sire}` });
+  if (k.has("mare")) for (const m of S.mares) out.push({ kind: "m", id: m.id, n: m.n, what: `Broodmare, ${m.age}yo${m.inFoal ? `, in foal to ${m.inFoal.sire}` : ""}` });
+  if (k.has("foal")) for (const y of S.young.filter((x) => x.stage === "foal")) out.push({ kind: "f", id: y.id, n: y.n, what: `Foal ${y.sex === "f" ? "filly" : "colt"} by ${y.sire}` });
+  return out;
+}
+// Into the ring: the rival trainers bid on the pedigree, the look of it and its form; a homebred from a yard with a
+// name fetches more (reputation lifts yearling prices). Below 70% of its value it's bought back in (a small fee).
+function sellAtSale(S, kind, id) {
+  use(S); const t = R.tier(), prem = 1 + 0.07 * (t - 1); let x, base, home = false;
+  if (kind === "h") { x = horse(S, id); if (!x) return null; base = R.valueOf(x); }
+  else if (kind === "m") { x = S.mares.find((m) => m.id === id); if (!x) return null; base = [0, 6, 15, 35, 80, 160][x.stars] * 1000 * (x.inFoal ? 1.3 : 1); }
+  else { x = S.young.find((y) => y.id === id); if (!x) return null; base = R.yearlingValue(x) * (kind === "f" ? 0.6 : 1); home = !!x.bred; }
+  const est = R.nice(base * (home ? prem : 1)), price = R.nice(est * Math.exp(R.gauss() * 0.22)), by = bidderFor(S, { guide: price, h: { n: x.n } });
+  if (price < est * 0.7) { pay(S, "Sales", `${x.n} bought back in at ${money(price)} (${S.sale.name})`, -Math.round(est * 0.02)); return { out: "bought in", price, est, x }; }
+  noted({ cat: "Horses sold", text: `${x.n} sold at ${S.sale.name} to ${by}`, hid: id }, () => R.cash(price, "sale"));
+  if (kind === "h") { for (const w of Object.keys(x.entries || {})) withdraw(S, id, w); S.horses = S.horses.filter((y) => y !== x); }
+  else if (kind === "m") S.mares = S.mares.filter((m) => m !== x); else S.young = S.young.filter((y) => y !== x);
+  delete S.used[x.n];
+  return { out: "sold", price, est, x, by, home };
+}
 // names of lots nobody of yours bought go back in the hat
 const freeNames = (S, lots) => { for (const l of lots) if (l.h && l.done !== "you") delete S.used[l.h.n]; };
 function makeSale(S, def) {
@@ -254,7 +328,7 @@ function startWeek(S, first) {
   S.day = weekInfo(S.week).a; S.raced = null; S.wk = { cash0: S.cash, rep0: S.rep, res: [] };
   S.sale = SALES[S.week] ? makeSale(S, SALES[S.week]) : null; S.saleSeen = false;
   if (S.sale && !first) news(S, "sale", S.sale.name, S.sale.blurb + " On at Tattersalls this week.", "tatts");
-  const nx = SALES[S.week + 1]; if (nx) news(S, "sale", "Next week: " + nx.name, nx.blurb, "tatts");
+  const nx = SALES[S.week + 1]; if (nx) news(S, "sale", "Next week: " + nx.name, nx.blurb + (SALE_KINDS(nx).has("hit") || SALE_KINDS(nx).has("yearling") || SALE_KINDS(nx).has("mare") ? " You can sell your own there too: look over what you might send." : ""), "tatts");
   // an entry made weeks ago may no longer be allowed (a win since, a new rating, a birthday)
   for (const h of S.horses) for (const [d, rid] of entriesIn(h, S.week)) { const why = whyNot(S, h, RACES[rid]);
     if (why) { withdraw(S, h.id, d); news(S, "note", `${h.n} is out of the ${RACES[rid].name}`, `${why}. The entry fee is back in the bank.`, "stables"); } }
@@ -739,7 +813,8 @@ function bid(S, lotId) {
   const yard = S.horses; if (toStud) S.horses = [];              // (so the rules' "is there a box?" does not apply to one bound for the stud)
   let r; try { r = noted({ cat: "Horses bought", text: `${lotName(l)}${l.m ? ", a broodmare" : l.h.age ? `, ${l.h.age}yo ${SEXN[l.h.sex]} by ${l.h.sire}` : `, a foal by ${l.h.sire}`} (${S.sale.name})`, hid: l.h ? l.h.id : 0 }, () => R.bid(l)); }
   finally { if (toStud) { const got = S.horses; S.horses = yard; S.young.push(...got); } }
-  if (r === "won" && l.h) { extras(S, l.h, { fromSale: l.kind !== "hit" }); if (toStud) l.h.stage = l.kind; if (l.read) l.h.read = l.read; }
+  if (r === "won" && l.h) { extras(S, l.h, { fromSale: l.kind !== "hit" }); if (toStud) l.h.stage = l.kind; if (l.read) l.h.read = l.read;
+    const a = agentOf(S); if (a) { R.evid(l.h, a.learn); pay(S, "Sales", `${a.n}'s commission on ${l.h.n} (${Math.round(a.com * 100)}%)`, -Math.round(l.price * a.com)); } }
   return r;
 }
 function pass(S, lotId) { use(S); const l = lotOf(S, lotId); if (l) R.pass(l); }
@@ -777,6 +852,7 @@ function monthlyBill(S) {
   const rows = [["Training fees", S.horses.length, COST.training], ["Broodmares' keep", S.mares.length, COST.mare], ["Foals and yearlings", S.young.length, COST.young]].filter((r) => r[1]);
   for (const [k, f] of Object.entries(FAC)) { const n = fac(S)[k] || 0; if (n) rows.push([`Upkeep: ${f.n.replace(/^An? /, "").toLowerCase()}`, n, f.up]); }
   const rj = S.jk && S.jk.ret && jockOf(S, S.jk.ret); if (rj) rows.push([`Retainer: ${rj.n}`, 1, JRET[rj.lv]]);
+  const ag = agentOf(S); if (ag) rows.push([`Bloodstock agent: ${ag.n}`, 1, ag.fee]);
   return { rows: rows.map(([t, n, each]) => ({ t, n, each, amt: n * each })), total: rows.reduce((a, r) => a + r[1] * r[2], 0) };
 }
 const C_MONTH = (S) => dateOf(S.day, S.yr).toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
@@ -834,7 +910,7 @@ function endWeek(S) {
   // a new month: the bill
   if (!S.billed) S.billed = monthKey(S);
   if (monthKey(S) !== S.billed) { S.billed = monthKey(S); const bill = monthlyBill(S); rep.costs = bill;
-    for (const row of bill.rows) pay(S, row.t.startsWith("Retainer") ? "Jockeys" : row.t.startsWith("Upkeep") ? "Facilities" : row.t, `${C_MONTH(S)}: ${row.t}${row.n > 1 ? `, ${row.n} × ${money(row.each)}` : ""}`, -row.amt);
+    for (const row of bill.rows) pay(S, row.t.startsWith("Retainer") ? "Jockeys" : row.t.startsWith("Upkeep") ? "Facilities" : row.t.startsWith("Bloodstock") ? "Sales" : row.t, `${C_MONTH(S)}: ${row.t}${row.n > 1 ? `, ${row.n} × ${money(row.each)}` : ""}`, -row.amt);
     for (const h of S.horses) h.kept += COST.training; }
   const t = R.tier(); if (t > rep.tierBefore) { rep.tierUp = t; news(S, "rep", `You are now a ${TIERS[t].n}`, `Better stallions and sale lots.`, "palace"); }
   rep.cashAfter = S.cash; rep.from = was; S.last = rep; return rep;
@@ -848,6 +924,12 @@ function newYear(S, rep) {
   for (const y of S.young) { y.age++; y.stage = y.age >= 2 ? "ready" : "yearling"; }
   for (const y of S.young.filter((x) => x.stage === "ready")) if (R.boxesFree() > 0) { moveToYard(S, y.id); rep.events.push({ kind: "yard", text: `${y.n}, now two, has come into the yard from the stud.` }); }
   rep.events.push({ kind: "year", text: "1 January: every horse is a year older." });
+  // your stallions' book of outside mares this spring: more mares, and a higher fee, the bigger your name
+  const t = R.tier();
+  for (const st of S.studs.filter((x) => x.own && x.until >= S.season)) {
+    const n = Math.round((6 + 10 * st.stars) * [0, 0.5, 0.7, 1, 1.3, 1.6][t] * (0.85 + rnd(S) * 0.3)), fee = R.nice(st.stars * 3500 * [0, 0.7, 0.85, 1, 1.2, 1.45][t]);
+    pay(S, "Stud fees", `${st.n}: ${n} outside mares at ${money(fee)}`, n * fee);
+    rep.events.push({ kind: "stud", text: `${st.n} has a book of ${n} outside mares this spring at ${money(fee)} each.` }); news(S, "stud", `${st.n}'s book is full`, `${n} mares from other studs at ${money(fee)} a cover: ${money(n * fee)}. The bigger your name, the more breeders send their mares.`, "stud"); }
   news(S, "note", "New Year: every horse a year older", "Yearlings are now two-year-olds and can come into training. The turf season starts in late March.", "stables");
 }
 function seasonReview(S) {
@@ -858,7 +940,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
