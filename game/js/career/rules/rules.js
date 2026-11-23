@@ -389,7 +389,7 @@ function retire(hid) {
   const h = horse(hid);
   const sl = sireOf(h.sire) || {};
   if (h.sex === 'f') { if (S.mares.length >= T().pad) return null; S.mares.push({ id: h.id, n: h.n, stars: mareStars(h), opt: h.trip, peak: h.mat, gr: h.gr, line: sl.line || '', code: sl.code || '', blocked: [], build: h.build, temp: h.temp, con: h.con, quirk: h.quirk, age: h.age, cover: null, peakOR: h.peak, foals: 0 }); fame(h, 'Broodmare'); }
-  else { if (!canStud(h)) return null; const fee = studFee(h); cash(fee, 'stud', h); S.studs.push({ n: h.n, stars: studStars(h), opt: h.trip, peak: h.mat, gr: h.gr, line: sl.line || '', code: sl.code || '', fee: 0, own: 1, until: S.season + 8 }); fame(h, 'Stallion'); }
+  else { if (!canStud(h)) return null; const fee = studFee(h); cash(fee, 'stud', h); S.studs.push({ n: h.n, stars: studStars(h), opt: h.trip, peak: h.mat, gr: h.gr, line: sl.line || '', code: sl.code || '', fee: 0, own: 1, until: S.season + Math.max(4, 22 - h.age) }); /* (stands until he is about 22) */ fame(h, 'Stallion'); }
   S.horses = S.horses.filter(x => x !== h); return true;
 }
 // Who may breed with whom: the live game's rules (js/rules.js -> pairProblem, lotMatch; owner, 23 Nov: "ensure matches have
@@ -407,7 +407,7 @@ const lineNote = (s, m) => !s.line || !m.line ? '' : s.line !== m.line ? 'Outcro
 // a lot's sire, by fee, that the dam may be matched with (the dam re-dealt if none will do)
 function lotPair(fees, damOf) { for (let k = 0; k < 30; k++) { const dam = damOf(), fee = fees(), ok = D.stallions.filter(s => (fee == null || s.fee === fee) && lotMatch(s, dam)); if (ok.length) return [pick(ok), dam]; } const dam = damOf(); return [pick(D.stallions.filter(s => lotMatch(s, dam))) || pick(D.stallions), dam]; }
 const yearlingValue = y => nice(guideOf(sireOf(y.sire) || { fee: 10000 }, y.ds, y.looks) * 0.8);
-const sireOf = n => D.stallions.find(s => s.n === n) || S.studs.find(s => s.n === n);
+const sireOf = n => D.stallions.find(s => s.n === n) || S.studs.find(s => s.n === n) || (D.retired || []).find(s => s.n === n);   // (pensioned stallions, for their stock's pedigrees)
 function sires() { const cap = T().fee; return S.studs.filter(s => s.until >= S.season).concat(D.stallions.filter(s => s.fee <= cap)); }
 function setCover(mid, sn) { const m = S.mares.find(x => x.id === mid), s = sn ? sireOf(sn) : null; if (s && pairProblem(s, m)) return false; if (m.cover) { const o = sireOf(m.cover); cash(o ? o.fee : 0, 'cover'); } m.cover = null; if (s) { if (s.fee > S.cash) return false; cash(-s.fee, 'cover'); m.cover = s.n; } return true; }
 const guideOf = (sire, ds, looks) => nice((sire.fee * 0.55 + [0, 3, 8, 20, 45, 90][ds] * 1000) * [0.8, 0.92, 1.08, 1.3][looks == null ? 1 : looks]);
@@ -447,7 +447,7 @@ function newYear() {
   for (const h of S.horses) { h.age++; h.fresh = 100; h.inj = 0; h.sr = 0; h.worked = 0; h.kv++; }
   const due = S.young.filter(y => y.due === S.season + 1); for (const y of due) { y.age = 2; S.horses.push(y); } S.young = S.young.filter(y => y.due !== S.season + 1);
   for (const m of S.mares) { m.age++; if (m.cover) { const s = sireOf(m.cover); if (s) { const y = foal(s, m, { bred: 1, cost: Math.round(s.fee * 0.4) }); y.due = S.season + 2; y.age = 0; S.young.push(y); m.foals++; } m.cover = null; } }
-  S.mares = S.mares.filter(m => m.age < 16);
+  S.mares = S.mares.filter(m => m.age < (m.retireAt || 21));   // broodmares breed until about twenty (was 16)
   S.season++; genStars(); S.ss = newSeasonStats(); VC.clear(); return due;
 }
 

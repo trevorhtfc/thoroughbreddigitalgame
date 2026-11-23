@@ -91,11 +91,22 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // first-season sires until their first crop runs; the fillies join the broodmare pool (the sales' mares and dams). Each
 // takes its sire line and family from a sire of its class. They are kept in the save (S.newSires, S.newMares) and laid
 // over the data's 45 stallions and 50 mares for that career.
-let BOOK_S = null, BOOK_M = null, BOOK_FOR = null;
+// AGES (owner, 23 Nov: "realistic [ages] for retirement of horses, stallions etc"): the data's stallions are given an age
+// at the start of a career (6 to 18, the same every career) and are pensioned at 21 to 24; the data's mares are 4 to 18
+// and leave the broodmare pool at 20 to 22. The game's own stallions go to stud at four or five; your own mares breed
+// until about twenty, your own stallions stand until about twenty-two.
+let BOOK_S = null, BOOK_M = null, BOOK_FOR = null, BOOK_KEY = "";
+const studAge = (S, x, kind) => x.age0 != null ? x.age0 + (S.season - x.fresh) : (kind === "s" ? 6 + Math.floor(jhash(x.n, "age") * 13) : 4 + Math.floor(jhash(x.n, "mage") * 15)) + (S.season - (S.season0 || S.season));
+const pensionAt = (x, kind) => kind === "s" ? 21 + Math.floor(jhash(x.n, "pen") * 4) : 20 + Math.floor(jhash(x.n, "mpen") * 3);
+const inBook = (S, x, kind) => studAge(S, x, kind) < pensionAt(x, kind);
 function studBook(S) {
   const d = R.D; if (!d) return; if (!BOOK_S) { BOOK_S = d.stallions.slice(); BOOK_M = d.mares.slice(); }
-  if (BOOK_FOR === S && d.stallions.length === BOOK_S.length + (S.newSires || []).length && d.mares.length === BOOK_M.length + (S.newMares || []).length) return;
-  d.stallions.length = 0; d.stallions.push(...BOOK_S, ...(S.newSires || [])); d.mares.length = 0; d.mares.push(...BOOK_M, ...(S.newMares || [])); BOOK_FOR = S;
+  if (S.season0 == null && S.season != null) S.season0 = S.season;
+  const key = [S.season, (S.newSires || []).length, (S.newMares || []).length].join("/");
+  if (BOOK_FOR === S && BOOK_KEY === key) return;
+  const all = BOOK_S.concat(S.newSires || []), mares = BOOK_M.concat(S.newMares || []);
+  d.stallions.length = 0; d.stallions.push(...all.filter((x) => inBook(S, x, "s"))); d.retired = all.filter((x) => !inBook(S, x, "s"));
+  d.mares.length = 0; d.mares.push(...mares.filter((x) => inBook(S, x, "m"))); BOOK_FOR = S; BOOK_KEY = key;
 }
 const SFEE = [0, 10000, 30000, 75000, 125000, 200000];   // a stallion's fee by his stars (the data's own fee levels)
 // The rival stars who retired this New Year (in the rules' list before, not after) go to stud
@@ -104,22 +115,25 @@ function toStud(S, before, rep) {
   const rate = (x) => x.base + (x.ag === 2 ? 0.65 : x.ag === 3 ? 0.5 : 0) * 15;   // his rating at the end of his last season
   const sireFor = (stars) => { const L = BOOK_S.filter((st) => Math.abs(st.stars - stars) <= 1); return L[Math.floor(rnd(S) * L.length)] || BOOK_S[0]; };
   // (at most three stallions a year, and stars as the stud book has them: a champion 5, a Group 1 horse 4, a Group horse 3)
-  S.newSires = (S.newSires || []).filter((st) => S.season - st.fresh < 12);       // pensioned after twelve seasons at stud
+  S.newSires = S.newSires || [];
+  // the stallions pensioned this New Year (the well-known ones make the news)
+  const old = BOOK_S.concat(S.newSires).filter((x) => studAge(S, x, "s") === pensionAt(x, "s") && x.stars >= 3);
+  if (old.length) news(S, "stud", old.length === 1 ? `${old[0].n} is pensioned` : `${old.length} stallions pensioned`, (old.length === 1 ? `At ${studAge(S, old[0], "s")}` : old.map((x) => `${x.n}, at ${studAge(S, x, "s")}`).join(", ")) + ". Their stock still runs, and still sells on their names.", "stud");
   const colts = gone.filter((x) => x.sex === "c" && rate(x) >= 110).sort((a, b) => rate(b) - rate(a)).slice(0, 3);
   for (const x of colts) { const r = rate(x), stars = r >= 128 ? 5 : r >= 121 ? 4 : r >= 114 ? 3 : 2, sire = sireFor(stars);
-    const st = { line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: x.ag <= 3 ? "n" : "l", gr: x.g, fee: R.nice(SFEE[stars] * 0.75), fresh: S.season, by: sire.n, peakOR: Math.round(r) };
+    const st = { line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: x.ag <= 3 ? "n" : "l", gr: x.g, fee: R.nice(SFEE[stars] * 0.75), fresh: S.season, age0: x.ag + 1, by: sire.n, peakOR: Math.round(r) };
     (S.newSires = S.newSires || []).push(st); made.push(st);
     rep.events.push({ kind: "stud", text: `${x.n} (rated ${Math.round(r)}) retires to stud: ${"★".repeat(stars)}, ${money(st.fee)} a cover.` }); }
-  S.newMares = (S.newMares || []).filter((m) => S.season - (m.fresh || S.season) < 14);
+  S.newMares = S.newMares || [];
   // and two lesser horses each year (a Group or Listed winner, and a good handicapper), so the cheaper end of the book
   // is renewed too
   for (const [stars, r] of [[2, 106 + rnd(S) * 6], [1, 96 + rnd(S) * 8]]) { const sire = sireFor(stars), n = R.D ? (D.nameA[Math.floor(rnd(S) * D.nameA.length)] + " " + D.nameB[Math.floor(rnd(S) * D.nameB.length)]) : "Unknown";
     if (S.used[n] || BOOK_S.some((x) => x.n === n) || S.newSires.some((x) => x.n === n)) continue; S.used[n] = 1;
-    const st = { line: sire.line, code: sire.code, blocked: [], n, stars, opt: Math.floor(rnd(S) * 6), peak: "n", gr: [1, 3], fee: SFEE[stars], fresh: S.season, by: sire.n, peakOR: Math.round(r) };
+    const st = { line: sire.line, code: sire.code, blocked: [], n, stars, opt: Math.floor(rnd(S) * 6), peak: "n", gr: [1, 3], fee: SFEE[stars], fresh: S.season, age0: 5, by: sire.n, peakOR: Math.round(r) };
     S.newSires.push(st); made.push(st); }
   const fillies = gone.filter((x) => x.sex === "f").sort((a, b) => rate(b) - rate(a)).slice(0, 3);
   for (const x of fillies) { const r = rate(x), stars = r >= 126 ? 5 : r >= 118 ? 4 : r >= 110 ? 3 : 2, sire = sireFor(stars);
-    (S.newMares = S.newMares || []).push({ line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: "n", gr: x.g, fee: 0, by: sire.n, peakOR: Math.round(r), fresh: S.season }); }
+    (S.newMares = S.newMares || []).push({ line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: "n", gr: x.g, fee: 0, by: sire.n, peakOR: Math.round(r), fresh: S.season, age0: x.ag + 1 }); }
   if (made.length) news(S, "stud", made.length === 1 ? `New at stud: ${made[0].n}` : `${made.length} new stallions at stud`, made.map((st) => `${st.n} (by ${st.by}), rated ${st.peakOR}: ${"★".repeat(st.stars)} at ${money(st.fee)}`).join(". ") + ". First-season sires: their stock is still unknown.", "stud");
   if (fillies.length) rep.events.push({ kind: "stud", text: `${fillies.length} of the best fillies have retired to the paddocks: their foals will be in the sales.` });
   studBook(S);
@@ -163,7 +177,7 @@ function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(
 function newGame(seed, stable) {
   const S = { v: 2, seed: seed | 0 || 20261120, yr: 1, week: 4, stable: stable || "Your stable", cash: 75000, ledger: [], news: [], trophies: [], going: {}, sale: null, gallops: 0, last: null, rd: null,
     year: { in: {}, out: {}, runs: 0, wins: 0, places: 0, start: 75000 }, stats: { runs: 0, wins: 0 }, rivals: [], goals: [] };
-  R.init(S, S.seed);
+  R.init(S, S.seed); studBook(S);   // (the stud book as it stands at the start of a career, not the last save's)
   S.rivals = D.rivals.map((r) => ({ name: r.name, tier: r.tier, pic: r.pic, pts: Math.round([0, 1500 + rnd(S) * 1500, 620 + rnd(S) * 820, 150 + rnd(S) * 380, 8 + rnd(S) * 110][r.tier]) }));
   // the gift: the rules' honest handicapper with a mark (their other two starters are not used: you buy your own)
   const st = R.starters(), gift = st[0]; for (const h of st.slice(1)) delete S.used[h.n];
@@ -872,7 +886,16 @@ function retire(S, hid) {
   const ent = Object.keys(h.entries); if (!R.retire(hid)) return false;
   for (const w of ent) pay(S, "Entry fees", `${h.n} withdrawn: ${RACES[h.entries[w]].name} (fee back)`, entryFee(RACES[h.entries[w]]));
   if (h.sex === "f") { const m = S.mares[S.mares.length - 1]; m.inFoal = null; news(S, "stud", `${h.n} retires to the stud`, `She joins your broodmares as a ${m.stars}-star mare.`, "stud"); }
-  else news(S, "stud", `${h.n} retires to stand as a stallion`, "He covers your own mares free for the next eight seasons.", "stud");
+  else news(S, "stud", `${h.n} retires to stand as a stallion`, `He covers your own mares free, and outside breeders send theirs, until he is pensioned at about 22.`, "stud");
+  return true;
+}
+// Retire from racing to a new home (any horse; a mare or a colt good enough for stud can go to the stud instead)
+function retireHome(S, hid, auto) {
+  use(S); const h = horse(S, hid); if (!h) return false;
+  for (const w of Object.keys(h.entries || {})) withdraw(S, hid, w);
+  if (h.wins >= 4 || h.peak >= 95 || (h.big || []).length) S.hof.push({ n: h.n, peak: h.peak, wins: h.wins, runs: h.runs, earn: h.earn, big: (h.big || []).slice(0, 8), how: "Retired", s: S.season });
+  S.horses = S.horses.filter((x) => x !== h);
+  if (!auto) news(S, "note", `${h.n} retires from racing`, `${h.wins} win${h.wins === 1 ? "" : "s"} from ${h.runs} run${h.runs === 1 ? "" : "s"}. Off to a new life with a riding home.`, "stables");
   return true;
 }
 // the covering season: late winter to the end of May. The foal arrives the next spring, is a yearling the January after and comes into training at two.
@@ -965,6 +988,10 @@ function newYear(S, rep) {
   for (const y of S.young) { y.age++; y.stage = y.age >= 2 ? "ready" : "yearling"; }
   for (const y of S.young.filter((x) => x.stage === "ready")) if (R.boxesFree() > 0) { moveToYard(S, y.id); rep.events.push({ kind: "yard", text: `${y.n}, now two, has come into the yard from the stud.` }); }
   rep.events.push({ kind: "year", text: "1 January: every horse is a year older." });
+  for (const h of S.horses.slice()) {
+    if (h.age >= 13) { retireHome(S, h.id, true); rep.events.push({ kind: "yard", text: `${h.n} has retired from racing at ${h.age}, to a new life with a riding home.` }); }
+    else if (h.age === (h.sex === "g" ? 10 : 9)) news(S, "note", `${h.n} is ${h.age} now`, `Few horses improve at ${h.age}. ${h.sex === "f" ? "She could go to the stud, or" : h.sex === "c" && R.canStud(h) ? "He could go to stud, or" : "He could"} retire to a new home, or race on a little longer. Every horse retires from racing at 13.`, "stables");
+  }
   // your stallions' book of outside mares this spring: more mares, and a higher fee, the bigger your name
   const t = R.tier();
   for (const st of S.studs.filter((x) => x.own && x.until >= S.season)) {
@@ -981,7 +1008,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

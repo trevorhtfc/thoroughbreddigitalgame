@@ -442,7 +442,7 @@ function horseView(h, kind, lot) {
   if (h.age >= 2) b += `<div class="sec"><h2>Race record</h2>${h.runs ? `<span>form ${esc(C.formFigs(h))}</span>` : ""}</div>${raceRecord(h)}`;
   if (mine) { const v = C.valueOf(S, h), stud = R.canStud(h);
     b += `<div class="sec"><h2>Money</h2></div><div class="panel"><table class="kv"><tr><td>Won</td><td class="kpos">${money(h.earn)}</td></tr><tr><td>Bought for</td><td>${money(h.cost)}</td></tr><tr><td>Keep and entry fees with you</td><td>${money(h.kept)}</td></tr></table></div>
-    <div class="sec"><h2>Decisions</h2></div><div class="rows"><button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell ${esc(h.n)} · ${money(v)}</button>
+    <div class="sec"><h2>Decisions</h2></div><div class="rows"><button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell ${esc(h.n)} · ${money(v)}</button><button class="btn line" type="button" data-act="retireHome" data-h="${h.id}">Retire from racing, to a new home</button>
     ${h.sex === "f" && h.age >= 3 ? `<button class="btn line" type="button" data-act="retire" data-h="${h.id}" ${C.paddocksFree(S) > 0 ? "" : "disabled"}>Retire her to your stud${C.paddocksFree(S) > 0 ? "" : " (no paddock free)"}</button>` : ""}
     ${h.sex === "c" && stud ? `<button class="btn line" type="button" data-act="retire" data-h="${h.id}">Retire him to stand as a stallion · +${money(R.studFee(h))}</button>` : ""}</div>`; }
   if (kind === "young") b += `<div class="rows" style="margin-top:14px">${h.stage === "ready" ? `<button class="btn" type="button" data-act="toYard" data-h="${h.id}" ${C.boxesFree(S) > 0 ? "" : "disabled"}>${C.boxesFree(S) > 0 ? "Move into the yard" : "No box free"}</button>` : ""}<button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell · ${money(C.youngValue(S, h))}</button></div>`;
@@ -847,6 +847,8 @@ function drawPicker() {
 }
 
 // ---------------------------------------------------------------- every tap
+// a second tap within a few seconds confirms (retiring can't be undone)
+let ARMED = null; function confirmTwice(d) { const k = JSON.stringify(d); if (ARMED && ARMED.k === k && Date.now() - ARMED.t < 4000) { ARMED = null; return true; } ARMED = { k, t: Date.now() }; toast("Tap again to confirm."); return false; }
 const BIDS = { cash: "You can't afford the next bid.", full: "No room for this one.", reserve: "That would dip into the £15,000 kept back for the keep." };
 const ACT = {
   open: (d) => open(d.sheet, d.tab), close, tab: (d) => { UI.tab[UI.sheet] = d.tab; if (d.tab === "season") UI.scrollTo = "#wk-" + S.week; render(); if (d.tab !== "season") $("shBody").scrollTop = 0; },
@@ -869,6 +871,7 @@ const ACT = {
   buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
   hireAgent: (d) => { const i = +d.i, a = C.AGENTS[i], err = act(() => C.hireAgent(S, i)); toast(err || (i ? `${a.n} is your bloodstock agent. His word is on every lot.` : "Your agent is let go."), !!err); },
   ring: (d) => { const r = act(() => C.sellAtSale(S, d.k, +d.id)); if (!r) return; if (r.out === "sold") { toast(`${r.x.n} sold to ${r.by} for ${money(r.price)}${r.home ? " (a homebred from a yard with a name)" : ""}.`); if (B.Sound.gavel) B.Sound.gavel(); } else toast(`${r.x.n} didn't make ${money(Math.round(r.est * 0.7))} and is bought back in.`, true); },
+  retireHome: (d) => { const h = C.horse(S, +d.h); if (!h) return; if (!confirmTwice(d)) return; act(() => C.retireHome(S, +d.h)); UI.horse = null; render(); toast(`${h.n} retires from racing.`); },
   jsort: (d) => { UI.jsort = d.k; render(); },
   pickJock: (d) => { UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
   bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
