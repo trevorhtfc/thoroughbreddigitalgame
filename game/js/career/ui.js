@@ -27,11 +27,28 @@ const STAR = `<path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L10 14.9 4.8 17.6l1-5.
 const NAVI = { map: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 3 5.5v15.5l6-2.5 6 2.5 6-2.5V3l-6 2.500L9 3zm0 2.200 6 2.500v11.100l-6-2.500V5.200zM5 6.900l2-.800v11.100l-2 .800V6.900zm14 10.200-2 .800V6.800l2-.800v11.100z"/></svg>`,
   more: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4V5zm9 0h7v6h-7V5zM4 13h7v6H4v-6zm9 0h7v6h-7v-6z"/></svg>` };
 
-// ---------------------------------------------------------------- the save (this browser only)
-const KEY = "tb-career-hub-2";
-function load() { try { const t = localStorage.getItem(KEY); if (t) { const s = JSON.parse(t); if (s && s.v === 2 && s.horses && s.cards) return C.use(s); } } catch (e) {} return null; }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
-let S = load() || C.newGame((Date.now() % 2147483647) | 0);
+// ---------------------------------------------------------------- the saves (this browser only): up to four careers
+// Owner, 23 Nov: "people need to be able to start new games, save games etc from a menu". Each career has its own save
+// (tb-career-s-<id>) and a line in the list (tb-career-slots: stable, season, date, bank, colours, when saved). The game
+// saves as it goes; the start screen (drawStart) lists the careers: carry on with one, start another, delete one.
+const OLD = "tb-career-hub-2", SLOTS = "tb-career-slots", SKEY = (id) => "tb-career-s-" + id, MAXS = 4;
+function putSlots(x) { try { localStorage.setItem(SLOTS, JSON.stringify(x)); } catch (e) {} }
+const meta = (id, s) => ({ id, stable: s.stable, yr: s.yr, day: s.day, cash: s.cash, rep: s.rep, horses: (s.horses || []).length, colours: s.colours || null, saved: Date.now() });
+function slots() {
+  let x = null; try { x = JSON.parse(localStorage.getItem(SLOTS) || "null"); } catch (e) {}
+  if (!x || !Array.isArray(x.list)) { x = { list: [], cur: null };   // (the single save before 23 Nov becomes the first career)
+    try { const t = localStorage.getItem(OLD); if (t) { const id = "c" + Date.now().toString(36); localStorage.setItem(SKEY(id), t); localStorage.removeItem(OLD); x.list.push(meta(id, JSON.parse(t))); x.cur = id; } } catch (e) {}
+    putSlots(x); }
+  return x;
+}
+function loadSlot(id) { try { const t = localStorage.getItem(SKEY(id)); if (t) { const s = JSON.parse(t); if (s && s.v === 2 && s.horses && s.cards) return C.use(s); } } catch (e) {} return null; }
+let CUR = null, saveWarned = false;
+function save() {
+  if (!CUR) return;
+  try { localStorage.setItem(SKEY(CUR), JSON.stringify(S)); const x = slots(), m = meta(CUR, S), i = x.list.findIndex((q) => q.id === CUR); if (i >= 0) x.list[i] = m; else x.list.unshift(m); x.cur = CUR; putSlots(x); saveWarned = false; }
+  catch (e) { if (!saveWarned) { saveWarned = true; toast("This device's storage is full, so the career can't be saved. Delete an old career from the main menu.", true); } }
+}
+let S = C.newGame((Date.now() % 2147483647) | 0);   // (a stand-in under the start screen until a career is chosen)
 const UI = { sheet: null, tab: {}, horse: null, lot: null, tile: "trip", calWeek: S.week, meet: {}, picker: null, dockShut: false, big: "g1", report: null, rd: null, after: null, key: "" };
 
 // ---------------------------------------------------------------- the places and the five ways in
@@ -905,7 +922,7 @@ SCREEN.more = () => {
       <li><b>Trip, ground and track.</b> The wrong one costs lengths. You find out by trying.</li></ul></div>
     <div class="sec"><h2>About this prototype</h2></div>
     <div class="panel"><p style="margin:0;font-size:14px;line-height:1.5">The full game, being built. The game is saved in this browser.</p></div>
-    <div class="rows" style="margin-top:12px"><button class="btn line" type="button" data-act="colours">Your name and colours</button><button class="btn line" type="button" data-act="sound">Sound: ${B.Sound.on ? "on" : "off"}</button><button class="btn bad" type="button" data-act="askNew">Start a new career</button></div>`;
+    <div class="rows" style="margin-top:12px"><button class="btn line" type="button" data-act="colours">Your name and colours</button><button class="btn line" type="button" data-act="sound">Sound: ${B.Sound.on ? "on" : "off"}</button><button class="btn" type="button" data-act="toStart">Main menu · your careers</button></div>`;
 };
 SCREEN.news = () => (S.news.length ? S.news.map((n) => `<button class="post ${n.read ? "read" : ""}" type="button" ${n.go ? `data-act="open" data-sheet="${n.go}"` : ""}><span class="u"></span><span class="t"><b>${esc(n.title)}</b><span>${esc(n.body)}</span><i>${weekName(n.w)}${n.s !== S.yr ? ", season " + n.s : ""}</i></span></button>`).join("") : `<div class="empty">Nothing in the post.</div>`);
 
@@ -1018,7 +1035,11 @@ const ACT = {
   planLook: (d) => { UI.planK = d.k || null; render(); },
   planGo: (d) => { const h = C.horse(S, +d.h), err = act(() => C.followPlan(S, +d.h, d.k)); UI.planK = null; render(); toast(err || `${h.n} is on ${d.k === "plan" ? "the trainer's plan" : d.k === "high" ? "the Aim high plan" : "the Keep busy plan"}. Entries go in three weeks before each race.`, !!err); },
   planDrop: (d) => { const h = C.horse(S, +d.h); act(() => C.dropPlan(S, +d.h)); UI.planK = null; render(); toast(`${h.n} is off the plan. Entries already made stay.`); },
-  askNew: () => { UI.picker = { kind: "new" }; drawPicker(); },
+  askNew: () => ACT.toStart(),
+  toStart: () => { save(); UI.picker = null; UI.sheet = null; render(); drawStart(); },
+  startGo: (d) => startCareer(d.id),
+  startNew: () => startCareer(null),
+  startDel: (d) => { if (!confirmTwice(d)) return; const x = slots(); x.list = x.list.filter((q) => q.id !== d.id); if (x.cur === d.id) x.cur = null; putSlots(x); try { localStorage.removeItem(SKEY(d.id)); } catch (e) {} if (CUR === d.id) CUR = null; drawStart(); toast("That career is deleted."); },
   unpick: () => { UI.picker = null; drawPicker(); },
   buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
   hireAgent: (d) => { const i = +d.i, a = C.AGENTS[i], err = act(() => C.hireAgent(S, i)); toast(err || (i ? `${a.n} is your bloodstock agent. His word is on every lot.` : "Your agent is let go."), !!err); },
@@ -1052,7 +1073,7 @@ const ACT = {
   rdNext: () => { const rd = S.rd; if (rd.i < rd.res.length - 1) { rd.i++; UI.rd = { stage: "card" }; save(); render(); $("shBody").scrollTop = 0; } else finishDay(); },
   rdAll: () => finishDay(),
   sound: () => { B.Sound.set(!B.Sound.on); render(); },
-  newGame: () => { S = C.newGame((Date.now() % 2147483647) | 0); Object.assign(UI, { sheet: null, horse: null, lot: null, picker: null, calWeek: S.week, meet: {}, report: null, rd: null, tab: {} }); save(); render(); ACT.colours({ first: 1 }); },
+  newGame: () => startCareer(null),
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el || el.disabled) { if (e.target.id === "pickerWrap") ACT.unpick(); else if (e.target.id === "sheetWrap") close(); return; }
@@ -1061,9 +1082,29 @@ document.addEventListener("click", (e) => {
 addEventListener("keydown", (e) => { if (e.key === "Escape") { if (UI.picker) ACT.unpick(); else if (UI.sheet) close(); } });
 
 function render() { C.use(S); drawBar(); drawNav(); drawBoard(); drawDock(); drawSheet(); drawPicker(); fitBoard(); drawEdges(); }
-if (S.rd) { UI.rd = { stage: "card" }; UI.sheet = "raceday"; }           // a reload in the middle of race day picks it up at the same race
-render();
-if (!S.colours && !S.rd) ACT.colours({ first: 1 });   // a career with no colours yet starts by choosing them
+// ---------------------------------------------------------------- the start screen: your careers, or a new one
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${m < 120 ? "" : "s"} ago` : `${Math.round(m / 1440)} day${m < 2880 ? "" : "s"} ago`; };
+function drawStart() {
+  const x = slots(), el = $("cstart"), full = x.list.length >= MAXS;
+  const card = (m) => `<div class="cs-card ${m.id === x.cur ? "last" : ""}">${m.colours && window.SilksPaint && SilksPaint.valid(m.colours) ? `<img class="cs-silk" src="${iconOf(m.colours, 96)}" alt="">` : `<span class="cs-silk none"></span>`}
+      <span class="t"><b>${esc(m.stable || "Your stable")}</b><i>Season ${m.yr || 1} · ${m.day ? C.fmtDay(m.day, m.yr) : ""} · ${money(m.cash || 0)} · ${m.horses} horse${m.horses === 1 ? "" : "s"}</i><small>Saved ${ago(m.saved)}</small></span>
+      <span class="b"><button class="btn" type="button" data-act="startGo" data-id="${m.id}">${m.id === x.cur ? "Continue" : "Play"}</button><button class="btn line sm" type="button" data-act="startDel" data-id="${m.id}">Delete</button></span></div>`;
+  el.innerHTML = `<div class="cs-in"><a class="cs-home" href="index.html?home">${BACK}Thoroughbred · Career or Daily Challenge</a>
+      <div class="cs-k">Newmarket · season after season</div><h1 class="cs-t"><span>Thoroughbred</span><b>Career</b></h1>
+      <p class="cs-lede">Buy, breed and race your own string, from a few boxes in Newmarket to the biggest yard in the land. It saves as you go.</p>
+      ${x.list.length ? `<div class="cs-h">Your careers</div><div class="cs-list">${x.list.map(card).join("")}</div>` : ""}
+      <div class="cs-go"><button class="btn gold" type="button" data-act="startNew" ${full ? "disabled" : ""}>Start a new career</button>${full ? `<p>${MAXS} careers saved: delete one to start another.</p>` : x.list.length ? "" : `<p>A gifted old handicapper, two mares, £75,000 and the Opening Sale to spend it at.</p>`}</div></div>`;
+  el.hidden = false; document.body.classList.add("starting");
+}
+function startCareer(id) {
+  if (id) { const s = loadSlot(id); if (!s) { toast("That save couldn't be opened.", true); return; } S = s; CUR = id; }
+  else { if (slots().list.length >= MAXS) return; S = C.newGame((Date.now() % 2147483647) | 0); CUR = "c" + Date.now().toString(36); }
+  Object.assign(UI, { sheet: null, horse: null, lot: null, picker: null, calWeek: S.week, meet: {}, report: null, rd: null, tab: {}, planK: null, routeLook: null, cm: null });
+  if (S.rd) { UI.rd = { stage: "card" }; UI.sheet = "raceday"; }           // a career left in the middle of race day picks it up at the same race
+  $("cstart").hidden = true; document.body.classList.remove("starting"); save(); render();
+  if (!S.colours && !S.rd) ACT.colours({ first: 1 });   // a career with no colours yet starts by choosing them
+}
+render(); drawStart();
 addEventListener("engine-ready", () => render());   // the chances allow for the engine's luck once it has loaded
 window.CAREER_UI = { get S() { return S; }, UI, open, close, render, ACT };
 })();

@@ -658,8 +658,21 @@ async function goHomeFromAscot() {
 /* ================= The cover ================= */
 let menuOpen = false, newArmed = false;
 const hasProgress = () => S.dealt || S.step > 1 || S.stable.length > 0 || S.budget !== startBudget();
+// The front page (owner, 23 Nov): "Career" or "Daily Challenge" first; the Daily Challenge is this cover. The stage is
+// kept for the visit (switching course reloads the page and stays on the Daily Challenge); ?home opens the front.
+function menuStage(st) {
+  const m = $("#menu"); if (st) { try { sessionStorage.setItem("tb-stage", st); } catch (e) {} }
+  let v = st; if (!v) { try { v = sessionStorage.getItem("tb-stage"); } catch (e) {} }
+  const q = new URLSearchParams(location.search); if (!st && q.has("home")) v = "doors"; else if (!st && q.get("season") && !v) v = "daily";
+  m.dataset.stage = v === "daily" ? "daily" : "doors";
+  if (m.dataset.stage === "doors") { let note = "Start a career, or carry on with a saved one";
+    try { const x = JSON.parse(localStorage.getItem("tb-career-slots") || "null"), c = x && x.list && (x.list.find((q) => q.id === x.cur) || x.list[0]); if (c) note = `Continue: ${c.stable || "your stable"}, season ${c.yr || 1}${x.list.length > 1 ? ` · ${x.list.length} careers saved` : ""}`; } catch (e) {}
+    const n = $("#doorCareerNote"); if (n) n.textContent = note; }
+  m.scrollTop = 0;
+}
+document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("#doorDaily, #menuBack"); if (!t) return; menuStage(t.id === "doorDaily" ? "daily" : "doors"); if (t.id === "doorDaily") paintMenu(); });
 function openMenu() {
-  menuOpen = true; newArmed = false; const m = $("#menu"); m.hidden = false;
+  menuOpen = true; newArmed = false; const m = $("#menu"); m.hidden = false; menuStage();
   paintMenu(); const v = $("#menuVid"); try { if (v && v.play && !v.dataset.still) v.play().catch(() => {}); } catch (e) {}
   const on = m.querySelector(".sw.on"), st = on && on.parentNode; if (st) st.scrollLeft = Math.max(0, on.offsetLeft - (st.clientWidth - on.offsetWidth) / 2);
 }
