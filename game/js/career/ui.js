@@ -829,11 +829,11 @@ function drawPicker() {
     body = `<p class="quote">“${esc(p.say)}”</p>${revs(p.rev)}<div class="rows" style="margin-top:14px"><button class="btn" type="button" data-act="unpick">Carry on</button></div>`;
   } else if (p.kind === "sire") {
     const m = S.mares.find((x) => x.id === p.mid), mine = R.sires(), cap = T().fee, all = mine.concat(R.D.stallions.filter((s) => !mine.includes(s)))
-      .sort((a, b) => (a.fee > cap) - (b.fee > cap) || (a.fee > S.cash) - (b.fee > S.cash) || (b.own || 0) - (a.own || 0) || b.stars - a.stars || a.fee - b.fee);
-    head = `<i>Choose a stallion</i><b>${esc(m.n)}</b><span>She is ${mareLine(m)}. Stars are class. A sire also passes on his trip, his ground and when his stock mature.</span>`;
-    body = all.map((s) => { const lock = !mine.includes(s), poor = !lock && s.fee > S.cash;
-      return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor ? "disabled" : ""}><span class="t"><b>${esc(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span></b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
-        ${lock ? `<i>His book opens at ${(C.TIERS.slice(1).find((t) => t.fee >= s.fee) || C.TIERS[5]).n}</i>` : poor ? `<i>More than the bank holds</i>` : ""}</span><span class="r"><b>${s.own ? "Yours, free" : money(s.fee)}</b></span></button>`; }).join("");
+      .sort((a, b) => (!!R.pairProblem(a, m)) - (!!R.pairProblem(b, m)) || (a.fee > cap) - (b.fee > cap) || (a.fee > S.cash) - (b.fee > S.cash) || (b.own || 0) - (a.own || 0) || b.stars - a.stars || a.fee - b.fee);
+    head = `<i>Choose a stallion</i><b>${esc(m.n)}</b><span>She is ${mareLine(m)}. Stars are class: she can go to a stallion of up to one star below her, or any above. A sire also passes on his trip, his ground and when his stock mature.</span>`;
+    body = all.map((s) => { const bar = R.pairProblem(s, m), lock = !mine.includes(s), poor = !lock && s.fee > S.cash, note = R.lineNote(s, m);
+      return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor || bar ? "disabled" : ""}><span class="t"><b>${esc(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span>${note && !bar ? ` <span class="ktg">${note}</span>` : ""}</b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
+        ${bar ? `<i>${esc(bar)}</i>` : lock ? `<i>His book opens at ${(C.TIERS.slice(1).find((t) => t.fee >= s.fee) || C.TIERS[5]).n}</i>` : poor ? `<i>More than the bank holds</i>` : ""}</span><span class="r"><b>${s.own ? "Yours, free" : money(s.fee)}</b></span></button>`; }).join("");
   } else if (p.kind === "sell") {
     const h = C.horse(S, p.hid) || S.young.find((x) => x.id === p.hid), v = h.stage ? C.youngValue(S, h) : C.valueOf(S, h);
     head = `<i>Sell</i><b>${esc(h.n)}</b><span>${h.stage ? "From the stud" : who(h)}</span>`;

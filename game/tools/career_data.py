@@ -61,7 +61,8 @@ stallions, mares = [], []
 for row in rows:
     name, st, stars, base, opt, mn, mx, peak, ground, vers, fee, line, code, blocked = row.split("|")
     fee = int(re.sub(r"[^\d]", "", fee) or 0)
-    rec = dict(name=name, stars=5 if name in five else int(stars), opt=opt, min=mn, max=mx, peak=peak, ground=ground.split("/"), fee=fee)
+    rec = dict(name=name, stars=5 if name in five else int(stars), opt=opt, min=mn, max=mx, peak=peak, ground=ground.split("/"), fee=fee,
+               line=line, code=code, blocked=[b for b in blocked.split("/") if b])   # (the live game's breeding rules use these: rules.js -> pairProblem, lotMatch)
     if st == "1":
         if name not in retired: stallions.append(rec)
     else: mares.append(rec)

@@ -377,31 +377,46 @@ function fame(h, how) { if (h.wins >= 4 || h.peak >= 95 || h.big.length) S.hof.p
 function sell(hid) { const h = horse(hid), v = valueOf(h); cash(v, 'sale', h); fame(h, 'Sold'); S.horses = S.horses.filter(x => x !== h); return v; }
 function retire(hid) {
   const h = horse(hid);
-  if (h.sex === 'f') { if (S.mares.length >= T().pad) return null; S.mares.push({ id: h.id, n: h.n, stars: mareStars(h), opt: h.trip, peak: h.mat, gr: h.gr, build: h.build, temp: h.temp, con: h.con, quirk: h.quirk, age: h.age, cover: null, peakOR: h.peak, foals: 0 }); fame(h, 'Broodmare'); }
-  else { if (!canStud(h)) return null; const fee = studFee(h); cash(fee, 'stud', h); S.studs.push({ n: h.n, stars: studStars(h), opt: h.trip, peak: h.mat, gr: h.gr, fee: 0, own: 1, until: S.season + 8 }); fame(h, 'Stallion'); }
+  const sl = sireOf(h.sire) || {};
+  if (h.sex === 'f') { if (S.mares.length >= T().pad) return null; S.mares.push({ id: h.id, n: h.n, stars: mareStars(h), opt: h.trip, peak: h.mat, gr: h.gr, line: sl.line || '', code: sl.code || '', blocked: [], build: h.build, temp: h.temp, con: h.con, quirk: h.quirk, age: h.age, cover: null, peakOR: h.peak, foals: 0 }); fame(h, 'Broodmare'); }
+  else { if (!canStud(h)) return null; const fee = studFee(h); cash(fee, 'stud', h); S.studs.push({ n: h.n, stars: studStars(h), opt: h.trip, peak: h.mat, gr: h.gr, line: sl.line || '', code: sl.code || '', fee: 0, own: 1, until: S.season + 8 }); fame(h, 'Stallion'); }
   S.horses = S.horses.filter(x => x !== h); return true;
 }
+// Who may breed with whom: the live game's rules (js/rules.js -> pairProblem, lotMatch; owner, 23 Nov: "ensure matches have
+// the same rules regarding star ratings in terms of who's allowed to breed with who"). Your own coverings: a mare can't be
+// more than one star above the stallion, and a mare's card can rule some stallions out. A sale lot's parents also never
+// share both sire line and family, and the stallion is never more than two stars above the mare.
+function pairProblem(s, m) {
+  if (m.stars > s.stars + 1) return `${m.n} is more than one star above him`;
+  if ((m.blocked || []).includes(s.n)) return `${m.n} can't be bred with ${s.n}`;
+  return '';
+}
+const lotMatch = (s, m) => !(s.line && s.code && s.line === m.line && s.code === m.code) && m.stars <= s.stars + 1 && s.stars <= m.stars + 2 && !(m.blocked || []).includes(s.n);
+// the outcross note, as the live game shows it
+const lineNote = (s, m) => !s.line || !m.line ? '' : s.line !== m.line ? 'Outcross' : s.code === m.code ? 'Same family' : 'Same line';
+// a lot's sire, by fee, that the dam may be matched with (the dam re-dealt if none will do)
+function lotPair(fees, damOf) { for (let k = 0; k < 30; k++) { const dam = damOf(), fee = fees(), ok = D.stallions.filter(s => (fee == null || s.fee === fee) && lotMatch(s, dam)); if (ok.length) return [pick(ok), dam]; } const dam = damOf(); return [pick(D.stallions.filter(s => lotMatch(s, dam))) || pick(D.stallions), dam]; }
 const yearlingValue = y => nice(guideOf(sireOf(y.sire) || { fee: 10000 }, y.ds, y.looks) * 0.8);
 const sireOf = n => D.stallions.find(s => s.n === n) || S.studs.find(s => s.n === n);
 function sires() { const cap = T().fee; return S.studs.filter(s => s.until >= S.season).concat(D.stallions.filter(s => s.fee <= cap)); }
-function setCover(mid, sn) { const m = S.mares.find(x => x.id === mid), s = sn ? sireOf(sn) : null; if (m.cover) { const o = sireOf(m.cover); cash(o ? o.fee : 0, 'cover'); } m.cover = null; if (s) { if (s.fee > S.cash) return false; cash(-s.fee, 'cover'); m.cover = s.n; } return true; }
+function setCover(mid, sn) { const m = S.mares.find(x => x.id === mid), s = sn ? sireOf(sn) : null; if (s && pairProblem(s, m)) return false; if (m.cover) { const o = sireOf(m.cover); cash(o ? o.fee : 0, 'cover'); } m.cover = null; if (s) { if (s.fee > S.cash) return false; cash(-s.fee, 'cover'); m.cover = s.n; } return true; }
 const guideOf = (sire, ds, looks) => nice((sire.fee * 0.55 + [0, 3, 8, 20, 45, 90][ds] * 1000) * [0.8, 0.92, 1.08, 1.3][looks == null ? 1 : looks]);
 const SALEW = [null, [{ 10000: 55, 30000: 38, 75000: 7 }, { 1: 50, 2: 35, 3: 15 }], [{ 10000: 30, 30000: 45, 75000: 22, 125000: 3 }, { 1: 30, 2: 40, 3: 25, 4: 5 }], [{ 10000: 12, 30000: 35, 75000: 35, 125000: 13, 200000: 5 }, { 1: 15, 2: 30, 3: 35, 4: 15, 5: 5 }],
   [{ 30000: 10, 75000: 30, 125000: 30, 200000: 30 }, { 2: 10, 3: 30, 4: 35, 5: 25 }], [{ 75000: 15, 125000: 35, 200000: 50 }, { 3: 20, 4: 40, 5: 40 }]];
 function genSale() {
   const t = tier(), [fw, dw] = SALEW[t], lots = [], noise = [0, 1.1, 0.95, 0.8, 0.65, 0.5][t];
   const whisper = h => { const z = h.res / 10 + gauss() * noise; return z > 0.9 ? 3 : z > 0.2 ? 2 : z > -0.6 ? 1 : 0; };
-  for (let i = 0; i < 8; i++) { const fee = +wpick(fw), ds = +wpick(dw), sire = pick(D.stallions.filter(s => s.fee === fee)), dam = pick(D.mares.filter(m => m.stars === ds)); const h = foal(sire, dam);
+  for (let i = 0; i < 8; i++) { const [sire, dam] = lotPair(() => +wpick(fw), () => pick(D.mares.filter(m => m.stars === +wpick(dw)))); const h = foal(sire, dam);
     const guide = guideOf(sire, dam.stars, h.looks); lots.push({ ty: 'y', h, guide, wh: whisper(h), rmax: guide * Math.exp(gauss() * 0.28) * [0.8, 0.95, 1.1, 1.35][h.looks], by: pick(BUYERS), price: 0, lead: null, done: null }); }
   lots.sort((a, b) => a.guide - b.guide);
   for (let i = 0; i < 2; i++) { // horses in training: you know what you are getting
-    const sire = pick(D.stallions.filter(s => s.fee <= 75000)), dam = pick(D.mares.filter(m => m.stars <= 3)), age = ri(2, 4), h = foal(sire, dam, { age, pot: 60 + t * 5 + ri(0, 14), mat: age === 2 ? pick(['e', 'n']) : pick(['e', 'n', 'l']) });
+    const [sire, dam] = lotPair(() => pick([10000, 30000, 75000]), () => pick(D.mares.filter(m => m.stars <= 3))), age = ri(2, 4), h = foal(sire, dam, { age, pot: 60 + t * 5 + ri(0, 14), mat: age === 2 ? pick(['e', 'n']) : pick(['e', 'n', 'l']) });
     h.runs = ri(4, 9); h.wins = ri(0, 2); h.pl = ri(1, 3); h.craft = 3; h.or = Math.round(ability(h, 1) + gauss() * 2 - 1); h.peak = h.or; h.perfs = [h.or]; h.form = [ri(1, 6), ri(1, 9), ri(1, 5)]; h.earn = h.wins * 6000 + h.pl * 1500;
     Object.assign(h.k, { pe: h.pot + gauss() * 3, pw: 5, mat: 2, trip: 2, build: 2, style: 2, temp: 2, con: 2, quirk: h.quirk ? 1 : 2 }); h.gs = { mat: h.mat, trip: h.trip, build: h.build, temp: h.temp, con: h.con };
     for (let g = h.gr[0]; g <= h.gr[1]; g++) if (rnd() < 0.7) h.k.gr[g] = 2; regroundGuess(h);
     const guide = valueOf(Object.assign({}, h, { age: age + 1 })); lots.push({ ty: 't', h, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null }); }
   for (let i = 0; i < 2; i++) { const st = +wpick(dw), m0 = pick(D.mares.filter(m => m.stars === st)); const guide = nice([0, 6, 15, 35, 80, 160][st] * 1000 * (0.85 + rnd() * 0.3));
-    lots.push({ ty: 'm', m: { id: S.nid++, n: m0.n, stars: m0.stars, opt: m0.opt, peak: m0.peak, gr: m0.gr, age: ri(4, 8), cover: null, foals: 0 }, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null }); }
+    lots.push({ ty: 'm', m: { id: S.nid++, n: m0.n, stars: m0.stars, opt: m0.opt, peak: m0.peak, gr: m0.gr, line: m0.line, code: m0.code, blocked: m0.blocked || [], age: ri(4, 8), cover: null, foals: 0 }, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null }); }
   return lots;
 }
 const arriving = () => S.young.filter(y => y.due === S.season + 1);
@@ -430,6 +445,6 @@ const R = { CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, COURSE, 
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
-  valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, arriving, boxesFree, nextBid, bid, pass, newYear };
+  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);

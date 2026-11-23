@@ -130,8 +130,9 @@ function newGame(seed, stable) {
   const st = R.starters(), gift = st[0]; for (const h of st.slice(1)) delete S.used[h.n];
   extras(S, gift, { gift: 1 }); gift.cost = 0; S.horses.push(gift);
   // the hub's stud: a mare to cover this spring with a foal at foot, an older mare about to foal, and a yearling
-  const mare = (st, age) => { const m = pick(S, R.D.mares.filter((x) => x.stars === st && !S.mares.some((y) => y.n === x.n))); return { id: S.nid++, n: m.n, stars: m.stars, opt: m.opt, peak: m.peak, gr: m.gr, age, cover: null, foals: 1, inFoal: null }; };
-  const m1 = mare(2, 8), m2 = mare(1, 11); m2.inFoal = { sire: "Mehmas", due: 1 }; S.mares.push(m1, m2);
+  const okWith = (m, names) => names.every((n) => { const st = R.sireOf(n); return st && !R.pairProblem(st, m); });
+  const mare = (st, age, names) => { const m = pick(S, R.D.mares.filter((x) => x.stars === st && !S.mares.some((y) => y.n === x.n) && okWith(x, names))); return { id: S.nid++, n: m.n, stars: m.stars, opt: m.opt, peak: m.peak, gr: m.gr, line: m.line, code: m.code, blocked: m.blocked || [], age, cover: null, foals: 1, inFoal: null }; };
+  const m1 = mare(2, 8, ["Havana Grey"]), m2 = mare(1, 11, ["Mehmas", "Study Of Man"]); m2.inFoal = { sire: "Mehmas", due: 1 }; S.mares.push(m1, m2);
   S.young.push(bornTo(S, "Havana Grey", m1, 0), bornTo(S, "Study Of Man", m2, 1));
   S.goals = makeGoals(S);
   startWeek(S, true);
@@ -841,6 +842,7 @@ function cover(S, mid, sireName) {
   use(S); const m = S.mares.find((x) => x.id === mid), s = R.sireOf(sireName); if (!m || !s) return "No such mating";
   if (m.inFoal) return "Already in foal"; if (!coveringOpen(S)) return "The covering season is over";
   if (!R.sires().includes(s)) return "His book is closed to you for now";
+  const why = R.pairProblem(s, m); if (why) return why;                 // the live game's rule: a mare at most a star above him; some pairings barred
   if (!noted({ cat: "Stud fees", text: `${m.n} covered by ${s.n}` }, () => R.setCover(mid, s.n))) return "Not enough in the bank";
   m.cover = null; m.inFoal = { sire: s.n, due: S.yr + (S.week >= 37 ? 2 : 1) }; return null;   // (kept out of the rules' own new-year foaling: the hub foals its mares in the spring)
 }
