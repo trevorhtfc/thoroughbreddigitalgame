@@ -457,26 +457,42 @@ const PEN = { "Group 2": { "Group 1": 5, "Group 2": 3 }, "Group 3": { "Group 1":
   Conditions: { "Group 1": 7, "Group 2": 7, "Group 3": 7, Listed: 5, win: 3 } };
 const PEN2 = { "Group 2": { "Group 1": 3, "Group 2": 3 }, "Group 3": { "Group 1": 5, "Group 2": 5, "Group 3": 3 }, Listed: { "Group 1": 5, "Group 2": 5, "Group 3": 3, Listed: 3 }, Conditions: { "Group 1": 5, "Group 2": 5, "Group 3": 5, Listed: 3, win: 3 } };
 const winKind = (t) => (/^Group [123]$/.test(t) || t === "Listed" ? t : "win");
-function penaltyFor(wins, r) {
-  if (r.hcap || !wins.length) return 0;
-  if (r.type === "Novice") return wins.length >= 2 ? 14 : 7;
+function penaltyFor(wins, r, n) {
+  if (r.hcap) return 0; if (r.type === "Novice") { n = n != null ? n : wins.length; return n >= 2 ? 14 : n ? 7 : 0; }
+  if (!wins.length) return 0;
   const t = (r.ages === "2yo" ? PEN2 : PEN)[r.type]; if (!t) return 0;
   let p = 0; for (const w of wins) p = Math.max(p, t[w] != null ? t[w] : t.win || 0); return p;
 }
-// what your horse has won this season and last (the kinds of race), and a star's (from its standing: the stars run the big races)
+// Owner, 23 Nov, 18:37: "penalties should be exactly on performance, not ratings". So a penalty only ever comes from a race
+// actually won this season or last: your horse's from its record; a star's from its wins (s.w), in your races and in the
+// Group races run among the rivals each week's end (rivalsRace). The one-off rivals have no record, so carry none.
 const winsOf = (S, h) => (h.rec || []).filter((x) => x.pos === 1 && x.yr >= S.yr - 1 && RACES[x.rid]).map((x) => winKind(RACES[x.rid].type));
-function starWins(s) { const b = s.base; if (s.ag === 2) return b >= 106 ? ["Group 2"] : b >= 101 ? ["Group 3"] : b >= 97 ? ["win"] : [];
-  return b >= 120 ? ["Group 1"] : b >= 114 ? ["Group 2"] : b >= 108 ? ["Group 3"] : b >= 102 ? ["Listed"] : ["win"]; }
+const starWins = (S, s) => (s.w || []).filter((x) => x.yr >= S.yr - 1 && RACES[x.rid]).map((x) => winKind(RACES[x.rid].type));
+// the star in a race by its name (an old save can have two of one name: the one whose age fits the race)
+function starOf(S, n, r) { const a = (S.stars || []).filter((q) => q.n === n); if (a.length < 2) return a[0];
+  const lo = parseInt(r.ages, 10) || 2, plus = /\+$/.test(r.ages); return a.find((q) => (plus ? q.ag >= lo : q.ag === lo)) || a[0]; }
+function starWon(S, n, r) { const s = starOf(S, n, r); if (!s) return; s.w = (s.w || []).filter((x) => x.yr >= S.yr - 1); s.w.push({ yr: S.yr, rid: r.id }); }
+// the week's Group races with no runner of yours, run among the rivals by the rules' own sums (figure, ground, weights and
+// the same luck), so the stars win and lose them for real and carry what they've won
+function rivalsRace(S) {
+  const done = new Set((S.results || []).filter((x) => x.yr === S.yr).map((x) => x.rid));
+  for (const r of RACES) {
+    if (r.m.week !== S.week || !/^Group [123]$/.test(r.type) || done.has(r.id)) continue;
+    const race = weighed(S, r, raceOf(S, r)), g = race.g; if (!race.field.some((x) => x.star)) continue;
+    const run = race.field.map((x) => ({ x, p: x.ab + (g == null ? 0 : R.groundMod(x.g, g)) + R.gauss(() => rnd(S)) * 4.5 })).sort((a, b) => b.p - a.p);
+    run.forEach((y, i) => { if (!y.x.star) return; const st = starOf(S, y.x.n, r); if (!st) return; (st.fm = st.fm || []).push(i > 8 ? 0 : i + 1); if (!i) starWon(S, st.n, r); });
+  }
+}
 const PENT = { "Group 1": "Group 1", "Group 2": "Group 2", "Group 3": "Group 3", Listed: "Listed", win: "race" };
 // a runner's weight: lb it gets (+) or gives (-), and why. who: your horse, or a field entry (a star has an age, sex and record)
 function weightOf(S, r, who, mine) {
   let age, sex, wins;
-  if (mine) { age = who.age; sex = who.sex; wins = winsOf(S, who); }
-  else { const s = who.star && (S.stars || []).find((q) => q.n === who.n);
-    if (s) { age = s.ag; sex = s.sex; wins = starWins(s); }
+  let n; if (mine) { age = who.age; sex = who.sex; wins = winsOf(S, who); n = who.wins || 0; }
+  else { const s = who.star && starOf(S, who.n, r);
+    if (s) { age = s.ag; sex = s.sex; wins = starWins(S, s); }
     else { const u = jhash(who.n, "age"), lo = parseInt(r.ages, 10) || 3; age = /\+$/.test(r.ages) ? (lo === 2 ? (u < 0.15 ? 2 : u < 0.4 ? 3 : 4) : lo === 3 ? (u < 0.3 ? 3 : 4) : lo) : lo;
       sex = r.sex === "F" ? "f" : r.sex === "C" ? "c" : jhash(who.n, "sex") < 0.25 ? "f" : "c"; wins = []; } }
-  const a = ageAllow(age, r), x = sexAllow(sex, r), p = penaltyFor(wins, r), why = [];
+  const a = ageAllow(age, r), x = sexAllow(sex, r), p = penaltyFor(wins, r, n), why = [];
   if (a) why.push(`${a}lb for age`); if (x) why.push(`${x}lb fillies' allowance`); if (p) why.push(`${p}lb penalty${r.type === "Novice" ? "" : `: a ${PENT[wins.reduce((m, w) => ((r.ages === "2yo" ? PEN2 : PEN)[r.type] && ((r.ages === "2yo" ? PEN2 : PEN)[r.type][w] || 0) > ((r.ages === "2yo" ? PEN2 : PEN)[r.type][m] || 0) ? w : m), wins[0])]} winner`}`);
   return { adj: a + x - p, allow: a + x, pen: p, why, age, sex };
 }
@@ -1231,6 +1247,7 @@ function goRacing(S) {
     if (m.pos === 1) { S.year.wins++; S.stats.wins++; } else if (m.pos <= 3) S.year.places++;
     if (m.pos === 1 && REP[r.type]) S.trophies.unshift({ s: S.yr, w: S.week, race: r.name, course: r.m.course, type: r.type, horse: h.n, prize: m.prize });
     const hub = res.hub = { rid: r.id, hid: h.id, name: h.n, going: r.m.aw ? "Standard" : goingOf(S, r) }, first = res.run[0];
+    if (!first.you && first.star) starWon(S, first.n, r);
     if (!first.you) { const o = S.rivals[first.s]; if (o) { o.pts += Math.round(base * 0.5); const tw = trainerOf(S, first); hub.winner = { horse: first.n, owner: o.name, pic: o.pic, trainer: tw.n };
       const a = (tw.s[S.yr] = tw.s[S.yr] || [0, 0, 0]); a[1]++; a[2] += r.prize; } }
     for (const y of res.run) if (!y.you) { const ty = trainerOf(S, y), a = (ty.s[S.yr] = ty.s[S.yr] || [0, 0, 0]); a[0]++; }
@@ -1375,6 +1392,7 @@ function endWeek(S) {
     rep.results.push({ hid: m.hid, name: x.hub.name, rid: x.hub.rid, pos: m.pos, n: x.run.length, going: x.hub.going, prize: m.prize, gap: m.pos === 1 ? (x.run[1] ? x.run[1].btn : 9) : me.btn, orOld: m.orOld, orNew: m.orNew,
       rev: m.rev, say: x.hub.how || m.say, jock: x.jock || "", jockey: x.jockey || "", rep: m.rep, winner: x.hub.winner || null, claimed: x.hub.claimed || 0 }); }
   const train = autoTrain(S), c = { weeks: isWinter(S.week) ? (S.week === 38 ? 3 : 4) : 1 };
+  rivalsRace(S);                                                 // the Group races you weren't in
   J.endWeek(S, c.weeks);                                         // rest: freshness comes back, injuries heal
   for (const h of S.horses) { if (fac(S).walker) h.fresh = Math.min(100, h.fresh + 8 * c.weeks); if (fac(S).pool && h.inj > 0) h.inj = Math.max(0, h.inj - c.weeks); }
   for (const row of train) { const h = horse(S, row.hid); if (h) Object.assign(row, fitWords(h)); }

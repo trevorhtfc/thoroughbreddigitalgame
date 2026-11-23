@@ -164,7 +164,8 @@ function genStars() {
   }
   const band = t => t <= 1 ? 0 : t <= 3 ? 1 : t <= 5 ? 2 : 3, count = (ag, sex, b) => out.filter(s => s.ag === ag && (sex == null || s.sex === sex) && band(s.t) === b).length;
   const mkS = (ag, sex, b) => { const t = [ri(0, 1), ri(2, 3), ri(4, 5), 6][b]; let base = (ag === 2 ? 101 : ag === 3 ? 113 : 120) + gauss() * 3.8; if (rnd() < 0.05) base += 6;
-    out.push({ n: rname(), s: Math.floor(rnd() * D.silks.length), sex: sex || (rnd() < 0.35 ? 'f' : 'c'), ag, t, base, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: [] }); };
+    let n = rname(); for (let i = 0; i < 20 && out.some(q => q.n === n); i++) n = rname();   // one name, one star
+    out.push({ n, s: Math.floor(rnd() * D.silks.length), sex: sex || (rnd() < 0.35 ? 'f' : 'c'), ag, t, base, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: [] }); };
   const want = [[2, 'c', 0, 4], [2, 'c', 1, 4], [2, 'f', 0, 3], [2, 'f', 1, 3], [3, 'c', 0, 3], [3, 'c', 1, 4], [3, 'c', 2, 4], [3, 'c', 3, 2], [3, 'f', 0, 2], [3, 'f', 1, 3], [3, 'f', 2, 3], [4, null, 0, 4], [4, null, 1, 4], [4, null, 2, 5], [4, null, 3, 4]];
   for (const [ag, sex, b, n] of want) for (let i = count(ag, sex, b); i < n; i++) mkS(ag, sex, b);
   // prefer the big stables' colours for the best of them
