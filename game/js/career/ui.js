@@ -37,7 +37,7 @@ const UI = { sheet: null, tab: {}, horse: null, lot: null, tile: "trip", calWeek
 // ---------------------------------------------------------------- the places and the five ways in
 const WHOLE = [724, 560, 1448];
 const PLACE = {
-  jockey: { title: "The Racing Calendar", kicker: "The Jockey Club", medal: `<span class="jc">JC</span>`, tabs: [["week", "This week"], ["season", "Season"], ["big", "Big races"], ["results", "Results"], ["trainers", "Trainers"], ["jockeys", "Jockeys"]] },
+  jockey: { title: "The Racing Calendar", kicker: "The Jockey Club", medal: `<span class="jc">JC</span>`, tabs: [["week", "This week"], ["season", "Season"], ["big", "Big races"], ["results", "Results"], ["rankings", "Rankings"], ["trainers", "Trainers"], ["jockeys", "Jockeys"]] },
   stables: { title: "Your Horses", kicker: "Your stables", medal: ico("stable") },
   warren: { title: "Training Reports", kicker: "Warren Hill", medal: `<span class="hz"></span>` },
   tatts: { title: "The Sales", kicker: "Tattersalls", medal: ico("gavel") },
@@ -102,7 +102,7 @@ const tick = (label, f, guess) => `<span class="tk ${{ y: "ok", m: "so", n: "no"
 const fitRow = (v) => tick("Trip", v.fit.trip, v.fit.tripq) + tick(v.going && v.going !== "Standard" ? v.going : "Ground", v.fit.gr, v.fit.grq) + tick("Track", v.fit.tr, v.fit.trq);
 const revs = (r) => (r && r.length ? `<div class="revs">${r.map((x, i) => `<span class="rev" style="animation-delay:${i * 0.15}s"><i>${esc(x[0])}</i>${esc(x[1])}</span>`).join("")}</div>` : "");
 // colours: a rival's are the owner's own artwork; yours are a stand-in until the stable has colours of its own
-const slk = (x, h) => (x.you ? `<span class="slk me" style="height:${h}px;width:${Math.round(h * 0.76)}px" aria-hidden="true"></span>` : `<img class="slk" style="height:${h}px;width:${Math.round(h * 0.76)}px" src="img/silks/${(D.rivals[x.s] || D.rivals[0]).pic}.webp" alt="">`);
+const slk = (x, h) => (x.you ? `<img class="slk me" style="height:${h}px;width:${Math.round(h * 0.76)}px" src="${myIcon()}" alt="">` : `<img class="slk" style="height:${h}px;width:${Math.round(h * 0.76)}px" src="img/silks/${(D.rivals[x.s] || D.rivals[0]).pic}.webp" alt="">`);
 // a rival runner's trainer, with a mark when his yard is in or out of form (the last fortnight)
 const trainerTag = (x) => { if (x.you) return ""; const t = C.trainerOf(S, x), f = C.trainerForm(S, t); return ` · ${esc(t.n)}${f.hot ? ` <span class="tform hot">in form</span>` : f.cold ? ` <span class="tform cold">out of form</span>` : ""}`; };
 const ownerOf = (x) => (x.you ? S.stable : (D.rivals[x.s] || {}).name || "");
@@ -154,6 +154,7 @@ function drawBar() {
   const wk = C.weekInfo(S.week), cost = C.monthlyBill(S), now = seen(), t = tierFor(now.rep), nx = C.TIERS[t + 1];
   const p = nx ? Math.round((now.rep - C.TIERS[t].rep) / (nx.rep - C.TIERS[t].rep) * 100) : 100;
   $("brandWhere").textContent = S.stable;
+  const bs = $("brandSilk"), u = S.colours ? myIcon(72) : ""; bs.hidden = !u; if (u && bs.getAttribute("src") !== u) bs.src = u; bs.previousElementSibling.hidden = !!u;
   $("stats").innerHTML = `<button class="cs" data-act="open" data-sheet="jockey" type="button" aria-label="The calendar"><b>${day(S.day)}</b><i>${wk.label} · ${C.dateOf(S.day, S.yr).getUTCFullYear()}</i></button>
     <button class="cs bank ${now.cash < 0 ? "kneg" : ""}" data-act="open" data-sheet="palace" data-tab="money" type="button" aria-label="Money"><b>${money(now.cash)}</b><i>${money(cost.total)} a month</i></button>
     <button class="cs krep" data-act="open" data-sheet="palace" data-tab="rep" type="button" aria-label="Reputation"><span class="kring" style="--p:${p}"><span>${t}</span></span><span class="t"><b>${C.TIERS[t].n}</b><i>${nx ? `${now.rep} of ${nx.rep}` : `${now.rep} points`}</i></span></button>`;
@@ -296,6 +297,7 @@ SCREEN.jockey = (tab) => {
   if (tab === "results") return resultsView();
   if (tab === "jockeys") return jockeysView();
   if (tab === "trainers") return trainersView();
+  if (tab === "rankings") return rankView();
   const w = UI.calWeek, wk = C.weekInfo(w), ms = C.MEETS_OF[w - 1], days = {};
   for (const m of ms) (days[m.date] = days[m.date] || []).push(m);
   const rel = w === S.week ? "This week" : w < S.week ? "Already run" : w === S.week + 1 ? "Next week" : `In ${w - S.week} weeks`;
@@ -394,6 +396,21 @@ function raceRecord(h) {
   return `<div class="rows">${mine.map((x) => recRow(x)).join("")}</div>${old.length ? `<div class="kday">Before ${he(h)} joined you</div><div class="panel"><table class="kv">${old.map((x) => `<tr><td><b>${x.pos === 1 ? "Won" : x.pos + ordinal(x.pos) + " of " + x.of}</b> · ${esc(x.n)}<i>${esc(x.co)} · ${R.fLabel(x.d)} · ${x.g == null ? "All-weather" : R.GOINGS[x.g]}</i></td><td>${x.pr ? money(x.pr) : ""}</td></tr>`).join("")}</table></div>` : ""}${pre ? `<p class="knote">Before ${he(h)} joined you: ${pre} run${pre > 1 ? "s" : ""}, form ${h.form.slice(0, pre).map((p) => (p > 9 ? 0 : p)).join("")}.</p>` : ""}`;
 }
 // The Trainers' Championship (owner, 23 Nov: rival trainers): everyone by prize money this season, you among them
+// The world rankings (step 8): the best racehorses on the handicapper's ratings, in the real rankings' trip groups
+function rankView() {
+  // as in racing, only the best make the list: 110 and up (two-year-olds 100)
+  const g = UI.rk || "all", bar = g === "two" ? 100 : 110, all = C.worldRank(S), list = all.filter((x) => (g === "all" ? x.grp !== "two" : x.grp === g)), top = list.filter((x) => x.r >= bar).slice(0, 40), mine = list.find((x) => x.you);
+  const at = mine ? list.indexOf(mine) + 1 : 0, last = bar, inTop = mine && top.includes(mine), sx = (x) => (x.sex === "f" ? "filly" : x.sex === "g" ? "gelding" : "colt");
+  const say = !mine ? (S.horses.some((h) => h.or != null) ? "None of your rated horses runs in this group yet." : "None of your horses has a rating yet. Ratings come after two runs or a win.")
+    : inTop ? `<b>${esc(mine.n)}</b> is ranked <b>${at}${ordinal(at)}</b>${g === "all" ? " in the world" : ""}.`
+    : `Your best here, <b>${esc(mine.n)}</b>, is rated ${mine.r}. The list starts at ${last}: ${last - mine.r} lb to find.`;
+  return `<div class="kfilters">${C.RANK_TRIPS.map(([k, l]) => `<button type="button" data-act="rk" data-k="${k}" class="${k === g ? "on" : ""}">${l}</button>`).join("")}</div>
+    <p class="lede">The world's best racehorses on ratings${g === "two" ? ": the two-year-olds" : g === "all" ? ", three-year-olds and up" : ""}. ${say}</p>
+    <div class="panel"><table class="kv ttab rktab">${top.map((x, i) => { const t = x.you ? null : C.trainerOf(S, x), rv = x.you ? null : D.rivals[x.s] || D.rivals[0];
+      return `<tr class="${x.you ? "me" : ""}"><td class="n">${i + 1}</td><td class="s">${x.you ? `<img src="${myIcon()}" alt="">` : `<img src="img/silks/${rv.pic}.webp" alt="">`}</td>
+        <td><b>${esc(x.n)}</b><i>${x.ag}yo ${sx(x)} · ${R.tripLabel(Math.min(6, x.t))} · ${x.you ? esc(S.stable) : esc(t.n)}${x.fm.length ? ` · ${x.fm.slice(-5).join("")}` : ""}</i></td><td class="r"><b>${x.r}</b></td></tr>`; }).join("")}</table></div>
+    ${mine && !inTop ? `<div class="kday">Your best</div><div class="panel"><table class="kv ttab rktab"><tr class="me"><td class="n">–</td><td class="s"><img src="${myIcon()}" alt=""></td><td><b>${esc(mine.n)}</b><i>${mine.ag}yo ${sx(mine)} · ${esc(S.stable)}</i></td><td class="r"><b>${mine.r}</b></td></tr></table></div>` : ""}`;
+}
 function trainersView() {
   const rows = C.trainersTable(S), me = rows.findIndex((x) => x.you);
   return `<p class="lede">The Trainers' Championship: prize money this season. You are <b>${me + 1}${ordinal(me + 1)}</b> of ${rows.length}. Every rival runner on a racecard shows its trainer, and whether the yard is in form.</p>
@@ -592,7 +609,7 @@ function repView() {
       ${i === t && nx ? `<div class="kprog"><span style="width:${Math.round((S.rep - x.rep) / (nx.rep - x.rep) * 100)}%"></span></div>` : ""}</span><span class="pts">${i === t ? S.rep + " pts" : x.rep + " pts"}</span></div>`; };
   const show = new Set([0, 1, 2, me - 2, me - 1, me, me + 1, me + 2].filter((i) => i >= 0 && i < tb.length)); let last = -1, rows = "";
   tb.forEach((x, i) => { if (!show.has(i)) return; if (i - last > 1) rows += `<tr class="gapr"><td colspan="3">⋯</td></tr>`; last = i;
-    rows += `<tr class="${x.you ? "you" : ""}"><td>${i + 1}</td><td>${x.pic ? `<img src="img/silks/${x.pic}.webp" alt="">` : ""}${esc(x.name)}${x.you ? " (you)" : ""}</td><td>${x.pts.toLocaleString("en-GB")}</td></tr>`; });
+    rows += `<tr class="${x.you ? "you" : ""}"><td>${i + 1}</td><td>${x.pic ? `<img src="img/silks/${x.pic}.webp" alt="">` : x.you ? `<img src="${myIcon()}" alt="">` : ""}${esc(x.name)}${x.you ? " (you)" : ""}</td><td>${x.pts.toLocaleString("en-GB")}</td></tr>`; });
   const above = tb[me - 1];
   return `<p class="lede">Reputation comes from <b>winning and placing</b>, and the bigger the race the more it's worth: a Class 5 handicap 3 points, a Listed race 25, a Group 1 100. ${nx ? `<b>${nx.rep - S.rep} more</b> makes you a ${nx.n}.` : "You are at the top of the ladder."}</p>
     <div class="sec"><h2>The ladder</h2></div><div class="ladder">${[1, 2, 3, 4, 5].map(rung).join("")}</div>
@@ -695,7 +712,39 @@ const COAT3D = { bay: ["#7a4a2a", "#1d1714"], brown: ["#4a2e1c", "#17110d"], che
 const CARDK = { "": "black", o2: "red", o3: "yellow", o4: "blue" };
 let watching = null;
 const can3D = (X) => !!(X.view && X.view.runners && window.ENGINE && !window.__no3d);
-function myIcon() { try { return window.SilksPaint ? SilksPaint.icon(MY_SILK, 96).toDataURL() : ""; } catch (e) { return ""; } }
+// YOUR STABLE (step 8): the name and colours you choose (S.stable, S.colours), in the bar, on every racecard and in 3D.
+// The maker is the live game's (js/colours.js) made to fit the hub's slide-up sheet; the templates, palette and painting
+// are race-view/silks-paint.js, shared with the 3D race. Until you choose, the stable's green and gold.
+const mySpec = () => (S.colours && window.SilksPaint && SilksPaint.valid(S.colours) ? S.colours : MY_SILK);
+const ICON = new Map();
+function iconOf(spec, w) {
+  if (!window.SilksPaint) return ""; const k = JSON.stringify(spec) + w; if (ICON.has(k)) return ICON.get(k);
+  let u = ""; try { u = SilksPaint.icon(spec, w).toDataURL(); } catch (e) {} if (ICON.size > 400) ICON.clear(); ICON.set(k, u); return u;
+}
+function myIcon(w) { return iconOf(mySpec(), w || 96); }
+// the live game's colours and name on this device, as a start (read only: the live game's own are left as they are)
+function liveColours() { try { const v = JSON.parse(localStorage.getItem("tb-colours") || "null"); return v && v.spec && window.SilksPaint && SilksPaint.valid(v.spec) ? v.spec : null; } catch (e) { return null; } }
+function liveName() { try { const p = JSON.parse(localStorage.getItem("tb-player") || "null"); return (p && p.name) || ""; } catch (e) { return ""; } }
+const CM_TABS = [["body", "Jacket", () => SilksPaint.JACKETS], ["sleeves", "Sleeves", () => SilksPaint.SLEEVES], ["cap", "Cap", () => SilksPaint.CAPS]];
+function cmBody() {
+  const c = UI.cm, spec = c.spec, part = spec[c.tab], list = CM_TABS.find((t) => t[0] === c.tab)[2]();
+  const cols = (w) => SilksPaint.PALETTE.map(([name, hex]) => `<button type="button" class="cm-c ${part[w] === hex ? "on" : ""}" data-act="cmCol" data-w="${w}" data-hex="${hex}" style="--c:${hex}" aria-label="${name}" aria-pressed="${part[w] === hex}" title="${name}"></button>`).join("");
+  const pats = list.map(([pt, name]) => { const x = JSON.parse(JSON.stringify(spec)); x[c.tab].p = pt; if (pt !== "plain" && x[c.tab].a === x[c.tab].b) x[c.tab].b = SilksPaint.PALETTE.find((q) => q[1] !== x[c.tab].a)[1];
+    return `<button type="button" class="cm-p ${part.p === pt ? "on" : ""}" data-act="cmPat" data-p="${esc(pt)}" aria-pressed="${part.p === pt}"><img src="${iconOf(x, 66)}" alt=""><span>${esc(name)}</span></button>`; }).join("");
+  return `<div class="cmk">
+      <label class="cm-l" for="cmName">Your stable's name</label>
+      <input id="cmName" class="cmn" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="e.g. Warren Hill Stud" value="${esc(c.name)}">
+      <p class="cmerr" id="cmErr" role="alert"></p>
+      <div class="cmk-show"><img src="${iconOf(spec, 200)}" alt=""><div><p>${esc(SilksPaint.describe(spec))}</p><button class="btn line" type="button" data-act="cmDice">Surprise me</button></div></div>
+      <div class="cmk-tabs" role="tablist">${CM_TABS.map(([id, n]) => `<button type="button" role="tab" aria-selected="${c.tab === id}" class="${c.tab === id ? "on" : ""}" data-act="cmTab" data-k="${id}">${n}</button>`).join("")}</div>
+      <div class="cm-l">Colour</div><div class="cm-cols">${cols("a")}</div>
+      <div class="${part.p === "plain" ? "cm-off" : ""}"><div class="cm-l">Second colour <small>for the pattern</small></div><div class="cm-cols">${cols("b")}</div></div>
+      <div class="cm-l">Pattern</div><div class="cm-pats">${pats}</div>
+      <div class="rows cm-go"><button class="btn" type="button" data-act="cmSave">${c.first ? "These are my colours" : "Save"}</button></div></div>`;
+}
+// redraw the maker where it is (the sheet keeps its scroll)
+function cmRedraw() { const b = document.querySelector("#picker .pk-b"), y = b ? b.scrollTop : 0; drawPicker(); const b2 = document.querySelector("#picker .pk-b"); if (b2) b2.scrollTop = y; }
+document.addEventListener("input", (e) => { if (e.target.id === "cmName" && UI.cm) UI.cm.name = e.target.value; });
 function watch3D(X) {
   const r = C.RACES[X.hub.rid], V = X.view, rd = S.rd, h = S.horses.find((y) => y.id === X.hub.hid), me = myIcon();
   const payload = { type: "race", course: V.file, race: V.key, going: V.going, seed: V.seed, handicap: V.handicap, title: r.name,
@@ -705,7 +754,7 @@ function watch3D(X) {
       next: "", silkImg: me },   // (no "Next" in the view: Back leads to the result here, with the trainer's word, then the next race)
     runners: V.runners.map((c) => { const x = X.run.find((y) => y.n === c.name) || {}, rv = D.rivals[x.s] || D.rivals[0], col = x.you && h ? h.colour : ["bay", "bay", "bay", "chestnut", "brown", "grey", "chestnut", "black"][hash(c.name) % 8];
       const cl = COAT3D[col] || COAT3D.bay;
-      return { ...c, ...(x.you ? { silk: "own", silkSpec: MY_SILK, silk2d: me } : { silk: rv.silk, silk2d: `img/silks/${rv.pic}.webp` }), odds: x.od, card: CARDK[oddsCls(x.od || "10/1")], coat: { body: cl[0], points: cl[1] }, mine: !!x.you }; }) };
+      return { ...c, ...(x.you ? { silk: "own", silkSpec: mySpec(), silk2d: me } : { silk: rv.silk, silk2d: `img/silks/${rv.pic}.webp` }), odds: x.od, card: CARDK[oddsCls(x.od || "10/1")], coat: { body: cl[0], points: cl[1] }, mine: !!x.you }; }) };
   const box = document.createElement("div"); box.className = "watch";
   box.innerHTML = `<iframe src="final-furlong.html?game=1&going=${encodeURIComponent(V.going)}" title="${esc(r.name)}" allow="fullscreen"></iframe><button class="x" type="button" id="closeWatch"><span class="lg">Back to race day</span><span class="sh">Back</span></button>`;
   document.body.appendChild(box); document.body.classList.add("watching"); if (B.Sound && B.Sound.hush) B.Sound.hush(true);
@@ -785,8 +834,8 @@ SCREEN.more = () => {
       <li><b>Freshness.</b> Racing takes it, rest restores it. Below the green a horse runs flat, and in the red it can get hurt.</li>
       <li><b>Trip, ground and track.</b> The wrong one costs lengths. You find out by trying.</li></ul></div>
     <div class="sec"><h2>About this prototype</h2></div>
-    <div class="panel"><p style="margin:0;font-size:14px;line-height:1.5">The full game's home, menus and rules. The race you watch is a stand-in for the 3D race view. The game is saved in this browser.</p></div>
-    <div class="rows" style="margin-top:12px"><button class="btn line" type="button" data-act="sound">Sound: ${B.Sound.on ? "on" : "off"}</button><button class="btn bad" type="button" data-act="askNew">Start a new career</button></div>`;
+    <div class="panel"><p style="margin:0;font-size:14px;line-height:1.5">The full game, being built. The game is saved in this browser.</p></div>
+    <div class="rows" style="margin-top:12px"><button class="btn line" type="button" data-act="colours">Your name and colours</button><button class="btn line" type="button" data-act="sound">Sound: ${B.Sound.on ? "on" : "off"}</button><button class="btn bad" type="button" data-act="askNew">Start a new career</button></div>`;
 };
 SCREEN.news = () => (S.news.length ? S.news.map((n) => `<button class="post ${n.read ? "read" : ""}" type="button" ${n.go ? `data-act="open" data-sheet="${n.go}"` : ""}><span class="u"></span><span class="t"><b>${esc(n.title)}</b><span>${esc(n.body)}</span><i>${weekName(n.w)}${n.s !== S.yr ? ", season " + n.s : ""}</i></span></button>`).join("") : `<div class="empty">Nothing in the post.</div>`);
 
@@ -839,6 +888,10 @@ function drawPicker() {
     head = `<i>Sell</i><b>${esc(h.n)}</b><span>${h.stage ? "From the stud" : who(h)}</span>`;
     body = `<p class="lede" style="margin:6px 4px 12px">This can't be undone. ${h.stage ? "" : "Any entries are withdrawn and their fees returned."}</p>
       <div class="rows"><button class="btn bad" type="button" data-act="sell" data-h="${h.id}">Yes, sell for ${money(v)}</button><button class="btn line" type="button" data-act="unpick">Keep</button></div>`;
+  } else if (p.kind === "colours") {
+    if (!UI.cm || !window.SilksPaint) { UI.picker = null; wrap.hidden = true; return; }
+    head = `<i>${UI.cm.first ? "A new career" : "Your stable"}</i><b>Your name and colours</b><span>The silks your jockeys wear in every race, in the bar and on every racecard.</span>`;
+    body = cmBody();
   } else if (p.kind === "new") {
     head = `<i>A new career</i><b>Start again?</b><span>This career is wiped: horses, money and reputation.</span>`;
     body = `<div class="rows" style="margin-top:8px"><button class="btn bad" type="button" data-act="newGame">Yes, start again</button><button class="btn line" type="button" data-act="unpick">Carry on</button></div>`;
@@ -866,6 +919,17 @@ const ACT = {
   pickHorse: (d) => { UI.picker = { kind: "horse", hid: +d.h }; save(); drawPicker(); },
   pickSire: (d) => { UI.picker = { kind: "sire", mid: +d.m }; drawPicker(); },
   askSell: (d) => { UI.picker = { kind: "sell", hid: +d.h }; drawPicker(); },
+  colours: (d) => { if (!window.SilksPaint) return toast("The colours maker hasn't loaded. Try again in a moment.", true);
+    const first = !!(d && d.first);
+    UI.cm = { spec: JSON.parse(JSON.stringify(S.colours || liveColours() || SilksPaint.random())), tab: "body", name: S.stable && S.stable !== "Your stable" ? S.stable : liveName(), first };
+    UI.picker = { kind: "colours" }; drawPicker(); },
+  cmTab: (d) => { UI.cm.tab = d.k; cmRedraw(); },
+  cmCol: (d) => { const part = UI.cm.spec[UI.cm.tab], was = part[d.w]; part[d.w] = d.hex; if (part.a === part.b && part.p !== "plain") part[d.w === "a" ? "b" : "a"] = was; cmRedraw(); },
+  cmPat: (d) => { const part = UI.cm.spec[UI.cm.tab]; part.p = d.p; if (part.p !== "plain" && part.a === part.b) part.b = SilksPaint.PALETTE.find((c) => c[1] !== part.a)[1]; cmRedraw(); },
+  cmDice: () => { UI.cm.spec = SilksPaint.random(); cmRedraw(); },
+  cmSave: () => { const c = UI.cm, err = C.setStable(S, c.name, c.spec); if (err) { const e = $("cmErr"); if (e) { e.textContent = err; $("cmName").focus(); } return; }
+    UI.picker = null; UI.cm = null; save(); render(); toast(`${S.stable}: your colours are registered.`); },
+  rk: (d) => { UI.rk = d.k; render(); },
   askNew: () => { UI.picker = { kind: "new" }; drawPicker(); },
   unpick: () => { UI.picker = null; drawPicker(); },
   buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
@@ -900,7 +964,7 @@ const ACT = {
   rdNext: () => { const rd = S.rd; if (rd.i < rd.res.length - 1) { rd.i++; UI.rd = { stage: "card" }; save(); render(); $("shBody").scrollTop = 0; } else finishDay(); },
   rdAll: () => finishDay(),
   sound: () => { B.Sound.set(!B.Sound.on); render(); },
-  newGame: () => { S = C.newGame((Date.now() % 2147483647) | 0); Object.assign(UI, { sheet: null, horse: null, lot: null, picker: null, calWeek: S.week, meet: {}, report: null, rd: null, tab: {} }); save(); render(); toast("A new career. Good luck."); },
+  newGame: () => { S = C.newGame((Date.now() % 2147483647) | 0); Object.assign(UI, { sheet: null, horse: null, lot: null, picker: null, calWeek: S.week, meet: {}, report: null, rd: null, tab: {} }); save(); render(); ACT.colours({ first: 1 }); },
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el || el.disabled) { if (e.target.id === "pickerWrap") ACT.unpick(); else if (e.target.id === "sheetWrap") close(); return; }
@@ -911,6 +975,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") { if (UI.picker) AC
 function render() { C.use(S); drawBar(); drawNav(); drawBoard(); drawDock(); drawSheet(); drawPicker(); fitBoard(); drawEdges(); }
 if (S.rd) { UI.rd = { stage: "card" }; UI.sheet = "raceday"; }           // a reload in the middle of race day picks it up at the same race
 render();
+if (!S.colours && !S.rd) ACT.colours({ first: 1 });   // a career with no colours yet starts by choosing them
 addEventListener("engine-ready", () => render());   // the chances allow for the engine's luck once it has loaded
 window.CAREER_UI = { get S() { return S; }, UI, open, close, render, ACT };
 })();

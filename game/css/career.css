@@ -565,3 +565,34 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--tb-gold);outline-of
 .lagent{margin:0 14px 10px;padding:8px 10px;border-radius:6px;background:#eef1f4;font-size:13.5px;line-height:1.4}
 .lagent.good{background:#e3efe6} .lagent.bad{background:#f4e8de}
 .tk.btime b{font-family:var(--tb-serif);font-size:15px}
+
+/* ---- step 8: your name and colours (the maker in the slide-up sheet), the bar's silks, the world rankings ---- */
+.brand .bsilk{width:24px;height:31px;flex:none;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 0 0 2px rgba(255,246,220,.7)}
+.slk.me{background:none}
+.cmk .cm-l{display:block;font-family:var(--tb-display);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--tb-muted);margin:14px 2px 7px}
+.cmk .cm-l small{text-transform:none;letter-spacing:0;font-family:inherit;font-size:11px}
+.cmk .cmn{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:11px 12px;border:1.5px solid rgba(0,0,0,.18);border-radius:var(--tb-radius,8px);background:#fff}
+.cmk .cmn:focus{outline:none;border-color:var(--tb-green)}
+.cmk .cmerr{margin:6px 2px 0;color:var(--c-bad,#b3261e);font-size:13px;min-height:0}
+.cmk .cmerr:empty{display:none}
+.cmk-show{display:flex;gap:16px;align-items:center;margin-top:14px;padding:12px;border-radius:var(--tb-radius,8px);background:rgba(0,0,0,.04)}
+.cmk-show img{width:96px;height:auto;flex:none;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.cmk-show p{margin:0 0 10px;font-size:14px;line-height:1.4}
+.cmk-show .btn{width:auto;padding-left:16px;padding-right:16px}
+.cmk-tabs{display:flex;gap:6px;margin-top:16px}
+.cmk-tabs button{flex:1;font:inherit;font-weight:700;font-size:14px;padding:10px 0;border-radius:var(--tb-radius,8px);border:1.5px solid rgba(0,0,0,.15);background:#fff;color:inherit}
+.cmk-tabs button.on{background:var(--tb-green);border-color:var(--tb-green);color:#fff}
+.cm-cols{display:flex;flex-wrap:wrap;gap:8px}
+.cm-c{width:34px;height:34px;border-radius:50%;border:0;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.22);padding:0}
+.cm-c.on{box-shadow:inset 0 0 0 1px rgba(0,0,0,.22),0 0 0 3px #fff,0 0 0 5px var(--tb-green)}
+.cm-off{opacity:.35;pointer-events:none}
+.cm-pats{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.cm-p{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px 7px;border-radius:var(--tb-radius,8px);border:1.5px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:11.5px;line-height:1.2;color:inherit}
+.cm-p img{width:44px;height:auto}
+.cm-p.on{border-color:var(--tb-green);box-shadow:0 0 0 1.5px var(--tb-green);font-weight:700}
+.cm-go{position:sticky;bottom:-1px;padding:12px 0 4px;margin-top:14px;background:linear-gradient(rgba(255,255,255,0),#fff 30%)}
+.rktab td{vertical-align:middle}
+.rktab td.n{width:30px;padding-left:4px;padding-right:8px;text-align:right;font-weight:800;color:var(--tb-muted);font-variant-numeric:tabular-nums}
+.rktab td.s{width:24px;padding-left:0;padding-right:10px} .rktab td.s img{width:22px;height:29px;display:block;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.rktab td.r{text-align:right} .rktab td.r b{font-size:17px;color:var(--tb-green);font-variant-numeric:tabular-nums}
+.rktab td i{display:block;font-style:normal;font-size:12px;color:var(--tb-muted);margin-top:2px}

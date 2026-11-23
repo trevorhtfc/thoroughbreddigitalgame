@@ -1005,10 +1005,28 @@ function seasonReview(S) {
   return { season: S.yr, runs: S.year.runs, wins: S.year.wins, places: S.year.places, in: sum(S.year.in), out: sum(S.year.out), prize: S.year.in["Prize money"] || 0,
     goals: S.goals.map((g) => ({ text: g.text, done: goalState(S, g).done })), tier: tierOf(S), trophies: S.trophies.filter((t) => t.s === S.yr) };
 }
+// WORLD RANKINGS (step 8, the Jockey Club): the rivals' best horses (the stars who turn up in the big races) and yours,
+// by rating, in the four trip groups of the real rankings. Two-year-olds are ranked on their own, as in racing.
+const RANK_TRIPS = [["all", "All"], ["sprint", "Sprint"], ["mile", "Mile"], ["middle", "Middle distance"], ["stay", "Staying"], ["two", "Two-year-olds"]];
+const tripGroup = (t) => (t <= 1 ? "sprint" : t <= 3 ? "mile" : t <= 5 ? "middle" : "stay");
+function worldRank(S) {
+  use(S); const out = [];
+  for (const s of S.stars || []) out.push({ n: s.n, ag: s.ag, sex: s.sex, t: s.t, r: Math.round(R.starAb(s)), s: s.s, fm: s.fm || [], star: true });
+  for (const h of S.horses) if (h.or != null) out.push({ n: h.n, ag: h.age, sex: h.sex, t: h.gs ? h.gs.trip : h.trip, r: h.or, you: true, id: h.id, fm: [] });
+  for (const x of out) x.grp = x.ag === 2 ? "two" : tripGroup(x.t);
+  return out.sort((a, b) => b.r - a.r || (a.you ? -1 : 1));
+}
+// your stable's name and colours (step 8): chosen at the start of a career, changed any time
+function setStable(S, name, spec) {
+  name = String(name || "").replace(/\s+/g, " ").trim();
+  if (name.length < 2) return "Give your stable a name (at least two letters).";
+  if (name.length > 24) return "That name is too long (24 letters at most).";
+  if (spec) S.colours = spec; S.stable = name; return null;
+}
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
