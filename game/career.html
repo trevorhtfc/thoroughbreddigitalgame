@@ -111,8 +111,12 @@ const files = ["ascot", "newmarket", "newmarket-july", "york", "goodwood", "epso
 const get = (p) => fetch(p).then((r) => { if (!r.ok) throw new Error(p + " " + r.status); return r.json(); });
 const one = (C, settings) => Promise.all([`assets/course/${C}.json`, `assets/course/${C}-stalls.json`, `assets/course/${C}-standards.json`, `assets/course/${C}-view.json`].map(get))
   .then(([course, stalls, standards, view]) => [C, { data: { course, stalls, standards, settings }, view }]);
-get("assets/engine/settings.json").then((settings) => Promise.all(files.map((C) => one(C, settings))))
-  .then((list) => { window.ENGINE = { runRace, expectedPace, courses: Object.fromEntries(list) }; })
+let settings = null;
+get("assets/engine/settings.json").then((st) => { settings = st; return Promise.all(files.map((C) => one(C, settings))); })
+  .then((list) => { window.ENGINE = { runRace, expectedPace, courses: Object.fromEntries(list) };
+    // the generic courses (every course without its own build, at home and abroad): each loaded when a run there is near
+    const busy = {}; window.ENGINE_LOAD = (keys) => Promise.all(keys.filter((k) => !ENGINE.courses[k] && !busy[k]).map((k) => (busy[k] = one(k, settings).then(([c, v]) => { ENGINE.courses[c] = v; }).catch((e) => console.warn("course", k, e)))))
+      .then((done) => { if (done.length) dispatchEvent(new Event("engine-ready")); }); })
   .catch((e) => { window.ENGINE_FAILED = String(e); console.warn("race engine", e); })
   .finally(() => { window.ENGINE_DONE = 1; dispatchEvent(new Event("engine-ready")); });
 </script>

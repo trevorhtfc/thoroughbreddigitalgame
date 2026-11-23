@@ -117,8 +117,16 @@ for w in range(1, 39):
     label = f"Week {w}" if w <= 33 else WINTER[w - 34][0]
     weeks.append(dict(w=w, label=label, title=TITLE[w], a=a.isoformat(), b=b.isoformat(), phase=PHASE(w), note=notes.get(w, ""), heads=heads[:4], g1=g1,
                       n=len(fw), winter=w > 33))
-courses = {k: dict(level=c["level"], surface=c["surface"], straight=c["straight"], standin=c["standin"], tier=c["tier"], region=c["region"], field=c["field"])
+# the generic course each course races on in 3D until it has its own build (owner, 23 Nov: "any course that hasn't been
+# built needs to use a generic course for now"; the choices are courses/generic/stand-ins.json, 19 and 20 Nov)
+GEN = json.load(open(repo / "courses/generic/stand-ins.json"))
+gen_of = {k: v["generic"] for k, v in GEN["courses"].items()}
+for k, v in GEN.get("overseas", {}).items():
+    if isinstance(v, dict) and "generic" in v: gen_of[k.split(" (")[0]] = v["generic"]
+gen_of.update({"The Curragh": "gen-park-r-big", "Leopardstown": "gen-park-l-big", "Flemington": "gen-park-l-big", "Keeneland": "gen-ring-l-us"})   # (not in the list: like shapes)
+courses = {k: dict(level=c["level"], surface=c["surface"], straight=c["straight"], standin=c["standin"], tier=c["tier"], region=c["region"], field=c["field"], generic=gen_of.get(k, "gen-park-l-big"))
            for k, c in J["courses"].items()}
+missing = sorted(k for k in J["courses"] if k not in gen_of); print("no generic chosen (the Park, left-handed):", missing)
 
 rules = (game / "js/rules.js").read_text()
 rows = json.loads(re.search(r"const PROFILE_ROWS = (\[.*?\]);", rules, re.S).group(1))

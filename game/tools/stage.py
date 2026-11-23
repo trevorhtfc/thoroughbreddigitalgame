@@ -78,6 +78,14 @@ for c in ["goodwood", "doncaster", "newbury", "epsom", "sandown", "chester"]:
         add(A / "course" / fl, "assets/course/" + fl)
         for pic in sorted(set(re.findall(r'"([A-Za-z0-9_.-]+\.(?:png|jpg))"', (A / "course" / fl).read_text()))):   # (its colour and haze maps)
             add(A / "course" / pic, "assets/course/" + pic)
+# the generic courses (19-20 Nov; in the career game from 23 Nov: every course without its own build races on one): each
+# course's files and its stands
+for p in sorted((A / "course").glob("gen-*-view.json")):
+    c = p.name[:-len("-view.json")]
+    for f in [f"{c}.json", f"{c}-view.json", f"{c}-stalls.json", f"{c}-standards.json", f"{c}-scenery.json"]:
+        add(A / "course" / f, "assets/course/" + f)
+    for g in [f"{c}_stands.json", f"{c}_stands-geometry.txt"]:
+        add(A / "architecture" / g, "assets/architecture/" + g)
 for f in ["rowley_stands", "july_stands", "york_stands", "site_props", "finish_line",
           "goodwood_stands", "doncaster_stands", "newbury_stands", "epsom_stands", "sandown_stands", "chester_stands"]:
     for g in [f + ".json", f + "-geometry.txt"]:

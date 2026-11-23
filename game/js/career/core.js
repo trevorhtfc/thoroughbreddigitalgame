@@ -66,9 +66,8 @@ const RACES = D.races.map((r, i) => {
   o.top = o.band ? +o.band.split("-")[1] : null;
   o.m.races.push(o); return o;
 });
-// RACING ABROAD (step 9): the big days in Ireland, France, Dubai, Japan, America and Australia. A horse travels when it's
-// good enough to be asked (the organisers' invitation: a rating, or a Group or Listed win); the trip costs money (the
-// Japan Cup pays an invited horse's way) and a long flight takes it out of a horse.
+// RACING ABROAD (step 9): the big days in Ireland, France, Dubai, Japan, America and Australia. Any horse can go (no
+// invitations: owner, 23 Nov); the trip costs money (the Japan Cup pays the way) and a long flight takes it out of a horse.
 const REGION = {
   Ireland: { n: "Ireland", travel: 2500, long: 0, min: 90 }, France: { n: "France", travel: 4000, long: 0, min: 95 },
   Dubai: { n: "Dubai", travel: 12000, long: 1, min: 105 }, Japan: { n: "Japan", travel: 0, long: 1, min: 110, paid: 1 },
@@ -425,7 +424,7 @@ function barred(S, h, r) {
   if (hcapLike(r) && h.or > r.top) return `Rated too high (${h.or}) for a ${r.band}`;
   if (r.type === "Sales race" && !h.fromSale) return "Only for horses bought at the sales";
   if (/All-Weather Championships Finals/.test(r.m.name) && h.aw < 3) return "Needs three all-weather runs over the winter";
-  return inviteWhy(h, r);
+  return null;   // (no invitations to race abroad: owner, 23 Nov "I wouldn't worry about invitations")
 }
 const goingOf = (S, r) => (r.m.week === S.week ? S.going[r.m.i] : null);
 // The rules' copy of a calendar race, with its field of rivals. It is made the first time anyone looks and kept in the
@@ -531,7 +530,6 @@ function planFor(S, h, kind) {
     const tf = R.tripOff(trip, r.f); if (!fixed && tf > (tripSure ? 0.55 : 1.05)) continue;
     const P = planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r), mo = +r.m.date.slice(5, 7);
     if (!fixed && hc && Math.round(P) > r.top + 2) continue;
-    if (!fixed && abroadOf(r) && inviteWhy(Object.assign({}, h, { or: Math.round(P), peak: Math.max(h.peak || 0, Math.round(P)) }), r)) continue;   // (abroad: only if it'll be asked)
     // a handicap: an improver has the edge on its mark; below the band it is out of the handicap, carrying lb it can't
     // get. A level-weights race: what it can run to against the band's better horses.
     let edge = hc ? Math.min(4, 0.5 * Math.max(0, P - (rated ? h.or : P))) + 1 - 1.2 * Math.max(0, lo - P) : P - (lo + 0.6 * (hi - lo));
@@ -1010,16 +1008,17 @@ const useLuck = () => R.luck(ENG() ? ENGINE_LUCK : 1);
 // The course each meeting races on in 3D: its own when it has been built (Ascot, York, Newmarket's Rowley Mile and the
 // July Course so far), else its stand-in from the calendar (data.js -> courses -> standin, followed until a built one
 // turns up: Goodwood runs at Ascot, Epsom at York, Kempton at Sandown and so on to Ascot), else Ascot.
-function engineCourse(m) {
-  const E = ENG(); if (!E) return null; const have = (k) => !!E.courses[k];
-  let co = m.course;
-  for (let i = 0; i < 8 && co; i++) {
-    if (co === "Newmarket") { const k = m.date.slice(5) >= "06-20" && m.date.slice(5) <= "08-31" ? "newmarket-july" : "newmarket"; if (have(k)) return k; }
-    const k = co.toLowerCase().replace(/[^a-z]+/g, "-"); if (have(k)) return k;
-    co = D.courses[co] && D.courses[co].standin;
-  }
-  return have("ascot") ? "ascot" : Object.keys(E.courses)[0];
+const BUILT = ["ascot", "newmarket", "newmarket-july", "york", "goodwood", "epsom", "sandown", "chester", "doncaster", "newbury"];
+// the 3D course for a meeting: its own build, else its generic course (owner, 23 Nov: "any course that hasn't been built
+// needs to use a generic course for now"); null if that isn't loaded yet (the page loads it: ENGINE_LOAD, coursesSoon)
+function courseKey(m) {
+  if (m.course === "Newmarket") return m.date.slice(5) >= "06-20" && m.date.slice(5) <= "08-31" ? "newmarket-july" : "newmarket";
+  const k = m.course.toLowerCase().replace(/[^a-z]+/g, "-"); if (BUILT.includes(k)) return k;
+  return (D.courses[m.course] && D.courses[m.course].generic) || "gen-park-l-big";
 }
+function engineCourse(m) { const E = ENG(); if (!E) return null; const k = courseKey(m); return E.courses[k] ? k : null; }
+// the courses your next runs need (so the page can load them before race day)
+function coursesSoon(S) { const out = new Set(); for (const h of S.horses) for (const [d, rid] of entryList(h)) if (RACES[rid].m.week <= S.week + 1) out.add(courseKey(RACES[rid].m)); return [...out]; }
 // the course's start nearest the race's trip (the straight course for a race on the straight, where there is one)
 function engineStart(k, r) {
   const V = ENG().courses[k].view.races, want = r.f * 201.168; let best = null, bd = 1e9;
@@ -1400,7 +1399,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
