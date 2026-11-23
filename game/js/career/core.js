@@ -495,17 +495,17 @@ function planStart(S, h) {
 const PLAN_MEMO = new Map();
 function planFor(S, h, kind) {
   use(S); kind = kind || "plan";
-  const key = [h.id, kind, S.yr, S.day, S.raced, h.runs, h.wins, h.or, h.inj, Math.round(h.fresh / 10), h.k.trip, (h.k.gh || []).join(","), JSON.stringify(h.entries), S.horses.map((x) => (x.plan ? x.plan.rids.join(".") : "")).join("|")].join("/");
+  const tgt = targetOf(S, h), key = [h.id, kind, tgt ? tgt.id : "", S.yr, S.day, S.raced, h.runs, h.wins, h.or, h.inj, Math.round(h.fresh / 10), h.k.trip, (h.k.gh || []).join(","), JSON.stringify(h.entries), S.horses.map((x) => (x.plan ? x.plan.rids.join(".") : "")).join("|")].join("/");
   if (PLAN_MEMO.has(key)) return PLAN_MEMO.get(key); if (PLAN_MEMO.size > 300) PLAN_MEMO.clear();
   const con = (h.gs && h.gs.con) || "sound", gap = Math.round(CON_GAP[con] * (kind === "high" ? 1.25 : kind === "busy" ? 0.8 : 1));
-  const start = planStart(S, h), endW = kind === "busy" ? NW : 33, /* (the turf season; keeping busy goes on through the winter's all-weather) */ weeksLeft = Math.max(0, (dayNo(weekInfo(endW).b || weekInfo(endW).a) - start) / 7);
+  const start = planStart(S, h), endW = kind === "busy" ? NW : Math.max(33, tgt ? tgt.m.week : 0), /* (the turf season; keeping busy goes on through the winter's all-weather) */ weeksLeft = Math.max(0, (dayNo(weekInfo(endW).b || weekInfo(endW).a) - start) / 7);
   let K = Math.round(CON_RUNS[con] * Math.min(1, weeksLeft / 30) * (kind === "high" ? 0.75 : kind === "busy" ? 1.35 : 1)); K = Math.max(weeksLeft > 2 ? 1 : 0, Math.min(K, 12));
   const trip = h.gs ? h.gs.trip : h.trip, tripSure = h.k.trip >= 2, build = h.k.build >= 1 && h.gs ? h.gs.build : null, rated = h.or != null;
   const taken = new Set(); for (const x of S.horses) if (x !== h) { for (const rid of Object.values(x.entries || {})) taken.add(+rid); if (x.plan && x.plan.yr === S.yr) for (const rid of x.plan.rids) taken.add(rid); }
   const mine = new Set(Object.entries(h.entries || {}).filter(([d]) => d >= S.day).map(([, rid]) => +rid));
   const cands = [], pw = kind === "high" ? 0.9 : kind === "busy" ? 0.42 : 0.62;
   for (let w = S.week; w <= endW && K; w++) for (const r of weekRaces(w)) {
-    const fixed = mine.has(r.id); if (!fixed && (taken.has(r.id) || dayNo(r.m.date) < start)) continue;
+    const isT = tgt && tgt.id === r.id, fixed = mine.has(r.id) || isT; if (!fixed && (taken.has(r.id) || dayNo(r.m.date) < start)) continue;
     if (!fixed && (barredPlan(S, h, r) || isClaim(r))) continue;
     const tf = R.tripOff(trip, r.f); if (!fixed && tf > (tripSure ? 0.55 : 1.05)) continue;
     const P = planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r), mo = +r.m.date.slice(5, 7);
@@ -517,20 +517,23 @@ function planFor(S, h, kind) {
     edge += gs * 1.4 - tf * 6 + tk * 0.6;
     const ch = 1 / (1 + Math.exp(-edge / 4.5)); if (!fixed && ch < (kind === "high" ? 0.06 : kind === "busy" ? 0.2 : 0.11)) continue;
     const sc = Math.pow(ch, kind === "busy" ? 2.5 : kind === "high" ? 1 : 1.6) * Math.pow(r.prize, pw) * (r.m.aw && kind !== "busy" ? 0.8 : 1);
-    cands.push({ r, d: dayNo(r.m.date), hc, sc: fixed ? sc + 1e7 : sc, fixed, ch, gs, P });
+    cands.push({ r, d: dayNo(r.m.date), hc, sc: fixed ? sc + 1e7 : sc, fixed, tgt: isT, ch, gs, P, edge });
   }
   cands.sort((a, b) => a.d - b.d || b.sc - a.sc);
   // the best set of up to K races, each at least `gap` days after the one before (a classic chain by day)
   // (weeks standing idle cost a little: a trainer keeps a horse busy unless the ground or the level says wait)
   const scs = cands.filter((c) => !c.fixed).map((c) => c.sc).sort((a, b) => a - b), med = scs.length ? scs[scs.length >> 1] : 1, idle = med * (kind === "high" ? 0.05 : 0.11), NEG = -Infinity;
   const n = cands.length, dp = Array.from({ length: n }, () => new Float64Array(K + 1).fill(NEG)), from = Array.from({ length: n }, () => new Int32Array(K + 1).fill(-1));
+  // (a target with time for a run before it gets one: no going there cold)
+  const tc = cands.find((c) => c.tgt), prepOk = tc && !(h.ranOn && h.ranOn.yr === S.yr && tc.d - dayNo(h.ranOn.day) <= 56) && cands.some((c) => !c.tgt && c.d <= tc.d - Math.round(gap * 1.3));
   for (let i = 0; i < n; i++) { const c = cands[i];
-    if (rated || !c.hc || c.fixed) dp[i][1] = c.sc - idle * Math.max(0, (c.d - start - 10) / 7);
-    for (let j = 0; j < i; j++) { const q = cands[j], need = c.fixed || q.fixed ? 3 : gap; if (c.d - q.d < need) continue; const pen = idle * Math.max(0, (c.d - q.d - 1.8 * gap) / 7);
+    if (rated || !c.hc || c.fixed) dp[i][1] = c.sc - idle * Math.max(0, (c.d - start - 10) / 7) - (c.tgt && prepOk ? 5e6 : 0);
+    // (into the big target: a longer break than usual, so it goes there fresh)
+    for (let j = 0; j < i; j++) { const q = cands[j], need = c.tgt || q.tgt ? Math.round(gap * 1.3) : c.fixed || q.fixed ? 3 : gap; /* (and a break after it) */ if (c.d - q.d < need) continue; const pen = idle * Math.max(0, (c.d - q.d - 1.8 * gap) / 7) + (c.tgt ? Math.max(med * 0.5, idle) * 3 * Math.max(0, (c.d - q.d - 1.3 * gap - 7) / 7) : 0);   // (the last run before a target: three or four weeks out)
       for (let k = 2; k <= K; k++) { if (dp[j][k - 1] === NEG) continue; if (!rated && !c.fixed && c.hc && k <= 2) continue; const v = dp[j][k - 1] + c.sc - pen; if (v > dp[i][k]) { dp[i][k] = v; from[i][k] = j; } } } }
   let bi = -1, bk = 0, bv = NEG; for (let i = 0; i < n; i++) for (let k = 1; k <= K; k++) if (dp[i][k] > bv) { bv = dp[i][k]; bi = i; bk = k; }
   const chain = []; for (let i = bi, k = bk; i >= 0 && k >= 1; i = from[i][k], k--) chain.unshift(cands[i]);
-  const out = { kind, name: PLANS.find((x) => x[0] === kind)[1], list: chain.map((c, i) => ({ r: c.r, fixed: c.fixed, why: planWhy(S, h, c, i, chain) })), gap, runs: chain.length };
+  const out = { kind, tgt: tgt ? { r: tgt, c: chain.find((c) => c.tgt) || cands.find((c) => c.tgt) || null } : null, name: PLANS.find((x) => x[0] === kind)[1], list: chain.map((c, i) => ({ r: c.r, fixed: c.fixed && !c.tgt, tgt: c.tgt, why: planWhy(S, h, c, i, chain) })), gap, runs: chain.length };
   out.say = planSay(S, h, out, con); PLAN_MEMO.set(key, out); return out;
 }
 // the hub's barred() for a race weeks ahead: the rating rules are left to the plan (a mark may come by then)
@@ -544,9 +547,11 @@ function barredPlan(S, h, r) {
   return false;
 }
 function planWhy(S, h, c, i, chain) {
-  const r = c.r, mo = +r.m.date.slice(5, 7), out = [], prev = chain[i - 1], big = chain.reduce((a, x) => (x.r.prize > a.r.prize ? x : a), chain[0]);
-  if (c.fixed) out.push("Already entered");
-  if (c === big && chain.length > 1 && r.prize >= 20000) out.push("The main target");
+  const r = c.r, mo = +r.m.date.slice(5, 7), out = [], prev = chain[i - 1], hasT = chain.some((x) => x.tgt), big = chain.reduce((a, x) => (x.r.prize > a.r.prize ? x : a), chain[0]), nx = chain[i + 1];
+  if (c.tgt) out.push("The big target");
+  else if (c.fixed) out.push("Already entered");
+  if (!hasT && c === big && chain.length > 1 && r.prize >= 20000) out.push("The main target");
+  if (nx && nx.tgt && !c.tgt) out.push(`The last run before the ${nx.r.name}`);
   if (!h.runs && i === 0) out.push(r.type === "Maiden" || r.type === "Novice" ? "A first run, to learn" : "A first run");
   else if (r.type === "Maiden" && !h.wins) out.push("A maiden to win");
   if (/^(Group|Listed)/.test(r.type) && (!prev || !/^(Group|Listed)/.test(prev.r.type) || (prev.r.cls || 9) > (r.cls || 9))) out.push(`A step up to ${r.type === "Listed" ? "Listed class" : r.type}`);
@@ -557,6 +562,8 @@ function planWhy(S, h, c, i, chain) {
 }
 function planSay(S, h, p, con) {
   const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", out = [];
+  if (p.tgt) { const t = p.tgt.r, e = p.tgt.c ? p.tgt.c.edge : -20, d = fmtDay(t.m.date, S.yr);
+    out.push(`It all builds to the ${t.name} at ${t.m.course} on ${d}: ${e >= 2 ? `${he} should be right in the mix` : e >= -3 ? `${he}'ll need to find a few pounds, but ${he} could be` : `a big ask, ${he}'d need about ${Math.round(-e)} lb more`}.`); }
   if (!p.runs) return h.age === 2 ? `${He} isn't ready: ${he} needs time to grow${h.gs && h.gs.trip >= 4 ? " and wants a trip" : ""}. Give ${him} this year and start next season.` : h.inj > 0 ? `${He} needs to get over the knock first. Nothing suits after that this year.` : `Nothing suits ${him} for the rest of the year. Give ${him} the winter.`;
   out.push(con === "tough" ? `${He}'s tough and thrives on racing: a run every two or three weeks.` : con === "del" ? `${He}'s delicate and needs a month or more between runs, so only the races that matter.` : `A run every three weeks or so keeps ${him} sweet.`);
   if (!h.k.con) out.push(`(I'm still learning how much racing ${he} can take.)`);
@@ -572,6 +579,38 @@ function planSay(S, h, p, con) {
   if (h.k.trip < 2) out.push(`We don't know the trip for sure, so the first runs will tell us.`);
   return out.join(" ");
 }
+// THE BIG TARGET (owner, 23 Nov: "having the 'big target' is worthwhile"): one race you choose; every plan is built
+// around it (the right runs before, a longer break into it, and it always in). Kept on the horse (h.target) until run.
+function targetOf(S, h) {
+  if (h.target == null) return null; const r = RACES[h.target];
+  if (!r || r.m.week < S.week || r.m.date < S.day || (h.rec || []).some((x) => x.yr === S.yr && x.rid === r.id) || barredPlan(S, h, r)) { delete h.target; return null; }
+  return r;
+}
+// big races it could aim at this year: Group and Listed races, the big handicaps and anything worth £25,000+
+function targetOptions(S, h) {
+  use(S); const out = [], trip = h.gs ? h.gs.trip : h.trip, start = planStart(S, h);
+  for (let w = S.week; w <= NW; w++) for (const r of weekRaces(w)) {
+    const bigOne = r.big || r.prize >= 25000 || /^(Group|Listed)/.test(r.type);
+    if (!(bigOne || r.prize >= 12000) || isClaim(r) || barredPlan(S, h, r) || dayNo(r.m.date) < start) continue;
+    if (R.tripOff(trip, r.f) > (h.k.trip >= 2 ? 0.55 : 1.05)) continue;
+    const P = planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r);
+    if (hc && Math.round(P) > r.top + 2) continue;
+    const edge = hc ? 1 - 1.2 * Math.max(0, lo - P) : P - (lo + 0.6 * (hi - lo));
+    if (!bigOne && edge < -3) continue;   // (the better-class handicaps only where it fits)
+    out.push({ r, edge, grp: edge >= 2 ? 0 : edge >= -3 ? 1 : edge >= -10 ? 2 : 3, word: edge >= 2 ? "Realistic" : edge >= -3 ? "A stretch" : edge >= -10 ? "A big ask" : "Dreaming" });
+  }
+  // the ones it could win first; the dreams last (the best of them only)
+  out.sort((a, b) => a.grp - b.grp || a.r.m.date.localeCompare(b.r.m.date));
+  const dreams = out.filter((x) => x.grp === 3).sort((a, b) => b.r.prize - a.r.prize).slice(0, 10);
+  return out.filter((x) => x.grp < 3).concat(dreams.sort((a, b) => a.r.m.date.localeCompare(b.r.m.date)));
+}
+function setTarget(S, hid, rid) {
+  use(S); const h = horse(S, hid); if (!h) return "No such horse";
+  if (rid == null) { delete h.target; if (onPlan(S, h)) replan(S, h); return null; }
+  const r = RACES[rid]; if (!r || barredPlan(S, h, r)) return "Not a race this horse can run in";
+  h.target = rid; if (onPlan(S, h)) { replan(S, h); planEntries(S, h); }
+  return null;
+}
 const onPlan = (S, h) => !!(h.plan && h.plan.yr === S.yr);
 // follow a plan: keep it on the horse and make the entries already open
 function followPlan(S, hid, kind) {
@@ -580,6 +619,7 @@ function followPlan(S, hid, kind) {
   h.plan = { k: kind, yr: S.yr, rids: p.list.map((x) => x.r.id), why: Object.fromEntries(p.list.map((x) => [x.r.id, x.why])) }; planEntries(S, h); return null;
 }
 function dropPlan(S, hid) { const h = horse(S, hid); if (h) delete h.plan; }
+// (a target that is run, or barred since, is cleared by targetOf)
 // the entries a plan needs this week (entries open three weeks ahead); a race that can't be made re-plans the rest
 function planEntries(S, h, quiet) {
   if (!onPlan(S, h)) return; let tries = 0;
@@ -588,6 +628,7 @@ function planEntries(S, h, quiet) {
       if (h.entries[r.m.date] != null) withdraw(S, h.id, r.m.date);
       const err = enter(S, h.id, rid); if (err) { bad = { r, err }; break; } }
     if (!bad) return;
+    if (bad.r.id === h.target) { delete h.target; news(S, "note", `${h.n}'s big target is off`, `${bad.err} for the ${bad.r.name}. The trainer has planned the rest of the year without it.`, "stables"); }
     replan(S, h, bad.r.id);
     if (!quiet || tries === 0) news(S, "note", `A change of plan for ${h.n}`, `${bad.err} for the ${bad.r.name}, so the trainer has re-planned the rest of ${h.sex === "f" ? "her" : "his"} year.`, "stables");
     if (++tries > 3) return;
@@ -1178,7 +1219,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, PLANS, planFor, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, PLANS, planFor, targetOf, targetOptions, setTarget, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

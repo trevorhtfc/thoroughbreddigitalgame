@@ -356,8 +356,11 @@ function planStatus(h, rid) {
 }
 function planSection(h) {
   if (h.age < 2) return "";
-  const on = C.onPlan(S, h), look = UI.planK || (on ? null : "plan");
-  let b = `<div class="sec"><h2>Season plan</h2><span>${on ? esc(C.PLANS.find((x) => x[0] === h.plan.k)[1]) : "the rest of the year, from your trainer"}</span></div>`;
+  const on = C.onPlan(S, h), look = UI.planK || (on ? null : "plan"), tg = C.targetOf(S, h);
+  let b = `<div class="sec"><h2>Season plan</h2><span>${on ? esc(C.PLANS.find((x) => x[0] === h.plan.k)[1]) : "the rest of the year, from your trainer"}</span></div>
+    <div class="tgt ${tg ? "on" : ""}">${tg ? `<span class="t"><i>The big target</i><b>${esc(tg.name)}</b><small>${day(tg.m.date)} · ${esc(tg.m.course)} · ${tg.dist} · ${money(tg.prize)}</small></span>
+      <span class="b"><button class="btn sm line" type="button" data-act="pickTarget" data-h="${h.id}">Change</button><button class="btn sm line" type="button" data-act="setTarget" data-h="${h.id}" data-r="">Clear</button></span>`
+      : `<span class="t"><i>The big target</i><small>Choose one race to build ${his(h)} year around.</small></span><span class="b"><button class="btn sm" type="button" data-act="pickTarget" data-h="${h.id}">Set a target</button></span>`}</div>`;
   if (on && !look) {
     b += `<div class="kraces plist">${h.plan.rids.map((rid) => planRow(h, C.RACES[rid], (h.plan.why || {})[rid] || "", planStatus(h, rid))).join("")}</div>
       <div class="rows" style="margin-top:8px"><button class="btn line" type="button" data-act="planLook" data-k="${h.plan.k}">Change the plan</button><button class="btn line" type="button" data-act="planDrop" data-h="${h.id}">Stop the plan</button></div>`;
@@ -367,7 +370,7 @@ function planSection(h) {
   b += `<div class="kfilters">${C.PLANS.map(([k, n]) => `<button type="button" data-act="planLook" data-k="${k}" class="${k === look ? "on" : ""}">${n}${k === "plan" ? " ★" : ""}</button>`).join("")}</div>
     <p class="quote">“${esc(p.say)}”<br><small>${look === "plan" ? "Your trainer's recommendation" : look === "high" ? "Fewer runs, bigger races" : "More runs, races to win"} · ${p.runs} run${p.runs === 1 ? "" : "s"}</small></p>`;
   if (!p.list.length) return b + (on ? `<div class="rows"><button class="btn line" type="button" data-act="planLook" data-k="">Back to the plan</button></div>` : "");
-  b += `<div class="kraces plist">${p.list.map((x) => planRow(h, x.r, x.why, x.fixed ? { cls: "in", t: "Entered" } : {})).join("")}</div>
+  b += `<div class="kraces plist">${p.list.map((x) => planRow(h, x.r, x.why, x.fixed ? { cls: "in", t: "Entered" } : x.tgt ? { cls: "tg" } : {})).join("")}</div>
     <p class="pk-note">The yard enters each race three weeks before. If the ground comes up wrong, or a race can't be run, the trainer moves the plan on.</p>
     <div class="rows"><button class="btn" type="button" data-act="planGo" data-h="${h.id}" data-k="${look}">Follow this plan</button>${on ? `<button class="btn line" type="button" data-act="planLook" data-k="">Keep the current plan</button>` : ""}</div>`;
   return b;
@@ -921,6 +924,12 @@ function drawPicker() {
     head = `<i>Sell</i><b>${esc(h.n)}</b><span>${h.stage ? "From the stud" : who(h)}</span>`;
     body = `<p class="lede" style="margin:6px 4px 12px">This can't be undone. ${h.stage ? "" : "Any entries are withdrawn and their fees returned."}</p>
       <div class="rows"><button class="btn bad" type="button" data-act="sell" data-h="${h.id}">Yes, sell for ${money(v)}</button><button class="btn line" type="button" data-act="unpick">Keep</button></div>`;
+  } else if (p.kind === "target") {
+    const h = C.horse(S, p.hid), list = C.targetOptions(S, h), cur = C.targetOf(S, h), GW = ["Realistic", "A stretch", "A big ask", "Dreaming"];
+    head = `<i>The big target</i><b>What should ${esc(h.n)} aim for?</b><span>The trainer builds the year around it: the right runs before, and a longer break into it so ${he(h)} goes there fresh.</span>`;
+    let g = -1; body = (list.length && list[0].grp >= 2 ? `<p class="pk-note" style="margin-top:0">Nothing big is realistic for ${him(h)} yet. These are the stretches and the dreams.</p>` : "") + list.map((o) => { const r = o.r, hd = o.grp !== g ? `<div class="kday">${GW[o.grp]}${o.grp === 3 ? " · the best of them" : ""}</div>` : ""; g = o.grp;
+      return hd + `<button class="kopt ${cur && cur.id === r.id ? "cur" : ""}" type="button" data-act="setTarget" data-h="${h.id}" data-r="${r.id}"><span class="t"><b>${esc(r.name)}</b><i>${day(r.m.date)} · ${esc(r.m.course)} · ${r.dist} · ${esc(r.type)}${r.ratings ? ` · ${esc(r.ratings)}` : ""}</i></span><span class="r"><b>${money(r.prize)}</b><small>${o.edge >= 2 ? "Should be in the mix" : o.edge >= -3 ? "A few lb to find" : `About ${Math.round(-o.edge)} lb to find`}</small></span></button>`; }).join("")
+      || `<div class="empty">No big races ${he(h)} can run in this year.</div>`;
   } else if (p.kind === "colours") {
     if (!UI.cm || !window.SilksPaint) { UI.picker = null; wrap.hidden = true; return; }
     head = `<i>${UI.cm.first ? "A new career" : "Your stable"}</i><b>Your name and colours</b><span>The silks your jockeys wear in every race, in the bar and on every racecard.</span>`;
@@ -963,6 +972,9 @@ const ACT = {
   cmSave: () => { const c = UI.cm, err = C.setStable(S, c.name, c.spec); if (err) { const e = $("cmErr"); if (e) { e.textContent = err; $("cmName").focus(); } return; }
     UI.picker = null; UI.cm = null; save(); render(); toast(`${S.stable}: your colours are registered.`); },
   rk: (d) => { UI.rk = d.k; render(); },
+  pickTarget: (d) => { UI.picker = { kind: "target", hid: +d.h }; drawPicker(); },
+  setTarget: (d) => { const h = C.horse(S, +d.h), rid = d.r === "" ? null : +d.r, err = act(() => C.setTarget(S, +d.h, rid)); UI.picker = null; if (!C.onPlan(S, h)) UI.planK = "plan"; render();
+    toast(err || (rid == null ? "The big target is cleared." : `${C.RACES[rid].name}: the big target. ${C.onPlan(S, h) ? "The plan is rebuilt around it." : "Every plan below is built around it."}`), !!err); },
   planLook: (d) => { UI.planK = d.k || null; render(); },
   planGo: (d) => { const h = C.horse(S, +d.h), err = act(() => C.followPlan(S, +d.h, d.k)); UI.planK = null; render(); toast(err || `${h.n} is on ${d.k === "plan" ? "the trainer's plan" : d.k === "high" ? "the Aim high plan" : "the Keep busy plan"}. Entries go in three weeks before each race.`, !!err); },
   planDrop: (d) => { const h = C.horse(S, +d.h); act(() => C.dropPlan(S, +d.h)); UI.planK = null; render(); toast(`${h.n} is off the plan. Entries already made stay.`); },

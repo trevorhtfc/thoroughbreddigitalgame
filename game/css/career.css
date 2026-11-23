@@ -601,3 +601,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--tb-gold);outline-of
 .plist .plr.in .pz{color:var(--tb-green);font-weight:800}
 .plist .plr.past{opacity:.6}
 .plist .plr .d{min-width:62px}
+/* the big target */
+.tgt{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:2px 0 12px;border-radius:var(--tb-radius,8px);background:#fff;border:1px dashed var(--tb-gold)}
+.tgt.on{border:1.5px solid var(--tb-gold);background:#fbf4e2}
+.tgt .t{flex:1;min-width:0} .tgt .t i{display:block;font-style:normal;font-family:var(--tb-display);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--tb-gold)}
+.tgt .t b{display:block;font-size:16px;margin-top:2px} .tgt .t small{display:block;font-size:12.5px;color:var(--tb-muted);margin-top:2px}
+.tgt .b{display:flex;gap:6px;flex:none}
+.plist .plr.tg{background:#fbf4e2}
