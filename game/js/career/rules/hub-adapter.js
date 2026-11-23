@@ -17,7 +17,7 @@
 const R = root.TBRULES;
 const TRIP = { '5f': 0, '6f': 1, '7f': 2, '1m': 3, '1m2f': 4, '1m4f': 5, '1m6f': 6, '2m+': 7 }, GO = { Heavy: 0, Softer: 1, Good: 2, Quicker: 3, Quick: 4 };
 const AGES = { '2yo': [2, 2], '3yo': [3, 3], '2yo+': [2, 99], '3yo+': [3, 99], '4yo+': [4, 99] };
-const TYPES = { 'Group 1': 'G1', 'Group 2': 'G2', 'Group 3': 'G3', 'Listed': 'L', 'Heritage handicap': 'HH', 'Conditions': 'C', 'Sales race': 'C', 'Seller': 'S', 'Claimer': 'S', 'Maiden': 'M', 'Novice': 'N' };
+const TYPES = { 'Group 1': 'G1', 'Group 2': 'G2', 'Group 3': 'G3', 'Listed': 'L', 'Heritage handicap': 'HH', 'Group 1 handicap': 'HH', 'Conditions': 'C', 'Sales race': 'C', 'Seller': 'S', 'Claimer': 'S', 'Maiden': 'M', 'Novice': 'N' };
 const TURF_WEEKS = 33;
 
 // The hub's data, in the rules' shape. A rival runner's `s` is then an index into CAREER_DATA.rivals (its owner and colours).

@@ -659,3 +659,4 @@ body.starting .tb-toast{z-index:100}
 @media (min-width:821px){ .cs-in{margin:0 0 0 6vw} .cs-k{margin-top:10vh} .cs-t b{font-size:104px} }
 .cs-acct{margin-top:4px}
 .cs-card.remote{border-style:dashed}
+.chip.abroad{background:#1f3a5a;color:#fff}

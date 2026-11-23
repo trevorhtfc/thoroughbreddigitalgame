@@ -122,7 +122,8 @@ function typeChip(r) {
 }
 const SEXT = { F: " fillies", C: " colts & geldings", CF: " colts & fillies", "": "" };
 const cond = (r) => `${r.dist} · ${r.ages}${SEXT[r.sex]} · ${r.lo}–${r.hi} runners`;
-const kindChip = (m) => (m.kind === "Festival" ? `<span class="chip fest">Festival</span>` : m.kind === "Premier" ? `<span class="chip prem">Premier</span>` : m.kind === "Feature" ? `<span class="chip prem">Feature race</span>` : "")
+const abroadChip = (m) => { const r = m.races[0], a = r && C.abroadOf(r); return a ? `<span class="chip abroad">${esc(a.n)}</span>` : ""; };
+const kindChip = (m) => abroadChip(m) + (m.kind === "Festival" ? `<span class="chip fest">Festival</span>` : m.kind === "Premier" ? `<span class="chip prem">Premier</span>` : m.kind === "Feature" ? `<span class="chip prem">Feature race</span>` : "")
   + (m.evening ? `<span class="chip eve">Evening</span>` : "") + (m.aw ? `<span class="chip aw">All-weather</span>` : "");
 // the trainer's chance chip, and how the trip, the ground and the track fit (✓ suits, ~ so-so, ✕ against, ? untested;
 // an outlined mark is only a guess)
@@ -349,7 +350,7 @@ function seasonView() {
   }
   return html;
 }
-const BIGF = [["g1", "Group 1", (r) => r.type === "Group 1"], ["g23", "Group 2 and 3", (r) => r.type === "Group 2" || r.type === "Group 3"], ["l", "Listed", (r) => r.type === "Listed"], ["hh", "Heritage handicaps", (r) => r.type === "Heritage handicap"], ["s", "Sales races", (r) => r.type === "Sales race"]];
+const BIGF = [["g1", "Group 1", (r) => r.type === "Group 1" || r.type === "Group 1 handicap"], ["abroad", "Abroad", (r) => !!C.abroadOf(r)], ["g23", "Group 2 and 3", (r) => r.type === "Group 2" || r.type === "Group 3"], ["l", "Listed", (r) => r.type === "Listed"], ["hh", "Heritage handicaps", (r) => r.type === "Heritage handicap"], ["s", "Sales races", (r) => r.type === "Sales race"]];
 function bigView() {
   const f = BIGF.find((x) => x[0] === UI.big) || BIGF[0], list = C.RACES.filter(f[2]);
   return `<div class="kfilters">${BIGF.map(([k, l]) => `<button type="button" data-act="big" data-k="${k}" class="${k === f[0] ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -947,7 +948,8 @@ function drawPicker() {
   let head = "", body = "";
   if (p.kind === "race") {
     const r = C.RACES[p.rid], w = r.m.week, race = C.raceOf(S, r), hc = race.cap != null;
-    head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))}</i><b>${esc(r.name)}</b><span>${cond(r)} · ${money(r.prize)} to the winner${w === S.week ? " · going " + S.going[r.m.i].toLowerCase() : ""} · ${R.TYPE[race.ty].toLowerCase()} track${hc ? ` · rated ${R.floorOf(race)} to ${race.cap}` : ""}</span>`;
+    const ab = C.abroadOf(r);
+    head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))}${ab ? ` · ${esc(ab.n)}` : ""}</i><b>${esc(r.name)}</b><span>${cond(r)} · ${money(r.prize)} to the winner${ab ? ` · ${ab.paid ? "travel paid by the organisers" : `travel ${money(ab.travel)}`}${ab.long ? ", a long flight" : ""}` : ""}${w === S.week ? " · going " + S.going[r.m.i].toLowerCase() : ""} · ${R.TYPE[race.ty].toLowerCase()} track${hc ? ` · rated ${R.floorOf(race)} to ${race.cap}` : ""}</span>`;
     body = `<div class="kday">Your horses</div>` + (S.horses.map((h) => { const why = C.whyNot(S, h, r);
       if (why) return `<button class="kopt" type="button" disabled><span class="t"><b>${esc(h.n)}</b><i>${esc(why)}</i></span></button>`;
       const close = h.entries[r.m.date] === r.id ? null : C.tooClose(S, h, r);
@@ -956,6 +958,7 @@ function drawPicker() {
       return `<button class="kopt ${cur ? "cur" : ""}" type="button" data-act="${cur ? "withdraw" : "enter"}" data-h="${h.id}" data-r="${r.id}"><span class="t"><b>${esc(h.n)}</b><i>${who(h)}${h.or != null ? " · rated " + h.or : ""}</i>
         <span class="ln">${fitRow(v)}${freshHtml(h)}</span>${other ? `<i>Would switch from the ${esc(other.name)} at ${esc(other.m.course)}</i>` : ""}${v.low ? `<i>Rated below this race</i>` : ""}</span>
         <span class="r">${chipHtml(v)}<small>${cur ? "Entered: tap to withdraw" : "Fee " + money(v.fee)}</small></span></button>`; }).join("") || `<div class="empty">No horses in training.</div>`);
+    if (ab) body += `<p class="pk-note"><b>Racing abroad:</b> ${ab.paid ? "the organisers pay an invited horse's way" : `the trip costs ${money(ab.travel)}, paid with the entry and back if you withdraw`}.${ab.long ? " A long flight home takes something out of a horse: give it time after." : ""} Only horses good enough are asked to run.</p>`;
     if (C.isClaim(r)) body += `<p class="pk-note"><b>${r.type}:</b> every runner is for sale at ${money(C.claimPrice(r))}. A horse worth more than that will very likely be bought.</p>`;
     const fld = race.field.slice().sort((a, b) => (b.ab - (hc ? b.or : 0)) - (a.ab - (hc ? a.or : 0)) + ((hash(a.n) % 7) - (hash(b.n) % 7)) * 0.9);
     body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>

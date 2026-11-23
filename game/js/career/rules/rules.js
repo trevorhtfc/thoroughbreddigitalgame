@@ -24,6 +24,7 @@ const COURSE = { Ascot: 'g', Newmarket: 'g', York: 'g', Doncaster: 'g', Newbury:
   Windsor: 's', Brighton: 'u', Bath: 'g', Pontefract: 'u', Ripon: 's', Thirsk: 's', Catterick: 's', Musselburgh: 's', Hamilton: 'u', Carlisle: 'u', Beverley: 'u', Redcar: 'g', Leicester: 'g',
   Nottingham: 'g', Yarmouth: 'g', Salisbury: 'g', Ayr: 'g', Newcastle: 'g*', Wolverhampton: 's*', Southwell: 's*', Chelmsford: 's*' };
 const TYPE = { g: 'Galloping', s: 'Sharp', u: 'Undulating' };
+Object.assign(COURSE, { 'The Curragh': 'g', Leopardstown: 'g', ParisLongchamp: 'g', Chantilly: 'g', Deauville: 'g', 'Saint-Cloud': 'g', Meydan: 'g', Tokyo: 'g', Keeneland: 's', Flemington: 'g' });   // (racing abroad, step 9)
 Object.assign(COURSE, { 'Chelmsford City': 's*', Chepstow: 'u', 'Ffos Las': 'g', 'Lingfield (turf)': 'u', 'Lingfield (AW)': 's*', Wetherby: 'g' });
 const TIERS = [null,
   { n: 'Small Owner', rep: 0, boxes: 4, pad: 1, gal: 2, acc: 0.72, fee: 30000 },

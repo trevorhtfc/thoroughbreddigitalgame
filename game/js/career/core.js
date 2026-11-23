@@ -62,10 +62,26 @@ const MEET = D.meetings.map((m, i) => ({ i, date: m[0], course: m[1], name: m[2]
 const RACES = D.races.map((r, i) => {
   const o = { id: i, m: MEET[r[0]], time: r[1], name: r[2], type: r[3], cls: r[4], band: r[5], ages: r[6], sex: r[7], f: r[8], dist: r[9], straight: !!r[10],
     prize: r[11], lo: r[12], hi: r[13], ratings: r[14], big: !!r[15], note: r[16] };
-  o.hcap = o.type === "Handicap" || o.type === "Heritage handicap" || o.type === "Nursery";
+  o.hcap = o.type === "Handicap" || o.type === "Heritage handicap" || o.type === "Nursery" || o.type === "Group 1 handicap";   // (the Melbourne Cup)
   o.top = o.band ? +o.band.split("-")[1] : null;
   o.m.races.push(o); return o;
 });
+// RACING ABROAD (step 9): the big days in Ireland, France, Dubai, Japan, America and Australia. A horse travels when it's
+// good enough to be asked (the organisers' invitation: a rating, or a Group or Listed win); the trip costs money (the
+// Japan Cup pays an invited horse's way) and a long flight takes it out of a horse.
+const REGION = {
+  Ireland: { n: "Ireland", travel: 2500, long: 0, min: 90 }, France: { n: "France", travel: 4000, long: 0, min: 95 },
+  Dubai: { n: "Dubai", travel: 12000, long: 1, min: 105 }, Japan: { n: "Japan", travel: 0, long: 1, min: 110, paid: 1 },
+  USA: { n: "America", travel: 15000, long: 1, min: 100 }, Australia: { n: "Australia", travel: 20000, long: 1, min: 100 } };
+const abroadOf = (r) => { const c = D.courses[r.m.course]; return c && c.tier === "abroad" ? REGION[c.region] || null : null; };
+const travelOf = (r) => { const a = abroadOf(r); return a ? a.travel : 0; };
+// asked to run? (a two-year-old: a winner, or rated 85; the Melbourne Cup: a handicap mark in its band)
+function inviteWhy(h, r) {
+  const a = abroadOf(r); if (!a) return null; const big = (h.big || []).length > 0, best = Math.max(h.or || 0, h.peak || 0);
+  if (r.ages === "2yo") return h.wins || best >= 85 ? null : `Not asked: a two-year-old needs a win or a rating of 85 to travel`;
+  if (r.hcap) return best >= 100 ? null : `Not asked: a rating of 100 or more gets a run`;
+  return best >= a.min || (big && best >= a.min - 10) ? null : `Not asked: ${a.n} wants a rating of ${a.min}${a.min - 10 > 0 ? ` (or a Group or Listed winner rated ${a.min - 10})` : ""}`;
+}
 const WEEKS = D.weeks, NW = WEEKS.length;
 const MEETS_OF = WEEKS.map((w) => MEET.filter((m) => m.week === w.w));
 const weekInfo = (w) => WEEKS[w - 1];
@@ -209,9 +225,11 @@ function goalState(S, g) {
 // ---------------------------------------------------------------- the going and the sales: set up as a week begins
 const GOING_ODDS = { 3: [14, 26, 34, 18, 8], 4: [8, 20, 36, 24, 12], 5: [4, 12, 32, 30, 22], 6: [2, 9, 26, 33, 30], 7: [2, 8, 24, 34, 32], 8: [2, 9, 26, 33, 30],
   9: [5, 13, 32, 30, 20], 10: [10, 20, 34, 24, 12], 11: [18, 28, 32, 16, 6] };
+const GOING_FAST = [0, 4, 30, 40, 26], GOING_IRE = (o) => [o[0] + 6, o[1] + 6, o[2], Math.max(0, o[3] - 6), Math.max(0, o[4] - 6)];
 function drawGoing(S, m) {
   if (m.aw) return "Standard";
-  const o = GOING_ODDS[+m.date.slice(5, 7)] || GOING_ODDS[4]; let u = rnd(S) * 100;
+  const reg = D.courses[m.course] && D.courses[m.course].tier === "abroad" ? D.courses[m.course].region : null, mo = GOING_ODDS[+m.date.slice(5, 7)] || GOING_ODDS[4];
+  const o = reg === "Ireland" ? GOING_IRE(mo) : reg && reg !== "France" ? GOING_FAST : mo; let u = rnd(S) * 100; const tot = o.reduce((a, b) => a + b, 0); u *= tot / 100;
   for (let i = 0; i < 5; i++) { u -= o[i]; if (u < 0) return GOINGS[i]; } return "Good";
 }
 // The sales through the year (their usual weeks at Tattersalls). The lots themselves are the rules' (TBRULES.genSale),
@@ -407,7 +425,7 @@ function barred(S, h, r) {
   if (hcapLike(r) && h.or > r.top) return `Rated too high (${h.or}) for a ${r.band}`;
   if (r.type === "Sales race" && !h.fromSale) return "Only for horses bought at the sales";
   if (/All-Weather Championships Finals/.test(r.m.name) && h.aw < 3) return "Needs three all-weather runs over the winter";
-  return null;
+  return inviteWhy(h, r);
 }
 const goingOf = (S, r) => (r.m.week === S.week ? S.going[r.m.i] : null);
 // The rules' copy of a calendar race, with its field of rivals. It is made the first time anyone looks and kept in the
@@ -452,11 +470,12 @@ function enter(S, hid, rid) {
   const other = S.horses.find((x) => x !== h && x.entries[r.m.date] === rid); if (other) return `${other.n} already runs for you in this race`;   // (one runner a race, for now)
   const close = tooClose(S, h, r); if (close) return close;
   if (h.entries[r.m.date] != null) withdraw(S, hid, r.m.date);
-  h.entries[r.m.date] = rid; pay(S, "Entry fees", `${h.n}: ${r.name}, ${r.m.course}`, -entryFee(r), h.id); autoBook(S, h, r); return null;
+  h.entries[r.m.date] = rid; pay(S, "Entry fees", `${h.n}: ${r.name}, ${r.m.course}`, -entryFee(r), h.id); if (travelOf(r)) pay(S, "Travel", `${h.n} to ${abroadOf(r).n}: ${r.name}`, -travelOf(r), h.id); autoBook(S, h, r); return null;
 }
 function withdraw(S, hid, day) {
   const h = horse(S, hid), rid = h && h.entries[day]; if (rid == null) return;
   delete h.entries[day]; if (h.book) delete h.book[day]; pay(S, "Entry fees", `${h.n} withdrawn: ${RACES[rid].name} (fee back)`, entryFee(RACES[rid]), h.id);
+  if (travelOf(RACES[rid])) pay(S, "Travel", `${h.n} stays at home: ${RACES[rid].name} (travel back)`, travelOf(RACES[rid]), h.id);
 }
 // ---------------------------------------------------------------- SEASON PLANS
 // Owner, 23 Nov: "associate horses to annual paths, maybe with trainer recommendation, based on development, ground etc.
@@ -512,13 +531,14 @@ function planFor(S, h, kind) {
     const tf = R.tripOff(trip, r.f); if (!fixed && tf > (tripSure ? 0.55 : 1.05)) continue;
     const P = planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r), mo = +r.m.date.slice(5, 7);
     if (!fixed && hc && Math.round(P) > r.top + 2) continue;
+    if (!fixed && abroadOf(r) && inviteWhy(Object.assign({}, h, { or: Math.round(P), peak: Math.max(h.peak || 0, Math.round(P)) }), r)) continue;   // (abroad: only if it'll be asked)
     // a handicap: an improver has the edge on its mark; below the band it is out of the handicap, carrying lb it can't
     // get. A level-weights race: what it can run to against the band's better horses.
     let edge = hc ? Math.min(4, 0.5 * Math.max(0, P - (rated ? h.or : P))) + 1 - 1.2 * Math.max(0, lo - P) : P - (lo + 0.6 * (hi - lo));
     const gs = r.m.aw ? ((h.aw || 0) >= 2 || kind === "busy" ? 0 : -1.5) : groundSuit(h, mo), tk = build ? R.trackMod(build, R.ctype(r.m.course), 0) : 0;
     edge += gs * 1.4 - tf * 6 + tk * 0.6;
     const ch = 1 / (1 + Math.exp(-edge / 4.5)); if (!fixed && ch < (kind === "high" ? 0.06 : kind === "busy" ? 0.2 : 0.11)) continue;
-    const sc = Math.pow(ch, kind === "busy" ? 2.5 : kind === "high" ? 1 : 1.6) * Math.pow(r.prize, pw) * (r.m.aw && kind !== "busy" ? 0.8 : 1) * (fut && !hcapLike(fut) && hc && kind !== "busy" ? 0.6 : 1);
+    const sc = Math.pow(ch, kind === "busy" ? 2.5 : kind === "high" ? 1 : 1.6) * Math.pow(r.prize, pw) * (r.m.aw && kind !== "busy" ? 0.8 : 1) * (fut && !hcapLike(fut) && hc && kind !== "busy" ? 0.6 : 1) * (travelOf(r) ? r.prize / (r.prize + travelOf(r) * 3) : 1) * (abroadOf(r) && abroadOf(r).long && kind !== "high" ? 0.85 : 1);
     cands.push({ r, d: dayNo(r.m.date), hc, sc: fixed ? sc + 1e7 : sc, fixed, tgt: isT, ch, gs, P, edge });
   }
   cands.sort((a, b) => a.d - b.d || b.sc - a.sc);
@@ -594,42 +614,43 @@ const RT = (id, n, who, st, say) => ({ id, n, who, st, say });
 const D1 = (from, to, txt) => ({ y: 0, step: "debut", from, to, txt });
 const ROUTES = [
   // two-year-olds: this season and next
-  RT("camelot", "The Camelot route", { age: 2, sex: "c", trip: [2, 5], mat: "en" }, [D1("07-01", "08-31", "A debut in the summer"), { y: 0, pick: ["Futurity Trophy", "Royal Lodge Stakes", "Autumn Stakes", "Zetland Stakes"] }, { y: 1, pick: ["2000 Guineas Stakes", "Craven Stakes"] }, { y: 1, pick: ["The Derby"] }],
+  RT("camelot", "The Camelot route", { age: 2, sex: "c", trip: [2, 5], mat: "en" }, [D1("07-01", "08-31", "A debut in the summer"), { y: 0, pick: ["Futurity Trophy", "Royal Lodge Stakes", "Breeders' Cup Juvenile Turf", "Autumn Stakes", "Zetland Stakes"] }, { y: 1, pick: ["2000 Guineas Stakes", "Craven Stakes"] }, { y: 1, pick: ["The Derby"] }],
     "Forward enough for a Group 1 as a two-year-old, with the stamina for Epsom: Camelot's route. A debut, the Futurity, the Guineas, then the Derby."),
-  RT("guineas", "The Guineas route", { age: 2, sex: "c", trip: [1, 3], mat: "en" }, [D1("06-01", "07-31", "A debut in early summer"), { y: 0, pick: ["Champagne Stakes", "Solario Stakes", "Vintage Stakes", "Superlative Stakes", "Acomb Stakes"] }, { y: 0, pick: ["Dewhurst Stakes", "Futurity Trophy", "Royal Lodge Stakes"] }, { y: 1, pick: ["Craven Stakes", "Greenham Stakes"] }, { y: 1, pick: ["2000 Guineas Stakes"] }, { y: 1, pick: ["St James's Palace Stakes", "Jersey Stakes"] }],
+  RT("guineas", "The Guineas route", { age: 2, sex: "c", trip: [1, 3], mat: "en" }, [D1("06-01", "07-31", "A debut in early summer"), { y: 0, pick: ["Champagne Stakes", "Solario Stakes", "Vintage Stakes", "Superlative Stakes", "Acomb Stakes"] }, { y: 0, pick: ["Dewhurst Stakes", "National Stakes", "Prix Jean-Luc Lagardère", "Futurity Trophy", "Royal Lodge Stakes"] }, { y: 1, pick: ["Craven Stakes", "Greenham Stakes"] }, { y: 1, pick: ["2000 Guineas Stakes"] }, { y: 1, pick: ["St James's Palace Stakes", "Jersey Stakes"] }],
     "A miler with speed: a summer debut, a Group race, the Dewhurst, a spring trial and the Guineas."),
-  RT("lateDerby", "The late Derby route", { age: 2, sex: "c", trip: [3, 6], mat: "nl" }, [D1("09-15", "10-31", "A maiden late in the year, or wait till spring"), { y: 1, pick: ["Dante Stakes", "Chester Vase", "Derby Trial Stakes", "Classic Trial", "Dee Stakes", "Newmarket Stakes"] }, { y: 1, pick: ["The Derby"] }, { y: 1, pick: ["King George VI and Queen Elizabeth Stakes", "Eclipse Stakes", "Great Voltigeur Stakes"] }],
+  RT("lateDerby", "The late Derby route", { age: 2, sex: "c", trip: [3, 6], mat: "nl" }, [D1("09-15", "10-31", "A maiden late in the year, or wait till spring"), { y: 1, pick: ["Dante Stakes", "Chester Vase", "Derby Trial Stakes", "Classic Trial", "Dee Stakes", "Newmarket Stakes"] }, { y: 1, pick: ["The Derby"] }, { y: 1, pick: ["Irish Derby", "King George VI and Queen Elizabeth Stakes", "Eclipse Stakes", "Great Voltigeur Stakes"] }, { y: 1, pick: ["Prix de l'Arc de Triomphe", "Irish Champion Stakes", "Champion Stakes"] }],
     "A big, backward type who wants a trip: give him time. A maiden late on, a Derby trial in the spring, then Epsom."),
-  RT("leger", "The St Leger route", { age: 2, sex: null, trip: [5, 7], mat: "nl" }, [D1("09-15", "10-31", "A run or two in the autumn to learn"), { y: 1, pick: ["Queen's Vase", "King Edward VII Stakes", "Bahrain Trophy", "Chester Vase"] }, { y: 1, pick: ["Great Voltigeur Stakes", "Gordon Stakes"] }, { y: 1, pick: ["St Leger Stakes"] }],
+  RT("leger", "The St Leger route", { age: 2, sex: null, trip: [5, 7], mat: "nl" }, [D1("09-15", "10-31", "A run or two in the autumn to learn"), { y: 1, pick: ["Queen's Vase", "King Edward VII Stakes", "Bahrain Trophy", "Chester Vase"] }, { y: 1, pick: ["Great Voltigeur Stakes", "Gordon Stakes"] }, { y: 1, pick: ["St Leger Stakes", "Irish St Leger"] }],
     "A real stayer in the making: patience this year, then Royal Ascot, York and the Leger."),
-  RT("sprint2", "The juvenile sprint route", { age: 2, sex: "c", trip: [0, 1], mat: "e" }, [D1("05-01", "06-05", "An early debut"), { y: 0, pick: ["Coventry Stakes", "Norfolk Stakes", "Windsor Castle Stakes"] }, { y: 0, pick: ["Gimcrack Stakes", "July Stakes", "Richmond Stakes", "Mill Reef Stakes"] }, { y: 0, pick: ["Middle Park Stakes"] }, { y: 1, pick: ["Commonwealth Cup", "Sandy Lane Stakes"] }],
+  RT("sprint2", "The juvenile sprint route", { age: 2, sex: "c", trip: [0, 1], mat: "e" }, [D1("05-01", "06-05", "An early debut"), { y: 0, pick: ["Coventry Stakes", "Norfolk Stakes", "Windsor Castle Stakes"] }, { y: 0, pick: ["Gimcrack Stakes", "Phoenix Stakes", "Prix Morny", "July Stakes", "Richmond Stakes", "Mill Reef Stakes"] }, { y: 0, pick: ["Middle Park Stakes"] }, { y: 1, pick: ["Commonwealth Cup", "Sandy Lane Stakes"] }],
     "Quick and forward: out early, Royal Ascot, York, the Middle Park, and the Commonwealth Cup next year."),
-  RT("sprint2f", "The juvenile sprint route", { age: 2, sex: "f", trip: [0, 1], mat: "e" }, [D1("05-01", "06-05", "An early debut"), { y: 0, pick: ["Queen Mary Stakes", "Albany Stakes", "Windsor Castle Stakes"] }, { y: 0, pick: ["Lowther Stakes", "Duchess of Cambridge Stakes", "Princess Margaret Stakes"] }, { y: 0, pick: ["Cheveley Park Stakes"] }, { y: 1, pick: ["Commonwealth Cup", "Sandy Lane Stakes"] }],
+  RT("sprint2f", "The juvenile sprint route", { age: 2, sex: "f", trip: [0, 1], mat: "e" }, [D1("05-01", "06-05", "An early debut"), { y: 0, pick: ["Queen Mary Stakes", "Albany Stakes", "Windsor Castle Stakes"] }, { y: 0, pick: ["Lowther Stakes", "Phoenix Stakes", "Prix Morny", "Duchess of Cambridge Stakes", "Princess Margaret Stakes"] }, { y: 0, pick: ["Cheveley Park Stakes"] }, { y: 1, pick: ["Commonwealth Cup", "Sandy Lane Stakes"] }],
     "Quick and forward: out early, the Queen Mary, the Lowther, the Cheveley Park, and the Commonwealth Cup next year."),
-  RT("guineasF", "The 1000 Guineas route", { age: 2, sex: "f", trip: [1, 3], mat: "en" }, [D1("06-15", "08-15", "A summer debut"), { y: 0, pick: ["May Hill Stakes", "Prestige Stakes", "Sweet Solera Stakes"] }, { y: 0, pick: ["Fillies' Mile", "Rockfel Stakes"] }, { y: 1, pick: ["Nell Gwyn Stakes", "Fred Darling Stakes"] }, { y: 1, pick: ["1000 Guineas Stakes"] }, { y: 1, pick: ["Coronation Stakes"] }],
+  RT("guineasF", "The 1000 Guineas route", { age: 2, sex: "f", trip: [1, 3], mat: "en" }, [D1("06-15", "08-15", "A summer debut"), { y: 0, pick: ["May Hill Stakes", "Prestige Stakes", "Sweet Solera Stakes"] }, { y: 0, pick: ["Fillies' Mile", "Moyglare Stud Stakes", "Prix Marcel Boussac", "Breeders' Cup Juvenile Fillies Turf", "Rockfel Stakes"] }, { y: 1, pick: ["Nell Gwyn Stakes", "Fred Darling Stakes"] }, { y: 1, pick: ["1000 Guineas Stakes"] }, { y: 1, pick: ["Coronation Stakes"] }],
     "A filly with a turn of foot: a summer debut, the May Hill, the Fillies' Mile, a spring trial and the Guineas."),
-  RT("oaks", "The Oaks route", { age: 2, sex: "f", trip: [3, 6], mat: "nl" }, [D1("09-15", "10-31", "A maiden late in the year, or wait till spring"), { y: 1, pick: ["Musidora Stakes", "Cheshire Oaks", "Oaks Trial Stakes", "Pretty Polly Stakes"] }, { y: 1, pick: ["The Oaks"] }, { y: 1, pick: ["Yorkshire Oaks", "Ribblesdale Stakes"] }],
+  RT("oaks", "The Oaks route", { age: 2, sex: "f", trip: [3, 6], mat: "nl" }, [D1("09-15", "10-31", "A maiden late in the year, or wait till spring"), { y: 1, pick: ["Musidora Stakes", "Cheshire Oaks", "Oaks Trial Stakes", "Pretty Polly Stakes"] }, { y: 1, pick: ["The Oaks"] }, { y: 1, pick: ["Irish Oaks", "Yorkshire Oaks", "Ribblesdale Stakes"] }, { y: 1, pick: ["Prix Vermeille", "Yorkshire Oaks"] }],
     "She'll be better with time and a trip: a maiden late on, an Oaks trial, then Epsom."),
   // three-year-olds
-  RT("mile3", "The miler's year", { age: 3, sex: "c", trip: [1, 3] }, [{ y: 0, pick: ["2000 Guineas Stakes", "Craven Stakes", "Greenham Stakes"] }, { y: 0, pick: ["St James's Palace Stakes", "Jersey Stakes"] }, { y: 0, pick: ["Sussex Stakes", "Thoroughbred Stakes"] }, { y: 0, pick: ["Queen Elizabeth II Stakes", "Joel Stakes"] }],
-    "The milers' road: the Guineas, Royal Ascot, Goodwood and the QEII."),
-  RT("mile3f", "The fillies' mile year", { age: 3, sex: "f", trip: [1, 3] }, [{ y: 0, pick: ["1000 Guineas Stakes", "Nell Gwyn Stakes", "Fred Darling Stakes"] }, { y: 0, pick: ["Coronation Stakes", "Sandringham Stakes"] }, { y: 0, pick: ["Falmouth Stakes", "Nassau Stakes"] }, { y: 0, pick: ["Sun Chariot Stakes"] }],
+  RT("mile3", "The miler's year", { age: 3, sex: "c", trip: [1, 3] }, [{ y: 0, pick: ["2000 Guineas Stakes", "Poule d'Essai des Poulains", "Craven Stakes", "Greenham Stakes"] }, { y: 0, pick: ["St James's Palace Stakes", "Irish 2000 Guineas", "Jersey Stakes"] }, { y: 0, pick: ["Sussex Stakes", "Thoroughbred Stakes"] }, { y: 0, pick: ["Prix Jacques le Marois", "Prix du Moulin"] }, { y: 0, pick: ["Queen Elizabeth II Stakes", "Breeders' Cup Mile", "Joel Stakes"] }],
+    "The milers' road: the Guineas, Royal Ascot, Goodwood, Deauville and the QEII or the Breeders' Cup."),
+  RT("mile3f", "The fillies' mile year", { age: 3, sex: "f", trip: [1, 3] }, [{ y: 0, pick: ["1000 Guineas Stakes", "Poule d'Essai des Pouliches", "Nell Gwyn Stakes", "Fred Darling Stakes"] }, { y: 0, pick: ["Coronation Stakes", "Irish 1000 Guineas", "Prix de Diane", "Sandringham Stakes"] }, { y: 0, pick: ["Falmouth Stakes", "Nassau Stakes", "Prix Jacques le Marois"] }, { y: 0, pick: ["Matron Stakes", "Sun Chariot Stakes"] }, { y: 0, pick: ["Breeders' Cup Filly & Mare Turf", "Prix de l'Opéra", "Sun Chariot Stakes"] }],
     "The Guineas, the Coronation, the Falmouth and the Sun Chariot."),
-  RT("derby3", "The Derby route", { age: 3, sex: "c", trip: [3, 5] }, [{ y: 0, pick: ["Dante Stakes", "Chester Vase", "Derby Trial Stakes", "Classic Trial", "Dee Stakes"] }, { y: 0, pick: ["The Derby"] }, { y: 0, pick: ["King George VI and Queen Elizabeth Stakes", "Eclipse Stakes"] }, { y: 0, pick: ["International Stakes", "Champion Stakes"] }],
-    "A trial, Epsom, then the summer's big middle-distance races."),
-  RT("oaks3", "The Oaks route", { age: 3, sex: "f", trip: [3, 5] }, [{ y: 0, pick: ["Musidora Stakes", "Cheshire Oaks", "Oaks Trial Stakes"] }, { y: 0, pick: ["The Oaks"] }, { y: 0, pick: ["Yorkshire Oaks", "Nassau Stakes"] }, { y: 0, pick: ["Champions Fillies' and Mares' Stakes"] }],
-    "A trial, Epsom, York and Champions Day."),
-  RT("leger3", "The St Leger route", { age: 3, sex: null, trip: [4, 7] }, [{ y: 0, pick: ["Queen's Vase", "King Edward VII Stakes", "Chester Vase"] }, { y: 0, pick: ["Great Voltigeur Stakes", "Gordon Stakes", "Bahrain Trophy"] }, { y: 0, pick: ["St Leger Stakes"] }, { y: 1, pick: ["Gold Cup"] }],
-    "Royal Ascot, York, the Leger, and the Gold Cup as a four-year-old."),
-  RT("sprint3", "The sprinter's year", { age: 3, sex: null, trip: [0, 1] }, [{ y: 0, pick: ["Pavilion Stakes", "Sandy Lane Stakes"] }, { y: 0, pick: ["Commonwealth Cup"] }, { y: 0, pick: ["July Cup"] }, { y: 0, pick: ["Sprint Cup", "Champions Sprint Stakes"] }],
-    "The Commonwealth Cup, the July Cup and Haydock."),
+  RT("derby3", "The Derby route", { age: 3, sex: "c", trip: [3, 5] }, [{ y: 0, pick: ["Dante Stakes", "Chester Vase", "Derby Trial Stakes", "Classic Trial", "Dee Stakes"] }, { y: 0, pick: ["The Derby", "Prix du Jockey Club"] }, { y: 0, pick: ["Irish Derby", "Eclipse Stakes", "King George VI and Queen Elizabeth Stakes"] }, { y: 0, pick: ["King George VI and Queen Elizabeth Stakes", "International Stakes", "Irish Champion Stakes"] }, { y: 0, pick: ["Prix de l'Arc de Triomphe", "Champion Stakes", "Breeders' Cup Turf", "Japan Cup"] }],
+    "A trial, Epsom, the Curragh, the summer's big races and the Arc."),
+  RT("oaks3", "The Oaks route", { age: 3, sex: "f", trip: [3, 5] }, [{ y: 0, pick: ["Musidora Stakes", "Cheshire Oaks", "Oaks Trial Stakes"] }, { y: 0, pick: ["The Oaks", "Prix de Diane"] }, { y: 0, pick: ["Irish Oaks", "Yorkshire Oaks", "Nassau Stakes"] }, { y: 0, pick: ["Prix Vermeille", "Yorkshire Oaks"] }, { y: 0, pick: ["Prix de l'Arc de Triomphe", "Champions Fillies' and Mares' Stakes", "Breeders' Cup Filly & Mare Turf"] }],
+    "A trial, Epsom, the Curragh or York, Longchamp in September and the Arc."),
+  RT("leger3", "The St Leger route", { age: 3, sex: null, trip: [4, 7] }, [{ y: 0, pick: ["Queen's Vase", "King Edward VII Stakes", "Chester Vase"] }, { y: 0, pick: ["Great Voltigeur Stakes", "Gordon Stakes", "Bahrain Trophy"] }, { y: 0, pick: ["St Leger Stakes", "Irish St Leger"] }, { y: 0, pick: ["Melbourne Cup", "Champions Long Distance Cup"] }, { y: 1, pick: ["Gold Cup"] }],
+    "Royal Ascot, York, the Leger, Flemington in November, and the Gold Cup as a four-year-old."),
+  RT("sprint3", "The sprinter's year", { age: 3, sex: null, trip: [0, 1] }, [{ y: 0, pick: ["Pavilion Stakes", "Sandy Lane Stakes"] }, { y: 0, pick: ["Commonwealth Cup"] }, { y: 0, pick: ["July Cup", "Prix Maurice de Gheest"] }, { y: 0, pick: ["Sprint Cup", "Flying Five Stakes", "Prix de l'Abbaye"] }, { y: 0, pick: ["Champions Sprint Stakes", "Breeders' Cup Turf Sprint"] }],
+    "The Commonwealth Cup, the July Cup, the autumn sprints at home or abroad."),
   // older horses
-  RT("mile4", "The milers' year", { age: 4, sex: null, trip: [2, 3] }, [{ y: 0, pick: ["Lockinge Stakes"] }, { y: 0, pick: ["Queen Anne Stakes"] }, { y: 0, pick: ["Sussex Stakes"] }, { y: 0, pick: ["Queen Elizabeth II Stakes"] }], "Newbury, Royal Ascot, Goodwood and the QEII."),
-  RT("middle4", "The middle-distance year", { age: 4, sex: null, trip: [4, 5] }, [{ y: 0, pick: ["Coronation Cup", "Prince of Wales's Stakes"] }, { y: 0, pick: ["Eclipse Stakes"] }, { y: 0, pick: ["King George VI and Queen Elizabeth Stakes", "International Stakes"] }, { y: 0, pick: ["Champion Stakes"] }], "The summer's Group 1s: Epsom or Ascot, Sandown, York and Champions Day."),
-  RT("stay4", "The Cup route", { age: 4, sex: null, trip: [6, 7] }, [{ y: 0, pick: ["Gold Cup"] }, { y: 0, pick: ["Goodwood Cup"] }, { y: 0, pick: ["Champions Long Distance Cup"] }], "The stayers' crown: the Gold Cup, the Goodwood Cup and Champions Day."),
-  RT("sprint4", "The sprinter's year", { age: 4, sex: null, trip: [0, 1] }, [{ y: 0, pick: ["Queen Elizabeth II Jubilee Stakes", "King Charles III Stakes"] }, { y: 0, pick: ["July Cup"] }, { y: 0, pick: ["Nunthorpe Stakes", "Sprint Cup"] }, { y: 0, pick: ["Champions Sprint Stakes"] }], "Royal Ascot, the July Cup, York or Haydock and Champions Day."),
+  RT("mile4", "The milers' year", { age: 4, sex: null, trip: [2, 3] }, [{ y: 0, pick: ["Dubai Turf", "Lockinge Stakes"] }, { y: 0, pick: ["Lockinge Stakes", "Queen Anne Stakes"] }, { y: 0, pick: ["Queen Anne Stakes", "Sussex Stakes"] }, { y: 0, pick: ["Sussex Stakes", "Prix Jacques le Marois"] }, { y: 0, pick: ["Queen Elizabeth II Stakes", "Breeders' Cup Mile"] }], "Dubai in March, Newbury, Royal Ascot, Goodwood or Deauville, and the QEII or the Breeders' Cup."),
+  RT("middle4", "The middle-distance year", { age: 4, sex: null, trip: [4, 5] }, [{ y: 0, pick: ["Dubai Sheema Classic", "Tattersalls Gold Cup", "Coronation Cup", "Prince of Wales's Stakes"] }, { y: 0, pick: ["Coronation Cup", "Prince of Wales's Stakes", "Eclipse Stakes"] }, { y: 0, pick: ["Eclipse Stakes", "Grand Prix de Saint-Cloud", "King George VI and Queen Elizabeth Stakes"] }, { y: 0, pick: ["King George VI and Queen Elizabeth Stakes", "International Stakes", "Irish Champion Stakes"] }, { y: 0, pick: ["Prix de l'Arc de Triomphe", "Champion Stakes"] }, { y: 0, pick: ["Japan Cup", "Breeders' Cup Turf"] }], "Meydan in March, the summer's Group 1s, the Arc, and Tokyo or the Breeders' Cup to finish."),
+  RT("stay4", "The Cup route", { age: 4, sex: null, trip: [6, 7] }, [{ y: 0, pick: ["Dubai Gold Cup", "Gold Cup"] }, { y: 0, pick: ["Gold Cup", "Goodwood Cup"] }, { y: 0, pick: ["Goodwood Cup", "Irish St Leger"] }, { y: 0, pick: ["Prix du Cadran", "Champions Long Distance Cup", "Irish St Leger"] }, { y: 0, pick: ["Melbourne Cup"] }], "The stayers' crown: the Gold Cup, Goodwood, the autumn Cups and the Melbourne Cup."),
+  RT("sprint4", "The sprinter's year", { age: 4, sex: null, trip: [0, 1] }, [{ y: 0, pick: ["Al Quoz Sprint", "Queen Elizabeth II Jubilee Stakes"] }, { y: 0, pick: ["Queen Elizabeth II Jubilee Stakes", "King Charles III Stakes"] }, { y: 0, pick: ["July Cup", "Prix Maurice de Gheest"] }, { y: 0, pick: ["Nunthorpe Stakes", "Sprint Cup", "Flying Five Stakes"] }, { y: 0, pick: ["Prix de l'Abbaye", "Champions Sprint Stakes", "Breeders' Cup Turf Sprint"] }], "Meydan in March, Royal Ascot, the July Cup, the late-summer sprints and the autumn's at home or abroad."),
 ];
-const byName = new Map(); for (const r of RACES) if (!byName.has(r.name) || (/^(Group|Listed)/.test(r.type) && !/^(Group|Listed)/.test(byName.get(r.name).type))) byName.set(r.name, r);
+const GRADE = (r) => ({ "Group 1": 5, "Group 1 handicap": 4, "Group 2": 4, "Group 3": 3, Listed: 2 }[r.type] || 0);
+const byName = new Map(); for (const r of RACES) if (!byName.has(r.name) || GRADE(r) > GRADE(byName.get(r.name))) byName.set(r.name, r);
 // how a race at yr suits the horse: lb above (or below) the field, and the word for it
 function stageEdge(S, h, r, yr) {
   const P = yr > S.yr ? futureRating(S, h, r.m.week) : planRating(S, h, r.m.week), [lo, hi] = raceBand(r), hc = hcapLike(r);
@@ -1123,7 +1144,7 @@ function goRacing(S) {
   use(S); const run = todayRunners(S), rd = { yr: S.yr, week: S.week, i: 0, cash0: S.cash, rep0: S.rep, res: [] };
   for (const { h, r } of run) {
     delete h.entries[r.m.date]; h.ranOn = { yr: S.yr, day: r.m.date };
-    const why = whyNot(S, h, r); if (why) { pay(S, "Entry fees", `${h.n} could not run: ${r.name} (fee back)`, entryFee(r), h.id); continue; }
+    const why = whyNot(S, h, r); if (why) { pay(S, "Entry fees", `${h.n} could not run: ${r.name} (fee back)`, entryFee(r), h.id); if (travelOf(r)) pay(S, "Travel", `${h.n} stays at home: ${r.name} (travel back)`, travelOf(r), h.id); continue; }
     const n0 = S.ledger.length, what = `${r.name}, ${r.m.course}`;
     let jk = bookedFor(S, h, r); if (!jk || jockWhy(S, jk, r, h)) jk = autoBook(S, h, r);
     const jx = jk ? { lv: jk.lv, adj: jockAdj(S, jk, r, h) } : null;
@@ -1139,6 +1160,8 @@ function goRacing(S) {
     const run1 = { jockey: jk ? jk.n : "", yr: S.yr, s: S.season, day: r.m.date, rid: r.id, hid: h.id, name: h.n, pos: m.pos, of: res.run.length, btn: m.pos === 1 ? -(res.run[1] ? res.run[1].btn : 0) : me.btn,
       going: r.m.aw ? "Standard" : (goingOf(S, r) || ""), or0, or1: m.orNew, prize: m.prize, odds: me.od, jock, say: m.say, winner: res.run[0].you ? null : res.run[0].n };
     (h.rec = h.rec || []).push(run1); (S.results = S.results || []).unshift(run1); if (S.results.length > 500) S.results.length = 500;
+    // a long flight home takes something out of a horse (racing abroad, step 9)
+    { const ab = abroadOf(r); if (ab && ab.long) { h.fresh = Math.max(10, h.fresh - 15); m.say += ` The long trip home will take a week or two out of ${h.sex === "f" ? "her" : "him"}.`; } }
     res.jock = jock; res.jockey = jk ? jk.n : "";
     for (let i = n0; i < S.ledger.length; i++) if (S.ledger[i].cat === "Prize money") S.ledger[i].text = `${h.n}: ${m.pos === 1 ? "won" : ORD[m.pos] + " in"} the ${what}`;
     // reputation by the hub's own table (the rules have just given theirs: swap it)
@@ -1377,7 +1400,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
