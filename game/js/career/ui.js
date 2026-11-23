@@ -37,7 +37,7 @@ const UI = { sheet: null, tab: {}, horse: null, lot: null, tile: "trip", calWeek
 // ---------------------------------------------------------------- the places and the five ways in
 const WHOLE = [724, 560, 1448];
 const PLACE = {
-  jockey: { title: "The Racing Calendar", kicker: "The Jockey Club", medal: `<span class="jc">JC</span>`, tabs: [["week", "This week"], ["season", "Season"], ["big", "Big races"], ["results", "Results"], ["jockeys", "Jockeys"]] },
+  jockey: { title: "The Racing Calendar", kicker: "The Jockey Club", medal: `<span class="jc">JC</span>`, tabs: [["week", "This week"], ["season", "Season"], ["big", "Big races"], ["results", "Results"], ["trainers", "Trainers"], ["jockeys", "Jockeys"]] },
   stables: { title: "Your Horses", kicker: "Your stables", medal: ico("stable") },
   warren: { title: "Training Reports", kicker: "Warren Hill", medal: `<span class="hz"></span>` },
   tatts: { title: "The Sales", kicker: "Tattersalls", medal: ico("gavel") },
@@ -103,6 +103,8 @@ const fitRow = (v) => tick("Trip", v.fit.trip, v.fit.tripq) + tick(v.going && v.
 const revs = (r) => (r && r.length ? `<div class="revs">${r.map((x, i) => `<span class="rev" style="animation-delay:${i * 0.15}s"><i>${esc(x[0])}</i>${esc(x[1])}</span>`).join("")}</div>` : "");
 // colours: a rival's are the owner's own artwork; yours are a stand-in until the stable has colours of its own
 const slk = (x, h) => (x.you ? `<span class="slk me" style="height:${h}px;width:${Math.round(h * 0.76)}px" aria-hidden="true"></span>` : `<img class="slk" style="height:${h}px;width:${Math.round(h * 0.76)}px" src="img/silks/${(D.rivals[x.s] || D.rivals[0]).pic}.webp" alt="">`);
+// a rival runner's trainer, with a mark when his yard is in or out of form (the last fortnight)
+const trainerTag = (x) => { if (x.you) return ""; const t = C.trainerOf(S, x), f = C.trainerForm(S, t); return ` · ${esc(t.n)}${f.hot ? ` <span class="tform hot">in form</span>` : f.cold ? ` <span class="tform cold">out of form</span>` : ""}`; };
 const ownerOf = (x) => (x.you ? S.stable : (D.rivals[x.s] || {}).name || "");
 const day = (iso) => C.fmtDay(iso, S.yr);
 const weekName = (w) => C.weekInfo(w).label;
@@ -293,6 +295,7 @@ SCREEN.jockey = (tab) => {
   if (tab === "big") return bigView();
   if (tab === "results") return resultsView();
   if (tab === "jockeys") return jockeysView();
+  if (tab === "trainers") return trainersView();
   const w = UI.calWeek, wk = C.weekInfo(w), ms = C.MEETS_OF[w - 1], days = {};
   for (const m of ms) (days[m.date] = days[m.date] || []).push(m);
   const rel = w === S.week ? "This week" : w < S.week ? "Already run" : w === S.week + 1 ? "Next week" : `In ${w - S.week} weeks`;
@@ -386,6 +389,13 @@ function raceRecord(h) {
   const pre = Math.max(0, (h.form || []).length - (h.hist || []).length);   // runs from before you had the horse that only its form figures remember
   if (!mine.length && !old.length && !pre) return `<div class="empty">Unraced.</div>`;
   return `<div class="rows">${mine.map((x) => recRow(x)).join("")}</div>${old.length ? `<div class="kday">Before ${he(h)} joined you</div><div class="panel"><table class="kv">${old.map((x) => `<tr><td><b>${x.pos === 1 ? "Won" : x.pos + ordinal(x.pos) + " of " + x.of}</b> · ${esc(x.n)}<i>${esc(x.co)} · ${R.fLabel(x.d)} · ${x.g == null ? "All-weather" : R.GOINGS[x.g]}</i></td><td>${x.pr ? money(x.pr) : ""}</td></tr>`).join("")}</table></div>` : ""}${pre ? `<p class="knote">Before ${he(h)} joined you: ${pre} run${pre > 1 ? "s" : ""}, form ${h.form.slice(0, pre).map((p) => (p > 9 ? 0 : p)).join("")}.</p>` : ""}`;
+}
+// The Trainers' Championship (owner, 23 Nov: rival trainers): everyone by prize money this season, you among them
+function trainersView() {
+  const rows = C.trainersTable(S), me = rows.findIndex((x) => x.you);
+  return `<p class="lede">The Trainers' Championship: prize money this season. You are <b>${me + 1}${ordinal(me + 1)}</b> of ${rows.length}. Every rival runner on a racecard shows its trainer, and whether the yard is in form.</p>
+    <div class="panel"><table class="kv ttab">${rows.map((x, i) => { const t = x.t, f = t ? C.trainerForm(S, t) : null;
+      return `<tr class="${x.you ? "me" : ""}"><td><b>${i + 1}. ${esc(x.n)}</b>${f && f.hot ? ` <span class="tform hot">in form</span>` : f && f.cold ? ` <span class="tform cold">out of form</span>` : ""}<i>${t ? `${esc(t.base)} · best with ${C.TSPEC[t.spec]} · dangerous at ${t.courses.map(esc).join(", ")}` : "Your yard"} · ${x.wins} from ${x.runs}${x.runs ? ` (${Math.round(x.wins / x.runs * 100)}%)` : ""}</i></td><td>${money(x.prize)}</td></tr>`; }).join("")}</table></div>`;
 }
 // a jockey's strike rate, in words: "18% · 74 from 413 last season"
 const srText = (j) => { const t = C.strike(j, S.yr); return t.rides ? `${Math.round(t.pct * 100)}% · ${t.wins} from ${t.rides} ${t.when}` : "No rides yet"; };
@@ -566,7 +576,7 @@ function goalsView() {
   const hof = S.hof.slice().sort((a, b) => b.peak - a.peak).slice(0, 10).map((x) => `<tr><td><b>${esc(x.n)}</b><i>${x.wins} wins from ${x.runs} · ${money(x.earn)} · ${x.how}${x.big.length ? " · " + x.big.slice(0, 3).map(esc).join(", ") : ""}</i></td><td>${x.peak || "–"}</td></tr>`).join("");
   return `<div class="sec"><h2>The trophy cabinet</h2><span>Group, Listed and heritage wins</span></div>
     <div class="panel">${tr ? `<table class="kv">${tr}</table>` : `<div class="empty">Empty for now. Your first big-race winner goes here.</div>`}</div>
-    <div class="sec"><h2>The career so far</h2></div>
+    <div class="sec"><h2>The career so far</h2><span>${(() => { const tb = C.trainersTable(S), i = tb.findIndex((x) => x.you); return `${i + 1}${ordinal(i + 1)} of ${tb.length} in the Trainers' Championship`; })()}</span></div>
     <div class="panel"><table class="kv"><tr><td>Season</td><td>${S.yr}</td></tr><tr><td>Runs</td><td>${S.stats.runs}</td></tr><tr><td>Winners</td><td>${S.stats.wins}</td></tr>
       <tr><td>Best horse you've trained<i>${S.top ? esc(S.top.n) + ". Frankel was 140." : "No rated horse yet"}</i></td><td>${S.top ? S.top.or : "–"}</td></tr></table></div>
     ${hof ? `<div class="sec"><h2>Legends of the yard</h2><span>the good ones who have moved on</span></div><div class="panel"><table class="kv">${hof}</table></div>` : ""}
@@ -598,7 +608,7 @@ SCREEN.raceday = () => {
     const dec = (t) => (t === "Evens" ? 1 : ((a) => a[0] / a[1])(t.split("/").map(Number))), list = X.run.slice().sort((a, b) => dec(a.od) - dec(b.od) || hash(a.n) - hash(b.n));
     footer(`<button class="ghostb" type="button" data-act="rdResult">Just the result</button><button class="gold" type="button" data-act="rdWatch">Watch the race${ARR}</button>`);
     return `${head}<p class="explain"><b>Pace forecast.</b> ${PACE[X.pace]}</p>
-      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span><span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
+      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span><span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
   }
   if (u.stage === "run") {
     UI.after = () => playRace(X);
@@ -711,7 +721,7 @@ SCREEN.report = () => {
   const prize = Rp.results.reduce((a, r) => a + r.prize, 0), keep = Rp.costs.perWeek * Rp.costs.weeks, claimed = Rp.results.reduce((a, r) => a + (r.claimed || 0), 0), wins = Rp.results.filter((r) => r.pos === 1).length;
   const res = Rp.results.map((r) => { const race = C.RACES[r.rid];
     return `<div class="kres p${r.pos}"><div class="top"><span class="posn"><b>${r.pos}</b><i>of ${r.n}</i></span><span class="t"><b>${esc(r.name)}</b><i>${esc(race.name)} · ${esc(race.m.course)} · ${race.dist} · ${r.going}</i>
-        <i>${r.pos === 1 ? `Won by ${lengths(r.gap)}` : `Beaten ${lengths(r.gap)}${r.winner ? ` by ${esc(r.winner.horse)} (${esc(r.winner.owner)})` : ""}`}</i></span><span class="won">${r.prize ? "+" + money(r.prize) : ""}</span></div>
+        <i>${r.pos === 1 ? `Won by ${lengths(r.gap)}` : `Beaten ${lengths(r.gap)}${r.winner ? ` by ${esc(r.winner.horse)} (${esc(r.winner.trainer || r.winner.owner)})` : ""}`}</i></span><span class="won">${r.prize ? "+" + money(r.prize) : ""}</span></div>
       <div class="say"><q>${esc(r.say)}</q>${r.jock ? `<p class="jock"><b>${esc(r.jockey || "The jockey")}:</b> ${esc(r.jock)}</p>` : ""}<div class="lrn">${r.rev.map((x) => `<span>${esc(x[0])}: ${esc(x[1])}</span>`).join("")}${r.orOld != null && r.orNew !== r.orOld ? `<span>Rating ${r.orOld} → ${r.orNew}</span>` : r.orOld == null && r.orNew != null ? `<span>First rating: ${r.orNew}</span>` : ""}${r.rep ? `<span>+${r.rep} reputation</span>` : ""}</div></div></div>`; }).join("");
   const rv = Rp.review, n = Rp.results.length;
   return `${Rp.tierUp ? `<div class="banner"><i>Your reputation has grown</i><b>You are now a ${C.TIERS[Rp.tierUp].n}</b><span>${C.TIERS[Rp.tierUp].boxes} boxes · ${C.TIERS[Rp.tierUp].pad} paddocks · better stallions and sale lots · a sharper trainer's eye</span></div>` : ""}
@@ -771,7 +781,7 @@ function drawPicker() {
         <span class="r">${chipHtml(v)}<small>${cur ? "Entered: tap to withdraw" : "Fee " + money(v.fee)}</small></span></button>`; }).join("") || `<div class="empty">No horses in training.</div>`);
     if (C.isClaim(r)) body += `<p class="pk-note"><b>${r.type}:</b> every runner is for sale at ${money(C.claimPrice(r))}. A horse worth more than that will very likely be bought.</p>`;
     const fld = race.field.slice().sort((a, b) => (b.ab - (hc ? b.or : 0)) - (a.ab - (hc ? a.or : 0)) + ((hash(a.n) % 7) - (hash(b.n) % 7)) * 0.9);
-    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
+    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
       <p class="pk-note">The chip is your trainer's view of the chance, from what you know so far. A ? means untested; an outlined mark is a guess.</p>`;
   } else if (p.kind === "horse") {
     const h = C.horse(S, p.hid), opts = optGroups(h, [6, 4, 4]);

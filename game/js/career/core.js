@@ -176,7 +176,7 @@ function openingSale(S) {
   const lots = [];
   for (const b of hits) for (const l of b.sort((a, c) => a.guide - c.guide)) { l.kind = "hit"; lots.push(l); }
   lots.push(...pick3);
-  lots.forEach((l, i) => { l.id = i + 1; l.vet = vetNote(l.h); l.read = firstRead(l.h, l); });
+  lots.forEach((l, i) => { l.id = i + 1; l.vet = vetNote(l.h); l.read = firstRead(l.h, l); l.by = bidderFor(S, l); });
   freeNames(S, pool.concat(ys.filter((l) => !pick3.includes(l))).concat(keep.filter((l) => l.h)));
   return { week: S.week, name: "The Opening Sale", blurb: "Horses in training and breeze-up two-year-olds: your first string. Everything known about each lot is in the catalogue.", lots, opening: 1, reserve: 15000 };
 }
@@ -196,6 +196,9 @@ function firstRead(h, l) {
   if (h.age <= 3 && k.mat >= 1) out.push(h.gs.mat === "e" ? `Forward: ${he}'ll be ready to win early.` : h.gs.mat === "l" ? `A big frame to fill. ${He}'ll be better next year.` : `Should keep improving through the season.`);
   return out.join(" ");
 }
+// the trainer bidding against you for a lot: the bigger the price, the bigger the yard
+function bidderFor(S, l) { const T = trainers(S), tier = l.guide >= 60000 ? 1 : l.guide >= 25000 ? 2 : l.guide >= 9000 ? 3 : 4, pool = T.list.filter((t) => Math.abs(t.tier - tier) <= 1);
+  return pool[Math.floor(jhash((l.h ? l.h.n : l.m.n) + S.yr, "bid") * pool.length)].n; }
 // names of lots nobody of yours bought go back in the hat
 const freeNames = (S, lots) => { for (const l of lots) if (l.h && l.done !== "you") delete S.used[l.h.n]; };
 function makeSale(S, def) {
@@ -218,6 +221,7 @@ function makeSale(S, def) {
     for (const l of got) { l.kind = kind; l.id = lots.length + 1; lots.push(l); if (l.h) { l.read = firstRead(l.h, l); if (kind === "hit") l.vet = vetNote(l.h); } }
   }
   freeNames(S, spare);
+  for (const l of lots) l.by = bidderFor(S, l);
   return { week: S.week, name: def.name, blurb: def.blurb, lots };
 }
 function startWeek(S, first) {
@@ -316,6 +320,59 @@ function trainerPicks(S) {
   return made;
 }
 
+// ---------------------------------------------------------------- rival trainers (owner, 23 Nov: "are we going to have rival trainers?"; "go for whatever you want")
+// The opposition's horses are trained by 26 invented trainers, from the big Newmarket and Irish yards down to the small
+// northern and West Country ones. Each owner (data.js -> rivals) has its horses with one or two of them. A trainer has a
+// base, a size (tier 1 the biggest), something he's known for, specialist courses, and a season's runners, winners and
+// prize money (the big yards' racing away from your races goes on week by week; winners in your races count exactly).
+// You are on the same table: the Trainers' Championship, by prize money.
+const TRAINERS = [
+  ["Charles Hawtrey", "Newmarket", 1, "big"], ["Declan Fitzmaurice", "Co. Tipperary", 1, "big"], ["Sir Richard Ashby", "Newmarket", 1, "stay"], ["Henry Lacklan", "Lambourn", 1, "2yo"], ["Julian Ferrars", "Newmarket", 1, "big"],
+  ["Isabel Crowther", "Newmarket", 2, "2yo"], ["Marcus Teague", "Lambourn", 2, "hcap"], ["Patrick Quill", "Middleham", 2, "sprint"], ["Alastair Rennard", "Malton", 2, "2yo"], ["Sophie Whitcombe", "Epsom", 2, "hcap"],
+  ["George Ancell", "Newmarket", 2, "stay"], ["Ruairi Dempsey", "Co. Kildare", 2, "big"],
+  ["Tom Brereton", "Malton", 3, "sprint"], ["Fiona Gaskell", "Hambleton", 3, "hcap"], ["Neil Arkwright", "Middleham", 3, "stay"], ["Guy Pemberton", "Marlborough", 3, "2yo"], ["Laura Sinden", "Newmarket", 3, "hcap"],
+  ["Callum Doig", "Ayrshire", 3, "sprint"], ["Owen Prothero", "Monmouthshire", 3, "aw"], ["Rob Hesketh", "Cheshire", 3, "hcap"],
+  ["Dennis Bramall", "Yorkshire", 4, "aw"], ["Jo Kettlewell", "Lincolnshire", 4, "hcap"], ["Barry Toms", "Kent", 4, "sprint"], ["Wendy Lusted", "Somerset", 4, "stay"], ["Stan Pugh", "Shropshire", 4, "aw"], ["Kevin Mayall", "Northumberland", 4, "hcap"]];
+const TSPEC = { big: "Group races", stay: "stayers", "2yo": "two-year-olds", hcap: "big handicaps", sprint: "sprinters", aw: "the all-weather" };
+const TNORTH = /Middleham|Malton|Hambleton|Ayrshire|Yorkshire|Northumberland|Cheshire/;
+// the big owners' trainers, as racing knows them; the rest by size
+const TOWN = { "Godolphin": ["Charles Hawtrey", "Julian Ferrars"], "Ballydoyle Navy": ["Declan Fitzmaurice"], "Ballydoyle Orange": ["Declan Fitzmaurice"], "Ballydoyle Purple": ["Declan Fitzmaurice"], "Ballydoyle Pink": ["Declan Fitzmaurice"],
+  "Judmonte": ["Sir Richard Ashby", "Henry Lacklan"], "Shadwell": ["Henry Lacklan"], "Aga Khan": ["Julian Ferrars", "Ruairi Dempsey"], "Qatar": ["Isabel Crowther", "Charles Hawtrey"], "Desert Crown": ["George Ancell"], "Liberty Lane": ["Marcus Teague"] };
+const TP = [0, 0.2, 0.15, 0.115, 0.08], TRUNS = [0, 26, 16, 9, 5], TPRIZE = [0, 52000, 16000, 7000, 3800];
+function trainers(S) {
+  if (S.tr) return S.tr;
+  const list = TRAINERS.map(([n, base, tier, spec], i) => {
+    const courses = Object.keys(D.courses).filter((c) => !/\(AW\)/.test(c) && (TNORTH.test(base) ? JREG(c) !== "S" : JREG(c) !== "N"));
+    return { id: i + 1, n, base, tier, spec, f: 0.85 + jhash(n, "tform") * 0.3, courses: [courses[Math.floor(jhash(n, "tc") * courses.length)]], s: {}, wk: [] }; });
+  const own = {};
+  D.rivals.forEach((r, i) => { const named = TOWN[r.name]; if (named) { own[i] = named.map((n) => list.findIndex((t) => t.n === n) + 1); return; }
+    const pool = list.filter((t) => Math.abs(t.tier - Math.min(4, r.tier)) <= (r.tier >= 4 ? 0 : 1) && t.tier >= Math.min(4, r.tier));
+    const a = pool[Math.floor(jhash(r.name, "t1") * pool.length)], b = pool[Math.floor(jhash(r.name, "t2") * pool.length)];
+    own[i] = [...new Set([a.id, (jhash(r.name, "t3") < 0.4 ? b : a).id])]; });
+  S.tr = { list, own };
+  for (const t of list) trainerWeeks(S, t, 0, 33, 1), trainerWeeks(S, t, 0, 17, 0.4);   // last season's figures
+  return S.tr;
+}
+// a rival runner's trainer: one of its owner's trainers, the same one every time for the same horse
+function trainerOf(S, x) { const T = trainers(S), ids = T.own[x.s] || [1]; return T.list[ids[Math.floor(jhash(x.n, "who") * ids.length)] - 1]; }
+// a trainer's runners, winners and prize money over some weeks of a racing year; the last two weeks are kept for his form
+function trainerWeeks(S, t, yr, weeks, k) {
+  const n = Math.round(TRUNS[t.tier] * weeks * k * (0.8 + rnd(S) * 0.4)), p = Math.min(0.3, TP[t.tier] * t.f);
+  const w = Math.max(0, Math.min(n, Math.round(n * p + R.gauss() * Math.sqrt(n * p * (1 - p))))), pr = Math.round(w * TPRIZE[t.tier] * (0.6 + rnd(S) * 0.8) * (k < 1 ? 0.35 : 1));
+  const a = (t.s[yr] = t.s[yr] || [0, 0, 0]); a[0] += n; a[1] += w; a[2] += pr;
+  if (yr === S.yr && weeks <= 4) { t.wk.unshift([n, w]); t.wk.length = Math.min(t.wk.length, 2); }
+}
+// in form? (the last fortnight against his season)
+function trainerForm(S, t) { const r = t.wk.reduce((a, x) => a + x[0], 0), w = t.wk.reduce((a, x) => a + x[1], 0), p = TP[t.tier] * t.f;
+  return { runs: r, wins: w, hot: w >= 3 && w / r >= p * 1.6, cold: r >= 12 && w / r <= p * 0.3 }; }
+// the Trainers' Championship this season: everyone's prize money, and yours
+function trainersTable(S) {
+  const T = trainers(S), yr = S.yr, mine = (S.results || []).filter((x) => x.yr === yr);
+  const rows = T.list.map((t) => { const a = t.s[yr] || [0, 0, 0]; return { t, n: t.n, runs: a[0], wins: a[1], prize: a[2] }; });
+  rows.push({ you: true, n: S.stable, runs: mine.length, wins: mine.filter((x) => x.pos === 1).length, prize: mine.reduce((a, x) => a + (x.prize || 0), 0) });
+  return rows.sort((a, b) => b.prize - a.prize || b.wins - a.wins);
+}
+
 // ---------------------------------------------------------------- jockeys (the build order's step 5)
 // Owner, 20 Nov: "book from who's available when entering, fees, retainers, apprentices, regular riders; best jockeys
 // tied to retaining stables"; reputation decides who will ride for you. The names are invented.
@@ -324,8 +381,8 @@ function trainerPicks(S) {
 // that retains him (free to ride for you only when they have no runner); tier: your reputation tier before he'll ride
 // for you (one less in Listed and Group races).
 const JOCKS = [
-  ["Rory Delahaye", 5, 0, "Godolphin", 4], ["William Saxby", 5, 0, "Ballydoyle Navy", 4], ["Ciaran Moorcroft", 5, 0, "Judmonte", 4],
-  ["Tom Ashwell", 4, 0, "Shadwell", 3], ["Daniel Pryce", 4, 0, "Qatar", 3], ["Rachel Turnbull", 4, 0, null, 3], ["Luke Fennimore", 4, 0, null, 3], ["Jack Galbraith", 4, 0, null, 2], ["Oisin Malloy", 4, 0, null, 2],
+  ["Rory Delahaye", 5, 0, "Charles Hawtrey", 4], ["William Saxby", 5, 0, "Declan Fitzmaurice", 4], ["Ciaran Moorcroft", 5, 0, "Sir Richard Ashby", 4],
+  ["Tom Ashwell", 4, 0, "Henry Lacklan", 3], ["Daniel Pryce", 4, 0, "Isabel Crowther", 3], ["Rachel Turnbull", 4, 0, null, 3], ["Luke Fennimore", 4, 0, null, 3], ["Jack Galbraith", 4, 0, null, 2], ["Oisin Malloy", 4, 0, null, 2],
   ["Callum Rennie", 3, 0, null, 1], ["Kieran Shawcross", 3, 0, null, 1], ["Ben Thorne", 3, 0, null, 1], ["Paddy Kerrigan", 3, 0, null, 1], ["Josh Varley", 3, 0, null, 1], ["Sam Wedderburn", 3, 0, null, 1], ["Megan Holt", 3, 0, null, 1], ["Graham Lyle", 3, 0, null, 1],
   ["Billy Garrod", 2, 7, null, 1], ["Ellie Mackie", 2, 5, null, 1], ["Harry Dunne", 2, 5, null, 1], ["Aisling Ward", 3, 3, null, 1],
   ["Martin Cole", 2, 0, null, 1], ["Dean Fryer", 1, 0, null, 1], ["Gavin Lusk", 1, 0, null, 1]];
@@ -337,7 +394,7 @@ const JFIRST = ["Aidan", "Brendan", "Conor", "Declan", "Ewan", "Finn", "George",
 const JLAST = ["Ainsley", "Brockway", "Catterall", "Farrant", "Gilsenan", "Hargreave", "Ilsley", "Jessop", "Kinnear", "Lomax", "Mayhew", "Nuttall", "Orchard", "Pickering", "Quayle", "Ransome", "Stirk", "Tolley",
   "Upton", "Vosper", "Whitlock", "Yeardley", "Aldred", "Birtles", "Cundall", "Dobbie", "Esmond", "Furness", "Goodall", "Hebden", "Iddon", "Jowett", "Kettle", "Lancett", "Moffat", "Nesbitt", "Ormerod",
   "Prentice", "Rimmer", "Sowerby", "Ullyett", "Venn", "Barclay", "Haldane", "Sefton", "Coyle", "Brannigan", "Duggan", "Egerton", "Fairlie", "Kilbane", "Lavery", "McAteer", "O'Hare", "Quigley", "Scully", "Tierney"];
-const JMORE = [[5, 0, "Aga Khan", 4], [5, 0, null, 4], [4, 0, "Desert Crown", 3], [4, 0, "Liberty Lane", 3], [4, 0, null, 3], [4, 0, null, 3], [4, 0, null, 2], [4, 0, null, 2], [4, 0, null, 2],
+const JMORE = [[5, 0, "Julian Ferrars", 4], [5, 0, null, 4], [4, 0, "George Ancell", 3], [4, 0, "Marcus Teague", 3], [4, 0, null, 3], [4, 0, null, 3], [4, 0, null, 2], [4, 0, null, 2], [4, 0, null, 2],
   ...Array(17).fill([3, 0, null, 1]), [2, 7, null, 1], [2, 7, null, 1], [2, 5, null, 1], [2, 5, null, 1], [2, 5, null, 1], [3, 3, null, 1], [3, 3, null, 1], [2, 3, null, 1],
   ...Array(8).fill([2, 0, null, 1]), ...Array(8).fill([1, 0, null, 1])];
 const JFEE = [0, 80, 100, 130, 190, 300];                      // a ride, £ (plus a share of the prize: 8% of a win, 4% of a place)
@@ -349,7 +406,7 @@ const JRIDES = [0, 3, 4, 7, 9, 10];                            // rides a turf w
 const JREG = (co) => { const g = (D.courses[co] || {}).region; return g === "North" || g === "Scotland" ? "N" : g === "Midlands" ? "*" : "S"; };
 const jhash = (a, b) => { let x = 2166136261; for (const c of a + "|" + b) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return (x >>> 0) / 4294967296; };
 function jocks(S) {
-  if (S.jk && S.jk.v === 2) return S.jk;
+  if (S.jk && S.jk.v === 2) { if (!S.jk.byT) { S.jk.byT = 1; const m = { "Godolphin": "Charles Hawtrey", "Ballydoyle Navy": "Declan Fitzmaurice", "Judmonte": "Sir Richard Ashby", "Shadwell": "Henry Lacklan", "Qatar": "Isabel Crowther", "Aga Khan": "Julian Ferrars", "Desert Crown": "George Ancell", "Liberty Lane": "Marcus Teague" }; for (const j of S.jk.list) if (j.ret && m[j.ret]) j.ret = m[j.ret]; } return S.jk; }
   const old = S.jk, list = [], used = new Set(), courses = Object.keys(D.courses).filter((c) => !/\(AW\)/.test(c));
   const add = (n, lv, claim, ret, tier) => {
     const id = list.length + 1, h = jhash(n, "base"), base = lv >= 5 ? "*" : h < 0.42 ? "N" : h < 0.84 ? "S" : "*";
@@ -359,7 +416,7 @@ function jocks(S) {
     list.push({ id, n, lv, claim, ret, tier, base, spec, f, s: {}, rides: 0, wins: 0, mine: 0, myWins: 0 }); used.add(n); };
   JOCKS.forEach(([n, lv, claim, ret, tier]) => add(n, lv, claim, ret, tier));
   let k = 0; for (const [lv, claim, ret, tier] of JMORE) { let n; do { n = JFIRST[(k * 7 + 3) % JFIRST.length] + " " + JLAST[(k * 11 + 5) % JLAST.length]; k++; } while (used.has(n)); add(n, lv, claim, ret, tier); }
-  const J = { v: 2, list, ret: old ? old.ret : null, by: old ? old.by : {} };
+  const J = { v: 2, byT: 1, list, ret: old ? old.ret : null, by: old ? old.by : {} };
   if (old) for (const o of old.list) { const j = list[o.id - 1]; if (j) Object.assign(j, { mine: o.mine, myWins: o.myWins, claim: o.claim, lv: o.lv }); }
   // last season's figures, so strike rates mean something from the first day
   for (const j of list) jockWeeks(S, j, 0, 33, 1), jockWeeks(S, j, 0, 17, 0.6);
@@ -592,7 +649,9 @@ function goRacing(S) {
     if (m.pos === 1) { S.year.wins++; S.stats.wins++; } else if (m.pos <= 3) S.year.places++;
     if (m.pos === 1 && REP[r.type]) S.trophies.unshift({ s: S.yr, w: S.week, race: r.name, course: r.m.course, type: r.type, horse: h.n, prize: m.prize });
     const hub = res.hub = { rid: r.id, hid: h.id, name: h.n, going: r.m.aw ? "Standard" : goingOf(S, r) }, first = res.run[0];
-    if (!first.you) { const o = S.rivals[first.s]; if (o) { o.pts += Math.round(base * 0.5); hub.winner = { horse: first.n, owner: o.name, pic: o.pic }; } }
+    if (!first.you) { const o = S.rivals[first.s]; if (o) { o.pts += Math.round(base * 0.5); const tw = trainerOf(S, first); hub.winner = { horse: first.n, owner: o.name, pic: o.pic, trainer: tw.n };
+      const a = (tw.s[S.yr] = tw.s[S.yr] || [0, 0, 0]); a[1]++; a[2] += r.prize; } }
+    for (const y of res.run) if (!y.you) { const ty = trainerOf(S, y), a = (ty.s[S.yr] = ty.s[S.yr] || [0, 0, 0]); a[0]++; }
     if (m.inj) news(S, "vet", `${h.n} is on the easy list`, m.say, "stables");
     // a seller's winner goes to auction, and any claimer runner can be claimed: a horse worth more than the price usually goes
     if (isClaim(r) && (r.type === "Claimer" || m.pos === 1)) { const cp = claimPrice(r), v = R.valueOf(h);
@@ -724,6 +783,7 @@ function endWeek(S) {
   S.report = { yr: S.yr, week: S.week, rows: train, read: false }; rep.training = train.length;
   for (const x of S.rivals) x.pts += Math.round(rnd(S) * [0, 9, 4.5, 2, 0.8][x.tier] * c.weeks);
   for (const j of jocks(S).list) jockWeeks(S, j, S.yr, c.weeks, isWinter(S.week) ? 0.6 : 1);
+  for (const t of trainers(S).list) trainerWeeks(S, t, S.yr, c.weeks, isWinter(S.week) ? 0.4 : 1);
   // The safety net (the design map's open question; this is the prototype's answer): more than £25,000 overdrawn and the
   // bank sells for you, youngest stock first; with nothing left to sell, a new backer puts in £20,000
   while (S.cash < -25000) {
@@ -769,7 +829,7 @@ function seasonReview(S) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, weeklyCost, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

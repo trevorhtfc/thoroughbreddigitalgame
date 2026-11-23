@@ -549,3 +549,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--tb-gold);outline-of
 .ctabs.mini{background:none;border:0;padding:0 0 8px;gap:4px}
 .ctabs.mini button{padding:7px 10px;border:1px solid #d7ccb4;border-radius:999px;font-size:11px;letter-spacing:.08em}
 .ctabs.mini button.on{background:var(--tb-green);color:#fff;border-color:var(--tb-green)}
+/* rival trainers (23 Nov) */
+.tform{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:999px;vertical-align:1px}
+.tform.hot{background:#e3efe6;color:#2f6b45} .tform.cold{background:#f2e6dc;color:#8a4b22}
+.ttab tr.me td{background:#f5ecd2}
+.rcl .t span .tform,.ttab .tform{display:inline-block;width:auto;margin:0 0 0 2px;padding:0 5px;font-size:9.5px;line-height:15px}
