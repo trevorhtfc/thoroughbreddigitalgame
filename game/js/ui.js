@@ -667,7 +667,9 @@ function menuStage(st) {
   m.dataset.stage = v === "daily" ? "daily" : "doors";
   if (m.dataset.stage === "doors") { let note = "Start a career, or carry on with a saved one";
     try { const x = JSON.parse(localStorage.getItem("tb-career-slots") || "null"), c = x && x.list && (x.list.find((q) => q.id === x.cur) || x.list[0]); if (c) note = `Continue: ${c.stable || "your stable"}, season ${c.yr || 1}${x.list.length > 1 ? ` · ${x.list.length} careers saved` : ""}`; } catch (e) {}
-    const n = $("#doorCareerNote"); if (n) n.textContent = note; }
+    const n = $("#doorCareerNote"); if (n) n.textContent = note; const ac = $("#menuAcct"); if (ac && window.TBSIGN) ac.innerHTML = TBSIGN.chip(); }
+  // (js/signin.js loads after this file: the hook is made the first time the cover is drawn)
+  if (window.TBSIGN && !menuStage.hooked) { menuStage.hooked = 1; TBSIGN.onChange(() => { if (menuOpen) { menuStage(); paintMenu(true); } }); }
   m.scrollTop = 0;
 }
 document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("#doorDaily, #menuBack"); if (!t) return; menuStage(t.id === "doorDaily" ? "daily" : "doors"); if (t.id === "doorDaily") paintMenu(); });

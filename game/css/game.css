@@ -2002,3 +2002,4 @@ details.fold > summary > span{font-size:13px}
 .menu-step{margin:0 0 8px;font-family:Jost,sans-serif;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#e8cf8e}
 .menu-head .menu-play{margin-top:0}
 @media (max-width:820px){ .door{padding:16px 16px} .door b{font-size:28px} .door span{font-size:14px} .menu-doors{padding:2vh 0} }
+.menu-acct{align-self:flex-start;margin-bottom:6px}

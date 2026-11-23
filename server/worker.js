@@ -5,6 +5,19 @@
 //   POST /api/score   { id, secret, season, kind, day, seed, prize, wins, title }   post a finished game
 //   GET  /api/board?season=royal-ascot&view=today|yesterday|best&id=...      the standings, and where this player is
 //
+// Accounts (owner, 23 Nov: "introduce log in"): a stable name with a password, so the same player can sign in on any
+// phone or computer. The game stays offline-first: it plays and saves on the device; signing in needs a connection
+// once, and saves go up to the account whenever there is one.
+//   POST /api/signup  { id, secret, name, password, colours }   give this device's stable a password (or make one)
+//   POST /api/login   { name, password }                        -> { id, token, name, colours }: the token is used as
+//                                                                  the secret from then on, on that device
+//   POST /api/logout  { id, secret }                            forget this device's token
+//   POST /api/me      { id, secret }                            -> { name, colours, account }
+//   POST /api/saves   { id, secret }                            -> the account's saved careers (the list, not the data)
+//   POST /api/save    { id, secret, slot, meta, data }          keep one career (data: the save, gzipped, base64)
+//   POST /api/load    { id, secret, slot }                      -> { data }
+//   POST /api/unsave  { id, secret, slot }                      delete one
+//
 // The game runs in the player's browser, so a score is what the browser says it is. This checks what it can (a
 // sensible prize, the right day, one finish per day's card, a name's owner) but a determined cheat could still post a
 // false score: the thorough answer, replaying a game's choices here, is for later.
@@ -29,10 +42,89 @@ function cleanName(v) {
   if (key.length < 3 || RUDE.some((w) => key.includes(w) || plain(key).includes(w))) return null;
   return { name, key };
 }
+// the player behind an id and a secret: the device's own secret, or a token from signing in
 async function owner(env, id, secret) {
   if (!idOk(id) || !idOk(secret)) return null;
-  const p = await env.DB.prepare("SELECT id, secret_hash, name, colours FROM players WHERE id = ?").bind(id).first();
-  return p && p.secret_hash === (await sha(secret)) ? p : null;
+  const p = await env.DB.prepare("SELECT id, secret_hash, name, colours FROM players WHERE id = ?").bind(id).first(); if (!p) return null;
+  const h = await sha(secret); if (p.secret_hash === h) return p;
+  await ready(env); const t = await env.DB.prepare("SELECT player FROM sessions WHERE token_hash = ? AND player = ?").bind(h, id).first();
+  if (t) { env.DB.prepare("UPDATE sessions SET last = ? WHERE token_hash = ?").bind(Date.now(), h).run().catch(() => {}); return p; }
+  return null;
+}
+
+// ---------------------------------------------------------------- accounts
+// (the tables are made the first time they are needed, so the live database needs nothing run by hand)
+let READY = false;
+async function ready(env) {
+  if (READY) return; const DB = env.DB;
+  await DB.prepare("CREATE TABLE IF NOT EXISTS accounts (player TEXT PRIMARY KEY, pw_hash TEXT NOT NULL, salt TEXT NOT NULL, fails INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)").run();
+  await DB.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player TEXT NOT NULL, created INTEGER NOT NULL, last INTEGER NOT NULL)").run();
+  await DB.prepare("CREATE TABLE IF NOT EXISTS saves (player TEXT NOT NULL, slot TEXT NOT NULL, meta TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (player, slot))").run();
+  READY = true;
+}
+const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const randHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+// a password is kept as PBKDF2-SHA256 with its own salt (never the password itself)
+async function pwHash(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 20000 }, key, 256));
+}
+const pwOk = (v) => typeof v === "string" && v.length >= 8 && v.length <= 100;
+const slotOk = (v) => typeof v === "string" && /^[a-z0-9]{2,24}$/.test(v);
+async function newSession(env, player) { const token = randHex(24), now = Date.now(); await env.DB.prepare("INSERT INTO sessions (token_hash, player, created, last) VALUES (?, ?, ?, ?)").bind(await sha(token), player, now, now).run(); return token; }
+
+async function postSignup(env, b) {
+  if (!pwOk(b.password)) return bad("password");
+  await ready(env);
+  // the device's stable (registered or not yet): name it, as /api/player does, then give it the password
+  const r = await postPlayer(env, b); if (r.status !== 200) return r;
+  const p = await owner(env, b.id, b.secret); if (!p) return bad("not yours", 403);
+  const had = await env.DB.prepare("SELECT player FROM accounts WHERE player = ?").bind(p.id).first();
+  if (had && !b.change) return bad("has password", 409);
+  const salt = randHex(16), h = await pwHash(b.password, salt);
+  await env.DB.prepare("INSERT INTO accounts (player, pw_hash, salt, created) VALUES (?, ?, ?, ?) ON CONFLICT(player) DO UPDATE SET pw_hash = excluded.pw_hash, salt = excluded.salt, fails = 0, locked = 0").bind(p.id, h, salt, Date.now()).run();
+  return json({ ok: true, name: p.name });
+}
+async function postLogin(env, b) {
+  const nm = cleanName(b.name); if (!nm || !pwOk(b.password)) return bad("wrong", 401);
+  await ready(env); const DB = env.DB, now = Date.now();
+  const p = await DB.prepare("SELECT p.id, p.name, p.colours, a.pw_hash, a.salt, a.fails, a.locked FROM players p JOIN accounts a ON a.player = p.id WHERE p.name_key = ?").bind(nm.key).first();
+  if (!p) return bad("wrong", 401);
+  if (p.locked > now) return bad("locked", 429);
+  if ((await pwHash(b.password, p.salt)) !== p.pw_hash) {
+    const f = p.fails + 1; await DB.prepare("UPDATE accounts SET fails = ?, locked = ? WHERE player = ?").bind(f >= 8 ? 0 : f, f >= 8 ? now + 15 * 60000 : 0, p.id).run();
+    return bad(f >= 8 ? "locked" : "wrong", f >= 8 ? 429 : 401);
+  }
+  await DB.prepare("UPDATE accounts SET fails = 0, locked = 0 WHERE player = ?").bind(p.id).run();
+  return json({ ok: true, id: p.id, token: await newSession(env, p.id), name: p.name, colours: p.colours });
+}
+async function postLogout(env, b) { if (idOk(b.id) && idOk(b.secret)) { await ready(env); await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ? AND player = ?").bind(await sha(b.secret), b.id).run(); } return json({ ok: true }); }
+async function postMe(env, b) {
+  const p = await owner(env, b.id, b.secret); if (!p) return bad("who", 403); await ready(env);
+  const a = await env.DB.prepare("SELECT player FROM accounts WHERE player = ?").bind(p.id).first();
+  return json({ ok: true, name: p.name, colours: p.colours, account: !!a });
+}
+async function postSaves(env, b) {
+  const p = await owner(env, b.id, b.secret); if (!p) return bad("who", 403); await ready(env);
+  const rows = (await env.DB.prepare("SELECT slot, meta, updated, length(data) AS size FROM saves WHERE player = ? ORDER BY updated DESC").bind(p.id).all()).results;
+  return json({ ok: true, saves: rows.map((r) => ({ slot: r.slot, meta: JSON.parse(r.meta), updated: r.updated, size: r.size })) });
+}
+async function postSave(env, b) {
+  const p = await owner(env, b.id, b.secret); if (!p) return bad("who", 403); await ready(env);
+  if (!slotOk(b.slot) || typeof b.data !== "string" || b.data.length < 10 || b.data.length > 1900000) return bad("save");
+  const meta = JSON.stringify(b.meta || {}); if (meta.length > 4000) return bad("save");
+  const n = await env.DB.prepare("SELECT COUNT(*) AS c FROM saves WHERE player = ? AND slot <> ?").bind(p.id, b.slot).first(); if (n.c >= 8) return bad("full", 409);
+  await env.DB.prepare("INSERT INTO saves (player, slot, meta, data, updated) VALUES (?, ?, ?, ?, ?) ON CONFLICT(player, slot) DO UPDATE SET meta = excluded.meta, data = excluded.data, updated = excluded.updated").bind(p.id, b.slot, meta, b.data, Date.now()).run();
+  return json({ ok: true });
+}
+async function postLoad(env, b) {
+  const p = await owner(env, b.id, b.secret); if (!p) return bad("who", 403); await ready(env); if (!slotOk(b.slot)) return bad("save");
+  const r = await env.DB.prepare("SELECT data, meta, updated FROM saves WHERE player = ? AND slot = ?").bind(p.id, b.slot).first(); if (!r) return bad("none", 404);
+  return json({ ok: true, data: r.data, meta: JSON.parse(r.meta), updated: r.updated });
+}
+async function postUnsave(env, b) {
+  const p = await owner(env, b.id, b.secret); if (!p) return bad("who", 403); await ready(env); if (!slotOk(b.slot)) return bad("save");
+  await env.DB.prepare("DELETE FROM saves WHERE player = ? AND slot = ?").bind(p.id, b.slot).run(); return json({ ok: true });
 }
 
 async function postPlayer(env, b) {
@@ -40,7 +132,7 @@ async function postPlayer(env, b) {
   const nm = cleanName(b.name); if (!nm) return bad("name");
   const colours = coloursOk(b.colours) ? b.colours : null, now = Date.now(), hash = await sha(b.secret);
   const mine = await env.DB.prepare("SELECT secret_hash FROM players WHERE id = ?").bind(b.id).first();
-  if (mine && mine.secret_hash !== hash) return bad("not yours", 403);
+  if (mine && !(await owner(env, b.id, b.secret))) return bad("not yours", 403);   // (its own secret, or a token from signing in)
   const taken = await env.DB.prepare("SELECT id FROM players WHERE name_key = ? AND id <> ?").bind(nm.key, b.id).first();
   if (taken) return bad("taken", 409);
   try {
@@ -107,11 +199,13 @@ export default {
     try {
       if (request.method === "GET" && url.pathname === "/api/board") return await getBoard(env, url.searchParams);
       if (request.method === "POST") {
-        const text = await request.text(); if (text.length > 2000) return bad("too long", 413);
+        const big = url.pathname === "/api/save", text = await request.text(); if (text.length > (big ? 2000000 : 2000)) return bad("too long", 413);
         let body; try { body = JSON.parse(text); } catch (e) { return bad("json"); }
         if (!body || typeof body !== "object") return bad("json");
         if (url.pathname === "/api/player") return await postPlayer(env, body);
         if (url.pathname === "/api/score") return await postScore(env, body);
+        const A = { "/api/signup": postSignup, "/api/login": postLogin, "/api/logout": postLogout, "/api/me": postMe, "/api/saves": postSaves, "/api/save": postSave, "/api/load": postLoad, "/api/unsave": postUnsave }[url.pathname];
+        if (A) return await A(env, body);
       }
       return bad("not found", 404);
     } catch (e) { console.log("api error", url.pathname, String(e && e.message || e)); return bad("server", 500); }

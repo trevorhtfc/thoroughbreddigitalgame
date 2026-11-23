@@ -657,3 +657,5 @@ body.starting .tb-toast{z-index:100}
 .cs-go .btn[disabled]{opacity:.5}
 .cs-go p{margin:0;font-size:13.5px;opacity:.8}
 @media (min-width:821px){ .cs-in{margin:0 0 0 6vw} .cs-k{margin-top:10vh} .cs-t b{font-size:104px} }
+.cs-acct{margin-top:4px}
+.cs-card.remote{border-style:dashed}

@@ -31,7 +31,7 @@ const NAVI = { map: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 3
 // Owner, 23 Nov: "people need to be able to start new games, save games etc from a menu". Each career has its own save
 // (tb-career-s-<id>) and a line in the list (tb-career-slots: stable, season, date, bank, colours, when saved). The game
 // saves as it goes; the start screen (drawStart) lists the careers: carry on with one, start another, delete one.
-const OLD = "tb-career-hub-2", SLOTS = "tb-career-slots", SKEY = (id) => "tb-career-s-" + id, MAXS = 4;
+const OLD = "tb-career-hub-2", SLOTS = "tb-career-slots", SKEY = (id) => "tb-career-s-" + id, MAXS = 6;
 function putSlots(x) { try { localStorage.setItem(SLOTS, JSON.stringify(x)); } catch (e) {} }
 const meta = (id, s) => ({ id, stable: s.stable, yr: s.yr, day: s.day, cash: s.cash, rep: s.rep, horses: (s.horses || []).length, colours: s.colours || null, saved: Date.now() });
 function slots() {
@@ -45,9 +45,21 @@ function loadSlot(id) { try { const t = localStorage.getItem(SKEY(id)); if (t) {
 let CUR = null, saveWarned = false;
 function save() {
   if (!CUR) return;
-  try { localStorage.setItem(SKEY(CUR), JSON.stringify(S)); const x = slots(), m = meta(CUR, S), i = x.list.findIndex((q) => q.id === CUR); if (i >= 0) x.list[i] = m; else x.list.unshift(m); x.cur = CUR; putSlots(x); saveWarned = false; }
+  try { localStorage.setItem(SKEY(CUR), JSON.stringify(S)); const x = slots(), m = meta(CUR, S), i = x.list.findIndex((q) => q.id === CUR); if (i >= 0) { m.cloud = x.list[i].cloud; x.list[i] = m; } else x.list.unshift(m); x.cur = CUR; putSlots(x); saveWarned = false; cloudSoon(); }
   catch (e) { if (!saveWarned) { saveWarned = true; toast("This device's storage is full, so the career can't be saved. Delete an old career from the main menu.", true); } }
 }
+// Careers in your account (js/signin.js; owner, 23 Nov: "introduce log in"): signed in, a career is copied up a little
+// after each save, when the page is put away and on going back to the main menu; the start screen lists the account's
+// careers with this device's and brings one down to play. No signal: it carries on here and catches up later.
+const SIGN = window.TBSIGN;
+let cloudT = null, cloudBusy = false;
+function cloudSoon(ms) { if (!SIGN || !SIGN.signed() || !CUR) return; clearTimeout(cloudT); cloudT = setTimeout(cloudNow, ms == null ? 20000 : ms); }
+async function cloudNow() {
+  clearTimeout(cloudT); if (!SIGN || !SIGN.signed() || !CUR || cloudBusy) return; cloudBusy = true;
+  const id = CUR, m = meta(id, S); let ok = false; try { ok = await SIGN.cloudPut(id, m, S); } catch (e) {} cloudBusy = false;
+  if (ok) { const x = slots(), e = x.list.find((q) => q.id === id); if (e) { e.cloud = e.saved; putSlots(x); } }
+}
+addEventListener("visibilitychange", () => { if (document.hidden) cloudNow(); });
 let S = C.newGame((Date.now() % 2147483647) | 0);   // (a stand-in under the start screen until a career is chosen)
 const UI = { sheet: null, tab: {}, horse: null, lot: null, tile: "trip", calWeek: S.week, meet: {}, picker: null, dockShut: false, big: "g1", report: null, rd: null, after: null, key: "" };
 
@@ -1036,10 +1048,15 @@ const ACT = {
   planGo: (d) => { const h = C.horse(S, +d.h), err = act(() => C.followPlan(S, +d.h, d.k)); UI.planK = null; render(); toast(err || `${h.n} is on ${d.k === "plan" ? "the trainer's plan" : d.k === "high" ? "the Aim high plan" : "the Keep busy plan"}. Entries go in three weeks before each race.`, !!err); },
   planDrop: (d) => { const h = C.horse(S, +d.h); act(() => C.dropPlan(S, +d.h)); UI.planK = null; render(); toast(`${h.n} is off the plan. Entries already made stay.`); },
   askNew: () => ACT.toStart(),
-  toStart: () => { save(); UI.picker = null; UI.sheet = null; render(); drawStart(); },
-  startGo: (d) => startCareer(d.id),
+  toStart: () => { save(); cloudNow(); UI.picker = null; UI.sheet = null; render(); drawStart(); },
+  startGo: async (d) => { const e = (START.cloud || []).find((c) => c.slot === d.id);
+    if (e && (d.remote || d.newer)) { toast("Bringing it down from your account…"); const obj = SIGN && (await SIGN.cloudGet(d.id));
+      if (!obj) { if (!d.remote) return startCareer(d.id); return toast("Couldn't reach your account just now. Try again with signal.", true); }
+      try { localStorage.setItem(SKEY(d.id), JSON.stringify(obj)); const x = slots(), m = Object.assign(meta(d.id, obj), { saved: e.meta.saved || e.updated, cloud: e.meta.saved || e.updated }), i = x.list.findIndex((q) => q.id === d.id); if (i >= 0) x.list[i] = m; else x.list.unshift(m); putSlots(x); }
+      catch (err) { return toast("This device's storage is full. Delete a career on it first.", true); } }
+    startCareer(d.id); },
   startNew: () => startCareer(null),
-  startDel: (d) => { if (!confirmTwice(d)) return; const x = slots(); x.list = x.list.filter((q) => q.id !== d.id); if (x.cur === d.id) x.cur = null; putSlots(x); try { localStorage.removeItem(SKEY(d.id)); } catch (e) {} if (CUR === d.id) CUR = null; drawStart(); toast("That career is deleted."); },
+  startDel: (d) => { if (!confirmTwice(d)) return; const x = slots(); x.list = x.list.filter((q) => q.id !== d.id); if (x.cur === d.id) x.cur = null; putSlots(x); try { localStorage.removeItem(SKEY(d.id)); } catch (e) {} if (CUR === d.id) CUR = null; if (SIGN && SIGN.signed()) SIGN.cloudDel(d.id); START.cloud = (START.cloud || []).filter((c) => c.slot !== d.id); drawStart(); toast("That career is deleted."); },
   unpick: () => { UI.picker = null; drawPicker(); },
   buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
   hireAgent: (d) => { const i = +d.i, a = C.AGENTS[i], err = act(() => C.hireAgent(S, i)); toast(err || (i ? `${a.n} is your bloodstock agent. His word is on every lot.` : "Your agent is let go."), !!err); },
@@ -1084,15 +1101,29 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") { if (UI.picker) AC
 function render() { C.use(S); drawBar(); drawNav(); drawBoard(); drawDock(); drawSheet(); drawPicker(); fitBoard(); drawEdges(); }
 // ---------------------------------------------------------------- the start screen: your careers, or a new one
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${m < 120 ? "" : "s"} ago` : `${Math.round(m / 1440)} day${m < 2880 ? "" : "s"} ago`; };
-function drawStart() {
-  const x = slots(), el = $("cstart"), full = x.list.length >= MAXS;
-  const card = (m) => `<div class="cs-card ${m.id === x.cur ? "last" : ""}">${m.colours && window.SilksPaint && SilksPaint.valid(m.colours) ? `<img class="cs-silk" src="${iconOf(m.colours, 96)}" alt="">` : `<span class="cs-silk none"></span>`}
-      <span class="t"><b>${esc(m.stable || "Your stable")}</b><i>Season ${m.yr || 1} · ${m.day ? C.fmtDay(m.day, m.yr) : ""} · ${money(m.cash || 0)} · ${m.horses} horse${m.horses === 1 ? "" : "s"}</i><small>Saved ${ago(m.saved)}</small></span>
-      <span class="b"><button class="btn" type="button" data-act="startGo" data-id="${m.id}">${m.id === x.cur ? "Continue" : "Play"}</button><button class="btn line sm" type="button" data-act="startDel" data-id="${m.id}">Delete</button></span></div>`;
+const START = { cloud: null, asked: 0 };
+async function startCloud() {
+  if (!SIGN || !SIGN.signed()) { START.cloud = null; return; }
+  const list = await SIGN.cloudList(); if (!list) return; START.cloud = list;
+  // careers here that the account hasn't got, or has an older copy of: up they go
+  const x = slots(); for (const m of x.list) { const c = list.find((q) => q.slot === m.id); if (!c || (m.saved || 0) > ((c.meta && c.meta.saved) || 0) + 1000) { const s = loadSlot(m.id); if (s) SIGN.cloudPut(m.id, meta(m.id, s), s).then((ok) => { if (ok) { const y = slots(), e = y.list.find((q) => q.id === m.id); if (e) { e.cloud = e.saved; putSlots(y); } } }); } }
+  if (!$("cstart").hidden) drawStart(true);
+}
+if (SIGN) SIGN.onChange(() => { START.cloud = null; if (!$("cstart").hidden) drawStart(); });
+function drawStart(fromCloud) {
+  if (!fromCloud) startCloud();
+  const x = slots(), el = $("cstart"), cl = START.cloud || [], full = x.list.length >= MAXS;
+  // this device's careers, with the account's: one it hasn't got here, or a newer copy of one it has
+  const rows = x.list.map((m) => { const c = cl.find((q) => q.slot === m.id), newer = c && ((c.meta && c.meta.saved) || 0) > (m.saved || 0) + 1000; return Object.assign({}, newer ? c.meta : m, { id: m.id, newer, inAcct: !!c }); });
+  for (const c of cl) if (!x.list.some((m) => m.id === c.slot)) rows.push(Object.assign({}, c.meta, { id: c.slot, remote: true, inAcct: true }));
+  const card = (m) => `<div class="cs-card ${m.id === x.cur ? "last" : ""} ${m.remote ? "remote" : ""}">${m.colours && window.SilksPaint && SilksPaint.valid(m.colours) ? `<img class="cs-silk" src="${iconOf(m.colours, 96)}" alt="">` : `<span class="cs-silk none"></span>`}
+      <span class="t"><b>${esc(m.stable || "Your stable")}</b><i>Season ${m.yr || 1} · ${m.day ? C.fmtDay(m.day, m.yr) : ""} · ${money(m.cash || 0)} · ${m.horses} horse${m.horses === 1 ? "" : "s"}</i><small>Saved ${ago(m.saved)}${m.remote ? " · in your account" : m.newer ? " · a newer copy in your account" : m.inAcct ? " · in your account too" : ""}</small></span>
+      <span class="b"><button class="btn" type="button" data-act="startGo" data-id="${m.id}" ${m.remote ? 'data-remote="1"' : ""} ${m.newer ? 'data-newer="1"' : ""}>${m.id === x.cur ? "Continue" : "Play"}</button><button class="btn line sm" type="button" data-act="startDel" data-id="${m.id}">Delete</button></span></div>`;
   el.innerHTML = `<div class="cs-in"><a class="cs-home" href="index.html?home">${BACK}Thoroughbred · Career or Daily Challenge</a>
       <div class="cs-k">Newmarket · season after season</div><h1 class="cs-t"><span>Thoroughbred</span><b>Career</b></h1>
       <p class="cs-lede">Buy, breed and race your own string, from a few boxes in Newmarket to the biggest yard in the land. It saves as you go.</p>
-      ${x.list.length ? `<div class="cs-h">Your careers</div><div class="cs-list">${x.list.map(card).join("")}</div>` : ""}
+      <div class="cs-acct">${SIGN ? SIGN.chip() : ""}</div>
+      ${rows.length ? `<div class="cs-h">Your careers</div><div class="cs-list">${rows.map(card).join("")}</div>` : ""}
       <div class="cs-go"><button class="btn gold" type="button" data-act="startNew" ${full ? "disabled" : ""}>Start a new career</button>${full ? `<p>${MAXS} careers saved: delete one to start another.</p>` : x.list.length ? "" : `<p>A gifted old handicapper, two mares, £75,000 and the Opening Sale to spend it at.</p>`}</div></div>`;
   el.hidden = false; document.body.classList.add("starting");
 }

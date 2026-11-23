@@ -26,3 +26,8 @@ CREATE TABLE IF NOT EXISTS scores (
 );
 CREATE INDEX IF NOT EXISTS scores_board ON scores (season, kind, day, prize DESC);
 CREATE INDEX IF NOT EXISTS scores_player ON scores (player, season);
+-- Accounts (23 Nov 2026): a stable name with a password, sign-in tokens per device, and careers kept in the account.
+-- The worker makes these itself the first time they are needed (ready() in server/worker.js); listed here for reference.
+CREATE TABLE IF NOT EXISTS accounts (player TEXT PRIMARY KEY, pw_hash TEXT NOT NULL, salt TEXT NOT NULL, fails INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player TEXT NOT NULL, created INTEGER NOT NULL, last INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS saves (player TEXT NOT NULL, slot TEXT NOT NULL, meta TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (player, slot));
