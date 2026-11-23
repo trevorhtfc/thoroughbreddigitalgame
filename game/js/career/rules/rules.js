@@ -91,8 +91,18 @@ const rname = () => pick(D.NA) + ' ' + pick(D.NB);
 function randGround() { const w = +wpick({ 1: 25, 2: 45, 3: 30 }); const lo = clamp(Math.round(1.6 + gauss() * 1.2), 0, 5 - w); return [lo, lo + w - 1]; }
 
 // ---------------------------------------------------------------- making a horse
+// The sire-line effect on a foal (the live game's sireLineModifier, js/rules.js; owner, 23 Nov: "yep", match it): an
+// outcross (different sire lines) is a pound to three better; the same line costs up to four; the same line and family
+// (close inbreeding) two to seven.
+function lineMod(s, m) {
+  const sL = s.line, mL = m.line, sC = s.code, mC = m.code;
+  if (sL && mL && sL !== mL) return pick([1, 1, 2, 2, 3]);
+  if (sL && mL && sC && mC && sC === mC) return pick([-7, -7, -7, -6, -6, -5, -5, -4, -3, -2]);
+  if (sL && mL) return pick([-4, -4, -4, -3, -3, -2, -1, 0]);
+  return 0;
+}
 function foal(sire, dam, o = {}) {
-  const mean = 47 + 7 * sire.stars + 6.5 * dam.stars;
+  const lm = o.pot != null ? 0 : lineMod(sire, dam), mean = 47 + 7 * sire.stars + 6.5 * dam.stars + lm;
   let res = gauss() * 9.5; if (rnd() < 0.05) res += 8 + rnd() * 12;
   if (o.res != null) res = o.res;
   const pot = clamp(Math.round(o.pot != null ? o.pot : mean + res), 38, 138);
@@ -107,7 +117,7 @@ function foal(sire, dam, o = {}) {
   const z = res / 9.5 + gauss() * 0.8, looks = z > 1.2 ? 3 : z > 0.3 ? 2 : z > -0.7 ? 1 : 0;
   const h = { id: S.nid++, n: o.n || name(), sex: o.sex || (rnd() < 0.5 ? 'c' : 'f'), age: o.age || 1, pot, trim: 0, mat, trip, gr, build, style: pick(['F', 'P', 'M', 'H']),
     temp: o.temp || (dam.temp && rnd() < 0.35 ? dam.temp : wpick({ calm: 30, even: 40, hot: 30 })), con: o.con || (dam.con && rnd() < 0.35 ? dam.con : wpick({ tough: 25, sound: 50, del: 25 })), quirk,
-    sire: sire.n, dam: dam.n, ss: sire.stars, ds: dam.stars, cost: o.cost || 0, bred: !!o.bred, looks, res,
+    sire: sire.n, dam: dam.n, ss: sire.stars, ds: dam.stars, cost: o.cost || 0, bred: !!o.bred, looks, res, lm,
     runs: 0, wins: 0, pl: 0, earn: 0, or: null, peak: 0, perfs: [], fresh: 100, craft: 0, prof: { g: 0, s: 0, u: 0 }, inj: 0, last: -9, form: [], hist: [], big: [], g1: 0, grp: 0, entry: null, sr: 0, kv: 0,
     k: { pe: mean + looks * 2.5 - 3, pw: 17, mat: 0, trip: 1, gr: [null, null, null, null, null], gh: sire.gr.slice(), build: 0, style: 0, temp: 0, con: 0, quirk: 0 },
     gs: { mat: null, trip: clamp(Math.round((sire.opt + dam.opt) / 2 - 0.5), 0, 6), build: null, temp: null, con: null } };

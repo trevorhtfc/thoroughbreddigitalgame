@@ -85,7 +85,46 @@ function rnd(S) { S.seed = (S.seed + 0x6D2B79F5) | 0; let t = Math.imul(S.seed ^
 const pick = (S, a) => a[Math.floor(rnd(S) * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // point the rules at this game (they play one game at a time)
-const use = (S) => { if (R.S !== S) R.use(S);
+// ---------------------------------------------------------------- the stud book grows (owner, 23 Nov: "ensure the game
+// has the capacity to create more stallions and mares from the game engine"). Each New Year the rival stars who leave
+// racing go to stud: the best colts (rated 108+) become stallions in the stud book, at a fee by their class, marked as
+// first-season sires until their first crop runs; the fillies join the broodmare pool (the sales' mares and dams). Each
+// takes its sire line and family from a sire of its class. They are kept in the save (S.newSires, S.newMares) and laid
+// over the data's 45 stallions and 50 mares for that career.
+let BOOK_S = null, BOOK_M = null, BOOK_FOR = null;
+function studBook(S) {
+  const d = R.D; if (!d) return; if (!BOOK_S) { BOOK_S = d.stallions.slice(); BOOK_M = d.mares.slice(); }
+  if (BOOK_FOR === S && d.stallions.length === BOOK_S.length + (S.newSires || []).length && d.mares.length === BOOK_M.length + (S.newMares || []).length) return;
+  d.stallions.length = 0; d.stallions.push(...BOOK_S, ...(S.newSires || [])); d.mares.length = 0; d.mares.push(...BOOK_M, ...(S.newMares || [])); BOOK_FOR = S;
+}
+const SFEE = [0, 10000, 30000, 75000, 125000, 200000];   // a stallion's fee by his stars (the data's own fee levels)
+// The rival stars who retired this New Year (in the rules' list before, not after) go to stud
+function toStud(S, before, rep) {
+  const now = new Set((S.stars || []).map((x) => x.n)), gone = before.filter((x) => !now.has(x.n)), made = [];
+  const rate = (x) => x.base + (x.ag === 2 ? 0.65 : x.ag === 3 ? 0.5 : 0) * 15;   // his rating at the end of his last season
+  const sireFor = (stars) => { const L = BOOK_S.filter((st) => Math.abs(st.stars - stars) <= 1); return L[Math.floor(rnd(S) * L.length)] || BOOK_S[0]; };
+  // (at most three stallions a year, and stars as the stud book has them: a champion 5, a Group 1 horse 4, a Group horse 3)
+  S.newSires = (S.newSires || []).filter((st) => S.season - st.fresh < 12);       // pensioned after twelve seasons at stud
+  const colts = gone.filter((x) => x.sex === "c" && rate(x) >= 110).sort((a, b) => rate(b) - rate(a)).slice(0, 3);
+  for (const x of colts) { const r = rate(x), stars = r >= 128 ? 5 : r >= 121 ? 4 : r >= 114 ? 3 : 2, sire = sireFor(stars);
+    const st = { line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: x.ag <= 3 ? "n" : "l", gr: x.g, fee: R.nice(SFEE[stars] * 0.75), fresh: S.season, by: sire.n, peakOR: Math.round(r) };
+    (S.newSires = S.newSires || []).push(st); made.push(st);
+    rep.events.push({ kind: "stud", text: `${x.n} (rated ${Math.round(r)}) retires to stud: ${"★".repeat(stars)}, ${money(st.fee)} a cover.` }); }
+  S.newMares = (S.newMares || []).filter((m) => S.season - (m.fresh || S.season) < 14);
+  // and two lesser horses each year (a Group or Listed winner, and a good handicapper), so the cheaper end of the book
+  // is renewed too
+  for (const [stars, r] of [[2, 106 + rnd(S) * 6], [1, 96 + rnd(S) * 8]]) { const sire = sireFor(stars), n = R.D ? (D.nameA[Math.floor(rnd(S) * D.nameA.length)] + " " + D.nameB[Math.floor(rnd(S) * D.nameB.length)]) : "Unknown";
+    if (S.used[n] || BOOK_S.some((x) => x.n === n) || S.newSires.some((x) => x.n === n)) continue; S.used[n] = 1;
+    const st = { line: sire.line, code: sire.code, blocked: [], n, stars, opt: Math.floor(rnd(S) * 6), peak: "n", gr: [1, 3], fee: SFEE[stars], fresh: S.season, by: sire.n, peakOR: Math.round(r) };
+    S.newSires.push(st); made.push(st); }
+  const fillies = gone.filter((x) => x.sex === "f").sort((a, b) => rate(b) - rate(a)).slice(0, 3);
+  for (const x of fillies) { const r = rate(x), stars = r >= 126 ? 5 : r >= 118 ? 4 : r >= 110 ? 3 : 2, sire = sireFor(stars);
+    (S.newMares = S.newMares || []).push({ line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: "n", gr: x.g, fee: 0, by: sire.n, peakOR: Math.round(r), fresh: S.season }); }
+  if (made.length) news(S, "stud", made.length === 1 ? `New at stud: ${made[0].n}` : `${made.length} new stallions at stud`, made.map((st) => `${st.n} (by ${st.by}), rated ${st.peakOR}: ${"★".repeat(st.stars)} at ${money(st.fee)}`).join(". ") + ". First-season sires: their stock is still unknown.", "stud");
+  if (fillies.length) rep.events.push({ kind: "stud", text: `${fillies.length} of the best fillies have retired to the paddocks: their foals will be in the sales.` });
+  studBook(S);
+}
+const use = (S) => { if (R.S !== S) R.use(S); studBook(S);
   if (S && S.horses) { const b = yardBoxes(S), p = yardPads(S); for (let t = 1; t < R.TIERS.length; t++) { R.TIERS[t].boxes = b; R.TIERS[t].pad = p; } }
   if (S && S.horses && !S.byDay) { S.byDay = 1; for (const h of S.horses) { const e = h.entries || {}; h.entries = {}; for (const k of Object.keys(e)) { const r = RACES[e[k]]; if (r) h.entries[r.m.date] = r.id; } } }   // (a save from before day entries)
   if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
@@ -921,7 +960,7 @@ function endWeek(S) {
 function advance(S) { for (;;) { if (todayRunners(S).length) { goRacing(S); finishDay(S); } const n = skip(S); if (n.week) return n.week; } }
 // 1 January: the rules age every horse and bring on a new crop of rival stars; the hub moves its young stock up a year
 function newYear(S, rep) {
-  const before = S.mares.slice(); R.newYear();
+  const before = S.mares.slice(), stars0 = (S.stars || []).slice(); R.newYear(); toStud(S, stars0, rep);
   for (const m of before) if (!S.mares.includes(m)) { rep.events.push({ kind: "stud", text: `${m.n} has been retired from the paddocks at ${m.age}.` }); news(S, "stud", `${m.n} is retired`, `At ${m.age} her breeding days are over. A paddock is free.`, "stud"); }
   for (const y of S.young) { y.age++; y.stage = y.age >= 2 ? "ready" : "yearling"; }
   for (const y of S.young.filter((x) => x.stage === "ready")) if (R.boxesFree() > 0) { moveToYard(S, y.id); rep.events.push({ kind: "yard", text: `${y.n}, now two, has come into the yard from the stud.` }); }
