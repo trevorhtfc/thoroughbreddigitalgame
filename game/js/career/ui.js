@@ -199,7 +199,7 @@ B.onChoose = (id) => { if (!id) return; B.choose(null); open(id); };
 B.cardFor = (id) => ({ title: (PLACE[id] || {}).title || "" });
 
 // ---------------------------------------------------------------- this week: the card on the board
-const TDI = { enter: "horse-head", sale: "gavel", report: "stopwatch", cover: "horseshoe", box: "stable", bank: "two-coins" };
+const TDI = { route: "horse-head", enter: "horse-head", sale: "gavel", report: "stopwatch", cover: "horseshoe", box: "stable", bank: "two-coins" };
 // The gold button: today's racing if you have runners, else the next day (on the last day of a week, its end)
 function goLabel() { const n = C.todayRunners(S).length;
   if (S.rd) return "Back to the races";
@@ -219,7 +219,7 @@ function drawDock() {
     const today = C.todayRunners(S);
     if (today.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>Race day: ${today.length} runner${today.length > 1 ? "s" : ""} today</b><span>${today.map((x) => esc(x.h.n) + " at " + x.r.m.course + ", " + x.r.time).join(" · ")}</span></span>${ARR}</button></li>`);
     else if (run.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>${run.length} runner${run.length > 1 ? "s" : ""} this week</b><span>${run.map((x) => esc(x.h.n) + " · " + day(x.r.m.date) + " at " + x.r.m.course).join(" · ")}</span></span>${ARR}</button></li>`);
-    for (const t of b.td) rows.push(`<li><button type="button" data-act="open" data-sheet="${t.go}"${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
+    for (const t of b.td) rows.push(`<li><button type="button" ${t.hid ? `data-act="openHorse" data-h="${t.hid}"` : `data-act="open" data-sheet="${t.go}"`}${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
     if (b.unread) rows.push(`<li><button type="button" data-act="open" data-sheet="news"><span class="ic quiet">${ico("scroll-unfurled")}</span><span class="tx"><b>${b.unread} new in the post</b><span>${esc(S.news.find((x) => !x.read).title)}</span></span>${ARR}</button></li>`);
     if (!rows.length) rows.push(`<li><button type="button" data-act="open" data-sheet="jockey"><span class="ic quiet">${ico("calendar")}</span><span class="tx"><b>Nothing needs doing</b><span>Look ahead in the calendar, or move on.</span></span>${ARR}</button></li>`);
   }
@@ -330,13 +330,18 @@ function bigView() {
 }
 
 // ---------------------------------------------------------------- your horses (the stables)
+const weeksTo = (r) => { const w = r.m.week - 3 - S.week; return w <= 0 ? "now" : w === 1 ? "next week" : w <= 8 ? `in ${w} weeks` : "three weeks before"; };
 function planLine(h) {
   const nx = C.nextEntry(S, h), rid = nx && nx.m.week === S.week ? nx.id : null;
   if (h.inj > 0) return `<div class="plan"><div class="p"><b>On the easy list</b>Back in ${h.inj} week${h.inj > 1 ? "s" : ""}.</div></div>`;
   if (rid != null) { const r = C.RACES[rid], v = C.view(S, h, r);
     const jk = C.bookedFor(S, h, r);
     return `<div class="plan run"><div class="p"><b>Runs ${day(r.m.date)} at ${esc(r.m.course)}</b>${esc(r.name)} · ${r.dist} · ${money(r.prize)}<button class="jrow" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? `Ridden by <b>${esc(jk.n)}</b>${jk.claim ? ` (${jk.claim}lb)` : ""}` : "No jockey booked"} · change</button></div>${chipHtml(v)}<button class="x" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}" aria-label="Withdraw">×</button></div>`; }
-  const later = nx, pn = C.onPlan(S, h) && planNext(h);
+  const later = nx, pn = C.onPlan(S, h) && planNext(h), pr = C.routePrompts(S).find((x) => x.h === h);
+  if (pr && !later) return `<div class="plan run"><div class="p"><b>${esc(pr.text)}</b>${esc(pr.sub)}</div>${pr.k === "enter" && !pr.why ? `<button class="btn sm" type="button" data-act="enter" data-h="${h.id}" data-r="${pr.r.id}">Enter</button>` : pr.k === "enter" ? "" : `<button class="btn sm" type="button" data-act="pickHorse" data-h="${h.id}">Find a race</button>`}</div>`;
+  const ns = !pn && C.nextStage(S, h), rt = C.routeOf(h), deb = rt && !h.runs && rt.stages.find((x) => x.step && x.yr === S.yr);
+  if (deb && !later) return `<div class="plan"><div class="p"><b>On ${his(h)} route: ${esc(deb.txt.toLowerCase())}</b>From ${C.fmtDay(S.day.slice(0, 4) + "-" + deb.from, S.yr)}. Then ${ns ? esc(C.theRace(ns)) : "the route"}.</div><button class="btn sm line" type="button" data-act="horse" data-h="${h.id}">The route</button></div>`;
+  if (ns && !later) return `<div class="plan"><div class="p"><b>On ${his(h)} route: ${esc(C.theRace(ns))}</b>${day(ns.m.date)} at ${esc(ns.m.course)}. Entries open ${weeksTo(ns)}.</div><button class="btn sm line" type="button" data-act="pickHorse" data-h="${h.id}">Find a race</button></div>`;
   if (pn && !later) return `<div class="plan"><div class="p"><b>On the season plan</b>Next: ${day(pn.m.date)}, ${esc(pn.name)}, ${esc(pn.m.course)}. Entered three weeks before.</div><button class="btn sm line" type="button" data-act="horse" data-h="${h.id}">The plan</button></div>`;
   const lt = later ? `Entered ${day(later.m.date)}: ${esc(later.name)}, ${esc(later.m.course)}` : h.fresh < 75 ? "Resting. Freshness comes back week by week." : "Fresh and ready.";
   return `<div class="plan"><div class="p"><b>No race entered</b>${lt}</div><button class="btn sm" type="button" data-act="pickHorse" data-h="${h.id}">Find a race</button></div>`;
@@ -354,6 +359,31 @@ function planStatus(h, rid) {
   if (h.entries[r.m.date] === rid) return { cls: "in", t: "Entered" };
   return {};
 }
+// THE ROUTE BOARD: the big targets across this season and next, as a mood board. The assistant trainer's routes
+// (★ his pick) to choose from; once one is chosen each stage can be swapped for an alternative or dropped, and any big
+// race added. The season plan below is built around this season's races.
+const SEASONW = (y) => (y === S.yr ? "This season" : "Next season");
+function stageCard(h, x, i, edit) {
+  if (x.step) return `<div class="rcard step"><i>${SEASONW(x.yr)}</i><b>${esc(x.txt)}</b><small>${C.fmtDay(S.day.slice(0, 4) + "-" + x.from, S.yr).replace(/^\w+ /, "")} – ${C.fmtDay(S.day.slice(0, 4) + "-" + x.to, S.yr).replace(/^\w+ /, "")}</small>${edit ? `<span class="x"><button type="button" data-act="routeDrop" data-h="${h.id}" data-i="${i}" aria-label="Drop">×</button></span>` : ""}</div>`;
+  const r = C.RACES[x.rid], ok = C.canStage(S, h, r, x.yr), run = x.yr === S.yr && (h.rec || []).find((q) => q.yr === S.yr && q.rid === r.id), e = C.stageEdge(S, h, r, x.yr), w = C.edgeWord(e);
+  return `<div class="rcard ${run ? "done" : !ok ? "gone" : ""} ${/^Group 1/.test(r.type) ? "g1" : ""}"><i>${SEASONW(x.yr)} · ${C.fmtDay(r.m.date, x.yr).replace(/^\w+ /, "")}</i><b>${esc(r.name)}</b>
+    <small>${esc(r.m.course)} · ${r.dist} · ${esc(r.type)}</small><span class="w w${["Realistic", "A stretch", "A big ask", "Dreaming"].indexOf(w)}">${run ? (run.pos === 1 ? "Won" : `${run.pos}${ordinal(run.pos)}`) : ok ? w : "Gone"}</span>
+    ${edit ? `<span class="x">${x.alts && x.alts.length > 1 ? `<button type="button" data-act="routeSwap" data-h="${h.id}" data-i="${i}">Swap</button>` : ""}<button type="button" data-act="routeDrop" data-h="${h.id}" data-i="${i}" aria-label="Drop">×</button></span>` : ""}</div>`;
+}
+function routeBoard(h) {
+  const rt = C.routeOf(h), sugg = C.routesFor(S, h);
+  if (rt && !UI.routeLook) return `<div class="route on"><div class="rh"><span><i>The route</i><b>${esc(rt.n)}</b></span><button class="btn sm line" type="button" data-act="routeLook" data-k="${sugg[0] ? sugg[0].id : ""}">Other routes</button></div>
+      <div class="rstrip">${rt.stages.map((x, i) => stageCard(h, x, i, true)).join("")}<div class="rcard add"><button type="button" data-act="pickTarget" data-h="${h.id}" data-f="">+ A race this season</button><button type="button" data-act="pickTarget" data-h="${h.id}" data-f="1">+ Next season</button></div></div>
+      <p class="pk-note">${C.onPlan(S, h) ? "The plan below is built round it, and the yard makes the entries." : "Your Horses and the map will prompt you when entries open, and when a run before a big race is due. Or follow a plan below and the yard does it."}</p>
+      <div class="rows"><button class="btn line" type="button" data-act="routeClear" data-h="${h.id}">Drop the route</button></div></div>`;
+  if (!sugg.length) return `<div class="route"><div class="rh"><span><i>Routes</i><b>No route suits yet</b></span></div><p class="pk-note">Add a big race yourself.</p><div class="rcard add"><button type="button" data-act="pickTarget" data-h="${h.id}" data-f="">+ A race this season</button><button type="button" data-act="pickTarget" data-h="${h.id}" data-f="1">+ Next season</button></div></div>`;
+  const look = sugg.find((x) => x.id === UI.routeLook) || sugg[0];
+  return `<div class="route"><div class="rh"><span><i>Routes from your assistant trainer</i><b>Where could ${esc(h.n)} go?</b></span>${rt ? `<button class="btn sm line" type="button" data-act="routeLook" data-k="">Keep mine</button>` : ""}</div>
+    <div class="kfilters">${sugg.map((x, i) => `<button type="button" data-act="routeLook" data-k="${x.id}" class="${x === look ? "on" : ""}">${esc(x.n)}${i === 0 ? " ★" : ""}</button>`).join("")}</div>
+    <p class="quote">“${esc(look.say)}”<br><small>${look === sugg[0] ? "His pick" : "Another way"} · the big one ${esc(look.word.toLowerCase())}</small></p>
+    <div class="rstrip">${look.stages.map((x, i) => stageCard(h, x, i, false)).join("")}</div>
+    <div class="rows"><button class="btn" type="button" data-act="routeGo" data-h="${h.id}" data-k="${look.id}">Use this route</button></div></div>`;
+}
 function tgtBox(h, r, fut, label, empty) {
   const yr = fut ? S.yr + 1 : S.yr;
   return `<div class="tgt ${r ? "on" : ""} ${fut ? "fut" : ""}">${r ? `<span class="t"><i>${label}</i><b>${esc(r.name)}</b><small>${C.fmtDay(r.m.date, yr)} · ${esc(r.m.course)} · ${r.dist} · ${money(r.prize)}</small></span>
@@ -364,8 +394,7 @@ function planSection(h) {
   if (h.age < 2) return "";
   const on = C.onPlan(S, h), look = UI.planK || (on ? null : "plan"), tg = C.targetOf(S, h), fu = C.futureOf(S, h);
   let b = `<div class="sec"><h2>Season plan</h2><span>${on ? esc(C.PLANS.find((x) => x[0] === h.plan.k)[1]) : "the rest of the year, from your trainer"}</span></div>
-    ${tgtBox(h, tg, "", "This season's big target", `Choose one race to build ${his(h)} year around.`)}
-    ${tgtBox(h, fu, "1", "Next season's big target", h.age === 2 ? "A Classic? The trainer goes easier this year with one in mind." : `A race next year: this year is planned with it in mind.`)}`;
+    ${routeBoard(h)}`;
   if (on && !look) {
     b += `<div class="kraces plist">${h.plan.rids.map((rid) => planRow(h, C.RACES[rid], (h.plan.why || {})[rid] || "", planStatus(h, rid))).join("")}</div>
       <div class="rows" style="margin-top:8px"><button class="btn line" type="button" data-act="planLook" data-k="${h.plan.k}">Change the plan</button><button class="btn line" type="button" data-act="planDrop" data-h="${h.id}">Stop the plan</button></div>`;
@@ -930,9 +959,9 @@ function drawPicker() {
     body = `<p class="lede" style="margin:6px 4px 12px">This can't be undone. ${h.stage ? "" : "Any entries are withdrawn and their fees returned."}</p>
       <div class="rows"><button class="btn bad" type="button" data-act="sell" data-h="${h.id}">Yes, sell for ${money(v)}</button><button class="btn line" type="button" data-act="unpick">Keep</button></div>`;
   } else if (p.kind === "target") {
-    const h = C.horse(S, p.hid), fut = !!p.fut, list = C.targetOptions(S, h, fut), cur = fut ? C.futureOf(S, h) : C.targetOf(S, h), GW = ["Realistic", "A stretch", "A big ask", "Dreaming"], yr = fut ? S.yr + 1 : S.yr;
-    head = fut ? `<i>Next season's big target</i><b>What should ${esc(h.n)} aim for next year?</b><span>As a ${C.ageNext(S, h)}-year-old. This year goes easier with it in mind, and when the season starts the year is built around it.</span>`
-      : `<i>This season's big target</i><b>What should ${esc(h.n)} aim for?</b><span>The trainer builds the year around it: the right runs before, and a longer break into it so ${he(h)} goes there fresh.</span>`;
+    const h = C.horse(S, p.hid), fut = !!p.fut, list = C.targetOptions(S, h, fut), cur = null, GW = ["Realistic", "A stretch", "A big ask", "Dreaming"], yr = fut ? S.yr + 1 : S.yr;
+    head = fut ? `<i>Add to the route · next season</i><b>A big race for ${esc(h.n)} next year</b><span>As a ${C.ageNext(S, h)}-year-old. This year goes easier with it in mind.</span>`
+      : `<i>Add to the route · this season</i><b>A big race for ${esc(h.n)}</b><span>The plan is built around it: a run before, and a longer break into it so ${he(h)} goes there fresh.</span>`;
     let g = -1; body = (list.length && list[0].grp >= 2 ? `<p class="pk-note" style="margin-top:0">Nothing big is realistic for ${him(h)} yet. These are the stretches and the dreams.</p>` : "") + list.map((o) => { const r = o.r, hd = o.grp !== g ? `<div class="kday">${GW[o.grp]}${o.grp === 3 ? " · the best of them" : ""}</div>` : ""; g = o.grp;
       return hd + `<button class="kopt ${cur && cur.id === r.id ? "cur" : ""}" type="button" data-act="setTarget" data-h="${h.id}" data-r="${r.id}" data-f="${fut ? 1 : ""}"><span class="t"><b>${esc(r.name)}</b><i>${C.fmtDay(r.m.date, yr)} · ${esc(r.m.course)} · ${r.dist} · ${esc(r.type)}${r.ratings ? ` · ${esc(r.ratings)}` : ""}</i></span><span class="r"><b>${money(r.prize)}</b><small>${o.edge >= 2 ? "Should be in the mix" : o.edge >= -3 ? "A few lb to find" : `About ${Math.round(-o.edge)} lb to find`}</small></span></button>`; }).join("")
       || `<div class="empty">No big races ${he(h)} can run in this year.</div>`;
@@ -960,7 +989,7 @@ const ACT = {
   meet: (d) => { UI.meet[d.m] = !UI.meet[d.m]; render(); },
   big: (d) => { UI.big = d.k; render(); },
   goRace: (d) => { const r = C.RACES[+d.r]; UI.calWeek = r.m.week; UI.meet = { [r.m.i]: true }; UI.tab.jockey = "week"; UI.scrollTo = "#race-" + r.id; render(); },
-  horse: (d) => { UI.horse = +d.h || null; UI.lot = null; UI.planK = null; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
+  horse: (d) => { UI.horse = +d.h || null; UI.lot = null; UI.planK = null; UI.routeLook = null; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
   lot: (d) => { UI.lot = +d.l; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
   tile: (d) => { UI.tile = d.k; render(); },
   pickRace: (d) => { UI.picker = { kind: "race", rid: +d.r }; save(); drawPicker(); },
@@ -980,7 +1009,12 @@ const ACT = {
   rk: (d) => { UI.rk = d.k; render(); },
   pickTarget: (d) => { UI.picker = { kind: "target", hid: +d.h, fut: !!d.f }; drawPicker(); },
   setTarget: (d) => { const h = C.horse(S, +d.h), rid = d.r === "" ? null : +d.r, fut = !!d.f, err = act(() => (fut ? C.setFuture : C.setTarget)(S, +d.h, rid)); UI.picker = null; if (!C.onPlan(S, h)) UI.planK = "plan"; render();
-    toast(err || (rid == null ? "The big target is cleared." : fut ? `${C.RACES[rid].name} next season: the aim. This year's plans go easier with it in mind.` : `${C.RACES[rid].name}: the big target. ${C.onPlan(S, h) ? "The plan is rebuilt around it." : "Every plan below is built around it."}`), !!err); },
+    UI.routeLook = null; render(); toast(err || (rid == null ? "Done." : `${C.RACES[rid].name} is on ${his(h)} route${fut ? " for next season" : ""}.`), !!err); },
+  routeLook: (d) => { UI.routeLook = d.k || null; render(); },
+  routeGo: (d) => { const h = C.horse(S, +d.h), err = act(() => C.followRoute(S, +d.h, d.k)); UI.routeLook = null; render(); toast(err || `${h.n}: ${h.route.n}. Edit any race on it, or add your own.`, !!err); },
+  routeSwap: (d) => { const err = act(() => C.routeSwap(S, +d.h, +d.i)); if (err) toast(err, true); },
+  routeDrop: (d) => { act(() => C.routeDrop(S, +d.h, +d.i)); },
+  routeClear: (d) => { if (!confirmTwice(d)) return; act(() => C.routeClear(S, +d.h)); UI.routeLook = null; render(); toast("The route is dropped."); },
   planLook: (d) => { UI.planK = d.k || null; render(); },
   planGo: (d) => { const h = C.horse(S, +d.h), err = act(() => C.followPlan(S, +d.h, d.k)); UI.planK = null; render(); toast(err || `${h.n} is on ${d.k === "plan" ? "the trainer's plan" : d.k === "high" ? "the Aim high plan" : "the Keep busy plan"}. Entries go in three weeks before each race.`, !!err); },
   planDrop: (d) => { const h = C.horse(S, +d.h); act(() => C.dropPlan(S, +d.h)); UI.planK = null; render(); toast(`${h.n} is off the plan. Entries already made stay.`); },

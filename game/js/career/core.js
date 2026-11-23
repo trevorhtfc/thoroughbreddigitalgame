@@ -496,17 +496,18 @@ function planStart(S, h) {
 const PLAN_MEMO = new Map();
 function planFor(S, h, kind) {
   use(S); kind = kind || "plan";
-  const tgt = targetOf(S, h), fut = futureOf(S, h), key = [h.id, kind, tgt ? tgt.id : "", fut ? fut.id : "", S.yr, S.day, S.raced, h.runs, h.wins, h.or, h.inj, Math.round(h.fresh / 10), h.k.trip, (h.k.gh || []).join(","), JSON.stringify(h.entries), S.horses.map((x) => (x.plan ? x.plan.rids.join(".") : "")).join("|")].join("/");
+  const tgts = routeRaces(S, h, S.yr), tset = new Set(tgts.map((r) => r.id)), tgt = mainOf(tgts), fut = mainOf(routeRaces(S, h, S.yr + 1)), from0 = routeStart(S, h);
+  const key = [h.id, kind, JSON.stringify(h.route || ""), S.yr, S.day, S.raced, h.runs, h.wins, h.or, h.inj, Math.round(h.fresh / 10), h.k.trip, (h.k.gh || []).join(","), JSON.stringify(h.entries), S.horses.map((x) => (x.plan ? x.plan.rids.join(".") : "")).join("|")].join("/");
   if (PLAN_MEMO.has(key)) return PLAN_MEMO.get(key); if (PLAN_MEMO.size > 300) PLAN_MEMO.clear();
   const con = (h.gs && h.gs.con) || "sound", gap = Math.round(CON_GAP[con] * (kind === "high" ? 1.25 : kind === "busy" ? 0.8 : 1));
-  const start = planStart(S, h), endW = kind === "busy" ? NW : Math.max(33, tgt ? tgt.m.week : 0), /* (the turf season; keeping busy goes on through the winter's all-weather) */ weeksLeft = Math.max(0, (dayNo(weekInfo(endW).b || weekInfo(endW).a) - start) / 7);
+  const start = Math.max(planStart(S, h), from0), endW = kind === "busy" ? NW : Math.max(33, ...tgts.map((r) => r.m.week)), /* (the turf season; keeping busy goes on through the winter's all-weather) */ weeksLeft = Math.max(0, (dayNo(weekInfo(endW).b || weekInfo(endW).a) - start) / 7);
   let K = Math.round(CON_RUNS[con] * Math.min(1, weeksLeft / 30) * (kind === "high" ? 0.75 : kind === "busy" ? 1.35 : 1)); if (fut && kind !== "busy") K = Math.round(K * 0.8); K = Math.max(weeksLeft > 2 ? 1 : 0, Math.min(K, 12));
   const trip = h.gs ? h.gs.trip : h.trip, tripSure = h.k.trip >= 2, build = h.k.build >= 1 && h.gs ? h.gs.build : null, rated = h.or != null;
   const taken = new Set(); for (const x of S.horses) if (x !== h) { for (const rid of Object.values(x.entries || {})) taken.add(+rid); if (x.plan && x.plan.yr === S.yr) for (const rid of x.plan.rids) taken.add(rid); }
   const mine = new Set(Object.entries(h.entries || {}).filter(([d]) => d >= S.day).map(([, rid]) => +rid));
   const cands = [], pw = kind === "high" ? 0.9 : kind === "busy" ? 0.42 : 0.62;
   for (let w = S.week; w <= endW && K; w++) for (const r of weekRaces(w)) {
-    const isT = tgt && tgt.id === r.id, fixed = mine.has(r.id) || isT; if (!fixed && (taken.has(r.id) || dayNo(r.m.date) < start)) continue;
+    const isT = tset.has(r.id), fixed = mine.has(r.id) || isT; if (!fixed && (taken.has(r.id) || dayNo(r.m.date) < start)) continue;
     if (!fixed && (barredPlan(S, h, r) || isClaim(r))) continue;
     const tf = R.tripOff(trip, r.f); if (!fixed && tf > (tripSure ? 0.55 : 1.05)) continue;
     const P = planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r), mo = +r.m.date.slice(5, 7);
@@ -534,7 +535,7 @@ function planFor(S, h, kind) {
       for (let k = 2; k <= K; k++) { if (dp[j][k - 1] === NEG) continue; if (!rated && !c.fixed && c.hc && k <= 2) continue; const v = dp[j][k - 1] + c.sc - pen; if (v > dp[i][k]) { dp[i][k] = v; from[i][k] = j; } } } }
   let bi = -1, bk = 0, bv = NEG; for (let i = 0; i < n; i++) for (let k = 1; k <= K; k++) if (dp[i][k] > bv) { bv = dp[i][k]; bi = i; bk = k; }
   const chain = []; for (let i = bi, k = bk; i >= 0 && k >= 1; i = from[i][k], k--) chain.unshift(cands[i]);
-  const out = { kind, tgt: tgt ? { r: tgt, c: chain.find((c) => c.tgt) || cands.find((c) => c.tgt) || null } : null, name: PLANS.find((x) => x[0] === kind)[1], list: chain.map((c, i) => ({ r: c.r, fixed: c.fixed && !c.tgt, tgt: c.tgt, why: planWhy(S, h, c, i, chain) })), gap, runs: chain.length };
+  const out = { kind, tgts, tgt: tgt ? { r: tgt, c: chain.find((c) => c.r === tgt) || cands.find((c) => c.r === tgt) || null } : null, name: PLANS.find((x) => x[0] === kind)[1], list: chain.map((c, i) => ({ r: c.r, fixed: c.fixed && !c.tgt, tgt: c.tgt, why: planWhy(S, h, c, i, chain) })), gap, runs: chain.length };
   out.fut = fut; out.say = planSay(S, h, out, con); PLAN_MEMO.set(key, out); return out;
 }
 // the hub's barred() for a race weeks ahead: the rating rules are left to the plan (a mark may come by then)
@@ -549,10 +550,10 @@ function barredPlan(S, h, r) {
 }
 function planWhy(S, h, c, i, chain) {
   const r = c.r, mo = +r.m.date.slice(5, 7), out = [], prev = chain[i - 1], hasT = chain.some((x) => x.tgt), big = chain.reduce((a, x) => (x.r.prize > a.r.prize ? x : a), chain[0]), nx = chain[i + 1];
-  if (c.tgt) out.push("The big target");
+  if (c.tgt) out.push(c.r.id === (mainOf(chain.filter((x) => x.tgt).map((x) => x.r)) || {}).id ? "The big target" : "On the route");
   else if (c.fixed) out.push("Already entered");
   if (!hasT && c === big && chain.length > 1 && r.prize >= 20000) out.push("The main target");
-  if (nx && nx.tgt && !c.tgt) out.push(`The last run before the ${nx.r.name}`);
+  if (nx && nx.tgt && !c.tgt) out.push(`The last run before ${theRace(nx.r)}`);
   if (!h.runs && i === 0) out.push(r.type === "Maiden" || r.type === "Novice" ? "A first run, to learn" : "A first run");
   else if (r.type === "Maiden" && !h.wins) out.push("A maiden to win");
   if (/^(Group|Listed)/.test(r.type) && (!prev || !/^(Group|Listed)/.test(prev.r.type) || (prev.r.cls || 9) > (r.cls || 9))) out.push(`A step up to ${r.type === "Listed" ? "Listed class" : r.type}`);
@@ -563,9 +564,9 @@ function planWhy(S, h, c, i, chain) {
 }
 function planSay(S, h, p, con) {
   const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", out = [];
-  if (p.fut) out.push(`Next season the ${p.fut.name} is the aim, so we won't over-race ${him} this year${!hcapLike(p.fut) && h.or == null ? "" : !hcapLike(p.fut) ? ", and we'll keep to the better races" : ""}.`);
-  if (p.tgt) { const t = p.tgt.r, e = p.tgt.c ? p.tgt.c.edge : -20, d = fmtDay(t.m.date, S.yr);
-    out.push(`It all builds to the ${t.name} at ${t.m.course} on ${d}: ${e >= 2 ? `${he} should be right in the mix` : e >= -3 ? `${he}'ll need to find a few pounds, but ${he} could be` : `a big ask, ${he}'d need about ${Math.round(-e)} lb more`}.`); }
+  if (p.fut) out.push(`Next season ${theRace(p.fut)} is the aim, so we won't over-race ${him} this year${!hcapLike(p.fut) && h.or == null ? "" : !hcapLike(p.fut) ? ", and we'll keep to the better races" : ""}.`);
+  if (p.tgt) { const t = p.tgt.r, e = stageEdge(S, h, t, S.yr), d = fmtDay(t.m.date, S.yr);
+    out.push(`It all builds to ${theRace(t)} at ${t.m.course} on ${d}: ${e >= 2 ? `${he} should be right in the mix` : e >= -3 ? `${he}'ll need to find a few pounds, but ${he} could be` : e >= -10 ? `a big ask, ${he}'d need about ${Math.round(-e)} lb more` : `a dream for now, with about ${Math.round(-e)} lb to find, but young horses improve`}.`); }
   if (!p.runs) return h.age === 2 ? `${He} isn't ready: ${he} needs time to grow${h.gs && h.gs.trip >= 4 ? " and wants a trip" : ""}. Give ${him} this year and start next season.` : h.inj > 0 ? `${He} needs to get over the knock first. Nothing suits after that this year.` : `Nothing suits ${him} for the rest of the year. Give ${him} the winter.`;
   out.push(con === "tough" ? `${He}'s tough and thrives on racing: a run every two or three weeks.` : con === "del" ? `${He}'s delicate and needs a month or more between runs, so only the races that matter.` : `A run every three weeks or so keeps ${him} sweet.`);
   if (!h.k.con) out.push(`(I'm still learning how much racing ${he} can take.)`);
@@ -581,13 +582,158 @@ function planSay(S, h, p, con) {
   if (h.k.trip < 2) out.push(`We don't know the trip for sure, so the first runs will tell us.`);
   return out.join(" ");
 }
-// THE BIG TARGET (owner, 23 Nov: "having the 'big target' is worthwhile"): one race you choose; every plan is built
-// around it (the right runs before, a longer break into it, and it always in). Kept on the horse (h.target) until run.
-function targetOf(S, h) {
-  if (h.target == null) return null; const r = RACES[h.target];
-  if (!r || r.m.week < S.week || r.m.date < S.day || (h.rec || []).some((x) => x.yr === S.yr && x.rid === r.id) || barredPlan(S, h, r)) { delete h.target; return null; }
-  return r;
+// ROUTES (owner, 23 Nov: "a season big target and a future big target"; then: "not super specific ... more a mood
+// board of big targets and then a mapped out route", e.g. a late-developing Derby horse: a maiden late as a 2yo or early
+// as a 3yo, a Derby trial, the Derby; a more forward one: Camelot's debut, a 2yo Group 1, the Guineas, the Derby).
+// The assistant trainer suggests routes from the real pattern of races, matched to what he knows of the horse (its age,
+// sex, guessed trip and maturity, and the level he expects); you follow one and edit it: swap a race for one of its
+// alternatives, drop it, or add any big race this season or next. A route is h.route = { id, n, stages }, each stage
+// { yr, rid, alts } (a race) or { yr, step: "debut", from, to, txt }. This season's races are the season plan's targets;
+// next season's go easier on this year; when the new season starts its races become the plan's targets.
+const RT = (id, n, who, st, say) => ({ id, n, who, st, say });
+const D1 = (from, to, txt) => ({ y: 0, step: "debut", from, to, txt });
+const ROUTES = [
+  // two-year-olds: this season and next
+  RT("camelot", "The Camelot route", { age: 2, sex: "c", trip: [2, 5], mat: "en" }, [D1("07-01", "08-31", "A debut in the summer"), { y: 0, pick: ["Futurity Trophy", "Royal Lodge Stakes", "Autumn Stakes", "Zetland Stakes"] }, { y: 1, pick: ["2000 Guineas Stakes", "Craven Stakes"] }, { y: 1, pick: ["The Derby"] }],
+    "Forward enough for a Group 1 as a two-year-old, with the stamina for Epsom: Camelot's route. A debut, the Futurity, the Guineas, then the Derby."),
+  RT("guineas", "The Guineas route", { age: 2, sex: "c", trip: [1, 3], mat: "en" }, [D1("06-01", "07-31", "A debut in early summer"), { y: 0, pick: ["Champagne Stakes", "Solario Stakes", "Vintage Stakes", "Superlative Stakes", "Acomb Stakes"] }, { y: 0, pick: ["Dewhurst Stakes", "Futurity Trophy", "Royal Lodge Stakes"] }, { y: 1, pick: ["Craven Stakes", "Greenham Stakes"] }, { y: 1, pick: ["2000 Guineas Stakes"] }, { y: 1, pick: ["St James's Palace Stakes", "Jersey Stakes"] }],
+    "A miler with speed: a summer debut, a Group race, the Dewhurst, a spring trial and the Guineas."),
+  RT("lateDerby", "The late Derby route", { age: 2, sex: "c", trip: [3, 6], mat: "nl" }, [D1("09-15", "10-31", "A maiden late in the year, or wait till spring"), { y: 1, pick: ["Dante Stakes", "Chester Vase", "Derby Trial Stakes", "Classic Trial", "Dee Stakes", "Newmarket Stakes"] }, { y: 1, pick: ["The Derby"] }, { y: 1, pick: ["King George VI and Queen Elizabeth Stakes", "Eclipse Stakes", "Great Voltigeur Stakes"] }],
+    "A big, backward type who wants a trip: give him time. A maiden late on, a Derby trial in the spring, then Epsom."),
+  RT("leger", "The St Leger route", { age: 2, sex: null, trip: [5, 7], mat: "nl" }, [D1("09-15", "10-31", "A run or two in the autumn to learn"), { y: 1, pick: ["Queen's Vase", "King Edward VII Stakes", "Bahrain Trophy", "Chester Vase"] }, { y: 1, pick: ["Great Voltigeur Stakes", "Gordon Stakes"] }, { y: 1, pick: ["St Leger Stakes"] }],
+    "A real stayer in the making: patience this year, then Royal Ascot, York and the Leger."),
+  RT("sprint2", "The juvenile sprint route", { age: 2, sex: "c", trip: [0, 1], mat: "e" }, [D1("05-01", "06-05", "An early debut"), { y: 0, pick: ["Coventry Stakes", "Norfolk Stakes", "Windsor Castle Stakes"] }, { y: 0, pick: ["Gimcrack Stakes", "July Stakes", "Richmond Stakes", "Mill Reef Stakes"] }, { y: 0, pick: ["Middle Park Stakes"] }, { y: 1, pick: ["Commonwealth Cup", "Sandy Lane Stakes"] }],
+    "Quick and forward: out early, Royal Ascot, York, the Middle Park, and the Commonwealth Cup next year."),
+  RT("sprint2f", "The juvenile sprint route", { age: 2, sex: "f", trip: [0, 1], mat: "e" }, [D1("05-01", "06-05", "An early debut"), { y: 0, pick: ["Queen Mary Stakes", "Albany Stakes", "Windsor Castle Stakes"] }, { y: 0, pick: ["Lowther Stakes", "Duchess of Cambridge Stakes", "Princess Margaret Stakes"] }, { y: 0, pick: ["Cheveley Park Stakes"] }, { y: 1, pick: ["Commonwealth Cup", "Sandy Lane Stakes"] }],
+    "Quick and forward: out early, the Queen Mary, the Lowther, the Cheveley Park, and the Commonwealth Cup next year."),
+  RT("guineasF", "The 1000 Guineas route", { age: 2, sex: "f", trip: [1, 3], mat: "en" }, [D1("06-15", "08-15", "A summer debut"), { y: 0, pick: ["May Hill Stakes", "Prestige Stakes", "Sweet Solera Stakes"] }, { y: 0, pick: ["Fillies' Mile", "Rockfel Stakes"] }, { y: 1, pick: ["Nell Gwyn Stakes", "Fred Darling Stakes"] }, { y: 1, pick: ["1000 Guineas Stakes"] }, { y: 1, pick: ["Coronation Stakes"] }],
+    "A filly with a turn of foot: a summer debut, the May Hill, the Fillies' Mile, a spring trial and the Guineas."),
+  RT("oaks", "The Oaks route", { age: 2, sex: "f", trip: [3, 6], mat: "nl" }, [D1("09-15", "10-31", "A maiden late in the year, or wait till spring"), { y: 1, pick: ["Musidora Stakes", "Cheshire Oaks", "Oaks Trial Stakes", "Pretty Polly Stakes"] }, { y: 1, pick: ["The Oaks"] }, { y: 1, pick: ["Yorkshire Oaks", "Ribblesdale Stakes"] }],
+    "She'll be better with time and a trip: a maiden late on, an Oaks trial, then Epsom."),
+  // three-year-olds
+  RT("mile3", "The miler's year", { age: 3, sex: "c", trip: [1, 3] }, [{ y: 0, pick: ["2000 Guineas Stakes", "Craven Stakes", "Greenham Stakes"] }, { y: 0, pick: ["St James's Palace Stakes", "Jersey Stakes"] }, { y: 0, pick: ["Sussex Stakes", "Thoroughbred Stakes"] }, { y: 0, pick: ["Queen Elizabeth II Stakes", "Joel Stakes"] }],
+    "The milers' road: the Guineas, Royal Ascot, Goodwood and the QEII."),
+  RT("mile3f", "The fillies' mile year", { age: 3, sex: "f", trip: [1, 3] }, [{ y: 0, pick: ["1000 Guineas Stakes", "Nell Gwyn Stakes", "Fred Darling Stakes"] }, { y: 0, pick: ["Coronation Stakes", "Sandringham Stakes"] }, { y: 0, pick: ["Falmouth Stakes", "Nassau Stakes"] }, { y: 0, pick: ["Sun Chariot Stakes"] }],
+    "The Guineas, the Coronation, the Falmouth and the Sun Chariot."),
+  RT("derby3", "The Derby route", { age: 3, sex: "c", trip: [3, 5] }, [{ y: 0, pick: ["Dante Stakes", "Chester Vase", "Derby Trial Stakes", "Classic Trial", "Dee Stakes"] }, { y: 0, pick: ["The Derby"] }, { y: 0, pick: ["King George VI and Queen Elizabeth Stakes", "Eclipse Stakes"] }, { y: 0, pick: ["International Stakes", "Champion Stakes"] }],
+    "A trial, Epsom, then the summer's big middle-distance races."),
+  RT("oaks3", "The Oaks route", { age: 3, sex: "f", trip: [3, 5] }, [{ y: 0, pick: ["Musidora Stakes", "Cheshire Oaks", "Oaks Trial Stakes"] }, { y: 0, pick: ["The Oaks"] }, { y: 0, pick: ["Yorkshire Oaks", "Nassau Stakes"] }, { y: 0, pick: ["Champions Fillies' and Mares' Stakes"] }],
+    "A trial, Epsom, York and Champions Day."),
+  RT("leger3", "The St Leger route", { age: 3, sex: null, trip: [4, 7] }, [{ y: 0, pick: ["Queen's Vase", "King Edward VII Stakes", "Chester Vase"] }, { y: 0, pick: ["Great Voltigeur Stakes", "Gordon Stakes", "Bahrain Trophy"] }, { y: 0, pick: ["St Leger Stakes"] }, { y: 1, pick: ["Gold Cup"] }],
+    "Royal Ascot, York, the Leger, and the Gold Cup as a four-year-old."),
+  RT("sprint3", "The sprinter's year", { age: 3, sex: null, trip: [0, 1] }, [{ y: 0, pick: ["Pavilion Stakes", "Sandy Lane Stakes"] }, { y: 0, pick: ["Commonwealth Cup"] }, { y: 0, pick: ["July Cup"] }, { y: 0, pick: ["Sprint Cup", "Champions Sprint Stakes"] }],
+    "The Commonwealth Cup, the July Cup and Haydock."),
+  // older horses
+  RT("mile4", "The milers' year", { age: 4, sex: null, trip: [2, 3] }, [{ y: 0, pick: ["Lockinge Stakes"] }, { y: 0, pick: ["Queen Anne Stakes"] }, { y: 0, pick: ["Sussex Stakes"] }, { y: 0, pick: ["Queen Elizabeth II Stakes"] }], "Newbury, Royal Ascot, Goodwood and the QEII."),
+  RT("middle4", "The middle-distance year", { age: 4, sex: null, trip: [4, 5] }, [{ y: 0, pick: ["Coronation Cup", "Prince of Wales's Stakes"] }, { y: 0, pick: ["Eclipse Stakes"] }, { y: 0, pick: ["King George VI and Queen Elizabeth Stakes", "International Stakes"] }, { y: 0, pick: ["Champion Stakes"] }], "The summer's Group 1s: Epsom or Ascot, Sandown, York and Champions Day."),
+  RT("stay4", "The Cup route", { age: 4, sex: null, trip: [6, 7] }, [{ y: 0, pick: ["Gold Cup"] }, { y: 0, pick: ["Goodwood Cup"] }, { y: 0, pick: ["Champions Long Distance Cup"] }], "The stayers' crown: the Gold Cup, the Goodwood Cup and Champions Day."),
+  RT("sprint4", "The sprinter's year", { age: 4, sex: null, trip: [0, 1] }, [{ y: 0, pick: ["Queen Elizabeth II Jubilee Stakes", "King Charles III Stakes"] }, { y: 0, pick: ["July Cup"] }, { y: 0, pick: ["Nunthorpe Stakes", "Sprint Cup"] }, { y: 0, pick: ["Champions Sprint Stakes"] }], "Royal Ascot, the July Cup, York or Haydock and Champions Day."),
+];
+const byName = new Map(); for (const r of RACES) if (!byName.has(r.name) || (/^(Group|Listed)/.test(r.type) && !/^(Group|Listed)/.test(byName.get(r.name).type))) byName.set(r.name, r);
+// how a race at yr suits the horse: lb above (or below) the field, and the word for it
+function stageEdge(S, h, r, yr) {
+  const P = yr > S.yr ? futureRating(S, h, r.m.week) : planRating(S, h, r.m.week), [lo, hi] = raceBand(r), hc = hcapLike(r);
+  return hc ? 1 - 1.2 * Math.max(0, lo - P) : P - (lo + 0.6 * (hi - lo));
 }
+const edgeWord = (e) => (e >= 2 ? "Realistic" : e >= -3 ? "A stretch" : e >= -10 ? "A big ask" : "Dreaming");
+// can it run in this race in that season? (a year older next season; not past; not already run)
+function canStage(S, h, r, yr) {
+  if (!r || yr < S.yr || yr > S.yr + 1) return false;
+  if (yr === S.yr) return !(r.m.week < S.week || r.m.date < S.day || (h.rec || []).some((x) => x.yr === S.yr && x.rid === r.id) || barredPlan(S, h, r));
+  return !barredPlan(Object.assign({}, S, { day: null }), Object.assign({}, h, { age: ageNext(S, h), wins: h.wins }), r);
+}
+// a route template made real for this horse: each stage the first race it can run in (the rest are its alternatives)
+function makeRoute(S, h, t) {
+  const stages = []; let last = null;
+  for (const st of t.st) { const yr = S.yr + st.y;
+    if (st.step) { if (h.runs || yr !== S.yr) continue; const ys = S.day.slice(0, 4); if (`${ys}-${st.to}` < S.day) continue; stages.push({ yr, step: st.step, from: st.from, to: st.to, txt: st.txt }); continue; }
+    const ok = st.pick.map((n) => byName.get(n)).filter((r) => r && canStage(S, h, r, yr) && (!last || yr > last.yr || r.m.date > last.r.m.date));
+    if (!ok.length) continue; stages.push({ yr, rid: ok[0].id, alts: ok.map((r) => r.id) }); last = { yr, r: ok[0] };
+  }
+  return { id: t.id, n: t.n, say: t.say, stages };
+}
+// for a horse below pattern class: the handicap ladder, the richest handicaps that should suit it as it improves, a
+// month or so apart (a two-year-old: its debut, then the autumn nurseries)
+function handicapRoute(S, h) {
+  const trip = h.gs ? h.gs.trip : h.trip, start = Math.max(planStart(S, h), h.age === 2 ? dayNo(`${S.day.slice(0, 4)}-08-01`) : 0), opts = [];
+  for (let w = S.week; w <= 33; w++) for (const r of weekRaces(w)) {
+    if (!hcapLike(r) || isClaim(r) || barredPlan(S, h, r) || dayNo(r.m.date) < start || R.tripOff(trip, r.f) > (h.k.trip >= 2 ? 0.55 : 1.05)) continue;
+    const P = planRating(S, h, w); if (Math.round(P) > r.top + 2) continue; const e = stageEdge(S, h, r, S.yr); if (e < -2) continue; opts.push({ r, e });
+  }
+  opts.sort((a, b) => b.r.prize - a.r.prize || b.e - a.e); const pick = [];
+  for (const o of opts) { if (pick.length >= 4) break; if (pick.some((p) => Math.abs(dayNo(p.r.m.date) - dayNo(o.r.m.date)) < 28)) continue; pick.push(o); }
+  pick.sort((a, b) => a.r.m.date.localeCompare(b.r.m.date));
+  const st = pick.map((o) => ({ yr: S.yr, rid: o.r.id, alts: [o.r.id] }));
+  if (h.age === 2 && !h.runs) { const g = (h.gs && h.gs.mat) || "n"; st.unshift({ yr: S.yr, step: "debut", from: { e: "05-15", n: "06-20", l: "08-10" }[g], to: "09-30", txt: "A debut, then two more runs for a mark" }); }
+  return { id: "hcaps", n: h.age === 2 ? "The nursery route" : "The handicap ladder", say: h.age === 2 ? "Not a pattern horse, but a nice one to win races with: three runs for a mark, then the better nurseries in the autumn." : "Not a pattern horse yet, so climb the handicap ladder: the richest handicaps that should suit as he improves, a month or so apart.", stages: st };
+}
+function routeFit(S, h, t, rt) {
+  const races = rt.stages.filter((x) => x.rid != null); if (races.length < 2) return -1e9;
+  const trip = h.gs ? h.gs.trip : h.trip, w = t ? t.who : null, td = w ? Math.max(0, w.trip[0] - trip, trip - w.trip[1]) : 0, mat = h.k.mat >= 1 && h.gs ? h.gs.mat : null;
+  const main = races.reduce((a, x) => (RACES[x.rid].prize > RACES[a.rid].prize ? x : a), races[0]), e = stageEdge(S, h, RACES[main.rid], main.yr);
+  rt.edge = e; rt.word = edgeWord(e);
+  return -td * (h.k.trip >= 2 ? 4 : 2) + (w && w.mat && mat ? (w.mat.includes(mat) ? 2 : -2.5) : 0) + Math.max(-15, Math.min(4, e)) * 0.45 + races.length * 0.1;
+}
+// the assistant trainer's routes for a horse: the best fits first (★ the first)
+function routesFor(S, h) {
+  use(S); if (h.age < 2) return [];
+  const sx = h.sex === "f" ? "f" : "c", band = h.age >= 4 ? 4 : h.age, out = [];
+  for (const t of ROUTES) { if (t.who.age !== band || (t.who.sex && t.who.sex !== sx)) continue; const rt = makeRoute(S, h, t); rt.fit = routeFit(S, h, t, rt); if (rt.fit > -1e8) out.push(rt); }
+  { const hr = handicapRoute(S, h); hr.fit = routeFit(S, h, null, hr) + 1; if (hr.fit > -1e8) out.push(hr); }
+  out.sort((a, b) => b.fit - a.fit); return out.slice(0, 3);
+}
+// the route's races in a season (still to come, and that it can still run in), and the richest of them
+function routeOf(h) {
+  if (h.target != null || h.future) {   // (the single targets of 23 Nov, morning: onto a route)
+    h.route = h.route || { id: "own", n: "Your own route", stages: [] };
+    if (h.target != null) h.route.stages.push({ yr: null, rid: h.target, alts: [h.target], fix: 1 }); if (h.future) h.route.stages.push({ yr: h.future.yr, rid: h.future.rid, alts: [h.future.rid] });
+    delete h.target; delete h.future;
+  }
+  return h.route || null;
+}
+function routeRaces(S, h, yr) {
+  const rt = routeOf(h); if (!rt) return []; for (const x of rt.stages) if (x.yr == null) x.yr = S.yr;
+  return rt.stages.filter((x) => x.rid != null && x.yr === yr && canStage(S, h, RACES[x.rid], yr)).map((x) => RACES[x.rid]);
+}
+const theRace = (r) => "the " + r.name.replace(/^The /, "");   // ("the Dante", "the Derby": never "the The Derby")
+const mainOf = (list) => (list.length ? list.reduce((a, r) => (r.prize > a.prize ? r : a), list[0]) : null);
+// a debut step in the route this season holds the first run back to its window
+function routeStart(S, h) { const rt = routeOf(h); if (!rt || h.runs) return 0; const st = rt.stages.find((x) => x.step && x.yr === S.yr); return st ? dayNo(`${S.day.slice(0, 4)}-${st.from}`) : 0; }
+function sortStages(rt) { rt.stages.sort((a, b) => a.yr - b.yr || (a.rid != null ? RACES[a.rid].m.date : a.from ? "0000-" + a.from : "") .localeCompare(b.rid != null ? RACES[b.rid].m.date : b.from ? "0000-" + b.from : "")); }
+function changed(S, h) { if (onPlan(S, h)) { replan(S, h); planEntries(S, h); } }
+// follow a route (and the trainer's plan built round it, if not on a plan already); edit it; stop it
+function followRoute(S, hid, id) {
+  use(S); const h = horse(S, hid); if (!h) return "No such horse"; const rt = routesFor(S, h).find((x) => x.id === id); if (!rt) return "That route doesn't suit any more";
+  h.route = { id: rt.id, n: rt.n, stages: rt.stages.map((x) => Object.assign({}, x)) }; changed(S, h); return null;
+}
+function routeSwap(S, hid, i) { const h = horse(S, hid), st = h && h.route && h.route.stages[i]; if (!st || !st.alts || st.alts.length < 2) return "No other race for this step";
+  const ok = st.alts.filter((rid) => canStage(S, h, RACES[rid], st.yr)); const at = ok.indexOf(st.rid); st.rid = ok[(at + 1) % ok.length]; sortStages(h.route); changed(S, h); return null; }
+function routeDrop(S, hid, i) { const h = horse(S, hid); if (!h || !h.route) return null; h.route.stages.splice(i, 1); if (!h.route.stages.length) delete h.route; changed(S, h); return null; }
+function routeAdd(S, hid, rid, yr) { use(S); const h = horse(S, hid); if (!h) return "No such horse"; const r = RACES[rid]; if (!canStage(S, h, r, yr)) return "Not a race this horse can run in";
+  routeOf(h); h.route = h.route || { id: "own", n: "Your own route", stages: [] };
+  if (h.route.stages.some((x) => x.rid === rid && x.yr === yr)) return null; h.route.stages.push({ yr, rid, alts: [rid] }); sortStages(h.route); changed(S, h); return null; }
+// THE ROUTE'S PROMPTS (owner, 23 Nov: "the stables page / race planner should be tuned to the routes, with little
+// prompts of when to enter horses"). For a horse on a route but not on a plan (a plan enters by itself):
+//   enter: a route race whose entries are open (three weeks ahead) and not yet made
+//   prep:  the next route race three to six weeks away, no run in a month and nothing entered before it
+//   debut: an unraced horse whose route's debut window is open
+function nextStage(S, h) { const rt = routeOf(h); if (!rt) return null; for (const r of routeRaces(S, h, S.yr)) if (!(h.entries[r.m.date] === r.id)) return r; return null; }
+function routePrompts(S) {
+  use(S); const out = [];
+  for (const h of S.horses) { const rt = routeOf(h); if (!rt || onPlan(S, h) || h.inj > 0) continue;
+    const races = routeRaces(S, h, S.yr), r = races.find((x) => h.entries[x.m.date] !== x.id);
+    if (r && r.m.week <= S.week + 3) { const why = whyNot(S, h, r) || tooClose(S, h, r); out.push({ k: "enter", h, r, why, text: `Entries are open: ${theRace(r)}`, sub: `${h.n} · ${fmtDay(r.m.date, S.yr)} at ${r.m.course}. On ${h.sex === "f" ? "her" : "his"} route.${why ? " " + why + "." : ""}` }); continue; }
+    if (r) { const d = dayNo(r.m.date) - dayNo(S.day), last = h.ranOn && h.ranOn.yr === S.yr ? dayNo(S.day) - dayNo(h.ranOn.day) : 999, before = entryList(h).some(([dd]) => dd >= S.day && dd < r.m.date);
+      if (d >= 21 && d <= 42 && last >= 28 && !before && (h.runs || !rt.stages.some((x) => x.step && x.yr === S.yr))) { out.push({ k: "prep", h, r, text: `A run before ${theRace(r)}`, sub: `${h.n}: three or four weeks out is ideal, so ${h.sex === "f" ? "she" : "he"} goes there fit.` }); continue; } }
+    const st = !h.runs && rt.stages.find((x) => x.step && x.yr === S.yr), ys = S.day.slice(0, 4);
+    if (st && `${ys}-${st.from}` <= S.day && S.day <= `${ys}-${st.to}` && !entryList(h).some(([dd]) => dd >= S.day)) out.push({ k: "debut", h, text: `${h.n}'s debut window is open`, sub: `${st.txt}. Find a maiden or novice.` });
+  }
+  return out;
+}
+function routeClear(S, hid) { const h = horse(S, hid); if (h) { delete h.route; changed(S, h); } }
+// (the planner's view of the route: the main race this season and the next)
+function targetOf(S, h) { return mainOf(routeRaces(S, h, S.yr)); }
+function futureOf(S, h) { return mainOf(routeRaces(S, h, S.yr + 1)); }
 // big races it could aim at this year: Group and Listed races, the big handicaps and anything worth £25,000+
 // (next season: the big races only, for the horse a year older, rated on what the trainer expects by then)
 const ageNext = (S, h) => h.age + (S.week < 36 ? 1 : 0);
@@ -612,34 +758,15 @@ function targetOptions(S, h, future) {
   const dreams = out.filter((x) => x.grp === 3).sort((a, b) => b.r.prize - a.r.prize).slice(0, 10);
   return out.filter((x) => x.grp < 3).concat(dreams.sort((a, b) => a.r.m.date.localeCompare(b.r.m.date)));
 }
-// a target for next season (owner, 23 Nov: "a season big target and a future big target"): kept as h.future until the
-// new season begins, when it becomes that season's big target (and the plan carries on in the same way). Meanwhile
-// this year's plans go easier: fewer runs, and pattern races rather than handicaps when the target is one.
-function futureOf(S, h) {
-  const f = h.future; if (!f) return null; const r = RACES[f.rid];
-  if (!r || f.yr !== S.yr + 1 || barredPlan(Object.assign({}, S, { day: null }), Object.assign({}, h, { age: ageNext(S, h) }), r)) { delete h.future; return null; }
-  return r;
-}
-function setFuture(S, hid, rid) {
-  use(S); const h = horse(S, hid); if (!h) return "No such horse";
-  if (rid == null) delete h.future; else h.future = { rid, yr: S.yr + 1 };
-  if (onPlan(S, h)) { replan(S, h); planEntries(S, h); } return null;
-}
-// the new season: next year's target becomes this year's, and a horse that was on a plan goes on one again
+function setTarget(S, hid, rid) { return rid == null ? null : routeAdd(S, hid, rid, S.yr); }
+function setFuture(S, hid, rid) { return rid == null ? null : routeAdd(S, hid, rid, S.yr + 1); }
+// the new season: the route's races this year become the plan's targets, and a horse that was on a plan goes on one again
 function futureTurns(S) {
   for (const h of S.horses) {
-    const k = h.plan && h.plan.yr === S.yr - 1 ? h.plan.k : null;
-    if (h.future && h.future.yr === S.yr) { h.target = h.future.rid; delete h.future; const r = RACES[h.target];
-      news(S, "note", `${h.n}'s year: the ${r.name}`, `The big target set last season. ${k ? "The trainer has planned the year around it." : "Choose a plan on " + (h.sex === "f" ? "her" : "his") + " page and it will be built around it."}`, "stables"); }
-    if (k) followPlan(S, h.id, k);
+    const k = h.plan && h.plan.yr === S.yr - 1 ? h.plan.k : null, now = routeRaces(S, h, S.yr), main = mainOf(now);
+    if (main) news(S, "note", `${h.n}'s year: ${theRace(main)}`, `On ${h.sex === "f" ? "her" : "his"} route: ${now.map((r) => r.name).join(", ")}. ${k ? "The trainer has planned the year around it." : "Choose a plan on " + (h.sex === "f" ? "her" : "his") + " page and it will be built around it."}`, "stables");
+    if (k || main) followPlan(S, h.id, k || "plan");
   }
-}
-function setTarget(S, hid, rid) {
-  use(S); const h = horse(S, hid); if (!h) return "No such horse";
-  if (rid == null) { delete h.target; if (onPlan(S, h)) replan(S, h); return null; }
-  const r = RACES[rid]; if (!r || barredPlan(S, h, r)) return "Not a race this horse can run in";
-  h.target = rid; if (onPlan(S, h)) { replan(S, h); planEntries(S, h); }
-  return null;
 }
 const onPlan = (S, h) => !!(h.plan && h.plan.yr === S.yr);
 // follow a plan: keep it on the horse and make the entries already open
@@ -658,7 +785,7 @@ function planEntries(S, h, quiet) {
       if (h.entries[r.m.date] != null) withdraw(S, h.id, r.m.date);
       const err = enter(S, h.id, rid); if (err) { bad = { r, err }; break; } }
     if (!bad) return;
-    if (bad.r.id === h.target) { delete h.target; news(S, "note", `${h.n}'s big target is off`, `${bad.err} for the ${bad.r.name}. The trainer has planned the rest of the year without it.`, "stables"); }
+    if (h.route && h.route.stages.some((x) => x.rid === bad.r.id && x.yr === S.yr)) { h.route.stages = h.route.stages.filter((x) => !(x.rid === bad.r.id && x.yr === S.yr)); news(S, "note", `${theRace(bad.r).replace(/^t/, "T")} is off ${h.n}'s route`, `${bad.err}. The trainer has planned the rest of the year without it.`, "stables"); }
     replan(S, h, bad.r.id);
     if (!quiet || tries === 0) news(S, "note", `A change of plan for ${h.n}`, `${bad.err} for the ${bad.r.name}, so the trainer has re-planned the rest of ${h.sex === "f" ? "her" : "his"} year.`, "stables");
     if (++tries > 3) return;
@@ -1152,6 +1279,7 @@ function todos(S) {
   if (S.sale) { const left = S.sale.lots.filter((l) => !l.done).length; if (left && !S.saleSeen) t.push({ k: "sale", go: "tatts", n: left, text: S.sale.name, sub: `${left} lots at Tattersalls this week.` }); }
   if (S.report && !S.report.read) { const nn = S.report.rows.filter((x) => x.rev.length || x.kind === "work" || x.kind === "box").length;
     t.push({ k: "report", go: "warren", n: 1, text: "The training report is in", sub: `From your assistant trainer${nn ? `: ${nn} thing${nn > 1 ? "s" : ""} worth a look` : ""}. Health, fitness and the week's work.` }); }
+  for (const p of routePrompts(S).slice(0, 4)) t.push({ k: "route", go: "stables", hid: p.h.id, n: 1, text: p.text, sub: p.sub });
   const empty = S.mares.filter((m) => !m.inFoal); if (empty.length && coveringOpen(S)) t.push({ k: "cover", go: "stud", n: empty.length, text: empty.length === 1 ? `Choose a stallion for ${empty[0].n}` : `${empty.length} mares to cover`, sub: "The covering season closes at the end of May." });
   const wait = S.young.filter((h) => h.stage === "ready"); if (wait.length) t.push({ k: "box", go: "stud", n: wait.length, text: `${wait[0].n} is ready for the yard`, sub: R.boxesFree() > 0 ? "A two-year-old waiting at the stud: move it into a box." : "No box free: sell a horse, or sell the youngster." });
   return t;
@@ -1249,7 +1377,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
