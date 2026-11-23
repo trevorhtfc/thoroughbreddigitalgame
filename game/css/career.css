@@ -596,3 +596,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--tb-gold);outline-of
 .rktab td.s{width:24px;padding-left:0;padding-right:10px} .rktab td.s img{width:22px;height:29px;display:block;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
 .rktab td.r{text-align:right} .rktab td.r b{font-size:17px;color:var(--tb-green);font-variant-numeric:tabular-nums}
 .rktab td i{display:block;font-style:normal;font-size:12px;color:var(--tb-muted);margin-top:2px}
+/* the season plan */
+.plist .plr .t em{font-style:normal;color:var(--tb-green);font-weight:700}
+.plist .plr.in .pz{color:var(--tb-green);font-weight:800}
+.plist .plr.past{opacity:.6}
+.plist .plr .d{min-width:62px}
