@@ -31,7 +31,27 @@ J.setup(D);                                                      // the hub's st
 // The hub also gives one more paddock at each tier than the rules' own table (it starts you with two mares).
 [2, 3, 4, 5, 6].forEach((p, i) => { R.TIERS[i + 1].pad = p; });
 const TIERS = R.TIERS, GOINGS = R.GOINGS, TRIPN = R.TRIPS;
-const COST = { training: 150, mare: 60, young: 30 };           // a week
+const COST = { training: 600, mare: 250, young: 120 };         // a month (owner, 20 Nov: "monthly yard outgoings"; was 150/60/30 a week)
+// ---------------------------------------------------------------- the yard's facilities (the build order's step 6)
+// Owner, 20 Nov: "monthly yard outgoings that start low and grow with facility upgrades you buy to improve training ...
+// yard size not fixed by reputation". You start with 6 boxes and 3 paddocks; everything else is bought, once, and then
+// costs its upkeep every month. Reputation still decides the trainer's eye, the stallions and who will ride.
+const FAC = {
+  barn: { n: "A new barn", what: "Four more boxes in the yard.", cost: 40000, up: 350, max: 4 },
+  paddock: { n: "More paddocks", what: "Two more paddocks at the stud: room for two more mares and their young.", cost: 25000, up: 200, max: 3 },
+  walker: { n: "A horse walker", what: "Horses freshen up faster between runs.", cost: 15000, up: 120, max: 1 },
+  stalls: { n: "Practice starting stalls", what: "Green horses learn the job faster, and slow starters are cured sooner.", cost: 8000, up: 60, max: 1 },
+  pool: { n: "An equine pool", what: "Injured horses come back sooner.", cost: 35000, up: 300, max: 1 },
+  aw: { n: "An all-weather gallop", what: "A serious piece of work every week, whatever the weather: you find out about your horses twice as fast.", cost: 60000, up: 450, max: 1 },
+  hill: { n: "An uphill woodchip gallop", what: "Fitter horses: about a pound better on race day.", cost: 90000, up: 600, max: 1 } };
+const fac = (S) => (S.fac = S.fac || {});
+const yardBoxes = (S) => 6 + 4 * (fac(S).barn || 0), yardPads = (S) => 3 + 2 * (fac(S).paddock || 0);
+function buyFacility(S, k) {
+  use(S); const f = FAC[k], have = fac(S)[k] || 0; if (!f) return "No such thing";
+  if (have >= f.max) return "You have that already"; if (S.cash - f.cost < 0) return `It costs ${money(f.cost)}: more than the bank holds`;
+  pay(S, "Facilities", `${f.n} (upkeep ${money(f.up)} a month)`, -f.cost); S.fac[k] = have + 1; use(S);
+  news(S, "note", f.n.replace(/^An? /, "").replace(/^./, (c) => c.toUpperCase()) + " at the yard", f.what, "stables"); return null;
+}
 // Prize money is the calendar's own (the real races' figures): the rules were balanced on it, at these costs.
 const REP = { "Group 1": 100, "Group 2": 50, "Group 3": 35, "Listed": 25, "Heritage handicap": 30, "Sales race": 20 };
 const REPCLS = { 2: 10, 3: 6, 4: 4, 5: 3, 6: 2 };
@@ -66,6 +86,7 @@ const pick = (S, a) => a[Math.floor(rnd(S) * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // point the rules at this game (they play one game at a time)
 const use = (S) => { if (R.S !== S) R.use(S);
+  if (S && S.horses) { const b = yardBoxes(S), p = yardPads(S); for (let t = 1; t < R.TIERS.length; t++) { R.TIERS[t].boxes = b; R.TIERS[t].pad = p; } }
   if (S && S.horses && !S.byDay) { S.byDay = 1; for (const h of S.horses) { const e = h.entries || {}; h.entries = {}; for (const k of Object.keys(e)) { const r = RACES[e[k]]; if (r) h.entries[r.m.date] = r.id; } } }   // (a save from before day entries)
   if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
 const tierOf = (S) => { use(S); return R.tier(); };
@@ -264,7 +285,7 @@ const goingOf = (S, r) => (r.m.week === S.week ? S.going[r.m.i] : null);
 const raceOf = (S, r) => { use(S); return J.raceFor(S, r, r.m.aw ? null : goingOf(S, r)); };
 function whyNot(S, h, r) { use(S); if (h.inj > 0) return "On the easy list"; return barred(S, h, r) || (R.eligible(h, raceOf(S, r)) ? null : "Not qualified for this race"); }
 // the trainer's view (the rules'), with what the hub adds: the entry fee, the claiming price, the going if it is known
-function view(S, h, r) { useLuck(); h.jx = expectedAdj(S, h, r); let v; try { v = R.view(h, raceOf(S, r)); } finally { delete h.jx; } return Object.assign({}, v, { key: v.lv, chip: v.label, fee: entryFee(r), claim: isClaim(r) ? claimPrice(r) : 0, going: goingOf(S, r) }); }
+function view(S, h, r) { useLuck(); h.jx = expectedAdj(S, h, r) + (fac(S).hill ? 1 : 0); let v; try { v = R.view(h, raceOf(S, r)); } finally { delete h.jx; } return Object.assign({}, v, { key: v.lv, chip: v.label, fee: entryFee(r), claim: isClaim(r) ? claimPrice(r) : 0, going: goingOf(S, r) }); }
 // Sellers and claimers: every runner is for sale at the race's set price. A horse too good for the race wins it and
 // is very likely bought by another stable.
 function standard(r) { if (hcapLike(r)) return { hi: r.top }; const m = /(\d+)\D+(\d+)/.exec(r.ratings); if (m) return { hi: +m[2] }; return { hi: ({ 1: 100, 2: 92, 3: 86, 4: 80, 5: 74, 6: 66 }[r.cls] || 74) - (r.ages === "2yo" ? 6 : 0) }; }
@@ -398,7 +419,7 @@ const JMORE = [[5, 0, "Julian Ferrars", 4], [5, 0, null, 4], [4, 0, "George Ance
   ...Array(17).fill([3, 0, null, 1]), [2, 7, null, 1], [2, 7, null, 1], [2, 5, null, 1], [2, 5, null, 1], [2, 5, null, 1], [3, 3, null, 1], [3, 3, null, 1], [2, 3, null, 1],
   ...Array(8).fill([2, 0, null, 1]), ...Array(8).fill([1, 0, null, 1])];
 const JFEE = [0, 80, 100, 130, 190, 300];                      // a ride, £ (plus a share of the prize: 8% of a win, 4% of a place)
-const JRET = [0, 0, 0, 150, 400, 900];                         // a week to retain one (first call on all your horses)
+const JRET = [0, 0, 0, 650, 1700, 3900];                       // a month to retain one (first call on all your horses)
 const JWORD = ["", "Lesser rider", "Lightweight", "Journeyman", "Top jockey", "Champion jockey"];
 const JP = [0, 0.045, 0.075, 0.11, 0.16, 0.21];                // a ride's chance of winning, by level (before his own form)
 const JRIDES = [0, 3, 4, 7, 9, 10];                            // rides a turf week, by level (apprentices 6)
@@ -629,7 +650,7 @@ function goRacing(S) {
     let jk = bookedFor(S, h, r); if (!jk || jockWhy(S, jk, r, h)) jk = autoBook(S, h, r);
     const jx = jk ? { lv: jk.lv, adj: jockAdj(S, jk, r, h) } : null;
     useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race, jx), craft0 = h.craft, or0 = h.or, gIdx = race.g;
-    h.jx = jx ? jx.adj : 0; let res; try { res = R.runRace(race, [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; } const m = res.mine[0];
+    h.jx = (jx ? jx.adj : 0) + (fac(S).hill ? 1 : 0); let res; try { res = R.runRace(race, [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; } const m = res.mine[0];
     if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events); if (w && !m.inj) m.say += " " + w; }
     // the jockey's word, and the run kept in the horse's record and the yard's results
     const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
@@ -685,13 +706,15 @@ function autoTrain(S) {
     if (h.inj > 0) row.kind = "box";
     else if (ran.has(h.id)) row.kind = "ran";
     else if (h.fresh < 60) row.kind = "easy";
-    else if (S.wn - (h.lw || -9) >= 2) row.kind = "work";
+    else if (S.wn - (h.lw || -9) >= (fac(S).aw ? 1 : 2)) row.kind = "work";
     else if (h.craft < 3 || (h.quirk === "slowstart" && h.k.quirk === 2)) row.kind = "school";
     if (row.kind === "work" || row.kind === "school" || row.kind === "easy") {
       const g = R.gallop(h, row.kind);
       if (g) { row.text = g.text.replace("An easy fortnight", "An easy week"); row.rev = g.rev; if (row.kind === "work") h.lw = S.wn; }
       else row.kind = "quiet";
     }
+    // practice stalls: the green ones are schooled as well, every week they're in the yard
+    if (fac(S).stalls && !["ran", "box", "school"].includes(row.kind) && (h.craft < 3 || (h.quirk === "slowstart" && h.k.quirk === 2))) { const g = R.gallop(h, "school"); if (g) { row.text = (row.text ? row.text + " " : "") + g.text; row.rev = row.rev.concat(g.rev); } }
     out.push(row);
   }
   return out;
@@ -749,12 +772,15 @@ function cover(S, mid, sireName) {
 function moveToYard(S, hid) { use(S); const j = S.young.findIndex((h) => h.id === hid); if (j < 0 || R.boxesFree() <= 0) return false; S.young[j].read = firstRead(S.young[j]); const h = S.young.splice(j, 1)[0]; delete h.stage; h.fresh = 100; h.joined = [S.yr, S.week]; S.horses.push(h); return true; }
 
 // ---------------------------------------------------------------- what needs doing, and moving on a week
-function weeklyCost(S) {
-  const k = isWinter(S.week) ? (S.week === 38 ? 3 : 4) : 1;
+// The month's bill: the yard's fees for each horse, the stud's keep, the facilities' upkeep and your jockey's retainer
+function monthlyBill(S) {
   const rows = [["Training fees", S.horses.length, COST.training], ["Broodmares' keep", S.mares.length, COST.mare], ["Foals and yearlings", S.young.length, COST.young]].filter((r) => r[1]);
+  for (const [k, f] of Object.entries(FAC)) { const n = fac(S)[k] || 0; if (n) rows.push([`Upkeep: ${f.n.replace(/^An? /, "").toLowerCase()}`, n, f.up]); }
   const rj = S.jk && S.jk.ret && jockOf(S, S.jk.ret); if (rj) rows.push([`Retainer: ${rj.n}`, 1, JRET[rj.lv]]);
-  return { weeks: k, rows: rows.map(([t, n, each]) => ({ t, n, each, amt: n * each })), perWeek: rows.reduce((a, r) => a + r[1] * r[2], 0) };
+  return { rows: rows.map(([t, n, each]) => ({ t, n, each, amt: n * each })), total: rows.reduce((a, r) => a + r[1] * r[2], 0) };
 }
+const C_MONTH = (S) => dateOf(S.day, S.yr).toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
+const monthKey = (S) => dateOf(S.day || weekInfo(S.week).a, S.yr).toISOString().slice(0, 7);
 function todos(S) {
   use(S); const t = [], T = R.T();
   if (S.cash < 0) t.push({ k: "bank", go: "palace", text: "The bank is overdrawn", sub: "Sell a horse or win a race: you can't bid until it's cleared." });
@@ -774,11 +800,9 @@ function endWeek(S) {
   for (const x of wk.res) { const m = x.mine[0], me = x.run.find((y) => y.you);
     rep.results.push({ hid: m.hid, name: x.hub.name, rid: x.hub.rid, pos: m.pos, n: x.run.length, going: x.hub.going, prize: m.prize, gap: m.pos === 1 ? (x.run[1] ? x.run[1].btn : 9) : me.btn, orOld: m.orOld, orNew: m.orNew,
       rev: m.rev, say: x.hub.how || m.say, jock: x.jock || "", jockey: x.jockey || "", rep: m.rep, winner: x.hub.winner || null, claimed: x.hub.claimed || 0 }); }
-  const train = autoTrain(S);
-  const c = weeklyCost(S); rep.costs = c;
-  for (const row of c.rows) pay(S, row.t, `${row.n} × ${money(row.each)} a week${c.weeks > 1 ? ` × ${c.weeks} weeks` : ""}`, -row.amt * c.weeks);
-  for (const h of S.horses) h.kept += COST.training * c.weeks;
+  const train = autoTrain(S), c = { weeks: isWinter(S.week) ? (S.week === 38 ? 3 : 4) : 1 };
   J.endWeek(S, c.weeks);                                         // rest: freshness comes back, injuries heal
+  for (const h of S.horses) { if (fac(S).walker) h.fresh = Math.min(100, h.fresh + 8 * c.weeks); if (fac(S).pool && h.inj > 0) h.inj = Math.max(0, h.inj - c.weeks); }
   for (const row of train) { const h = horse(S, row.hid); if (h) Object.assign(row, fitWords(h)); }
   S.report = { yr: S.yr, week: S.week, rows: train, read: false }; rep.training = train.length;
   for (const x of S.rivals) x.pts += Math.round(rnd(S) * [0, 9, 4.5, 2, 0.8][x.tier] * c.weeks);
@@ -807,7 +831,12 @@ function endWeek(S) {
     const f = bornTo(S, m.inFoal.sire, m, 0); m.inFoal = null; m.foals = (m.foals || 0) + 1; S.young.push(f);
     rep.events.push({ kind: "foal", text: `${m.n} has foaled a ${SEXN[f.sex]} by ${f.sire}.` }); news(S, "stud", `A ${SEXN[f.sex]} foal for ${m.n}`, `By ${f.sire}. ${coveringOpen(S) ? "She can be covered again this spring." : ""}`, "stud"); }
   startWeek(S);
-  const t = R.tier(); if (t > rep.tierBefore) { rep.tierUp = t; news(S, "rep", `You are now a ${TIERS[t].n}`, `${TIERS[t].boxes} boxes in the yard, ${TIERS[t].pad} paddocks at the stud, and better stallions and sale lots.`, "palace"); }
+  // a new month: the bill
+  if (!S.billed) S.billed = monthKey(S);
+  if (monthKey(S) !== S.billed) { S.billed = monthKey(S); const bill = monthlyBill(S); rep.costs = bill;
+    for (const row of bill.rows) pay(S, row.t.startsWith("Retainer") ? "Jockeys" : row.t.startsWith("Upkeep") ? "Facilities" : row.t, `${C_MONTH(S)}: ${row.t}${row.n > 1 ? `, ${row.n} × ${money(row.each)}` : ""}`, -row.amt);
+    for (const h of S.horses) h.kept += COST.training; }
+  const t = R.tier(); if (t > rep.tierBefore) { rep.tierUp = t; news(S, "rep", `You are now a ${TIERS[t].n}`, `Better stallions and sale lots.`, "palace"); }
   rep.cashAfter = S.cash; rep.from = was; S.last = rep; return rep;
 }
 // go racing and move on, in one step (the robot careers use this; the screens show race day in between)
@@ -831,5 +860,5 @@ function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, 
 
 root.CAREER = { use, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
-  coveringOpen, cover, weeklyCost, todos, moveToYard, table, goalState, sexWord, rnd };
+  coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

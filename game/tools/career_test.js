@@ -31,6 +31,9 @@ for (let k = 0; k < N; k++) {
     if (C.coveringOpen(S)) for (const m of S.mares) if (!m.inFoal) { const st = R.sires().filter((x) => x.fee < Math.max(0, spare()) * 0.25).sort((a, b) => b.stars - a.stars || a.fee - b.fee)[0]; if (st) C.cover(S, m.id, st.n); }
     for (const h of S.young.filter((x) => x.stage === "ready")) if (!C.moveToYard(S, h.id)) { const worst = S.horses.slice().sort((a, b) => (a.or || 60) - (b.or || 60))[0]; if (worst && worst.age >= 4) { C.sell(S, worst.id); C.moveToYard(S, h.id); } }
     for (const h of S.horses.slice()) if (h.age >= 7 || (h.age >= 4 && h.runs > 8 && (h.or || 0) < 55 && S.horses.length > 2)) { if (!(h.sex === "f" && h.peak >= 85 && C.retire(S, h.id))) C.sell(S, h.id); }
+    // facilities: a barn when the yard is full, then the training ones, when there's money to spare
+    if (C.boxesFree(S) <= 0 && S.cash > 90000) C.buyFacility(S, "barn");
+    for (const [k, min] of [["stalls", 70000], ["walker", 90000], ["pool", 160000], ["aw", 190000], ["hill", 260000]]) if (S.cash > min) C.buyFacility(S, k);
     const picks = C.trainerPicks(S), keys = {}; for (const p of picks) keys[p.h.id] = p.v.key;
     const rep = C.advance(S);
     for (const r of rep.results) { const key = keys[r.hid]; if (key != null) { chip[key][0]++; if (r.pos === 1) chip[key][1]++; } wr[0]++; if (r.pos === 1) wr[1]++; if (r.claimed) claimed++; }

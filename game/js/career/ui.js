@@ -151,11 +151,11 @@ const tierFor = (rep) => { let t = 1; for (let i = 2; i <= 5; i++) if (rep >= C.
 
 // ---------------------------------------------------------------- the bar, the five ways in, the board
 function drawBar() {
-  const wk = C.weekInfo(S.week), cost = C.weeklyCost(S), now = seen(), t = tierFor(now.rep), nx = C.TIERS[t + 1];
+  const wk = C.weekInfo(S.week), cost = C.monthlyBill(S), now = seen(), t = tierFor(now.rep), nx = C.TIERS[t + 1];
   const p = nx ? Math.round((now.rep - C.TIERS[t].rep) / (nx.rep - C.TIERS[t].rep) * 100) : 100;
   $("brandWhere").textContent = S.stable;
   $("stats").innerHTML = `<button class="cs" data-act="open" data-sheet="jockey" type="button" aria-label="The calendar"><b>${day(S.day)}</b><i>${wk.label} · ${C.dateOf(S.day, S.yr).getUTCFullYear()}</i></button>
-    <button class="cs bank ${now.cash < 0 ? "kneg" : ""}" data-act="open" data-sheet="palace" data-tab="money" type="button" aria-label="Money"><b>${money(now.cash)}</b><i>${money(cost.perWeek)} a week</i></button>
+    <button class="cs bank ${now.cash < 0 ? "kneg" : ""}" data-act="open" data-sheet="palace" data-tab="money" type="button" aria-label="Money"><b>${money(now.cash)}</b><i>${money(cost.total)} a month</i></button>
     <button class="cs krep" data-act="open" data-sheet="palace" data-tab="rep" type="button" aria-label="Reputation"><span class="kring" style="--p:${p}"><span>${t}</span></span><span class="t"><b>${C.TIERS[t].n}</b><i>${nx ? `${now.rep} of ${nx.rep}` : `${now.rep} points`}</i></span></button>`;
 }
 function badges() {
@@ -348,6 +348,9 @@ SCREEN.stables = () => {
   return `<div class="sec"><h2>In training</h2><span>${S.horses.length} of ${T().boxes} boxes${free > 0 ? ` · ${free} free` : " · full"}</span>${idle ? `<button class="btn sm line r" type="button" data-act="picks">Trainer's picks</button>` : ""}</div>
     ${S.horses.length ? `<div class="rows">${S.horses.map(horseCard).join("")}</div>` : `<div class="empty">The yard is empty. Tattersalls is the place to start.</div>`}
     <p class="knote"><b>The bar</b> is the trainer's view of ability: pale for what a horse could become, solid for what it can run to now, and a black mark for its official rating. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.</p>
+    <div class="sec"><h2>Your yard</h2><span>${T().boxes} boxes · ${T().pad} paddocks · ${money(C.monthlyBill(S).total)} a month</span></div>
+    <div class="rows">${Object.entries(C.FAC).map(([k, f]) => { const have = C.fac(S)[k] || 0, done = have >= f.max;
+      return `<div class="hcard fac${have ? " have" : ""}"><div class="plan${have ? " run" : ""}"><div class="p"><b>${esc(f.n)}${f.max > 1 && have ? ` · ${have} of ${f.max}` : have ? " ✓" : ""}</b>${esc(f.what)}<i class="facc">${done ? `Upkeep ${money(f.up)} a month` : `${money(f.cost)}, then ${money(f.up)} a month`}</i></div>${done ? "" : `<button class="btn sm" type="button" data-act="buyFac" data-k="${k}" ${S.cash >= f.cost ? "" : "disabled"}>Buy</button>`}</div></div>`; }).join("")}</div>
     <div class="sec"><h2>More</h2></div>
     <div class="rows"><button class="btn line" type="button" data-act="open" data-sheet="warren">Training reports${S.report && !S.report.read ? " · new" : ""}</button><button class="btn line" type="button" data-act="open" data-sheet="tatts">Buy or sell at Tattersalls</button></div>`;
 };
@@ -410,8 +413,8 @@ function jockeysView() {
     return `<div class="hcard"><div class="top" style="cursor:default"><span class="sr"><b>${t.rides ? Math.round(t.pct * 100) + "%" : "–"}</b><i>${t.wins}/${t.rides}</i></span><span class="id"><b>${esc(j.n)}${own ? ` <span class="ktg">Your jockey</span>` : ""}</b><i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""}${j.ret ? ` · retained by ${esc(j.ret)}` : ""} · ${money(C.JFEE[j.lv])} a ride</i>
       <i>${t.rides ? `${t.wins} winners from ${t.rides} rides ${t.when}` : "No rides yet"} · ${BASEW[j.base]} · course specialist: ${j.spec.map(esc).join(", ")}</i>
       <i>${j.mine ? `${j.myWins} win${j.myWins === 1 ? "" : "s"} from ${j.mine} ride${j.mine === 1 ? "" : "s"} for you` : "Hasn't ridden for you yet"}${C.tierOf(S) < j.tier ? ` · rides for ${an(C.TIERS[j.tier].n)} or bigger${j.lv >= 4 ? ` (${an(C.TIERS[j.tier - 1].n)} in Group and Listed races)` : ""}` : ""}</i></span></div>
-      ${own ? `<div class="plan run"><div class="p"><b>First call on all your horses</b>${money(C.JRET[j.lv])} a week retainer, no riding fees.</div><button class="btn sm line" type="button" data-act="retainJock">Release</button></div>`
-        : j.lv >= 3 && !j.ret ? `<div class="plan"><div class="p">${can ? `Retain him for ${money(C.JRET[j.lv])} a week: he rides all your horses when he can.` : "Not yet: your yard needs more reputation."}</div><button class="btn sm" type="button" data-act="retainJock" data-j="${j.id}" ${can ? "" : "disabled"}>Retain</button></div>` : ""}</div>`; };
+      ${own ? `<div class="plan run"><div class="p"><b>First call on all your horses</b>${money(C.JRET[j.lv])} a month retainer, no riding fees.</div><button class="btn sm line" type="button" data-act="retainJock">Release</button></div>`
+        : j.lv >= 3 && !j.ret ? `<div class="plan"><div class="p">${can ? `Retain him for ${money(C.JRET[j.lv])} a month: he rides all your horses when he can.` : "Not yet: your yard needs more reputation."}</div><button class="btn sm" type="button" data-act="retainJock" data-j="${j.id}" ${can ? "" : "disabled"}>Retain</button></div>` : ""}</div>`; };
   return `<p class="lede">${mine ? `<b>${esc(mine.n)}</b> is your jockey.` : "You have no retained jockey."} ${J.list.length} jockeys, best strike rate first. A jockey is booked when you enter a horse: your own jockey first, then the horse's regular rider, then the best one free. Change it from the horse's card. Better jockeys are worth a pound or two, a course specialist a little more at his course, and an apprentice's claim helps in handicaps.</p>
     <div class="ctabs mini">${[["sr", "Strike rate"], ["wins", "Winners"], ["fee", "Cheapest"]].map(([k, l]) => `<button type="button" data-act="jsort" data-k="${k}" class="${(UI.jsort || "sr") === k ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="rows">${J.list.slice().sort((a, b) => { const A = C.strike(a, S.yr), B = C.strike(b, S.yr); return UI.jsort === "wins" ? B.wins - A.wins : UI.jsort === "fee" ? C.JFEE[a.lv] - C.JFEE[b.lv] || B.pct - A.pct : B.pct - A.pct; }).map(row).join("")}</div>`;
@@ -539,17 +542,17 @@ SCREEN.stud = () => {
 // ---------------------------------------------------------------- the Hall of Fame (Palace House, owner 22 Nov): trophies, legends, money, reputation, goals
 SCREEN.palace = (tab) => (tab === "rep" ? repView() : tab === "money" ? moneyView() : goalsView());
 function moneyView() {
-  const c = C.weeklyCost(S), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), tin = sum(S.year.in), tout = sum(S.year.out), max = Math.max(1, ...Object.values(S.year.in), ...Object.values(S.year.out));
-  const runway = c.perWeek ? Math.floor(Math.max(0, S.cash) / c.perWeek) : 99;
+  const c = C.monthlyBill(S), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), tin = sum(S.year.in), tout = sum(S.year.out), max = Math.max(1, ...Object.values(S.year.in), ...Object.values(S.year.out));
+  const runway = c.total ? Math.floor(Math.max(0, S.cash) / c.total) : 99;
   const bars = (o, cls) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="barrow ${cls}"><div class="l"><span>${k}</span><b>${money(v)}</b></div><div class="b"><span style="width:${Math.max(2, v / max * 100)}%"></span></div></div>`).join("") || `<div class="empty">Nothing yet.</div>`;
   const net = (h) => h.earn - h.cost - h.kept;
   const per = S.horses.map((h) => `<tr><td><b>${esc(h.n)}</b><i>Won ${money(h.earn)} · bought for ${money(h.cost)} · keep ${money(h.kept)}</i></td><td class="${net(h) >= 0 ? "kpos" : "kneg"}">${money(net(h))}</td></tr>`).join("");
   const led = S.ledger.slice(-25).reverse().map((l) => `<tr><td>${esc(l.text)}<i>${l.cat} · ${weekName(l.w)}${l.s !== S.yr ? ", last season" : ""}</i></td><td class="${l.amt >= 0 ? "kpos" : "kneg"}">${l.amt > 0 ? "+" : ""}${money(l.amt)}</td></tr>`).join("");
   return `<div class="bankbox"><div class="big ${S.cash < 0 ? "kneg" : ""}"><i>In the bank</i><b>${money(S.cash)}</b></div>
-      <div class="side">The yard costs <b>${money(c.perWeek)} a week</b>.<br>${S.cash < 0 ? "<b>Overdrawn:</b> sell a horse or win a race before you bid again." : runway > 60 ? "The bank would last more than a year with no winnings." : `With no winnings the bank lasts about <b>${runway} weeks</b>.`}<br>
+      <div class="side">The yard costs <b>${money(c.total)} a month</b>, paid on the first of the month.<br>${S.cash < 0 ? "<b>Overdrawn:</b> sell a horse or win a race before you bid again." : runway > 12 ? "The bank would last more than a year with no winnings." : `With no winnings the bank lasts about <b>${runway} month${runway === 1 ? "" : "s"}</b>.`}<br>
       ${S.cash !== S.year.start ? `This season: <b>${S.cash - S.year.start >= 0 ? "up" : "down"} ${money(Math.abs(S.cash - S.year.start))}</b>.` : ""}</div></div>
-    <div class="sec"><h2>What the yard costs each week</h2></div>
-    <div class="panel"><table class="kv">${c.rows.map((r) => `<tr><td>${r.t}<i>${r.n} at ${money(r.each)} a week</i></td><td>${money(r.amt)}</td></tr>`).join("")}<tr class="tot"><td>Each week</td><td>${money(c.perWeek)}</td></tr></table></div>
+    <div class="sec"><h2>What the yard costs each month</h2></div>
+    <div class="panel"><table class="kv">${c.rows.map((r) => `<tr><td>${esc(r.t)}<i>${r.n > 1 ? `${r.n} at ${money(r.each)}` : money(r.each)} a month</i></td><td>${money(r.amt)}</td></tr>`).join("")}<tr class="tot"><td>Each month</td><td>${money(c.total)}</td></tr></table></div>
     <div class="sec"><h2>This season</h2><span>in ${money(tin)} · out ${money(tout)}</span></div>
     <div class="bars"><div class="panel"><b>Money in</b>${bars(S.year.in, "")}</div><div class="panel"><b>Money out</b>${bars(S.year.out, "out")}</div></div>
     <div class="sec"><h2>Horse by horse</h2><span>what each has won, less what it has cost</span></div>
@@ -559,7 +562,7 @@ function moneyView() {
 }
 function repView() {
   const t = C.tierOf(S), nx = C.TIERS[t + 1], tb = C.table(S), me = tb.findIndex((x) => x.you);
-  const rung = (i) => { const x = C.TIERS[i]; return `<div class="rung ${i < t ? "done" : i === t ? "here" : "locked"}"><span class="no">${i < t ? "✓" : i}</span><span class="t"><b>${x.n}</b><i>${x.boxes} boxes · ${x.pad} paddocks · stallions up to ${money(x.fee)} · a sharper trainer's eye</i>
+  const rung = (i) => { const x = C.TIERS[i]; return `<div class="rung ${i < t ? "done" : i === t ? "here" : "locked"}"><span class="no">${i < t ? "✓" : i}</span><span class="t"><b>${x.n}</b><i>Stallions up to ${money(x.fee)} · a sharper trainer's eye</i>
       ${i === t && nx ? `<div class="kprog"><span style="width:${Math.round((S.rep - x.rep) / (nx.rep - x.rep) * 100)}%"></span></div>` : ""}</span><span class="pts">${i === t ? S.rep + " pts" : x.rep + " pts"}</span></div>`; };
   const show = new Set([0, 1, 2, me - 2, me - 1, me, me + 1, me + 2].filter((i) => i >= 0 && i < tb.length)); let last = -1, rows = "";
   tb.forEach((x, i) => { if (!show.has(i)) return; if (i - last > 1) rows += `<tr class="gapr"><td colspan="3">⋯</td></tr>`; last = i;
@@ -718,13 +721,13 @@ SCREEN.report = () => {
   const Rp = UI.report; if (!Rp) return "";
   const nextW = C.weekInfo(S.week);
   footer(`<span class="f-info">Next: <b>${nextW.label}, ${esc(nextW.title)}</b></span><button class="gold" type="button" data-act="close">On to ${nextW.label}${ARR}</button>`);
-  const prize = Rp.results.reduce((a, r) => a + r.prize, 0), keep = Rp.costs.perWeek * Rp.costs.weeks, claimed = Rp.results.reduce((a, r) => a + (r.claimed || 0), 0), wins = Rp.results.filter((r) => r.pos === 1).length;
+  const prize = Rp.results.reduce((a, r) => a + r.prize, 0), keep = Rp.costs ? Rp.costs.total : 0, claimed = Rp.results.reduce((a, r) => a + (r.claimed || 0), 0), wins = Rp.results.filter((r) => r.pos === 1).length;
   const res = Rp.results.map((r) => { const race = C.RACES[r.rid];
     return `<div class="kres p${r.pos}"><div class="top"><span class="posn"><b>${r.pos}</b><i>of ${r.n}</i></span><span class="t"><b>${esc(r.name)}</b><i>${esc(race.name)} · ${esc(race.m.course)} · ${race.dist} · ${r.going}</i>
         <i>${r.pos === 1 ? `Won by ${lengths(r.gap)}` : `Beaten ${lengths(r.gap)}${r.winner ? ` by ${esc(r.winner.horse)} (${esc(r.winner.trainer || r.winner.owner)})` : ""}`}</i></span><span class="won">${r.prize ? "+" + money(r.prize) : ""}</span></div>
       <div class="say"><q>${esc(r.say)}</q>${r.jock ? `<p class="jock"><b>${esc(r.jockey || "The jockey")}:</b> ${esc(r.jock)}</p>` : ""}<div class="lrn">${r.rev.map((x) => `<span>${esc(x[0])}: ${esc(x[1])}</span>`).join("")}${r.orOld != null && r.orNew !== r.orOld ? `<span>Rating ${r.orOld} → ${r.orNew}</span>` : r.orOld == null && r.orNew != null ? `<span>First rating: ${r.orNew}</span>` : ""}${r.rep ? `<span>+${r.rep} reputation</span>` : ""}</div></div></div>`; }).join("");
   const rv = Rp.review, n = Rp.results.length;
-  return `${Rp.tierUp ? `<div class="banner"><i>Your reputation has grown</i><b>You are now a ${C.TIERS[Rp.tierUp].n}</b><span>${C.TIERS[Rp.tierUp].boxes} boxes · ${C.TIERS[Rp.tierUp].pad} paddocks · better stallions and sale lots · a sharper trainer's eye</span></div>` : ""}
+  return `${Rp.tierUp ? `<div class="banner"><i>Your reputation has grown</i><b>You are now a ${C.TIERS[Rp.tierUp].n}</b><span>Better stallions and sale lots · a sharper trainer's eye</span></div>` : ""}
     ${rv ? `<div class="banner"><i>Season ${rv.season} is over</i><b>${rv.wins} winner${rv.wins === 1 ? "" : "s"} from ${rv.runs} runs</b><span>${money(rv.prize)} in prize money · in ${money(rv.in)}, out ${money(rv.out)} · ${rv.goals.filter((g) => g.done).length} of ${rv.goals.length} goals met</span></div>` : ""}
     <div class="sec"><h2>${!n ? "A quiet " + (C.isWinter(Rp.week) ? "month" : "week") : wins ? (wins === 1 ? "A winner" : wins + " winners") : Rp.results.some((r) => r.pos <= 3) ? "In the frame" : "No luck this time"}</h2>${n ? `<span>${n} runner${n > 1 ? "s" : ""}</span>` : ""}</div>
     ${res ? `<div class="rows">${res}</div>` : `<div class="empty">The horses stayed at home and freshened up.</div>`}
@@ -732,7 +735,7 @@ SCREEN.report = () => {
     ${Rp.events.length ? `<div class="sec"><h2>From the yard and the stud</h2></div><div class="panel"><table class="kv">${Rp.events.map((e) => `<tr><td>${esc(e.text)}</td><td></td></tr>`).join("")}</table></div>` : ""}
     <div class="sec"><h2>The money</h2></div>
     <div class="panel"><table class="kv"><tr><td>Prize money</td><td class="kpos">${prize ? "+" + money(prize) : "–"}</td></tr>${claimed ? `<tr><td>Horses sold out of their races</td><td class="kpos">+${money(claimed)}</td></tr>` : ""}
-      <tr><td>The yard's keep${Rp.costs.weeks > 1 ? `<i>${Rp.costs.weeks} weeks</i>` : ""}</td><td class="kneg">${money(-keep)}</td></tr><tr class="tot"><td>In the bank</td><td>${money(Rp.cashAfter)}</td></tr></table></div>`;
+      ${keep ? `<tr><td>The month's bill<i>${Rp.costs.rows.map((r) => esc(r.t)).join(", ")}</i></td><td class="kneg">${money(-keep)}</td></tr>` : ""}<tr class="tot"><td>In the bank</td><td>${money(Rp.cashAfter)}</td></tr></table></div>`;
 };
 
 // ---------------------------------------------------------------- everything in one place, and the post
@@ -837,6 +840,7 @@ const ACT = {
   askSell: (d) => { UI.picker = { kind: "sell", hid: +d.h }; drawPicker(); },
   askNew: () => { UI.picker = { kind: "new" }; drawPicker(); },
   unpick: () => { UI.picker = null; drawPicker(); },
+  buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
   jsort: (d) => { UI.jsort = d.k; render(); },
   pickJock: (d) => { UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
   bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
