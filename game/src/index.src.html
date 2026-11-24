@@ -184,4 +184,7 @@ get("assets/engine/settings.json").then((settings) => Promise.all(files.map((C) 
   .catch((e) => { window.ENGINE_FAILED = String(e); })
   .finally(() => dispatchEvent(new Event("engine-ready")));
 </script>
-<script type="module" src="js/life.js"></script>
+<!-- (24 Nov: the owner's phone crashing on the front page, just after it loaded) on a phone the 3D life is built once the
+     menu has gone and the board is in view, not behind the menu as the page opens -->
+<script>(function () { const go = () => { if (go.done) return; go.done = 1; const s = document.createElement("script"); s.type = "module"; s.src = "js/life.js"; document.body.appendChild(s); };
+  if (!document.documentElement.classList.contains("lite")) go(); else addEventListener("tb-menu-closed", go); })();</script>

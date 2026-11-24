@@ -678,7 +678,7 @@ function openMenu() {
   paintMenu(); const v = $("#menuVid"); try { if (v && v.play && !v.dataset.still) v.play().catch(() => {}); } catch (e) {}
   const on = m.querySelector(".sw.on"), st = on && on.parentNode; if (st) st.scrollLeft = Math.max(0, on.offsetLeft - (st.clientWidth - on.offsetWidth) / 2);
 }
-function closeMenu() { menuOpen = false; $("#menu").hidden = true; document.body.classList.remove("menu-up"); const v = $("#menuVid"); try { v && v.pause(); } catch (e) {} }
+function closeMenu() { menuOpen = false; $("#menu").hidden = true; document.body.classList.remove("menu-up"); dispatchEvent(new Event("tb-menu-closed")); const v = $("#menuVid"); try { v && v.pause(); } catch (e) {} }
 function paintMenu(keepScroll) {
   const strip = $("#menu .swatches"), x = strip ? strip.scrollLeft : 0;
   // the Newmarket season's cover is a still of the Rowley Mile instead of the Ascot film
