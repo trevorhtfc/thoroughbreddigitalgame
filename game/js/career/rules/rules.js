@@ -45,7 +45,11 @@ const QDESC = { battler: 'Finds extra in a close finish.', slowstart: 'Sometimes
   learner: 'Picks up racecraft and new tracks twice as fast.', needstime: 'Takes longer than most to get over a race.', lazyhome: 'Shows little on the gallops, so work reports undersell this one.', none: 'Straightforward. No quirks.' };
 const LAB = { mat: { e: 'Early', n: 'Normal', l: 'Late' }, build: { gal: 'Galloper', agi: 'Agile', ver: 'Versatile' }, style: { F: 'Front-runner', P: 'Prominent', M: 'Midfield', H: 'Hold-up' },
   temp: { calm: 'Laid-back', even: 'Honest', hot: 'Highly strung' }, con: { tough: 'Tough', sound: 'Sound', del: 'Delicate' } };
-const GAP = { e: { 2: [15, 8], 3: [6, 2], 4: [1, 0], 5: [2, 2], 6: [5, 5], 7: [9, 9] }, n: { 2: [25, 16], 3: [12, 4], 4: [2, 0], 5: [0, 1], 6: [3, 3], 7: [6, 6] }, l: { 2: [33, 25], 3: [19, 9], 4: [5, 1], 5: [0, 0], 6: [0, 1], 7: [3, 3] } };
+const GAP = { e: { 2: [15, 8], 3: [6, 2], 4: [1, 0], 5: [2, 2], 6: [5, 5], 7: [9, 9], 8: [13, 13], 9: [17, 17] }, n: { 2: [25, 16], 3: [12, 4], 4: [2, 0], 5: [0, 1], 6: [3, 3], 7: [6, 6], 8: [9, 9], 9: [13, 13] }, l: { 2: [33, 25], 3: [19, 9], 4: [5, 1], 5: [0, 0], 6: [0, 1], 7: [3, 3], 8: [6, 6], 9: [9, 9] } };
+// (owner, 24 Nov: "the decline should be set by the breeding and traits: peak ages are set, durable horses who can race
+// more often for longer may not decline as much"). The peak comes from maturity (bred from the sire's stock and the dam);
+// past it, a tough horse loses ground more slowly than a sound one, a delicate one faster.
+const PEAKAGE = { e: 4, n: 5, l: 6 }, AGEING = { tough: 0.6, sound: 1, del: 1.4 };
 const GREEN = [-6, -3, -1, 0];
 const COST = { tough: 34, sound: 46, del: 60 }, SD = { calm: 3.5, even: 4.5, hot: 6.2 };
 const BUYERS = ['Lord Marlowe', 'Ashcombe Stud', 'Glenveagh Racing', 'Mrs J. Tate', 'Kildare Lodge', 'The Castlebar Syndicate', 'Harcourt Bloodstock', 'Mr R. Fenwick'];
@@ -84,7 +88,7 @@ const PACE = { slow: { F: 3, P: 1.5, M: -1, H: -3 }, even: { F: 0, P: 0, M: 0, H
 const floorOf = r => r.cap - 20;
 const tier = () => { let t = 1; for (let i = 2; i <= 5; i++) if (S.rep >= TIERS[i].rep) t = i; return t; };
 const T = () => TIERS[tier()];
-function ability(h, p) { if (p == null) p = S.prog; const g = GAP[h.mat][Math.min(7, Math.max(2, h.age))]; return h.pot - h.trim - (g[0] + (g[1] - g[0]) * p); }
+function ability(h, p) { if (p == null) p = S.prog; const g = GAP[h.mat][Math.min(9, Math.max(2, h.age))], k = h.age > PEAKAGE[h.mat] ? AGEING[h.con] || 1 : 1; return h.pot - h.trim - k * (g[0] + (g[1] - g[0]) * p); }
 const estAb = h => ability(h) + (h.k.pe - h.pot) * 0.8;       // what the trainer thinks the horse can run to today
 const he = h => h.sex === 'f' ? 'she' : 'he', him = h => h.sex === 'f' ? 'her' : 'him', his = h => h.sex === 'f' ? 'her' : 'his', He = h => h.sex === 'f' ? 'She' : 'He';
 function name() { for (let i = 0; i < 60; i++) { const n = pick(D.NA) + ' ' + pick(D.NB); if (!S.used[n]) { S.used[n] = 1; return n; } } return pick(D.NA) + ' ' + pick(D.NB) + ' ' + ri(2, 9); }
@@ -156,7 +160,11 @@ function starters() {
 
 // ---------------------------------------------------------------- the rivals' best horses, who turn up again and again in the big races
 // a star's peak age: most are at their best at four or five; stayers (and some sprinters) keep improving longer
-const peakAge = t => wpick(t >= 5 ? { 4: 15, 5: 40, 6: 45 } : t <= 1 ? { 4: 30, 5: 45, 6: 25 } : { 4: 45, 5: 40, 6: 15 }) | 0;
+// A star's maturity and constitution are drawn as a foal's are (stayers more often late-maturing); the peak age comes from
+// the maturity, and how fast he goes back after it, how often he runs and how long he stays in training from the constitution
+const starMat = t => wpick(t >= 5 ? { e: 15, n: 40, l: 45 } : t <= 1 ? { e: 35, n: 45, l: 20 } : { e: 30, n: 45, l: 25 });
+const starTraits = s => { if (!s.mat) s.mat = starMat(s.t); if (!s.con) s.con = wpick({ tough: 25, sound: 50, del: 25 }); s.pk = PEAKAGE[s.mat]; return s; };
+const peakAge = t => PEAKAGE[starMat(t)];
 function genStars() {
   const old = S.stars || [], out = [];
   for (const s of old) {
@@ -168,17 +176,20 @@ function genStars() {
     // slips (rarely past eight).
     else if (s.ag === 3) { const stay = s.sex === 'f' ? 0.4 : s.base < 116 ? 0.6 : 0.42; if (rnd() < stay) {
       const gd = s.sex === 'c' && s.base < 116 && rnd() < 0.45;
-      out.push(Object.assign({}, s, { ag: 4, yo: 4, pk: s.pk || peakAge(s.t), sex: gd ? 'g' : s.sex, base: s.base + 5 + gauss() * 2, fm: [] })); } }
-    else if (s.ag === 4) { const yo = (s.yo || 4) + 1, pk = s.pk || peakAge(s.t), past = yo - pk;
-      const stay = s.sex === 'g' ? (yo > 9 ? 0 : past <= 0 ? 0.88 : past === 1 ? 0.6 : past === 2 ? 0.3 : 0.1) : s.sex === 'f' ? (yo === 5 ? 0.35 : yo === 6 ? 0.12 : 0) : (yo === 5 ? 0.35 : yo === 6 ? 0.18 : 0);
-      if (rnd() < stay) out.push(Object.assign({}, s, { yo, pk, base: s.base + (past <= 0 ? 1 + gauss() * 1.2 : -(2 + Math.abs(gauss()) * 1.5) * Math.min(2, past)), fm: [] })); }
+      out.push(starTraits(Object.assign({}, s, { ag: 4, yo: 4, sex: gd ? 'g' : s.sex, base: s.base + 5 + gauss() * 2, fm: [] }))); } }
+    else if (s.ag === 4) { const x = starTraits(Object.assign({}, s)), yo = (s.yo || 4) + 1, past = yo - x.pk;
+      const after = { tough: [0.8, 0.55, 0.3, 0.15], sound: [0.6, 0.3, 0.1, 0], del: [0.4, 0.12, 0, 0] }[x.con];
+      const stay = s.sex === 'g' ? (yo > 9 ? 0 : past <= 0 ? 0.9 : after[Math.min(3, past - 1)]) : s.sex === 'f' ? (yo === 5 ? 0.35 : yo === 6 ? 0.12 : 0) : (yo === 5 ? 0.35 : yo === 6 ? 0.18 : 0);
+      const drop = { tough: 1.2, sound: 2.4, del: 3.6 }[x.con] + Math.abs(gauss()) * 1.2;
+      if (rnd() < stay) out.push(Object.assign(x, { yo, base: s.base + (past <= 0 ? 1 + gauss() * 1.2 : -drop), fm: [] })); }
   }
   const band = t => t <= 1 ? 0 : t <= 3 ? 1 : t <= 5 ? 2 : 3, count = (ag, sex, b) => out.filter(s => s.ag === ag && (sex == null || s.sex === sex) && band(s.t) === b).length;
   const mkS = (ag, sex, b) => { const t = [ri(0, 1), ri(2, 3), ri(4, 5), 6][b]; let base = (ag === 2 ? 101 : ag === 3 ? 113 : 120) + gauss() * 3.8; if (rnd() < 0.05) base += 6;
     let n = rname(); for (let i = 0; i < 20 && out.some(q => q.n === n); i++) n = rname();   // one name, one star
     const x = { n, s: Math.floor(rnd() * D.silks.length), sex: sex || (rnd() < 0.35 ? 'f' : 'c'), ag, t, base, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: [] };
-    if (ag === 4) { x.pk = peakAge(t); if (x.sex === 'c' && rnd() < 0.35) x.sex = 'g';
-      x.yo = x.sex === 'g' ? clamp(4 + ri(0, 3), 4, x.pk + 1) : 4 + (rnd() < 0.3 ? 1 : 0); if (x.yo > x.pk) x.base -= 2.5 * (x.yo - x.pk); }
+    starTraits(x);
+    if (ag === 4) { if (x.sex === 'c' && rnd() < 0.35) x.sex = 'g';
+      x.yo = x.sex === 'g' ? clamp(4 + ri(0, 3), 4, x.pk + (x.con === 'tough' ? 2 : 1)) : 4 + (rnd() < 0.3 ? 1 : 0); if (x.yo > x.pk) x.base -= { tough: 1.2, sound: 2.4, del: 3.6 }[x.con] * (x.yo - x.pk); }
     out.push(x); };
   const want = [[2, 'c', 0, 4], [2, 'c', 1, 4], [2, 'f', 0, 3], [2, 'f', 1, 3], [3, 'c', 0, 3], [3, 'c', 1, 4], [3, 'c', 2, 4], [3, 'c', 3, 2], [3, 'f', 0, 2], [3, 'f', 1, 3], [3, 'f', 2, 3], [4, null, 0, 4], [4, null, 1, 4], [4, null, 2, 5], [4, null, 3, 4]];
   // the older horses who stay on keep their places only while they're among the best of their trip: as many as before
@@ -213,7 +224,7 @@ function genField(r) {
   if (top) { // the season's stars
     const ag = r.a[1] === 2 ? 2 : r.a[0] === 3 && r.a[1] === 3 ? 3 : 0, p = r.cls === 'G1' ? 0.65 : r.cls === 'G2' ? 0.3 : 0.1, max = r.cls === 'G1' ? 5 : 3;
     for (const s of S.stars) { if (out.length >= max) break; if (ag ? s.ag !== ag : (s.ag === 2 || s.ag < r.a[0])) continue; if (r.sx === 'F' && s.sex !== 'f' || r.sx === 'C' && s.sex === 'f') continue; if (tripOff(s.t, r.f) > 0.5) continue;
-      if (rnd() < p) out.push({ n: s.n, s: s.s, ab: Math.round(starAb(s) * 10) / 10, g: s.g, st: s.st, fm: s.fm.slice(-3).join('') || form(), star: 1 }); }
+      if (rnd() < p * ({ tough: 1.2, del: 0.8 }[s.con] || 1)) out.push({ n: s.n, s: s.s, ab: Math.round(starAb(s) * 10) / 10, g: s.g, st: s.st, fm: s.fm.slice(-3).join('') || form(), star: 1 }); }
   }
   const sd = hc ? null : std(r);
   while (out.length < n) {

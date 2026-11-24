@@ -1151,6 +1151,7 @@ function drawPicker() {
       + yrs.map((y) => `<div class="kday">${2025 + y}${y === S.yr ? " · this season" : ""}</div><div class="panel">${rec.filter((x) => x.yr === y).reverse().map((x) => { const r = C.RACES[x.rid];
         return `<div class="krec p${Math.min(x.pos, 4)}"><div class="top"><span class="posn"><b>${x.pos}</b><i>of ${x.of}</i></span><span class="t"><b>${esc(r.name)}</b><i>${C.fmtDay(r.m.date, y)} · ${esc(trackOf(r.m))} · ${r.dist}</i><i>${esc(classOf(r))}</i></span></div></div>`; }).join("")}</div>`).join("")
       : `<p class="lede">No big-race runs yet: the record starts with this career.</p>`)
+      + (st.mat || st.con ? `<p class="knote">${st.mat ? `${{ e: "Early-maturing", n: "Normal maturity", l: "Late-maturing" }[st.mat]}: at ${st.sex === "f" ? "her" : "his"} best at ${{ e: "four", n: "five", l: "six" }[st.mat]}. ` : ""}${st.con ? { tough: "Tough: runs often and goes back slowly with age.", sound: "Sound: holds form a year or so past the peak.", del: "Delicate: runs less and goes back quickly once past the peak." }[st.con] : ""}</p>` : "")
       + (st.sex === "g" ? `<p class="knote">A gelding: no stud career, so he races on while he holds his form.</p>` : "")
       + `<div class="rows"><button class="btn line" type="button" data-act="bloodBack">${p.back ? "Back" : "Close"}</button></div>`;
   } else if (p.kind === "blood") {
