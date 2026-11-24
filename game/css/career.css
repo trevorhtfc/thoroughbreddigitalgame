@@ -664,3 +664,42 @@ body.starting .tb-toast{z-index:100}
 .rcl .wt{flex:none;text-align:right;min-width:44px;margin-left:auto;padding-left:8px}
 .rcl .wt b{display:block;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .rcl .wt i{display:block;font-style:normal;font-size:10.5px;color:var(--tb-muted);white-space:nowrap}
+
+/* ---- the horse's key reads (owner, 24 Nov): a proper portrait, a bold ability bar, best trip and ground up front ---- */
+.hpic{flex:none;width:64px;height:78px;border-radius:8px;overflow:hidden;position:relative;background:#eee6d4;box-shadow:0 0 0 1px var(--tb-line),0 2px 6px rgba(40,30,10,.18)}
+.hpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.hpic.big{width:96px;height:118px;border-radius:10px}
+.hcard .top .id b{font-size:22px}
+/* the bar: a darker track, a strong gold "could become", a full-height green "now", a clear black rating mark */
+.abar{background:#ddd4bf;box-shadow:inset 0 1px 2px rgba(40,30,10,.18)}
+.abar .pot{background:#dcae45;box-shadow:inset 0 0 0 1px rgba(150,105,20,.35)}
+.abar .now{top:0;bottom:0;border-radius:5px;background:var(--tb-green);box-shadow:0 0 0 1.5px #fff}
+.abar .or{width:4px;margin-left:-2px;background:#141412;box-shadow:0 0 0 1.5px #fff}
+.abar.mid{display:block;width:100%;height:16px;border-radius:8px}
+.abar.mid .pot,.abar.mid .now{border-radius:8px} .abar.mid .or{top:-4px;bottom:-4px}
+.abar.big{height:26px;border-radius:13px}
+.abar.big .pot{border-radius:13px} .abar.big .now{top:0;bottom:0;border-radius:13px} .abar.big .or{top:-5px;bottom:-5px;width:5px;margin-left:-2.5px}
+.panel.pot>div:first-child b{font-family:var(--tb-serif);font-size:22px;color:var(--tb-green)}
+/* the card's ability block and the two primary traits */
+.hkey{padding:2px 14px 6px}
+.abl .abh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 0 7px}
+.abl .abh i,.prim i{font-style:normal;font-family:var(--tb-display);font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--tb-muted)}
+.abl .abh b{font-family:var(--tb-serif);font-size:19px;line-height:1.1;color:var(--tb-green);text-align:right}
+.prim{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.prim>div,.prim>button{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:7px;background:#f3ecdc;border:1px solid var(--tb-line);text-align:left;color:var(--tb-ink)}
+.prim b{font-size:16.5px;font-weight:800;line-height:1.15}
+.prim b u{text-decoration:none;color:var(--tb-gold,#b8892b);margin-left:1px}
+.prim b em{font-style:normal;font-weight:600;color:var(--tb-muted)}
+.prim.big{margin-top:12px}
+.prim.big>button{padding:12px 12px 11px;gap:5px;background:var(--tb-panel);cursor:pointer}
+.prim.big>button.on{box-shadow:0 0 0 2px var(--tb-green)}
+.prim.big b{font-family:var(--tb-serif);font-size:24px;font-weight:700;color:var(--tb-green)}
+.prim.big small{font-size:12px;color:var(--tb-muted)}
+.prim.big .gp{margin-top:2px}
+/* seven tiles left: the last one takes the whole row */
+.t9s .t9:last-child:nth-child(3n+1){grid-column:1/-1;min-height:0}
+.abar .pot{margin:0;display:block}
+.akey .k.pot{background:#dcae45}
+.hcard .kfacts,.hcard .say{padding-left:14px}
+.hcard .hkey + .kfacts{padding-top:10px}
+.prim.big b{font-size:21px;line-height:1.15}

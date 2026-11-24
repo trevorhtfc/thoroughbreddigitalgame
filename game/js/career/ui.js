@@ -90,7 +90,7 @@ const potOf = (h) => ({ lo: R.potStar(h.k.pe - h.k.pw), hi: R.potStar(h.k.pe + h
 const AB = [40, 130], abX = (v) => Math.max(0, Math.min(100, (v - AB[0]) / (AB[1] - AB[0]) * 100));
 function abilityBar(h, big) {
   const k = h.k, pLo = k.pe - k.pw, pHi = k.pe + k.pw, now = R.estAb(h), nw = Math.max(2, k.pw * 0.45), a = abX(pLo), b = abX(pHi), c = abX(now - nw), d = abX(now + nw);
-  const bar = `<span class="abar${big ? " big" : ""}" title="Pale: what ${he(h)} could become. Solid: what ${he(h)} can run to now.${h.or != null ? " Black mark: rated " + h.or + "." : ""}">
+  const bar = `<span class="abar${big ? " big" : ""}" title="Gold: what ${he(h)} could become. Solid: what ${he(h)} can run to now.${h.or != null ? " Black mark: rated " + h.or + "." : ""}">
     <span class="pot" style="left:${a.toFixed(1)}%;width:${Math.max(2, b - a).toFixed(1)}%"></span><span class="now" style="left:${c.toFixed(1)}%;width:${Math.max(2, d - c).toFixed(1)}%"></span>${h.or != null ? `<span class="or" style="left:${abX(h.or).toFixed(1)}%"></span>` : ""}</span>`;
   if (!big) return bar;
   const marks = [[62, "Handicap"], [97, "Listed"], [118, "Group 1"]];
@@ -98,6 +98,18 @@ function abilityBar(h, big) {
     <div class="akey"><span><i class="k pot"></i>Could become</span><span><i class="k now"></i>Can run to now</span>${h.or != null ? `<span><i class="k or"></i>Rated ${h.or}</span>` : ""}</div></div>`;
 }
 const starsHtml = (h, big) => abilityBar(h, big);
+// (owner, 24 Nov: "the ability bar ... is the key item telling you how good your horse is ... make that bolder, and bring
+// the best trip and ground more prominent: these are primary traits")
+function ability(h) {
+  return `<div class="abl"><div class="abh"><i>Ability</i><b>${pword(h)}</b></div>${abilityBar(h).replace('class="abar"', 'class="abar mid"')}</div>`;
+}
+const GW = ["Heavy", "Softer", "Good", "Quicker", "Quick"];
+function tripRead(h) { const k = h.k; return k.trip ? { v: R.tripLabel(h.gs.trip), sure: k.trip >= 2 } : null; }
+function groundRead(h) { const k = h.k; if (!k.gh) return null; const [a, b] = k.gh; return { v: a === b ? GW[a] : `${GW[a]} to ${GW[b].toLowerCase()}`, sure: !!k.gsure }; }
+const readTxt = (x, none) => (x ? `${esc(x.v)}${x.sure ? "" : "<u>?</u>"}` : `<em>${none}</em>`);
+function primary(h) {
+  return `<div class="prim"><div><i>Best trip</i><b>${readTxt(tripRead(h), "Not known")}</b></div><div><i>Ground</i><b>${readTxt(groundRead(h), "Not known")}</b></div></div>`;
+}
 const starsOld = (h, big) => { const p = potOf(h), a = Math.min(5, Math.floor(p.lo + 0.25)), b = Math.min(5, Math.max(a, Math.ceil(p.hi - 0.25)));
   return `<span class="kstars${big ? " big" : ""}" title="Potential: gold is sure, pale is possible">${[1, 2, 3, 4, 5].map((i) => `<svg viewBox="0 0 20 20" class="${i <= a ? "s1" : i <= b ? "s2" : "s0"}">${STAR}</svg>`).join("")}</span>`; };
 const pword = (h) => { const p = potOf(h), a = R.potWord(p.lo), b = R.potWord(p.hi); return a === b ? a : p.hi - p.lo > 2.6 ? "Could be anything" : a + " to " + b.toLowerCase(); };
@@ -106,6 +118,8 @@ const formHtml = (h) => (h.form.length ? `<span class="form" title="Form: latest
 const who = (h) => `${h.age}yo ${C.sexWord(h)} · by ${esc(h.sire)}`;
 const PORT = { bay: [1, 3, 9], chestnut: [8, 10], brown: [7, 11], grey: [4, 12], black: [2, 5, 6] };
 const portOf = (h) => { const l = PORT[h.colour] || PORT.bay; return String(l[(h.id || 0) % l.length]).padStart(2, "0"); };
+// (owner, 24 Nov: "the pic is in a little circle and is a bit small") the horse's own portrait, framed, on its card and page
+const hpic = (h, big) => `<span class="hpic${big ? " big" : ""}"><img src="img/p${portOf(h)}.webp" alt="" loading="lazy"></span>`;
 const coat = (h) => `<span class="coat pt ${h.colour || "bay"}"><img src="img/p${portOf(h)}.webp" alt="" loading="lazy"></span>`;
 const rated = (h) => `<span class="mark"><b>${h.or != null ? h.or : "–"}</b><i>${h.or != null ? "Rating" : "No rating"}</i></span>`;
 function typeChip(r) {
@@ -459,15 +473,16 @@ function planSection(h) {
   return b;
 }
 function horseCard(h) {
-  return `<div class="hcard" id="h-${h.id}"><button class="top" type="button" data-act="horse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i></span>${rated(h)}</button>
-    <div class="kfacts">${starsHtml(h)}<span class="tk">${pword(h)}</span>${freshHtml(h)}${formHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}</div>`;
+  return `<div class="hcard" id="h-${h.id}"><button class="top" type="button" data-act="horse" data-h="${h.id}">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i></span>${rated(h)}</button>
+    <div class="hkey">${ability(h)}${primary(h)}</div>
+    <div class="kfacts">${freshHtml(h)}${formHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}</div>`;
 }
 SCREEN.stables = () => {
   if (UI.horse) { const h = C.horse(S, UI.horse); if (h) return horseView(h, "mine"); UI.horse = null; }
   const free = C.boxesFree(S), idle = C.todos(S).some((t) => t.k === "enter");
   return `<div class="sec"><h2>In training</h2><span>${S.horses.length} of ${T().boxes} boxes${free > 0 ? ` · ${free} free` : " · full"}</span>${idle ? `<button class="btn sm line r" type="button" data-act="picks">Trainer's picks</button>` : ""}</div>
     ${S.horses.length ? `<div class="rows">${S.horses.map(horseCard).join("")}</div>` : `<div class="empty">The yard is empty. Tattersalls is the place to start.</div>`}
-    <p class="knote"><b>The bar</b> is the trainer's view of ability: pale for what a horse could become, solid for what it can run to now, and a black mark for its official rating. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.</p>
+    <p class="knote"><b>The bar</b> is the trainer's view of ability: gold for what a horse could become, green for what it can run to now, and a black mark for its official rating. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.</p>
     <div class="sec"><h2>Your yard</h2><span>${T().boxes} boxes · ${T().pad} paddocks · ${money(C.monthlyBill(S).total)} a month</span></div>
     <div class="rows">${Object.entries(C.FAC).map(([k, f]) => { const have = C.fac(S)[k] || 0, done = have >= f.max;
       return `<div class="hcard fac${have ? " have" : ""}"><div class="plan${have ? " run" : ""}"><div class="p"><b>${esc(f.n)}${f.max > 1 && have ? ` · ${have} of ${f.max}` : have ? " ✓" : ""}</b>${esc(f.what)}<i class="facc">${done ? `Upkeep ${money(f.up)} a month` : `${money(f.cost)}, then ${money(f.up)} a month`}</i></div>${done ? "" : `<button class="btn sm" type="button" data-act="buyFac" data-k="${k}" ${S.cash >= f.cost ? "" : "disabled"}>Buy</button>`}</div></div>`; }).join("")}</div>
@@ -478,11 +493,17 @@ SCREEN.stables = () => {
 const CRAFT = ["Green", "Learning", "Nearly there", "Professional"];
 function tiles(h) {
   const k = h.k, g = h.gs, q = (lv, txt) => (lv === 0 ? "?" : txt + (lv === 1 ? "?" : ""));
-  const pips = `<span class="gp">${["H", "S", "G", "Qr", "Qk"].map((l, i) => { const kn = k.gr[i], gu = k.gh ? (R.groundMod(k.gh, i) > 0 ? 2 : R.groundMod(k.gh, i) === 0 ? 1 : 0) : null; return `<u class="${kn != null ? "g" + kn : gu != null ? "h" + gu : ""}">${l}</u>`; }).join("")}</span>`;
-  const t = [["mat", "Maturity", q(k.mat, LAB.mat[g.mat]), k.mat], ["trip", "Best trip", q(k.trip, R.tripLabel(g.trip)), k.trip], ["gr", "Ground", pips, k.gsure ? 2 : 1],
+  const t = [["mat", "Maturity", q(k.mat, LAB.mat[g.mat]), k.mat],
     ["build", "Build", q(k.build, LAB.build[g.build]), k.build], ["style", "Style", q(k.style, LAB.style[h.style]), k.style], ["temp", "Temperament", q(k.temp, LAB.temp[g.temp]), k.temp],
     ["con", "Constitution", q(k.con, LAB.con[g.con]), k.con], ["quirk", "Quirk", k.quirk === 2 ? (h.quirk ? R.QUIRKS[h.quirk] : "None") : "?", k.quirk === 2 ? 2 : 0], ["craft", "Racecraft", CRAFT[Math.min(3, h.craft)], 2]];
   return `<div class="t9s">${t.map((x) => `<button class="t9 k${x[3]}${UI.tile === x[0] ? " on" : ""}" type="button" data-act="tile" data-k="${x[0]}"><i>${x[1]}</i><b>${x[2]}</b></button>`).join("")}</div>`;
+}
+// the horse page's two primary traits, big, above the other tiles (tap for the trainer's word on each)
+function primaryBig(h) {
+  const k = h.k, tr = tripRead(h), gr = groundRead(h), sub = (x, lv) => (!x ? "Not known yet" : x.sure ? "Proven" : lv === 1 || !lv ? "Trainer's guess" : "Likely");
+  const pips = `<span class="gp">${["H", "S", "G", "Qr", "Qk"].map((l, i) => { const kn = k.gr[i], gu = k.gh ? (R.groundMod(k.gh, i) > 0 ? 2 : R.groundMod(k.gh, i) === 0 ? 1 : 0) : null; return `<u class="${kn != null ? "g" + kn : gu != null ? "h" + gu : ""}">${l}</u>`; }).join("")}</span>`;
+  return `<div class="prim big"><button class="${UI.tile === "trip" ? "on" : ""}" type="button" data-act="tile" data-k="trip"><i>Best trip</i><b>${readTxt(tr, "?")}</b><small>${sub(tr, k.trip)}</small></button>
+    <button class="${UI.tile === "gr" ? "on" : ""}" type="button" data-act="tile" data-k="gr"><i>Ground</i><b>${readTxt(gr, "?")}</b>${pips}</button></div>`;
 }
 function tileInfo(h, key) {
   const k = h.k, g = h.gs, H = He(h), unk = "Not known yet. Gallops give a first idea; racing settles it.";
@@ -566,11 +587,11 @@ function resultsView() {
 function horseView(h, kind, lot) {
   const mine = kind === "mine", stage = h.age < 2 ? (h.age === 1 ? "Yearling" : "Foal") + " " + (h.sex === "f" ? "filly" : "colt") : `${h.age}yo ${C.sexWord(h)}`;
   let b = `<button class="back" type="button" data-act="horse" data-h="">${BACK}${mine ? "All your horses" : kind === "lot" ? "Back to the sale" : "Back to the stud"}</button>
-    <div class="hcard"><div class="top" style="cursor:default">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${h.bred ? " · homebred" : ""} · by ${esc(h.sire)} (${starTxt(h.ss)}) out of ${esc(h.dam)} (${starTxt(h.ds)})</i></span>${h.age >= 2 ? rated(h) : ""}</div>
+    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${h.bred ? " · homebred" : ""} · by ${esc(h.sire)} (${starTxt(h.ss)}) out of ${esc(h.dam)} (${starTxt(h.ds)})</i></span>${h.age >= 2 ? rated(h) : ""}</div>
       ${mine ? `<div class="kfacts">${freshHtml(h)}${formHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
-    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>Your trainer's estimate. The pale band is what ${he(h)} could become, the solid band what ${he(h)} can run to now. Gallops and runs narrow them.</p></div>
-    ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
+    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>Your trainer's estimate. The gold band is what ${he(h)} could become, the green band what ${he(h)} can run to now. Gallops and runs narrow them.</p></div>
+    ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if (h.big.length) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
   if (kind === "lot" && lot) b += `<div class="sec"><h2>In the ring</h2></div>${lotCard(lot, true)}`;
   if (mine) b += planSection(h);
