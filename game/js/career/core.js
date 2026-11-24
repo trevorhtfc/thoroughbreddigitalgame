@@ -391,6 +391,8 @@ function sellable(S) {
   if (k.has("hit")) for (const h of S.horses) out.push({ kind: "h", id: h.id, n: h.n, what: `${h.age}yo ${SEXN[h.sex]} in training${h.or != null ? ", rated " + h.or : ""}` });
   if (k.has("yearling")) for (const y of S.young.filter((x) => x.stage === "yearling")) out.push({ kind: "y", id: y.id, n: y.n, what: `Yearling ${y.sex === "f" ? "filly" : "colt"} by ${y.sire}` });
   if (k.has("mare")) for (const m of S.mares) out.push({ kind: "m", id: m.id, n: m.n, what: `Broodmare, ${m.age}yo${m.inFoal ? `, in foal to ${m.inFoal.sire}` : ""}` });
+  if (k.has("breeze") && !k.has("hit")) for (const h of S.horses.filter((x) => x.age === 2 && !x.runs)) out.push({ kind: "h", id: h.id, n: h.n, what: `Unraced two-year-old ${SEXN[h.sex]}` });
+  if (k.has("breeze")) for (const y of S.young.filter((x) => x.stage === "ready")) out.push({ kind: "y", id: y.id, n: y.n, what: `Two-year-old ${y.sex === "f" ? "filly" : "colt"} by ${y.sire}` });
   if (k.has("foal")) for (const y of S.young.filter((x) => x.stage === "foal")) out.push({ kind: "f", id: y.id, n: y.n, what: `Foal ${y.sex === "f" ? "filly" : "colt"} by ${y.sire}` });
   return out;
 }
@@ -408,6 +410,36 @@ function sellAtSale(S, kind, id) {
   else if (kind === "m") S.mares = S.mares.filter((m) => m !== x); else S.young = S.young.filter((y) => y !== x);
   delete S.used[x.n];
   return { out: "sold", price, est, x, by, home };
+}
+// Entering ahead (owner, 24 Nov: "from each horse you should be able to enter them into sales from their horse card"):
+// a horse, a youngster or a mare is entered for a coming sale of its kind this season, and goes through the ring when that
+// sale opens. The result is in the news. Kinds: h in training, b a homebred two-year-old (breeze-ups), y yearling, f foal, m mare.
+const SALE_OF = { h: "hit", b: "breeze", y: "yearling", f: "foal", m: "mare" };
+function lotKind(S, id, mare) {
+  if (mare) return S.mares.some((m) => m.id === id) ? "m" : null;
+  if (horse(S, id)) return "h"; const y = S.young.find((x) => x.id === id); if (!y) return null;
+  return y.stage === "foal" ? "f" : y.stage === "yearling" ? "y" : "b";
+}
+function salesFor(S, kind, id) {
+  const want = SALE_OF[kind]; if (!want) return []; const h = kind === "h" && id != null && horse(S, id), early = h && h.age === 2 && !h.runs;
+  return Object.keys(SALES).map(Number).filter((w) => w >= S.week && (SALE_KINDS(SALES[w]).has(want) || early && SALE_KINDS(SALES[w]).has("breeze")) && !(w === S.week && S.sale && S.sale.opening)).sort((a, b) => a - b)
+    .map((w) => ({ week: w, name: SALES[w].name, on: w === S.week && !!S.sale }));
+}
+const consignKey = (kind, id) => kind + id;
+function consignedFor(S, kind, id) { return S.consign ? S.consign[consignKey(kind, id)] || null : null; }
+function consign(S, kind, id, week) {
+  use(S); if (!salesFor(S, kind, id).some((x) => x.week === week && !x.on)) throw new Error("That sale doesn't take this horse");
+  S.consign = S.consign || {}; S.consign[consignKey(kind, id)] = week;
+}
+function unconsign(S, kind, id) { if (S.consign) delete S.consign[consignKey(kind, id)]; }
+// at the start of a sale week: everything entered goes through the ring
+function ringConsigned(S) {
+  if (!S.consign || !S.sale) return;
+  for (const [k, w] of Object.entries(S.consign)) { if (w > S.week) continue; delete S.consign[k]; if (w < S.week) continue;
+    const kind = k[0], id = +k.slice(1), now = lotKind(S, id, kind === "m"); if (now !== kind) continue;
+    const r = sellAtSale(S, kind === "b" ? "y" : kind, id); if (!r) continue;
+    if (r.out === "sold") news(S, "sale", `${r.x.n} sold for ${money(r.price)}`, `Through the ring at ${S.sale.name}, bought by ${r.by}.${r.home ? " A homebred from a yard with a name fetches more." : ""}`, "tatts");
+    else news(S, "sale", `${r.x.n} bought back in`, `At ${S.sale.name} the bidding stopped at ${money(r.price)}, short of the ${money(Math.round(r.est * 0.7))} needed. ${r.x.n} comes home.`, "tatts"); }
 }
 // names of lots nobody of yours bought go back in the hat
 const freeNames = (S, lots) => { for (const l of lots) if (l.h && l.done !== "you") delete S.used[l.h.n]; };
@@ -443,6 +475,7 @@ function startWeek(S, first) {
   S.day = weekInfo(S.week).a; S.raced = null; S.wk = { cash0: S.cash, rep0: S.rep, res: [] };
   S.sale = SALES[S.week] ? makeSale(S, SALES[S.week]) : null; S.saleSeen = false;
   if (S.sale && !first) news(S, "sale", S.sale.name, S.sale.blurb + " On at Tattersalls this week.", "tatts");
+  ringConsigned(S);
   const nx = SALES[S.week + 1]; if (nx) news(S, "sale", "Next week: " + nx.name, nx.blurb + (SALE_KINDS(nx).has("hit") || SALE_KINDS(nx).has("yearling") || SALE_KINDS(nx).has("mare") ? " You can sell your own there too: look over what you might send." : ""), "tatts");
   // an entry made weeks ago may no longer be allowed (a win since, a new rating, a birthday)
   for (const h of S.horses) for (const [d, rid] of entriesIn(h, S.week)) { const why = whyNot(S, h, RACES[rid]);
@@ -1569,7 +1602,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

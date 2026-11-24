@@ -670,6 +670,12 @@ function resultsView() {
 }
 // kind: "mine" (in training), "young" (at the stud) or "lot" (in the sale ring)
 const HTABS = [["profile", "Profile"], ["plan", "Route & plan"], ["races", "Races"], ["record", "Record"]];
+// enter for a coming sale (the result comes in the news when the sale opens)
+function saleBtn(id, mare, sm) {
+  const k = C.lotKind(S, id, mare); if (!k) return ""; const w = C.consignedFor(S, k, id), L = C.salesFor(S, k, id);
+  if (!w && !L.length) return "";
+  return `<button class="btn ${sm ? "sm " : ""}line" type="button" data-act="askSale" data-id="${id}" data-m="${mare ? 1 : ""}">${w ? `Entered for ${esc(C.SALES[w].name)}` : "Enter for a sale"}</button>`;
+}
 function horseView(h, kind, lot) {
   const mine = kind === "mine", stage = h.age < 2 ? (h.age === 1 ? "Yearling" : "Foal") + " " + (h.sex === "f" ? "filly" : "colt") : `${h.age}yo ${C.sexWord(h)}`;
   let b = `<button class="back" type="button" data-act="horse" data-h="">${BACK}${mine ? "All your horses" : kind === "lot" ? "Back to the sale" : "Back to the stud"}</button>
@@ -688,10 +694,10 @@ function horseView(h, kind, lot) {
   if (h.age >= 2 && (!tab || tab === "record")) b += `<div class="sec"><h2>Race record</h2>${h.runs ? `<span>form ${esc(C.formFigs(h))}</span>` : ""}</div>${raceRecord(h)}`;
   if (mine && (!tab || tab === "record")) { const v = C.valueOf(S, h), stud = R.canStud(h);
     b += `<div class="sec"><h2>Money</h2></div><div class="panel"><table class="kv"><tr><td>Won</td><td class="kpos">${money(h.earn)}</td></tr><tr><td>Bought for</td><td>${money(h.cost)}</td></tr><tr><td>Keep and entry fees with you</td><td>${money(h.kept)}</td></tr></table></div>
-    <div class="sec"><h2>Decisions</h2></div><div class="rows"><button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell ${esc(h.n)} · ${money(v)}</button><button class="btn line" type="button" data-act="retireHome" data-h="${h.id}">Retire from racing, to a new home</button>
+    <div class="sec"><h2>Decisions</h2></div><div class="rows"><button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell ${esc(h.n)} · ${money(v)}</button>${saleBtn(h.id)}<button class="btn line" type="button" data-act="retireHome" data-h="${h.id}">Retire from racing, to a new home</button>
     ${h.sex === "f" && h.age >= 3 ? `<button class="btn line" type="button" data-act="retire" data-h="${h.id}" ${C.paddocksFree(S) > 0 ? "" : "disabled"}>Retire her to your stud${C.paddocksFree(S) > 0 ? "" : " (no paddock free)"}</button>` : ""}
     ${h.sex === "c" && stud ? `<button class="btn line" type="button" data-act="retire" data-h="${h.id}">Retire him to stand as a stallion · +${money(R.studFee(h))}</button>` : ""}</div>`; }
-  if (kind === "young") b += `<div class="rows" style="margin-top:14px">${h.stage === "ready" ? `<button class="btn" type="button" data-act="toYard" data-h="${h.id}" ${C.boxesFree(S) > 0 ? "" : "disabled"}>${C.boxesFree(S) > 0 ? "Move into the yard" : "No box free"}</button>` : ""}<button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell · ${money(C.youngValue(S, h))}</button></div>`;
+  if (kind === "young") b += `<div class="rows" style="margin-top:14px">${h.stage === "ready" ? `<button class="btn" type="button" data-act="toYard" data-h="${h.id}" ${C.boxesFree(S) > 0 ? "" : "disabled"}>${C.boxesFree(S) > 0 ? "Move into the yard" : "No box free"}</button>` : ""}${saleBtn(h.id)}<button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell · ${money(C.youngValue(S, h))}</button></div>`;
   return b;
 }
 // a horse's options, week by week: the best few of each, with the trainer's chance and how trip, ground and track fit
@@ -799,7 +805,7 @@ SCREEN.stud = (tab) => {
       <span class="mark"><b>${m.stars}★</b><i>Class</i></span></div>
     <div class="kfacts"><span class="tk">${R.tripLabel(Math.min(6, m.opt))} · ${R.groundLabel(m.gr)}</span></div>
     <div class="plan ${m.inFoal ? "run" : ""}"><div class="p">${m.inFoal ? `<b>In foal to ${bl(m.inFoal.sire)}</b>${m.inFoal.due <= S.yr ? "Due this spring." : "Due next spring. The foal races two years after that."}` : `<b>Not in foal</b>${openS ? "The covering season is open until the end of May." : "The covering season opens in February."}`}</div>
-      ${!m.inFoal && openS ? `<button class="btn sm" type="button" data-act="pickSire" data-m="${m.id}">Choose a stallion</button>` : ""}</div></div>`;
+      ${!m.inFoal && openS ? `<button class="btn sm" type="button" data-act="pickSire" data-m="${m.id}">Choose a stallion</button>` : ""}</div>${saleBtn(m.id, true, true) ? `<div class="rows" style="margin:0;padding:10px 14px 14px">${saleBtn(m.id, true, true)}</div>` : ""}</div>`;
   const young = (h) => `<div class="hcard"><button class="top" type="button" data-act="horse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${h.stage === "foal" ? "Foal" : h.stage === "yearling" ? "Yearling" : "Two-year-old"} ${h.sex === "f" ? "filly" : "colt"} · by ${bl(h.sire)} out of ${bl(h.dam)}</i></span></button>
     <div class="kfacts">${starsHtml(h)}<span class="tk">${h.stage === "foal" ? "Too early to say much" : LOOKS[h.looks]}</span><span class="tk">${h.stage === "foal" ? "Races in two years" : h.stage === "yearling" ? "Comes into training in January" : "Ready for the yard"}</span></div>
     ${h.stage === "ready" ? `<div class="plan"><div class="p"></div><button class="btn sm" type="button" data-act="toYard" data-h="${h.id}" ${C.boxesFree(S) > 0 ? "" : "disabled"}>${C.boxesFree(S) > 0 ? "Move into the yard" : "No box free"}</button></div>` : ""}</div>`;
@@ -1147,6 +1153,16 @@ function drawPicker() {
     body = all.map((s) => { const bar = R.pairProblem(s, m), lock = !mine.includes(s), poor = !lock && s.fee > S.cash, note = R.lineNote(s, m);
       return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor || bar ? "disabled" : ""}><span class="t"><b>${bl(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span>${note && !bar ? ` <span class="ktg">${note}</span>` : ""}${s.fresh != null && S.season - s.fresh < 3 ? ` <span class="ktg">First-season sire</span>` : ""}</b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
         ${bar ? `<i>${esc(bar)}</i>` : lock ? `<i>His book opens at ${(C.TIERS.slice(1).find((t) => t.fee >= s.fee) || C.TIERS[5]).n}</i>` : poor ? `<i>More than the bank holds</i>` : ""}</span><span class="r"><b>${s.own ? "Yours, free" : money(s.fee)}</b></span></button>`; }).join("");
+  } else if (p.kind === "sale") {
+    const x = p.mare ? S.mares.find((m) => m.id === p.id) : C.horse(S, p.id) || S.young.find((y) => y.id === p.id), k = x && C.lotKind(S, p.id, p.mare);
+    if (!k) { UI.picker = null; return drawPicker(); }
+    const w = C.consignedFor(S, k, p.id), L = C.salesFor(S, k, p.id);
+    head = `<i>Enter for a sale</i><b>${esc(x.n)}</b><span>Entered ahead, ${p.mare ? "she" : x.sex === "f" ? "she" : "he"} goes through the ring when the sale opens. The rival trainers bid on pedigree, looks and form; below 70% of the guide ${p.mare || x.sex === "f" ? "she" : "he"} is bought back in, for a small fee.</span>`;
+    body = (L.length ? L.map((l) => l.on
+      ? `<button class="kopt" type="button" data-act="ring" data-k="${k === "b" ? "y" : k}" data-id="${p.id}"><span class="t"><b>${esc(l.name)}</b><i>On at Tattersalls this week: into the ring now</i></span><span class="r"><b>Now</b></span></button>`
+      : `<button class="kopt${w === l.week ? " on" : ""}" type="button" data-act="consign" data-k="${k}" data-id="${p.id}" data-w="${l.week}"><span class="t"><b>${esc(l.name)}</b><i>${esc(C.fmtSpan(l.week, S.yr))}</i></span><span class="r">${w === l.week ? "Entered" : ""}</span></button>`).join("")
+      : `<div class="empty">No sale for ${p.mare ? "a mare" : "this horse"} left this season.</div>`)
+      + `<div class="rows" style="margin-top:12px">${w ? `<button class="btn line" type="button" data-act="unconsign" data-k="${k}" data-id="${p.id}">Take out of ${esc(C.SALES[w].name)}</button>` : ""}<button class="btn" type="button" data-act="unpick">Done</button></div>`;
   } else if (p.kind === "sell") {
     const h = C.horse(S, p.hid) || S.young.find((x) => x.id === p.hid), v = h.stage ? C.youngValue(S, h) : C.valueOf(S, h);
     head = `<i>Sell</i><b>${esc(h.n)}</b><span>${h.stage ? "From the stud" : who(h)}</span>`;
@@ -1227,6 +1243,9 @@ const ACT = {
   startNew: () => startCareer(null),
   startDel: (d) => { if (!confirmTwice(d)) return; const x = slots(); x.list = x.list.filter((q) => q.id !== d.id); if (x.cur === d.id) x.cur = null; putSlots(x); try { localStorage.removeItem(SKEY(d.id)); } catch (e) {} if (CUR === d.id) CUR = null; if (SIGN && SIGN.signed()) SIGN.cloudDel(d.id); START.cloud = (START.cloud || []).filter((c) => c.slot !== d.id); drawStart(); toast("That career is deleted."); },
   unpick: () => { UI.picker = null; drawPicker(); },
+  askSale: (d) => { UI.picker = { kind: "sale", id: +d.id, mare: !!d.m }; drawPicker(); },
+  consign: (d) => { act(() => C.consign(S, d.k, +d.id, +d.w)); toast(`Entered for ${C.SALES[+d.w].name}.`); drawPicker(); render(); },
+  unconsign: (d) => { act(() => C.unconsign(S, d.k, +d.id)); toast("Taken out of the sale."); drawPicker(); render(); },
   buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
   hireAgent: (d) => { const i = +d.i, a = C.AGENTS[i], err = act(() => C.hireAgent(S, i)); toast(err || (i ? `${a.n} is your bloodstock agent. His word is on every lot.` : "Your agent is let go."), !!err); },
   ring: (d) => { const r = act(() => C.sellAtSale(S, d.k, +d.id)); if (!r) return; if (r.out === "sold") { toast(`${r.x.n} sold to ${r.by} for ${money(r.price)}${r.home ? " (a homebred from a yard with a name)" : ""}.`); if (B.Sound.gavel) B.Sound.gavel(); } else toast(`${r.x.n} didn't make ${money(Math.round(r.est * 0.7))} and is bought back in.`, true); },
