@@ -99,7 +99,7 @@
 <script src="js/career/core.js?v=40ca7ff8ad"></script>
 <script src="js/board.js?v=d7364f7282"></script>
 <script src="js/signin.js?v=b5c7f75ed5"></script><!-- sign in, and careers in your account (23 Nov) -->
-<script src="js/career/ui.js?v=b22a61f47a"></script>
+<script src="js/career/ui.js?v=120d923605"></script>
 <script type="module">
 // The race engine (race-engine/engine.js in the repo) and the courses built for the 3D race view so far (the ten the live
 // site stages: tools/stage.py). Every career race
@@ -120,4 +120,6 @@ get("assets/engine/settings.json").then((st) => { settings = st; return Promise.
   .catch((e) => { window.ENGINE_FAILED = String(e); console.warn("race engine", e); })
   .finally(() => { window.ENGINE_DONE = 1; dispatchEvent(new Event("engine-ready")); });
 </script>
-<script type="module" src="js/life.js?v=3d3601cd65"></script>
+<!-- (24 Nov: the owner's phone kept reloading the page, out of memory: the map's 3D life, decoration, is left off on
+     phones, where the race view needs the memory) -->
+<script>if (!document.documentElement.classList.contains("lite")) { const s = document.createElement("script"); s.type = "module"; s.src="js/life.js?v=3d3601cd65"; document.body.appendChild(s); }</script>

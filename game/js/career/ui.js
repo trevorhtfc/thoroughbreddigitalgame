@@ -1209,7 +1209,7 @@ const ACT = {
   planGo: (d) => { const h = C.horse(S, +d.h), err = act(() => C.followPlan(S, +d.h, d.k)); UI.planK = null; render(); toast(err || `${h.n} is on ${d.k === "plan" ? "the trainer's plan" : d.k === "high" ? "the Aim high plan" : "the Keep busy plan"}. Entries go in three weeks before each race.`, !!err); },
   planDrop: (d) => { const h = C.horse(S, +d.h); act(() => C.dropPlan(S, +d.h)); UI.planK = null; render(); toast(`${h.n} is off the plan. Entries already made stay.`); },
   askNew: () => ACT.toStart(),
-  toStart: () => { save(); cloudNow(); UI.picker = null; UI.sheet = null; render(); drawStart(); },
+  toStart: () => { save(); cloudNow(); try { sessionStorage.removeItem("tb-career-live"); } catch (e) {} UI.picker = null; UI.sheet = null; render(); drawStart(); },
   startGo: async (d) => { const e = (START.cloud || []).find((c) => c.slot === d.id);
     if (e && (d.remote || d.newer)) { toast("Bringing it down from your account…"); const obj = SIGN && (await SIGN.cloudGet(d.id));
       if (!obj) { if (!d.remote) return startCareer(d.id); return toast("Couldn't reach your account just now. Try again with signal.", true); }
@@ -1295,9 +1295,13 @@ function startCareer(id) {
   Object.assign(UI, { sheet: null, horse: null, lot: null, picker: null, calWeek: S.week, meet: {}, report: null, rd: null, tab: {}, planK: null, routeLook: null, cm: null });
   if (S.rd) { UI.rd = { stage: "card" }; UI.sheet = "raceday"; }           // a career left in the middle of race day picks it up at the same race
   $("cstart").hidden = true; document.body.classList.remove("starting"); save(); render();
+  try { sessionStorage.setItem("tb-career-live", CUR); } catch (e) {}   // (a reload, on a phone short of memory, comes straight back here)
   if (!S.colours && !S.rd) ACT.colours({ first: 1 });   // a career with no colours yet starts by choosing them
 }
-render(); drawStart();
+// (owner, 24 Nov: "the game crashes me out a lot, having to refresh back to the main menu"): a phone short of memory
+// reloads the page; the career that was open comes straight back, at the same moment, not the start screen
+{ let live = null; try { live = sessionStorage.getItem("tb-career-live"); } catch (e) {}
+  render(); if (live && loadSlot(live)) startCareer(live); else drawStart(); }
 addEventListener("engine-ready", () => render());   // the chances allow for the engine's luck once it has loaded
 window.CAREER_UI = { get S() { return S; }, UI, open, close, render, ACT };
 })();
