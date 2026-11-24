@@ -147,7 +147,7 @@ if (typeof document !== "undefined" && document.body && !document.getElementById
 function bloodCard(b) {
   const x = b.x, s = b.kind === "s";
   return `<div class="hc ${s ? "s" : "m"} bcard"><div class="hc-top"><span class="hc-l">${s ? "S" : "M"}</span><span class="hc-n">${esc(x.n)}</span></div>
-    <div class="hc-b"><div class="hc-r">${pips(x.stars)}${s ? `<span class="hc-fee">${x.own ? "Yours" : money(x.fee)}</span>` : x.age ? `<span class="hc-pk"><b>${x.age}</b> years old</span>` : ""}</div>
+    <div class="hc-b"><div class="hc-r">${pips(x.stars)}${s && x.vary ? `<span class="hc-vary">Unproven</span>` : ""}${s ? `<span class="hc-fee">${x.own ? "Yours" : money(x.fee)}</span>` : x.age ? `<span class="hc-pk"><b>${x.age}</b> years old</span>` : ""}</div>
     <div class="hc-trip"><b>${R.tripLabel(Math.min(6, x.opt))}</b></div>
     <div class="hc-meta"><span><b>${esc(x.line || "–")} | ${esc(x.code || "–")}</b></span><span>Stock peak <b>${PEAKW[x.peak] || "with time"}</b></span></div>
     <div class="hc-g">${R.groundLabel(x.gr)}</div></div></div>`;
@@ -156,7 +156,7 @@ function bloodFacts(b) {
   const x = b.x, out = [];
   if (b.kind === "s") {
     if (x.by) out.push(`By ${bl(x.by)}.`); if (x.peakOR) out.push(`Raced to a rating of ${x.peakOR}.`);
-    if (x.fresh != null && S.season - x.fresh < 3) out.push("A first-season sire: his stock are still to be seen.");
+    if (x.vary) { const r1 = C.run1Of(x); out.push(`Unproven as a sire: ${r1 > S.season ? `his first crop runs in ${2025 + r1}` : "his first two-year-olds are running this season"}. His stars are the market's view of his own racing; his stock could prove a star better or worse, and his stars are firmed up after their first season.`); }
     out.push(`His stock are best at ${R.tripLabel(Math.min(6, x.opt))}, ${R.groundLabel(x.gr).toLowerCase()}, and come to hand ${PEAKW[x.peak] || "with time"}.`);
     out.push(x.own ? "He stands at your stud: free to your mares." : `A cover costs ${money(x.fee)}.`);
   } else {
@@ -1159,7 +1159,7 @@ function drawPicker() {
       .sort((a, b) => (!!R.pairProblem(a, m)) - (!!R.pairProblem(b, m)) || (a.fee > cap) - (b.fee > cap) || (a.fee > S.cash) - (b.fee > S.cash) || (b.own || 0) - (a.own || 0) || b.stars - a.stars || a.fee - b.fee);
     head = `<i>Choose a stallion</i><b>${esc(m.n)}</b><span>She is ${mareLine(m)}. Stars are class: she can go to a stallion of up to one star below her, or up to three above. An outcross (a different sire line) breeds a little better; the same line, and above all the same family, a little worse. A sire also passes on his trip, his ground and when his stock mature.</span>`;
     body = all.map((s) => { const bar = R.pairProblem(s, m), lock = !mine.includes(s), poor = !lock && s.fee > S.cash, note = R.lineNote(s, m);
-      return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor || bar ? "disabled" : ""}><span class="t"><b>${bl(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span>${note && !bar ? ` <span class="ktg">${note}</span>` : ""}${s.fresh != null && S.season - s.fresh < 3 ? ` <span class="ktg">First-season sire</span>` : ""}</b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
+      return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor || bar ? "disabled" : ""}><span class="t"><b>${bl(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span>${note && !bar ? ` <span class="ktg">${note}</span>` : ""}${s.vary ? ` <span class="ktg">Unproven sire</span>` : ""}</b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
         ${bar ? `<i>${esc(bar)}</i>` : lock ? `<i>His book opens at ${(C.TIERS.slice(1).find((t) => t.fee >= s.fee) || C.TIERS[5]).n}</i>` : poor ? `<i>More than the bank holds</i>` : ""}</span><span class="r"><b>${s.own ? "Yours, free" : money(s.fee)}</b></span></button>`; }).join("");
   } else if (p.kind === "sale") {
     const x = p.mare ? S.mares.find((m) => m.id === p.id) : C.horse(S, p.id) || S.young.find((y) => y.id === p.id), k = x && C.lotKind(S, p.id, p.mare);

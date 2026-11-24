@@ -103,7 +103,7 @@ function lineMod(s, m) {
   return 0;
 }
 function foal(sire, dam, o = {}) {
-  const lm = o.pot != null ? 0 : lineMod(sire, dam), mean = 47 + 7 * sire.stars + 6.5 * dam.stars + lm;
+  const lm = o.pot != null ? 0 : lineMod(sire, dam), mean = 47 + 7 * (sire.ts || sire.stars) + 6.5 * dam.stars + lm;   // (sire.ts: what an unproven sire really is)
   let res = gauss() * 9.5; if (rnd() < 0.05) res += 8 + rnd() * 12;
   if (o.res != null) res = o.res;
   const pot = clamp(Math.round(o.pot != null ? o.pot : mean + res), 38, 138);

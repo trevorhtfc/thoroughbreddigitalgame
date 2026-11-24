@@ -114,14 +114,48 @@ let BOOK_S = null, BOOK_M = null, BOOK_FOR = null, BOOK_KEY = "";
 const studAge = (S, x, kind) => x.age0 != null ? x.age0 + (S.season - x.fresh) : (kind === "s" ? 6 + Math.floor(jhash(x.n, "age") * 13) : 4 + Math.floor(jhash(x.n, "mage") * 15)) + (S.season - (S.season0 || S.season));
 const pensionAt = (x, kind) => kind === "s" ? 21 + Math.floor(jhash(x.n, "pen") * 4) : 20 + Math.floor(jhash(x.n, "mpen") * 3);
 const inBook = (S, x, kind) => studAge(S, x, kind) < pensionAt(x, kind);
+// YOUNG SIRES (owner, 24 Nov: "the new stallions should still be considered variable star ratings ... they can be
+// firmed up over the time of the game ... same with new stallions entering in future seasons ... based on their
+// performances"). Until his first two-year-olds have raced, a stallion is rated by the market on his own racing; as a
+// sire he may turn out a star better or worse. His foals get what he really is (x.ts); the book shows his stars as
+// unproven. At the New Year after his first crop's two-year-old season his stars are firmed up, the news says so, and
+// his fee follows. The data's young sires, by the year their first crop runs (season 1 is 2026):
+const YOUNG_SIRES = { Baaeed: 2026, "Native Trail": 2026, Vadeni: 2026, "Little Big Bear": 2026, "Study Of Man": 2027, Paddington: 2027, Mostahdaf: 2027, "Ace Impact": 2027,
+  "Modern Games": 2027, Chaldean: 2027, "King of Steel": 2028, "Auguste Rodin": 2028, "City of Troy": 2028 };
+const run1Of = (x) => YOUNG_SIRES[x.n] ? YOUNG_SIRES[x.n] - 2025 : x.run1 != null ? x.run1 : x.fresh != null ? x.fresh + 3 : null;
+function trueStars(S, x) {
+  if (S.tsKey == null) S.tsKey = String(S.seed); const r = jhash(x.n, "ts" + S.tsKey);
+  return clamp(x.stars0 + (r < 0.25 ? -1 : r < 0.75 ? 0 : 1), 1, 5);
+}
+// the stallions' stars as this career has them: unproven (x.vary, x.ts) or firmed up (S.sireFirm)
+function sireStars(S, list) {
+  for (const x of list) {
+    if (x.stars0 == null) { x.stars0 = x.stars; x.fee0 = x.fee; }
+    const run1 = run1Of(x), firm = S.sireFirm && S.sireFirm[x.n];
+    if (firm != null) { x.stars = firm; x.fee = x.own ? 0 : R.nice(x.fee0 * SFEE[firm] / SFEE[x.stars0]); delete x.ts; x.vary = 0; }
+    else { x.stars = x.stars0; x.fee = x.fee0; if (run1 != null && S.season <= run1) { x.ts = trueStars(S, x); x.vary = 1; } else { delete x.ts; x.vary = 0; } }
+  }
+}
+// at the New Year: the young sires whose first two-year-olds have just had their season
+function firmSires(S, rep) {
+  S.sireFirm = S.sireFirm || {}; const out = [];
+  for (const x of BOOK_S.concat(S.newSires || [], S.studs || [])) { if (S.sireFirm[x.n] != null || run1Of(x) !== S.season - 1 || x.stars0 == null) continue;
+    const t = trueStars(S, x); S.sireFirm[x.n] = t; out.push([x, t]); }
+  if (!out.length) return; BOOK_KEY = "";
+  const say = ([x, t]) => `${x.n}: ${t > x.stars0 ? `better than his own racing promised, up to ${"★".repeat(t)}` : t < x.stars0 ? `disappointing, down to ${"★".repeat(t)}` : `as good as expected, ${"★".repeat(t)}`}`;
+  news(S, "stud", out.length === 1 ? `${out[0][0].n}'s first crop has had its season` : "Young sires: the first crops have had their season", out.map(say).join(". ") + ". Their stars and fees are firmed up.", "stud");
+  for (const o of out) rep.events.push({ kind: "stud", text: `Young sire ${say(o)}.` });
+}
 function studBook(S) {
   const d = R.D; if (!d) return; if (!BOOK_S) { BOOK_S = d.stallions.slice(); BOOK_M = d.mares.slice(); }
   if (S.season0 == null && S.season != null) S.season0 = S.season;
-  const key = [S.season, (S.newSires || []).length, (S.newMares || []).length].join("/");
+  const key = [S.season, (S.newSires || []).length, (S.newMares || []).length, Object.keys(S.sireFirm || {}).length, (S.studs || []).length].join("/");
   if (BOOK_FOR === S && BOOK_KEY === key) return;
   const all = BOOK_S.concat(S.newSires || []), mares = BOOK_M.concat(S.newMares || []);
   d.stallions.length = 0; d.stallions.push(...all.filter((x) => inBook(S, x, "s"))); d.retired = all.filter((x) => !inBook(S, x, "s"));
   d.mares.length = 0; d.mares.push(...mares.filter((x) => inBook(S, x, "m"))); BOOK_FOR = S; BOOK_KEY = key;
+  for (const x of S.studs || []) if (x.run1 == null) x.run1 = S.season + 3;   // your own stallions: unproven until their first crop runs
+  sireStars(S, all.concat(S.studs || []));
 }
 const SFEE = [0, 10000, 30000, 75000, 125000, 200000];   // a stallion's fee by his stars (the data's own fee levels)
 // The rival stars who retired this New Year (in the rules' list before, not after) go to stud
@@ -149,7 +183,7 @@ function toStud(S, before, rep) {
   const fillies = gone.filter((x) => x.sex === "f").sort((a, b) => rate(b) - rate(a)).slice(0, 3);
   for (const x of fillies) { const r = rate(x), stars = r >= 126 ? 5 : r >= 118 ? 4 : r >= 110 ? 3 : 2, sire = sireFor(stars);
     (S.newMares = S.newMares || []).push({ line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: "n", gr: x.g, fee: 0, by: sire.n, peakOR: Math.round(r), fresh: S.season, age0: x.ag + 1 }); }
-  if (made.length) news(S, "stud", made.length === 1 ? `New at stud: ${made[0].n}` : `${made.length} new stallions at stud`, made.map((st) => `${st.n} (by ${st.by}), rated ${st.peakOR}: ${"★".repeat(st.stars)} at ${money(st.fee)}`).join(". ") + ". First-season sires: their stock is still unknown.", "stud");
+  if (made.length) news(S, "stud", made.length === 1 ? `New at stud: ${made[0].n}` : `${made.length} new stallions at stud`, made.map((st) => `${st.n} (by ${st.by}), rated ${st.peakOR}: ${"★".repeat(st.stars)} at ${money(st.fee)}`).join(". ") + ". Unproven sires: until their first crop has run, each could prove a star better or worse.", "stud");
   if (fillies.length) rep.events.push({ kind: "stud", text: `${fillies.length} of the best fillies have retired to the paddocks: their foals will be in the sales.` });
   studBook(S);
 }
@@ -1559,7 +1593,7 @@ function endWeek(S) {
 function advance(S) { for (;;) { if (todayRunners(S).length) { goRacing(S); finishDay(S); } const n = skip(S); if (n.week) return n.week; } }
 // 1 January: the rules age every horse and bring on a new crop of rival stars; the hub moves its young stock up a year
 function newYear(S, rep) {
-  const before = S.mares.slice(), stars0 = (S.stars || []).slice(); R.newYear(); toStud(S, stars0, rep);
+  const before = S.mares.slice(), stars0 = (S.stars || []).slice(); R.newYear(); toStud(S, stars0, rep); firmSires(S, rep); studBook(S);
   for (const m of before) if (!S.mares.includes(m)) { rep.events.push({ kind: "stud", text: `${m.n} has been retired from the paddocks at ${m.age}.` }); news(S, "stud", `${m.n} is retired`, `At ${m.age} her breeding days are over. A paddock is free.`, "stud"); }
   for (const y of S.young) { y.age++; y.stage = y.age >= 2 ? "ready" : "yearling"; }
   for (const y of S.young.filter((x) => x.stage === "ready")) if (R.boxesFree() > 0) { moveToYard(S, y.id); rep.events.push({ kind: "yard", text: `${y.n}, now two, has come into the yard from the stud.` }); }
@@ -1602,7 +1636,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
