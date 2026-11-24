@@ -87,21 +87,36 @@ const hash = (s) => { let x = 7; for (let i = 0; i < s.length; i++) x = (x * 31 
 const starTxt = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 // potential, from the trainer's estimate only: gold is what he is sure of, pale what the horse might be
 const potOf = (h) => ({ lo: R.potStar(h.k.pe - h.k.pw), hi: R.potStar(h.k.pe + h.k.pw) });
-const AB = [40, 130], abX = (v) => Math.max(0, Math.min(100, (v - AB[0]) / (AB[1] - AB[0]) * 100));
-function abilityBar(h, big) {
-  const k = h.k, pLo = k.pe - k.pw, pHi = k.pe + k.pw, now = R.estAb(h), nw = Math.max(2, k.pw * 0.45), a = abX(pLo), b = abX(pHi), c = abX(now - nw), d = abX(now + nw);
-  const bar = `<span class="abar${big ? " big" : ""}" title="Gold: what ${he(h)} could become. Solid: what ${he(h)} can run to now.${h.or != null ? " Black mark: rated " + h.or + "." : ""}">
-    <span class="pot" style="left:${a.toFixed(1)}%;width:${Math.max(2, b - a).toFixed(1)}%"></span><span class="now" style="left:${c.toFixed(1)}%;width:${Math.max(2, d - c).toFixed(1)}%"></span>${h.or != null ? `<span class="or" style="left:${abX(h.or).toFixed(1)}%"></span>` : ""}</span>`;
-  if (!big) return bar;
+const AB = [40, 146], abX = (v) => Math.max(0, Math.min(100, (v - AB[0]) / (AB[1] - AB[0]) * 100));
+// (owner, 24 Nov, with Starters Orders' horse stats: "a full solid bar up to current ability, extending further for
+// potential ability, with the line for the current rating overlaid"): solid green from nothing up to what the horse can
+// run to now; a lighter green on to what it could become, fading out where the trainer isn't sure; the official
+// rating a black line across it
+// (owner, 24 Nov, 10:53: "a small marker for every 10 or so, 140 max down to 70, to contextualise it, on the stables
+// cards too; gradients to show potential against current, and a gradient zone that tightens up as we learn the true
+// ability"): one fill, solid green up to what it can surely run to now, shading into the lighter green across the
+// trainer's doubt about that, the lighter green on to what it should become, fading out across the doubt about that;
+// as gallops and runs narrow the doubt, the shaded zones close up. The official rating is the black line; the scale
+// is marked every 10.
+const TICKS = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
+function abilityBar(h, big, withScale) {
+  const k = h.k, now = R.estAb(h), dn = Math.max(1, k.pw * 0.3), pot = Math.max(now + dn, k.pe), dp = Math.max(1.5, k.pw * 0.9);
+  const G = "var(--tb-green)", L = "#a9cfb4", pc = (v) => abX(v).toFixed(1) + "%";
+  const grad = `linear-gradient(90deg, ${G} 0%, ${G} ${pc(now - dn)}, ${L} ${pc(now + dn)}, ${L} ${pc(Math.max(now + dn, pot - dp * 0.5))}, rgba(169,207,180,0) ${pc(pot + dp)})`;
+  const ticks = TICKS.map((v) => `<span class="tk${v % 20 === 0 ? " maj" : ""}" style="left:${pc(v)}"></span>`).join("");
+  const bar = `<span class="abar${big ? " big" : ""}" title="Solid green: what ${he(h)} can run to now. Lighter green: what ${he(h)} could become. The shaded edges are what the trainer isn't sure of yet.${h.or != null ? " Black line: rated " + h.or + "." : ""}">
+    <span class="fill" style="background:${grad}"></span>${ticks}${h.or != null ? `<span class="or" style="left:${pc(h.or)}">${big ? `<i>${h.or}</i>` : ""}</span>` : ""}</span>`;
+  const scale = `<div class="ascale n">${TICKS.map((v) => `<span style="left:${pc(v)}">${v}</span>`).join("")}</div>`;
+  if (!big) return withScale ? bar + scale : bar;
   const marks = [[62, "Handicap"], [97, "Listed"], [118, "Group 1"]];
-  return `<div class="abig">${bar}<div class="ascale">${marks.map(([v, t]) => `<span style="left:${abX(v).toFixed(1)}%">${t}</span>`).join("")}</div>
-    <div class="akey"><span><i class="k pot"></i>Could become</span><span><i class="k now"></i>Can run to now</span>${h.or != null ? `<span><i class="k or"></i>Rated ${h.or}</span>` : ""}</div></div>`;
+  return `<div class="abig">${bar}${scale}<div class="ascale w">${marks.map(([v, t]) => `<span style="left:${pc(v)}">${t}</span>`).join("")}</div>
+    <div class="akey"><span><i class="k now"></i>Can run to now</span><span><i class="k pot"></i>Could become</span><span><i class="k soft"></i>Not sure yet</span>${h.or != null ? `<span><i class="k or"></i>Rated ${h.or}</span>` : ""}</div></div>`;
 }
 const starsHtml = (h, big) => abilityBar(h, big);
 // (owner, 24 Nov: "the ability bar ... is the key item telling you how good your horse is ... make that bolder, and bring
 // the best trip and ground more prominent: these are primary traits")
 function ability(h) {
-  return `<div class="abl"><div class="abh"><i>Ability</i><b>${pword(h)}</b></div>${abilityBar(h).replace('class="abar"', 'class="abar mid"')}</div>`;
+  return `<div class="abl"><div class="abh"><i>Ability</i><b>${pword(h)}</b></div>${abilityBar(h, false, true).replace('class="abar"', 'class="abar mid"')}</div>`;
 }
 const GW = ["Heavy", "Softer", "Good", "Quicker", "Quick"];
 function tripRead(h) { const k = h.k; return k.trip ? { v: R.tripLabel(h.gs.trip), sure: k.trip >= 2 } : null; }
@@ -114,6 +129,7 @@ const starsOld = (h, big) => { const p = potOf(h), a = Math.min(5, Math.floor(p.
   return `<span class="kstars${big ? " big" : ""}" title="Potential: gold is sure, pale is possible">${[1, 2, 3, 4, 5].map((i) => `<svg viewBox="0 0 20 20" class="${i <= a ? "s1" : i <= b ? "s2" : "s0"}">${STAR}</svg>`).join("")}</span>`; };
 const pword = (h) => { const p = potOf(h), a = R.potWord(p.lo), b = R.potWord(p.hi); return a === b ? a : p.hi - p.lo > 2.6 ? "Could be anything" : a + " to " + b.toLowerCase(); };
 const freshHtml = (h) => `<span class="fresh ${h.fresh < 50 ? "low" : h.fresh < 75 ? "mid" : ""}"><span class="barx"><span style="width:${h.fresh}%"></span></span>${h.inj > 0 ? `Off ${h.inj} wk` : h.fresh >= 90 ? "Fresh" : h.fresh >= 75 ? "Ready" : h.fresh >= 50 ? "A bit flat" : "Tired"}</span>`;
+const formLine = (h) => `<span class="hform"><i>Form</i>${h.form.length ? `<b>${C.formFigs(h, 10).replace(/1/g, "<em>1</em>")}</b>` : `<b class="un">Unraced</b>`}</span>`;
 const formHtml = (h) => (h.form.length ? `<span class="form" title="Form: latest on the right, 0 for tenth or worse, a dash between seasons">${C.formFigs(h, 8).replace(/1/g, "<em>1</em>")}</span>` : `<span class="form" style="color:#9d978a;font-weight:700">Unraced</span>`);
 // ---- stallions and mares: every name opens its card (owner, 24 Nov)
 function bloodOf(n) {
@@ -514,16 +530,16 @@ function planSection(h) {
   return b;
 }
 function horseCard(h) {
-  return `<div class="hcard" id="h-${h.id}"><button class="top" type="button" data-act="horse" data-h="${h.id}">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i></span>${rated(h)}</button>
+  return `<div class="hcard" id="h-${h.id}"><button class="top" type="button" data-act="horse" data-h="${h.id}">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i>${formLine(h)}</span>${rated(h)}</button>
     <div class="hkey">${ability(h)}${primary(h)}</div>
-    <div class="kfacts">${freshHtml(h)}${formHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}</div>`;
+    <div class="kfacts">${freshHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}</div>`;
 }
 SCREEN.stables = () => {
   if (UI.horse) { const h = C.horse(S, UI.horse); if (h) return horseView(h, "mine"); UI.horse = null; }
   const free = C.boxesFree(S), idle = C.todos(S).some((t) => t.k === "enter");
   return `<div class="sec"><h2>In training</h2><span>${S.horses.length} of ${T().boxes} boxes${free > 0 ? ` · ${free} free` : " · full"}</span>${idle ? `<button class="btn sm line r" type="button" data-act="picks">Trainer's picks</button>` : ""}</div>
     ${S.horses.length ? `<div class="rows">${S.horses.map(horseCard).join("")}</div>` : `<div class="empty">The yard is empty. Tattersalls is the place to start.</div>`}
-    <p class="knote"><b>The bar</b> is the trainer's view of ability: gold for what a horse could become, green for what it can run to now, and a black mark for its official rating. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.</p>
+    <p class="knote"><b>The bar</b> is the trainer's view of ability: solid green up to what a horse can run to now, lighter green on to what it could become, shaded where the trainer isn't sure yet (gallops and runs close it up), and a black line for its official rating, against a scale marked every 10. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.</p>
     <div class="sec"><h2>Your yard</h2><span>${T().boxes} boxes · ${T().pad} paddocks · ${money(C.monthlyBill(S).total)} a month</span></div>
     <div class="rows">${Object.entries(C.FAC).map(([k, f]) => { const have = C.fac(S)[k] || 0, done = have >= f.max;
       return `<div class="hcard fac${have ? " have" : ""}"><div class="plan${have ? " run" : ""}"><div class="p"><b>${esc(f.n)}${f.max > 1 && have ? ` · ${have} of ${f.max}` : have ? " ✓" : ""}</b>${esc(f.what)}<i class="facc">${done ? `Upkeep ${money(f.up)} a month` : `${money(f.cost)}, then ${money(f.up)} a month`}</i></div>${done ? "" : `<button class="btn sm" type="button" data-act="buyFac" data-k="${k}" ${S.cash >= f.cost ? "" : "disabled"}>Buy</button>`}</div></div>`; }).join("")}</div>
@@ -562,18 +578,26 @@ function tileInfo(h, key) {
 }
 // Every run, latest first: the result, and the jockey's word on how the horse ran (the trip first, then its development).
 // Runs from before it joined you (a horse bought in training) come from the rules' own history, without a note.
+// the class of a race in words: "Group 1", "Handicap 0-75 · Class 5", "Maiden · Class 4"
+const classOf = (r) => (/Group|Listed/.test(r.type) ? r.type : `${r.type}${r.hcap && r.band ? " " + r.band : ""}${r.cls ? " · Class " + r.cls : ""}`);
 function recRow(x, showHorse) {
   const r = C.RACES[x.rid], pos = x.pos === 1 ? "Won" : x.pos + ordinal(x.pos);
   return `<div class="krec p${Math.min(x.pos, 4)}"><div class="top"><span class="posn"><b>${x.pos}</b><i>of ${x.of}</i></span><span class="t"><b>${showHorse ? esc(x.name) + " · " : ""}${esc(r.name)}</b>
-      <i>${day(x.day)}${x.yr !== S.yr ? ` (season ${x.yr})` : ""} · ${esc(trackOf(r.m))} · ${r.dist} · ${esc(x.going || "")}</i>
-      <i>${x.pos === 1 ? `${pos} by ${lengths(-x.btn)}` : `Beaten ${lengths(x.btn)}${x.winner ? " by " + esc(x.winner) : ""}`}${x.odds ? " · " + x.odds : ""}${x.or1 != null && x.or1 !== x.or0 ? ` · rating ${x.or0 == null ? "first: " + x.or1 : x.or0 + " → " + x.or1}` : ""}</i></span>${x.prize ? `<span class="won">+${money(x.prize)}</span>` : ""}</div>
+      <i>${day(x.day)}${x.yr !== S.yr ? (x.yr === S.yr - 1 ? " last season" : ` (season ${x.yr})`) : ""} · ${esc(trackOf(r.m))} · ${r.dist} · ${esc(x.going || "")}</i>
+      <i>${esc(classOf(r))}${x.jockey ? ` · ridden by ${esc(x.jockey)}` : ""}</i>
+      <i>${x.pos === 1 ? `${pos} by ${lengths(-x.btn)}` : `Beaten ${lengths(x.btn)}${x.winner ? " by " + esc(x.winner) : ""}`}${x.odds ? " · " + x.odds : ""}</i>
+      <span class="orl">${x.or0 != null ? `Rated <b>${x.or0}</b> going in` : "No rating going in"}${x.or1 != null ? ` · <b>${x.or1}</b> after${x.or0 != null && x.or1 !== x.or0 ? ` (${x.or1 > x.or0 ? "+" : ""}${x.or1 - x.or0})` : ""}` : ""}</span></span>${x.prize ? `<span class="won">+${money(x.prize)}</span>` : ""}</div>
     ${x.jock ? `<p class="jock"><b>${esc(x.jockey || "The jockey")}:</b> ${esc(x.jock)}</p>` : ""}</div>`;
 }
 function raceRecord(h) {
-  const mine = (h.rec || []).slice().reverse(), seen = mine.length, old = (h.hist || []).slice(0, Math.max(0, h.hist.length - seen)).reverse();
-  const pre = Math.max(0, (h.form || []).length - (h.hist || []).length);   // runs from before you had the horse that only its form figures remember
-  if (!mine.length && !old.length && !pre) return `<div class="empty">Unraced.</div>`;
-  return `<div class="rows">${mine.map((x) => recRow(x)).join("")}</div>${old.length ? `<div class="kday">Before ${he(h)} joined you</div><div class="panel"><table class="kv">${old.map((x) => `<tr><td><b>${x.pos === 1 ? "Won" : x.pos + ordinal(x.pos) + " of " + x.of}</b> · ${esc(x.n)}<i>${esc(x.co)} · ${R.fLabel(x.d)} · ${x.g == null ? "All-weather" : R.GOINGS[x.g]}</i></td><td>${x.pr ? money(x.pr) : ""}</td></tr>`).join("")}</table></div>` : ""}${pre ? `<p class="knote">Before ${he(h)} joined you: ${pre} run${pre > 1 ? "s" : ""}, form ${h.form.slice(0, pre).map((p) => (p > 9 ? 0 : p)).join("")}.</p>` : ""}`;
+  const all = (h.rec || []).slice().reverse(), mine = all.filter((x) => !x.past), past = all.filter((x) => x.past);
+  const seen = (h.rec || []).filter((x) => !x.past).length, old = (h.hist || []).slice(0, Math.max(0, (h.hist || []).length - seen)).reverse();
+  const pre = Math.max(0, (h.form || []).length - (h.hist || []).length - past.length);   // any runs only its form figures remember
+  if (!mine.length && !past.length && !old.length && !pre) return `<div class="empty">Unraced.</div>`;
+  return `${mine.length ? `<div class="rows">${mine.map((x) => recRow(x)).join("")}</div>` : ""}
+    ${past.length ? `<div class="kday">Before ${he(h)} joined you</div><div class="rows">${past.map((x) => recRow(x)).join("")}</div>` : ""}
+    ${old.length ? `<div class="kday">Before ${he(h)} joined you</div><div class="panel"><table class="kv">${old.map((x) => `<tr><td><b>${x.pos === 1 ? "Won" : x.pos + ordinal(x.pos) + " of " + x.of}</b> · ${esc(x.n)}<i>${esc(x.co)} · ${R.fLabel(x.d)} · ${x.g == null ? "All-weather" : R.GOINGS[x.g]}</i></td><td>${x.pr ? money(x.pr) : ""}</td></tr>`).join("")}</table></div>` : ""}
+    ${pre ? `<p class="knote">And ${pre} earlier run${pre > 1 ? "s" : ""}: form ${h.form.slice(0, pre).map((p) => (p > 9 ? 0 : p)).join("")}.</p>` : ""}`;
 }
 // The Trainers' Championship (owner, 23 Nov: rival trainers): everyone by prize money this season, you among them
 // The world rankings (step 8): the best racehorses on the handicapper's ratings, in the real rankings' trip groups
@@ -629,13 +653,13 @@ const HTABS = [["profile", "Profile"], ["plan", "Route & plan"], ["races", "Race
 function horseView(h, kind, lot) {
   const mine = kind === "mine", stage = h.age < 2 ? (h.age === 1 ? "Yearling" : "Foal") + " " + (h.sex === "f" ? "filly" : "colt") : `${h.age}yo ${C.sexWord(h)}`;
   let b = `<button class="back" type="button" data-act="horse" data-h="">${BACK}${mine ? "All your horses" : kind === "lot" ? "Back to the sale" : "Back to the stud"}</button>
-    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${starTxt(h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i></span>${h.age >= 2 ? rated(h) : ""}</div>
-      ${mine ? `<div class="kfacts">${freshHtml(h)}${formHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
+    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${starTxt(h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i>${h.age >= 2 ? formLine(h) : ""}</span>${h.age >= 2 ? rated(h) : ""}</div>
+      ${mine ? `<div class="kfacts">${freshHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
     ${mine && h.age >= 2 ? `<div class="htabs">${HTABS.map(([k, n]) => `<button type="button" data-act="htab" data-k="${k}" class="${(UI.htab || "profile") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}`;
   const tab = mine && h.age >= 2 ? UI.htab || "profile" : null;
   if (!tab || tab === "profile") b += `
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
-    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>Your trainer's estimate. The gold band is what ${he(h)} could become, the green band what ${he(h)} can run to now. Gallops and runs narrow them.</p></div>
+    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up.</p></div>
     ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if (h.big.length && (!tab || tab === "profile" || tab === "record")) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
   if (kind === "lot" && lot) b += `<div class="sec"><h2>In the ring</h2></div>${lotCard(lot, true)}`;

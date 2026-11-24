@@ -768,3 +768,40 @@ body.starting .tb-toast{z-index:100}
 .bcard{max-width:300px;margin:4px auto 12px}
 .blink{color:inherit;text-decoration:underline;text-decoration-color:rgba(0,0,0,.28);text-underline-offset:2px;cursor:pointer}
 .blink:hover{text-decoration-color:currentColor}
+
+/* ---- the ability bar as a filled bar (owner, 24 Nov): solid to now, lighter to potential, the rating a line across ---- */
+.abar{overflow:visible;background:#e4ddcb;box-shadow:inset 0 1px 2px rgba(40,30,10,.16)}
+.abar .now{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:linear-gradient(90deg,#2f6b4c,var(--tb-green) calc(100% - var(--soft,3%)),#6aa380);box-shadow:none}
+.abar .pot{position:absolute;top:0;bottom:0;border-radius:0;background:#a9cfb4;box-shadow:none;margin:0}
+.abar .potf{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,#a9cfb4,rgba(169,207,180,0));border-radius:0 9px 9px 0}
+.abar .or{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:1px;background:#141412;box-shadow:0 0 0 1.5px rgba(255,255,255,.85);z-index:2}
+.abar .or i{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:2px;font-style:normal;font-weight:800;font-size:11px;line-height:1;color:#141412;background:#fff;border-radius:4px;padding:2px 4px;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.abar.mid .now{border-radius:8px 0 0 8px} .abar.big .now{border-radius:13px 0 0 13px}
+.abar.big .or{top:-5px;bottom:-5px;width:4px;margin-left:-2px}
+.abig{margin-top:22px}
+.akey .k.now{background:var(--tb-green)} .akey .k.pot{background:#a9cfb4}
+/* the form, up under the breeding */
+.hform{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.hform i{font-style:normal;font-family:var(--tb-display);font-weight:600;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--tb-muted)}
+.hform b{font-weight:800;font-size:17px;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--tb-ink)}
+.hform b em{font-style:normal;color:var(--tb-gold,#b8892b)} .hform b.un{font-size:14px;letter-spacing:0;color:var(--tb-muted)}
+/* the record rows' rating line */
+.krec .orl{display:block;font-size:12.5px;color:#57503f;margin-top:2px}
+.krec .orl b{color:var(--tb-ink)}
+.abar .now{background:var(--tb-green)}
+.abar .pot,.abar.mid .pot,.abar.big .pot{border-radius:0}
+.abar .or{box-shadow:0 0 0 1px rgba(255,255,255,.7)}
+
+/* ---- the ability bar, one graded fill with a scale every 10 (owner, 24 Nov 10:53) ---- */
+.abar .fill{position:absolute;inset:0;border-radius:inherit}
+.abar .now,.abar .pot,.abar .potf{display:none}
+.abar .tk{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:rgba(40,30,10,.14);z-index:1}
+.abar .tk.maj{background:rgba(40,30,10,.26)}
+.ascale.n{position:relative;height:13px;margin-top:3px}
+.ascale.n span{position:absolute;transform:translateX(-50%);font-size:10px;font-weight:700;color:#8d8678;font-variant-numeric:tabular-nums;line-height:1}
+.abig .ascale.n span{font-size:11px}
+.abig .ascale.w{margin-top:2px}
+.akey .k.soft{background:linear-gradient(90deg,var(--tb-green),#a9cfb4,rgba(169,207,180,0));border:1px solid #d8d0bc}
+.ascale.n{margin:3px 0 0} .ascale.n span::before{display:none}
+.abig .ascale.w{margin:2px 0 0}
+.abig .ascale.w span::before{display:none}

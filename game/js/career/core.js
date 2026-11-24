@@ -155,6 +155,7 @@ function toStud(S, before, rep) {
 }
 const use = (S) => { if (R.S !== S) R.use(S); studBook(S);
   if (S && S.horses) { const b = yardBoxes(S), p = yardPads(S); for (let t = 1; t < R.TIERS.length; t++) { R.TIERS[t].boxes = b; R.TIERS[t].pad = p; } }
+  if (S && S.horses && S.jk && !S.past1) { S.past1 = 1; for (const h of S.horses) pastRuns(S, h); }   // (a save from before the earlier runs were given races)
   if (S && S.horses && !S.byDay) { S.byDay = 1; for (const h of S.horses) { const e = h.entries || {}; h.entries = {}; for (const k of Object.keys(e)) { const r = RACES[e[k]]; if (r) h.entries[r.m.date] = r.id; } } }   // (a save from before day entries)
   if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
 const tierOf = (S) => { use(S); return R.tier(); };
@@ -180,6 +181,35 @@ function noted(note, fn) { NOTE = note; try { return fn(); } finally { NOTE = nu
 function news(S, kind, title, body, go) { S.news.unshift({ s: S.yr, w: S.week, kind, title, body, go: go || null, read: false }); if (S.news.length > 80) S.news.length = 80; }
 
 // ---------------------------------------------------------------- a new career
+// A horse that joins you with runs behind it (the gift, horses in training from the sales) has only its form figures
+// from before: its earlier runs are given real races from last season's calendar to suit it (a maiden or novice until it
+// had a mark, then handicaps in its band, near its best trip), the positions its figures say, and its rating run by run
+// up to the mark it has now (owner, 24 Nov: "see the race record for our horses for their full career").
+const PASTOK = { "2yo": [2, 2], "3yo": [3, 3], "2yo+": [2, 99], "3yo+": [3, 99], "4yo+": [4, 99] };
+function pastRuns(S, h) {
+  const have = (h.hist || []).length + (h.rec || []).filter((x) => x.past).length, n = (h.form || []).length - have; if (n <= 0 || h.age < 3) return;
+  const figs = h.form.slice(0, n), age = h.age - 1, trip = h.gs ? h.gs.trip : h.trip, J = jocks(S).list.filter((j) => j.lv <= 2 && !j.claim);
+  // the marks, backwards from the one it has now: a win about 5 lb, a second 2, a third 1, unplaced runs a little off
+  const rated = (i) => i >= 2 || figs.slice(0, i).some((p) => p === 1); const orIn = [], orOut = []; let mark = h.or;
+  for (let i = n - 1; i >= 0; i--) { const p = figs[i], ch = !rated(i) ? 0 : p === 1 ? 5 : p === 2 ? 2 : p === 3 ? 1 : p >= 6 || p === 0 ? -2 : -1;
+    orOut[i] = rated(i + 1) || i === n - 1 ? mark : null; orIn[i] = rated(i) ? mark - ch : null; if (rated(i)) mark -= ch; }
+  for (let i = 0; i < n; i++) { if (orOut[i] == null && (figs[i] === 1 || i === 1)) orOut[i] = orIn[i + 1] != null ? orIn[i + 1] : h.or; }
+  const used = new Set(), out = [];
+  for (let i = 0; i < n; i++) {
+    const wk = Math.round(6 + (i + 0.5) * (26 / n)), orx = orIn[i], sexOk = (r) => !(r.sex === "F" && h.sex !== "f") && !(r.sex === "C" && h.sex === "f"), ok = (r) => { const a = PASTOK[r.ages]; return a && age >= a[0] && age <= a[1] && sexOk(r) && R.tripOff(trip, r.f) <= 1; };
+    let pool = [];
+    for (let w = wk; w <= wk + 2 && !pool.length; w++) pool = weekRaces(w).filter((r) => !used.has(r.id) && ok(r) && (orx == null ? /Maiden|Novice/.test(r.type) : hcapLike(r) && !isClaim(r) && r.top && orx <= r.top && orx >= r.top - 20));
+    if (!pool.length) for (let w = wk - 3; w <= wk + 5 && !pool.length; w++) pool = weekRaces(w).filter((r) => !used.has(r.id) && (orx == null ? /Maiden|Novice/.test(r.type) : hcapLike(r) && !isClaim(r)) && sexOk(r) && PASTOK[r.ages] && age >= PASTOK[r.ages][0] && age <= PASTOK[r.ages][1]);
+    if (!pool.length) continue;
+    const r = pool[Math.floor(rnd(S) * pool.length)], f = figs[i], of = Math.max(f === 0 ? 11 : f + 2, 6 + Math.floor(rnd(S) * 8)), pos = f === 0 ? Math.min(of, 10 + Math.floor(rnd(S) * 3)) : f;
+    used.add(r.id);
+    const btn = pos === 1 ? -Math.round((0.25 + rnd(S) * 2.5) * 4) / 4 : Math.round(((pos - 1) * (0.9 + rnd(S) * 0.9) + rnd(S)) * 4) / 4;
+    const gw = ["Heavy", "Soft", "Good to soft", "Good", "Good to firm"][Math.min(4, Math.max(0, 1 + Math.floor(rnd(S) * 4)))];
+    out.push({ past: 1, yr: S.yr - 1, s: S.season - 1, day: r.m.date, rid: r.id, hid: h.id, name: h.n, pos, of, btn, going: r.m.aw ? "Standard" : gw, or0: orx, or1: orOut[i],
+      prize: pos <= 4 ? Math.round(r.prize * [1, 0.38, 0.19, 0.09][pos - 1]) : 0, odds: "", jockey: J.length ? J[Math.floor(rnd(S) * J.length)].n : "", jock: "" });
+  }
+  h.rec = out.concat(h.rec || []);
+}
 // what the hub keeps on a horse beside the rules' own record
 const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
 // a homebred at the stud: a foal (age 0) or a yearling (age 1), waiting to come into training at two
@@ -197,7 +227,7 @@ function newGame(seed, stable) {
   S.rivals = D.rivals.map((r) => ({ name: r.name, tier: r.tier, pic: r.pic, pts: Math.round([0, 1500 + rnd(S) * 1500, 620 + rnd(S) * 820, 150 + rnd(S) * 380, 8 + rnd(S) * 110][r.tier]) }));
   // the gift: the rules' honest handicapper with a mark (their other two starters are not used: you buy your own)
   const st = R.starters(), gift = st[0]; for (const h of st.slice(1)) delete S.used[h.n];
-  extras(S, gift, { gift: 1 }); gift.cost = 0; S.horses.push(gift);
+  extras(S, gift, { gift: 1 }); gift.cost = 0; S.horses.push(gift); pastRuns(S, gift);
   // the hub's stud: a mare to cover this spring with a foal at foot, an older mare about to foal, and a yearling
   // (owner, 24 Nov: "a 1* mare in foal to Mehmas? ensure any preset mares follow the rules": the pairings you start with
   // follow the rules: no mare more than a star above the stallion, no stallion more than three above the mare (owner,
@@ -1324,7 +1354,7 @@ function bid(S, lotId) {
   const yard = S.horses; if (toStud) S.horses = [];              // (so the rules' "is there a box?" does not apply to one bound for the stud)
   let r; try { r = noted({ cat: "Horses bought", text: `${lotName(l)}${l.m ? ", a broodmare" : l.h.age ? `, ${l.h.age}yo ${SEXN[l.h.sex]} by ${l.h.sire}` : `, a foal by ${l.h.sire}`} (${S.sale.name})`, hid: l.h ? l.h.id : 0 }, () => R.bid(l)); }
   finally { if (toStud) { const got = S.horses; S.horses = yard; S.young.push(...got); } }
-  if (r === "won" && l.h) { extras(S, l.h, { fromSale: l.kind !== "hit" }); if (toStud) l.h.stage = l.kind; if (l.read) l.h.read = l.read;
+  if (r === "won" && l.h) { extras(S, l.h, { fromSale: l.kind !== "hit" }); pastRuns(S, l.h); if (toStud) l.h.stage = l.kind; if (l.read) l.h.read = l.read;
     const a = agentOf(S); if (a) { R.evid(l.h, a.learn); pay(S, "Sales", `${a.n}'s commission on ${l.h.n} (${Math.round(a.com * 100)}%)`, -Math.round(l.price * a.com)); } }
   return r;
 }
@@ -1485,7 +1515,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
