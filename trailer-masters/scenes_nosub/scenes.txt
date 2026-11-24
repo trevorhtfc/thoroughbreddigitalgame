@@ -1,0 +1,30 @@
+Scenes of the Thoroughbred trailer, in order (cut 26, 22 Nov 2026). 30 fps, 1080x1920. Times in seconds on the film's clock.
+The scenes are joined end to end with no gaps (any crossfade is already inside the earlier file).
+
+file       name       start  length frames  what it is
+s00.mp4    fold       0.000   5.000    150  the painted landscape unfolds into Newmarket; NEWMARKET
+s01.mp4    nm         5.000   6.600    198  "…home, to the Thoroughbred"; gold title, then black
+s02.mp4    jc        11.600   5.050    152  the light to the Jockey Club
+s03.mp4    gal       16.650  16.750    502  the gallery of paintings; NOW / THE NEXT GENERATION…
+s04.mp4    breed     33.400   5.200    156  BREED: the stud app
+s05.mp4    tree      38.600   3.100     93  the bloodline tree
+s06.mp4    rev       41.700   3.300     99  the gold card (Paper Kite 120)
+s07.mp4    foldg     45.000   1.000     30  the gold card folds into the light
+s08.mp4    zipt      46.000   4.481    134  the light to Tattersalls
+s09.mp4    books     50.481   1.450     44  Book 1 opens
+s10.mp4    buy       51.931   2.700     81  BUY: the auction app
+s11.mp4    rev2      54.631   3.300     99  the silver card (Lantern Hill 116)
+s12.mp4    fold2     57.931   1.000     30  the silver card folds into the light
+s13.mp4    zipy      58.931   4.250    128  the light to Your Stables
+s14.mp4    yard      63.181   2.400     72  the stables carousel
+s15.mp4    war       65.581   3.982    119  the light to Warren Hill; horses on the hill
+s16.mp4    train     69.563   5.500    165  TRAIN: the develop screen, 120 to 132
+s17.mp4    ave       75.063   6.950    208  the banner avenue; TO THE RACES
+s18.mp4    lights    82.013   1.400     42  the flags go out; black
+s19.mp4    pre       83.413   4.400    132  the first course shot (Ascot straight, stalls)
+s20.mp4    race      87.813  32.600    978  the race montage and the final race
+s21.mp4    photo    120.413   4.950    148  the photo finish; PAPER KITE BY A NOSE
+s22.mp4    win      125.363   2.600     78  the winner under the confetti
+s23.mp4    end      127.963   4.800    144  History is made; BREED · BUY · TRAIN · RACE / THOROUGHBRED
+
+total 132.763 s
