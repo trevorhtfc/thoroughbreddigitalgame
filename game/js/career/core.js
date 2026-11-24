@@ -189,8 +189,9 @@ function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(
 // £75,000 in the bank, of which £15,000 is kept back for the keep; and the opening sale at Tattersalls (openingSale),
 // a catalogue of horses in training and breeze-up two-year-olds with everything known about them shown, dealt so
 // there are fair buys at every price. The stud (two mares, a foal, a yearling) is as before.
+// (24 Nov: a career starts in week 1, the Lincoln meeting, with the Opening Sale that week; it used to start in week 4)
 function newGame(seed, stable) {
-  const S = { v: 2, seed: seed | 0 || 20261120, yr: 1, week: 4, stable: stable || "Your stable", cash: 75000, ledger: [], news: [], trophies: [], going: {}, sale: null, gallops: 0, last: null, rd: null,
+  const S = { v: 2, seed: seed | 0 || 20261120, yr: 1, week: 1, stable: stable || "Your stable", cash: 75000, ledger: [], news: [], trophies: [], going: {}, sale: null, gallops: 0, last: null, rd: null,
     year: { in: {}, out: {}, runs: 0, wins: 0, places: 0, start: 75000 }, stats: { runs: 0, wins: 0 }, rivals: [], goals: [] };
   R.init(S, S.seed); studBook(S);   // (the stud book as it stands at the start of a career, not the last save's)
   S.rivals = D.rivals.map((r) => ({ name: r.name, tier: r.tier, pic: r.pic, pts: Math.round([0, 1500 + rnd(S) * 1500, 620 + rnd(S) * 820, 150 + rnd(S) * 380, 8 + rnd(S) * 110][r.tier]) }));
