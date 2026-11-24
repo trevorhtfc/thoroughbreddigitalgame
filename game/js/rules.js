@@ -229,9 +229,11 @@ function outlook(h) {
 }
 // Tattersalls reserve by combined stars (backend/tattersalls.web.js)
 const RESERVES = { 2: 10000, 3: 20000, 4: 30000, 5: 50000, 6: 75000, 7: 100000, 8: 125000, 9: 150000, 10: 200000 };
-// Breeding rule: a mare can't be more than one star above the stallion's shown rating, and some pairings are blocked
+// Breeding rule: a mare can't be more than one star above the stallion's shown rating, nor the stallion more than three
+// above the mare, and some pairings are blocked
 function pairProblem(s, m) {
   if (m.stars > s.shownStars + 1) return `${m.name} is more than one star above him`;
+  if (s.shownStars > m.stars + 3) return `He is more than three stars above ${m.name}`;   // (owner, 24 Nov: as the career game)
   if (m.blocked.includes(s.name)) return `${m.name} can't be bred with ${s.name}`;
   return "";
 }
@@ -832,10 +834,10 @@ function drawMare() {
 }
 // ----- Tattersalls lots, following the site's Tattersalls page code -----
 // isMatchAllowed: not the same sire line AND code; mare at most 1★ above the stallion's shown rating,
-// stallion at most 2★ above the mare; and not a stallion the mare's card excludes
+// stallion at most 3★ above the mare (owner, 24 Nov; was 2); and not a stallion the mare's card excludes
 function lotMatch(s, m) {
   if (s.sireLine && s.sireCode && s.sireLine === m.sireLine && s.sireCode === m.sireCode) return false;
-  if (m.stars > s.shownStars + 1 || s.shownStars > m.stars + 2) return false;
+  if (m.stars > s.shownStars + 1 || s.shownStars > m.stars + 3) return false;
   return !m.blocked.includes(s.name);
 }
 // "5f" -> 5, "1m2f" -> 10, "2m+" -> 18
