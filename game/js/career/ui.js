@@ -102,7 +102,9 @@ const TICKS = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
 function abilityBar(h, big, withScale) {
   const k = h.k, now = R.estAb(h), dn = Math.max(1, k.pw * 0.3), pot = Math.max(now + dn, k.pe), dp = Math.max(1.5, k.pw * 0.9);
   const G = "var(--tb-green)", L = "#a9cfb4", pc = (v) => abX(v).toFixed(1) + "%";
-  const grad = `linear-gradient(90deg, ${G} 0%, ${G} ${pc(now - dn)}, ${L} ${pc(now + dn)}, ${L} ${pc(Math.max(now + dn, pot - dp * 0.5))}, rgba(169,207,180,0) ${pc(pot + dp)})`;
+  const young = h.age < 2, Z = "rgba(169,207,180,0)";
+  const grad = young ? `linear-gradient(90deg, ${Z} 0%, ${Z} ${pc(k.pe - dp * 1.3)}, ${L} ${pc(k.pe - dp * 0.35)}, ${L} ${pc(k.pe + dp * 0.35)}, ${Z} ${pc(k.pe + dp * 1.3)})`
+    : `linear-gradient(90deg, ${G} 0%, ${G} ${pc(now - dn)}, ${L} ${pc(now + dn)}, ${L} ${pc(Math.max(now + dn, pot - dp * 0.5))}, rgba(169,207,180,0) ${pc(pot + dp)})`;
   const ticks = TICKS.map((v) => `<span class="tk${v % 20 === 0 ? " maj" : ""}" style="left:${pc(v)}"></span>`).join("");
   const bar = `<span class="abar${big ? " big" : ""}" title="Solid green: what ${he(h)} can run to now. Lighter green: what ${he(h)} could become. The shaded edges are what the trainer isn't sure of yet.${h.or != null ? " Black line: rated " + h.or + "." : ""}">
     <span class="fill" style="background:${grad}"></span>${ticks}${h.or != null ? `<span class="or" style="left:${pc(h.or)}">${big ? `<i>${h.or}</i>` : ""}</span>` : ""}</span>`;
@@ -110,7 +112,7 @@ function abilityBar(h, big, withScale) {
   if (!big) return withScale ? bar + scale : bar;
   const marks = [[62, "Handicap"], [97, "Listed"], [118, "Group 1"]];
   return `<div class="abig">${bar}${scale}<div class="ascale w">${marks.map(([v, t]) => `<span style="left:${pc(v)}">${t}</span>`).join("")}</div>
-    <div class="akey"><span><i class="k now"></i>Can run to now</span><span><i class="k pot"></i>Could become</span><span><i class="k soft"></i>Not sure yet</span>${h.or != null ? `<span><i class="k or"></i>Rated ${h.or}</span>` : ""}</div></div>`;
+    <div class="akey">${young ? "" : `<span><i class="k now"></i>Can run to now</span>`}<span><i class="k pot"></i>Could become</span><span><i class="k soft"></i>Not sure yet</span>${h.or != null ? `<span><i class="k or"></i>Rated ${h.or}</span>` : ""}</div></div>`;
 }
 const starsHtml = (h, big) => abilityBar(h, big);
 // (owner, 24 Nov: "the ability bar ... is the key item telling you how good your horse is ... make that bolder, and bring
@@ -228,11 +230,27 @@ const trackOf = (m) => (m.course === "Newmarket" ? (m.date >= "2026-06-20" && m.
 const lengths = (x) => (x < 0.08 ? "a nose" : x < 0.15 ? "a short head" : x < 0.3 ? "a head" : x < 0.6 ? "a neck" : x >= 20 ? "a distance" : (() => { const q = Math.round(x * 2) / 2, w = Math.floor(q); return (w ? w : "") + (q - w ? "½" : "") + (q > 1 ? " lengths" : " length"); })());
 function toast(text, bad) { const t = $("toast"); t.textContent = text; t.className = "tb-toast show" + (bad ? " error" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = "tb-toast"), 2600); }
 // the trainer's one line on a horse
+// (owner, 24 Nov: "the trainer comments should be more specific to this horse: a late developer, let him strengthen up")
+function unracedNote(h) {
+  const k = h.k, g = h.gs, H = He(h), hs = he(h), hm = him(h), two = h.age === 2, out = [];
+  const mat = k.mat ? g.mat : null, trip = k.trip ? g.trip : h.trip;
+  if (mat === "l") out.push(two ? `A big, backward ${h.sex === "f" ? "filly" : "colt"}. We'll let ${hm} strengthen up: a run or two in the autumn at most, and next year is ${his(h)} year.` : `Still filling out. Let ${hm} strengthen up and bring ${hm} along quietly.`);
+  else if (mat === "e") out.push(two ? `Forward and sharp. ${H}'ll be ready to run early in the season.` : `${H}'s ready to go now.`);
+  else if (mat === "n") out.push(two ? `A normal, honest sort. ${H}'ll want a run or two to learn ${his(h)} job, from the summer on.` : `${H}'s coming along nicely.`);
+  if (two && trip >= 4) out.push(`Bred to want a trip, so no rushing ${hm} over sprints.`);
+  else if (two && trip <= 0 && mat !== "l") out.push(`Bred to be quick: five or six furlongs to start.`);
+  else if (k.temp && g.temp === "hot") out.push(`Keen at home, so we'll take ${hm} steadily.`);
+  else if (k.temp && g.temp === "calm") out.push(`Laid-back: does nothing wrong at home.`);
+  else if (k.build && g.build === "gal") out.push(`Long-striding: a big, galloping track will suit ${hm}.`);
+  else if (k.build && g.build === "agi") out.push(`Neat and nimble: a sharp track won't bother ${hm}.`);
+  if (out.length < 2) out.push(k.pw > 12 ? `We won't know what we have until ${hs} sees a racecourse.` : `The work says ${hs} can go a bit.`);
+  return out.slice(0, 2).join(" ");
+}
 function note(h) {
   if (h.inj > 0) return `On the easy list. Back in ${h.inj} week${h.inj > 1 ? "s" : ""}.`;
   if (h.fresh < 50) return `${He(h)} needs a rest. Run ${him(h)} now and we risk an injury.`;
   if (h.fresh < 75) return `A bit flat after ${his(h)} last run. Another week off would do ${him(h)} good.`;
-  if (h.runs === 0) { if (h.age === 2 && h.k.mat >= 1 && h.gs.mat === "l") return `Backward. ${He(h)} will be a different horse next year, so expect little yet.`; return h.k.pw > 12 ? `Ready to run. We won't know what we have until ${he(h)} sees a racecourse.` : `Ready to run, and the work says ${he(h)} can win.`; }
+  if (h.runs === 0) return unracedNote(h);
   if (h.or == null) return `One more run and the handicapper gives ${him(h)} a rating.`;
   const d = R.estAb(h) - h.or; if (d >= 5) return `I think ${he(h)} is ahead of ${his(h)} rating. Strike while we can.`;
   if (d <= -5) return `The handicapper has ${him(h)} in his grip. Easier races, or wait for ${his(h)} ground.`;
@@ -549,11 +567,13 @@ SCREEN.stables = () => {
 // The horse sheet: nine tiles that fill in as gallops and races teach you, and a plain sentence for each.
 const CRAFT = ["Green", "Learning", "Nearly there", "Professional"];
 function tiles(h) {
-  const k = h.k, g = h.gs, q = (lv, txt) => (lv === 0 ? "?" : txt + (lv === 1 ? "?" : ""));
+  const k = h.k, g = h.gs, q = (lv, txt) => txt;
   const t = [["mat", "Maturity", q(k.mat, LAB.mat[g.mat]), k.mat],
     ["build", "Build", q(k.build, LAB.build[g.build]), k.build], ["style", "Style", q(k.style, LAB.style[h.style]), k.style], ["temp", "Temperament", q(k.temp, LAB.temp[g.temp]), k.temp],
     ["con", "Constitution", q(k.con, LAB.con[g.con]), k.con], ["quirk", "Quirk", k.quirk === 2 ? (h.quirk ? R.QUIRKS[h.quirk] : "None") : "?", k.quirk === 2 ? 2 : 0], ["craft", "Racecraft", CRAFT[Math.min(3, h.craft)], 2]];
-  return `<div class="t9s">${t.map((x) => `<button class="t9 k${x[3]}${UI.tile === x[0] ? " on" : ""}" type="button" data-act="tile" data-k="${x[0]}"><i>${x[1]}</i><b>${x[2]}</b></button>`).join("")}</div>`;
+  const UNK = { style: "Seen first time out", quirk: "Shows on the racecourse", con: "Shows once racing", mat: "Not known yet", build: "Not known yet", temp: "Not known yet" };
+  const val = (x) => (x[3] === 0 ? `<b class="unk">${UNK[x[0]] || "Not known yet"}</b>` : `<b>${x[2]}</b>${x[3] === 1 ? `<small>First impression</small>` : ""}`);
+  return `<div class="t9s">${t.map((x) => `<button class="t9 k${x[3]}${UI.tile === x[0] ? " on" : ""}" type="button" data-act="tile" data-k="${x[0]}"><i>${x[1]}</i>${val(x)}</button>`).join("")}</div>`;
 }
 // the horse page's two primary traits, big, above the other tiles (tap for the trainer's word on each)
 function primaryBig(h) {
@@ -659,7 +679,7 @@ function horseView(h, kind, lot) {
   const tab = mine && h.age >= 2 ? UI.htab || "profile" : null;
   if (!tab || tab === "profile") b += `
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
-    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up.</p></div>
+    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>${h.age < 2 ? `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.` : `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up.`}</p></div>
     ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if (h.big.length && (!tab || tab === "profile" || tab === "record")) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
   if (kind === "lot" && lot) b += `<div class="sec"><h2>In the ring</h2></div>${lotCard(lot, true)}`;

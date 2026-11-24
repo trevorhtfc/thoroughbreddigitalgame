@@ -155,6 +155,7 @@ function toStud(S, before, rep) {
 }
 const use = (S) => { if (R.S !== S) R.use(S); studBook(S);
   if (S && S.horses) { const b = yardBoxes(S), p = yardPads(S); for (let t = 1; t < R.TIERS.length; t++) { R.TIERS[t].boxes = b; R.TIERS[t].pad = p; } }
+  if (S && S.horses) { for (const h of S.horses) if (!h.k.mat || !h.k.build || !h.k.temp) yardRead(h); for (const y of S.young || []) if (y.age >= 1 && y.k && (!y.k.mat || !y.k.build || !y.k.temp)) yardRead(y); }
   if (S && S.horses && S.jk && !S.past1) { S.past1 = 1; for (const h of S.horses) pastRuns(S, h); }   // (a save from before the earlier runs were given races)
   if (S && S.horses && !S.byDay) { S.byDay = 1; for (const h of S.horses) { const e = h.entries || {}; h.entries = {}; for (const k of Object.keys(e)) { const r = RACES[e[k]]; if (r) h.entries[r.m.date] = r.id; } } }   // (a save from before day entries)
   if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
@@ -210,6 +211,12 @@ function pastRuns(S, h) {
   }
   h.rec = out.concat(h.rec || []);
 }
+// The trainer's first look (owner, 24 Nov: "on unraced horses and 2yos ... maturity, temperament, build we would
+// understand"): a horse in your care, yearling up, is seen every day, so its trainer has a first impression of how
+// forward it is, how it's made and how it carries itself before it ever runs; as good as his eye (the reputation tier's
+// accuracy), and racing confirms or corrects it. What only racing shows (trip, ground, style, quirks) stays unknown.
+const LOOKKEYS = [["mat", ["e", "n", "l"]], ["build", ["gal", "agi", "ver"]], ["temp", ["calm", "even", "hot"]]];
+function yardRead(h) { if (!h || !h.k || h.age < 1) return; for (const [key, opts] of LOOKKEYS) if (!h.k[key]) { h.gs[key] = R.guess(h, key, opts); h.k[key] = 1; } }
 // what the hub keeps on a horse beside the rules' own record
 const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
 // a homebred at the stud: a foal (age 0) or a yearling (age 1), waiting to come into training at two

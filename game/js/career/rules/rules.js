@@ -469,7 +469,7 @@ function newYear() {
   S.season++; genStars(); S.ss = newSeasonStats(); VC.clear(); return due;
 }
 
-const R = { CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, COURSE, TYPE, TIERS, CLS, CLASSICS, QUIRKS, QDESC, LAB, GREEN, COST, SD, BUYERS,
+const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, COURSE, TYPE, TIERS, CLS, CLASSICS, QUIRKS, QDESC, LAB, GREEN, COST, SD, BUYERS,
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
