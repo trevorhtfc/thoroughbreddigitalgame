@@ -189,6 +189,8 @@ function news(S, kind, title, body, go) { S.news.unshift({ s: S.yr, w: S.week, k
 const PASTOK = { "2yo": [2, 2], "3yo": [3, 3], "2yo+": [2, 99], "3yo+": [3, 99], "4yo+": [4, 99] };
 function pastRuns(S, h) {
   const have = (h.hist || []).length + (h.rec || []).filter((x) => x.past).length, n = (h.form || []).length - have; if (n <= 0 || h.age < 3) return;
+  // (the wins in its form are its wins: a horse with a 1 in its form has won, and can't run in a maiden)
+  { const w = h.form.filter((p) => p === 1).length, p = h.form.filter((x) => x === 2 || x === 3).length; if (w > h.wins) h.wins = w; if (p > h.pl) h.pl = p; if (h.form.length > h.runs) h.runs = h.form.length; }
   const figs = h.form.slice(0, n), age = h.age - 1, trip = h.gs ? h.gs.trip : h.trip, J = jocks(S).list.filter((j) => j.lv <= 2 && !j.claim);
   // the marks, backwards from the one it has now: a win about 5 lb, a second 2, a third 1, unplaced runs a little off
   const rated = (i) => i >= 2 || figs.slice(0, i).some((p) => p === 1); const orIn = [], orOut = []; let mark = h.or;

@@ -439,7 +439,11 @@ function genSale() {
   lots.sort((a, b) => a.guide - b.guide);
   for (let i = 0; i < 2; i++) { // horses in training: you know what you are getting
     const [sire, dam] = lotPair(() => pick([10000, 30000, 75000]), () => pick(D.mares.filter(m => m.stars <= 3))), age = ri(2, 4), h = foal(sire, dam, { age, pot: 60 + t * 5 + ri(0, 14), mat: age === 2 ? pick(['e', 'n']) : pick(['e', 'n', 'l']) });
-    h.runs = ri(4, 9); h.wins = ri(0, 2); h.pl = ri(1, 3); h.craft = 3; h.or = Math.round(ability(h, 1) + gauss() * 2 - 1); h.peak = h.or; h.perfs = [h.or]; h.form = [ri(1, 6), ri(1, 9), ri(1, 5)]; h.earn = h.wins * 6000 + h.pl * 1500;
+    h.runs = ri(4, 9); h.wins = ri(0, 2); h.pl = ri(1, 3); h.craft = 3; h.or = Math.round(ability(h, 1) + gauss() * 2 - 1); h.peak = h.or; h.perfs = [h.or];
+    // (owner, 24 Nov: "horses who have won can't run in maidens": the form figures are its runs, with exactly its wins
+    // and places in them, so the record, the form and the count of wins always agree)
+    { h.pl = Math.min(h.pl, h.runs - h.wins); const f = []; for (let i = 0; i < h.wins; i++) f.push(1); for (let i = 0; i < h.pl; i++) f.push(rnd() < 0.5 ? 2 : 3); while (f.length < h.runs) f.push(rnd() < 0.15 ? 0 : ri(4, 9));
+      for (let i = f.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [f[i], f[j]] = [f[j], f[i]]; } h.form = f; } h.earn = h.wins * 6000 + h.pl * 1500;
     Object.assign(h.k, { pe: h.pot + gauss() * 3, pw: 5, mat: 2, trip: 2, build: 2, style: 2, temp: 2, con: 2, quirk: h.quirk ? 1 : 2 }); h.gs = { mat: h.mat, trip: h.trip, build: h.build, temp: h.temp, con: h.con };
     for (let g = h.gr[0]; g <= h.gr[1]; g++) if (rnd() < 0.7) h.k.gr[g] = 2; regroundGuess(h);
     const guide = valueOf(Object.assign({}, h, { age: age + 1 })); lots.push({ ty: 't', h, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null }); }

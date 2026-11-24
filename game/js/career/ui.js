@@ -336,7 +336,7 @@ const TDI = { route: "horse-head", enter: "horse-head", sale: "gavel", report: "
 // The gold button: today's racing if you have runners, else the next day (on the last day of a week, its end)
 function goLabel() { const n = C.todayRunners(S).length;
   if (S.rd) return "Back to the races";
-  if (n) return `Go racing <small>${n} runner${n > 1 ? "s" : ""} today</small>`;
+  if (n) return `To the races <small>${n} runner${n > 1 ? "s" : ""} today</small>`;   // (owner, 24 Nov)
   if (C.lastDay(S)) return S.week === C.NW ? "The new season" : C.isWinter(S.week) ? "End of the month" : "End of the week";
   return `Next day <small>${day(C.addDays(S.day, 1))}</small>`; }
 // The skip button: straight to the next thing that matters (your next race day, or the week's end and its report)
