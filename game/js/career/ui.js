@@ -70,7 +70,7 @@ const PLACE = {
   stables: { title: "Your Horses", kicker: "Your stables", medal: ico("stable") },
   warren: { title: "Training Reports", kicker: "Warren Hill", medal: `<span class="hz"></span>` },
   tatts: { title: "The Sales", kicker: "Tattersalls", medal: ico("gavel") },
-  stud: { title: "The Stud", kicker: "National Stud", medal: ico("horse-head") },
+  stud: { title: "The Stud", kicker: "National Stud", medal: ico("horse-head"), tabs: [["mares", "Mares"], ["yearlings", "Yearlings"], ["foals", "Foals"]] },   // (owner, 24 Nov: in separate tabs)
   palace: { title: "The Hall of Fame", kicker: "Palace House", medal: ico("greek-temple"), tabs: [["fame", "Hall of fame"], ["money", "Money"], ["rep", "Reputation"]] },
   races: { title: "This Week's Runners", kicker: "To the races", medal: `<span class="hz"></span>` },
   more: { title: "Newmarket", kicker: "Everything in one place", medal: `<span class="hz"></span>`, pic: WHOLE },
@@ -115,7 +115,42 @@ const starsOld = (h, big) => { const p = potOf(h), a = Math.min(5, Math.floor(p.
 const pword = (h) => { const p = potOf(h), a = R.potWord(p.lo), b = R.potWord(p.hi); return a === b ? a : p.hi - p.lo > 2.6 ? "Could be anything" : a + " to " + b.toLowerCase(); };
 const freshHtml = (h) => `<span class="fresh ${h.fresh < 50 ? "low" : h.fresh < 75 ? "mid" : ""}"><span class="barx"><span style="width:${h.fresh}%"></span></span>${h.inj > 0 ? `Off ${h.inj} wk` : h.fresh >= 90 ? "Fresh" : h.fresh >= 75 ? "Ready" : h.fresh >= 50 ? "A bit flat" : "Tired"}</span>`;
 const formHtml = (h) => (h.form.length ? `<span class="form" title="Form: latest on the right, 0 for tenth or worse, a dash between seasons">${C.formFigs(h, 8).replace(/1/g, "<em>1</em>")}</span>` : `<span class="form" style="color:#9d978a;font-weight:700">Unraced</span>`);
-const who = (h) => `${h.age}yo ${C.sexWord(h)} · by ${esc(h.sire)}`;
+// ---- stallions and mares: every name opens its card (owner, 24 Nov)
+function bloodOf(n) {
+  if (!n) return null; const s = R.sireOf(n); if (s) return { kind: "s", x: s };
+  const m = S.mares.find((q) => q.n === n) || (S.newMares || []).find((q) => q.n === n) || (S.sale && (S.sale.lots || []).map((l) => l.m).find((q) => q && q.n === n)) || R.D.mares.find((q) => q.n === n);
+  return m ? { kind: "m", x: m } : null;
+}
+const bl = (n) => (n && bloodOf(n) ? `<span class="blink" role="link" tabindex="0" data-act="blood" data-n="${esc(n)}">${esc(n)}</span>` : esc(n || ""));
+const pips = (n) => { let o = ""; for (let i = 1; i <= 5; i++) o += `<svg class="${i <= n ? "" : "off"}"><use href="#pip"/></svg>`; return `<span class="pips" role="img" aria-label="${n} star">${o}</span>`; };
+const PEAKW = { e: "early", n: "with time", l: "late" };
+// the cards' star (the main game's #pip symbol)
+if (typeof document !== "undefined" && document.body && !document.getElementById("pip")) document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pip" viewBox="0 0 40 40"><g fill="currentColor"><path d="M20 5 L35 20 L20 35 L5 20Z"/><circle cx="20" cy="3.6" r="3.2"/><circle cx="20" cy="36.4" r="3.2"/><circle cx="3.6" cy="20" r="3.2"/><circle cx="36.4" cy="20" r="3.2"/></g><circle cx="20" cy="20" r="4" fill="#fffdf7"/></symbol></svg>`);
+function bloodCard(b) {
+  const x = b.x, s = b.kind === "s";
+  return `<div class="hc ${s ? "s" : "m"} bcard"><div class="hc-top"><span class="hc-l">${s ? "S" : "M"}</span><span class="hc-n">${esc(x.n)}</span></div>
+    <div class="hc-b"><div class="hc-r">${pips(x.stars)}${s ? `<span class="hc-fee">${x.own ? "Yours" : money(x.fee)}</span>` : x.age ? `<span class="hc-pk"><b>${x.age}</b> years old</span>` : ""}</div>
+    <div class="hc-trip"><b>${R.tripLabel(Math.min(6, x.opt))}</b></div>
+    <div class="hc-meta"><span><b>${esc(x.line || "–")} | ${esc(x.code || "–")}</b></span><span>Stock peak <b>${PEAKW[x.peak] || "with time"}</b></span></div>
+    <div class="hc-g">${R.groundLabel(x.gr)}</div></div></div>`;
+}
+function bloodFacts(b) {
+  const x = b.x, out = [];
+  if (b.kind === "s") {
+    if (x.by) out.push(`By ${bl(x.by)}.`); if (x.peakOR) out.push(`Raced to a rating of ${x.peakOR}.`);
+    if (x.fresh != null && S.season - x.fresh < 3) out.push("A first-season sire: his stock are still to be seen.");
+    out.push(`His stock are best at ${R.tripLabel(Math.min(6, x.opt))}, ${R.groundLabel(x.gr).toLowerCase()}, and come to hand ${PEAKW[x.peak] || "with time"}.`);
+    out.push(x.own ? "He stands at your stud: free to your mares." : `A cover costs ${money(x.fee)}.`);
+  } else {
+    if (x.peakOR) out.push(`Raced to a rating of ${x.peakOR}.`); if (x.foals) out.push(`${x.foals} foal${x.foals > 1 ? "s" : ""} so far.`);
+    if (x.inFoal) out.push(`In foal to ${bl(x.inFoal.sire)}.`);
+    out.push(`${["", "A modest family", "A winning family", "A good family", "A black-type family", "A top-class family"][x.stars] || "A family"}: her foals tend to stay ${R.tripLabel(Math.min(6, x.opt))} and like ${R.groundLabel(x.gr).toLowerCase()}.`);
+    if (S.mares.some((q) => q === x)) out.push("One of your broodmares.");
+  }
+  if (x.line) out.push(`Sire line ${esc(x.line)}, family ${esc(x.code)}. An outcross (a different line) breeds a little better; the same line, and above all the same family, a little worse.`);
+  return `<p class="lede" style="margin:4px 4px 10px">${out.join(" ")}</p>`;
+}
+const who = (h) => `${h.age}yo ${C.sexWord(h)} · by ${bl(h.sire)}`;
 const PORT = { bay: [1, 3, 9], chestnut: [8, 10], brown: [7, 11], grey: [4, 12], black: [2, 5, 6] };
 const portOf = (h) => { const l = PORT[h.colour] || PORT.bay; return String(l[(h.id || 0) % l.length]).padStart(2, "0"); };
 // (owner, 24 Nov: "the pic is in a little circle and is a bit small") the horse's own portrait, framed, on its card and page
@@ -594,7 +629,7 @@ const HTABS = [["profile", "Profile"], ["plan", "Route & plan"], ["races", "Race
 function horseView(h, kind, lot) {
   const mine = kind === "mine", stage = h.age < 2 ? (h.age === 1 ? "Yearling" : "Foal") + " " + (h.sex === "f" ? "filly" : "colt") : `${h.age}yo ${C.sexWord(h)}`;
   let b = `<button class="back" type="button" data-act="horse" data-h="">${BACK}${mine ? "All your horses" : kind === "lot" ? "Back to the sale" : "Back to the stud"}</button>
-    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${h.bred ? " · homebred" : ""} · by ${esc(h.sire)} (${starTxt(h.ss)}) out of ${esc(h.dam)} (${starTxt(h.ds)})</i></span>${h.age >= 2 ? rated(h) : ""}</div>
+    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${starTxt(h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i></span>${h.age >= 2 ? rated(h) : ""}</div>
       ${mine ? `<div class="kfacts">${freshHtml(h)}${formHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
     ${mine && h.age >= 2 ? `<div class="htabs">${HTABS.map(([k, n]) => `<button type="button" data-act="htab" data-k="${k}" class="${(UI.htab || "profile") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}`;
   const tab = mine && h.age >= 2 ? UI.htab || "profile" : null;
@@ -662,10 +697,10 @@ function lotCard(l, bare) {
   let ped = "", extra = "";
   if (l.m) { const m = l.m; top = `<span class="id"><b>${esc(m.n)}</b><i>Broodmare, ${m.age}yo</i></span>`;
     mid = `<span class="tk">${mareLine(m)}</span>`;
-    extra = `<p class="lped">${m.peakOR ? `Raced to a rating of ${m.peakOR}. ` : ""}${m.foals ? `${m.foals} foal${m.foals > 1 ? "s" : ""} so far.` : "Her first foal is to come."}${m.inFoal ? ` In foal to ${esc(m.inFoal.sire)}.` : ""}</p>`; }
+    extra = `<p class="lped">${m.peakOR ? `Raced to a rating of ${m.peakOR}. ` : ""}${m.foals ? `${m.foals} foal${m.foals > 1 ? "s" : ""} so far.` : "Her first foal is to come."}${m.inFoal ? ` In foal to ${bl(m.inFoal.sire)}.` : ""}</p>`; }
   else { const h = l.h, sire = R.sireOf(h.sire);
-    ped = `<p class="lped"><b>By ${esc(h.sire)}</b> (${starTxt(h.ss)}${sire ? ` · his stock best at ${R.tripLabel(sire.opt)}, ${sire.peak === "e" ? "early types" : sire.peak === "l" ? "late developers" : "improving with time"}, ${R.groundLabel(sire.gr).toLowerCase()}` : ""})<br><b>Out of ${esc(h.dam)}</b> (${starTxt(h.ds)} · ${["", "a modest family", "a winning family", "a good family", "a black-type family", "a top-class family"][h.ds]})</p>`;
-    top = `<span class="id"><b>${esc(h.n)}</b><i>${l.kind === "hit" ? `${h.age}yo ${C.sexWord(h)} in training, rated ${h.or}` : `${KINDW[l.kind]} ${h.sex === "f" ? "filly" : "colt"}`} · by ${esc(h.sire)}</i></span>`;
+    ped = `<p class="lped"><b>By ${bl(h.sire)}</b> (${starTxt(h.ss)}${sire ? ` · his stock best at ${R.tripLabel(sire.opt)}, ${sire.peak === "e" ? "early types" : sire.peak === "l" ? "late developers" : "improving with time"}, ${R.groundLabel(sire.gr).toLowerCase()}` : ""})<br><b>Out of ${bl(h.dam)}</b> (${starTxt(h.ds)} · ${["", "a modest family", "a winning family", "a good family", "a black-type family", "a top-class family"][h.ds]})</p>`;
+    top = `<span class="id"><b>${esc(h.n)}</b><i>${l.kind === "hit" ? `${h.age}yo ${C.sexWord(h)} in training, rated ${h.or}` : `${KINDW[l.kind]} ${h.sex === "f" ? "filly" : "colt"}`} · by ${bl(h.sire)}</i></span>`;
     if (l.kind === "hit") { mid = `${starsHtml(h)}${formHtml(h)}<span class="tk">${h.runs} runs, ${h.wins} win${h.wins === 1 ? "" : "s"} · best at ${R.tripLabel(h.trip)} · ${LAB.con[h.con]}, ${LAB.temp[h.temp].toLowerCase()}</span>`; say = l.read || "You know what you're getting. Ready to run."; }
     else if (l.kind === "breeze") { const bz = C.breezeRank(S, l);
       mid = `<span class="tk btime"><b>${l.secs.toFixed(2)}s</b> for two furlongs${bz ? ` · ${bz.pos === 1 ? "the fastest" : `${bz.pos}${ordinal(bz.pos)} fastest`} of ${bz.of}${bz.pos > 1 ? `, ${bz.off.toFixed(2)}s off the quickest` : ""}` : ""}</span><span class="tk">${LOOKS[h.looks]}</span>`; say = WH[l.wh] + (l.read ? " " + l.read : ""); }
@@ -713,23 +748,28 @@ SCREEN.tatts = () => {
 };
 
 // ---------------------------------------------------------------- the stud (National Stud)
-SCREEN.stud = () => {
+SCREEN.stud = (tab) => {
   if (UI.horse) { const y = S.young.find((x) => x.id === UI.horse); if (y) return horseView(y, "young"); UI.horse = null; }
   const openS = C.coveringOpen(S);
-  const mare = (m) => `<div class="hcard"><div class="top" style="cursor:default"><span class="coat bay"><span></span></span><span class="id"><b>${esc(m.n)}</b><i>${m.age}yo broodmare${m.peakOR ? " · raced for you to " + m.peakOR : ""}</i></span>
+  const mare = (m) => `<div class="hcard"><div class="top" style="cursor:default"><span class="coat bay"><span></span></span><span class="id"><b>${bl(m.n)}</b><i>${m.age}yo broodmare${m.peakOR ? " · raced for you to " + m.peakOR : ""}</i></span>
       <span class="mark"><b>${m.stars}★</b><i>Class</i></span></div>
     <div class="kfacts"><span class="tk">${R.tripLabel(Math.min(6, m.opt))} · ${R.groundLabel(m.gr)}</span></div>
-    <div class="plan ${m.inFoal ? "run" : ""}"><div class="p">${m.inFoal ? `<b>In foal to ${esc(m.inFoal.sire)}</b>${m.inFoal.due <= S.yr ? "Due this spring." : "Due next spring. The foal races two years after that."}` : `<b>Not in foal</b>${openS ? "The covering season is open until the end of May." : "The covering season opens in February."}`}</div>
+    <div class="plan ${m.inFoal ? "run" : ""}"><div class="p">${m.inFoal ? `<b>In foal to ${bl(m.inFoal.sire)}</b>${m.inFoal.due <= S.yr ? "Due this spring." : "Due next spring. The foal races two years after that."}` : `<b>Not in foal</b>${openS ? "The covering season is open until the end of May." : "The covering season opens in February."}`}</div>
       ${!m.inFoal && openS ? `<button class="btn sm" type="button" data-act="pickSire" data-m="${m.id}">Choose a stallion</button>` : ""}</div></div>`;
-  const young = (h) => `<div class="hcard"><button class="top" type="button" data-act="horse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${h.stage === "foal" ? "Foal" : h.stage === "yearling" ? "Yearling" : "Two-year-old"} ${h.sex === "f" ? "filly" : "colt"} · by ${esc(h.sire)} out of ${esc(h.dam)}</i></span></button>
+  const young = (h) => `<div class="hcard"><button class="top" type="button" data-act="horse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${h.stage === "foal" ? "Foal" : h.stage === "yearling" ? "Yearling" : "Two-year-old"} ${h.sex === "f" ? "filly" : "colt"} · by ${bl(h.sire)} out of ${bl(h.dam)}</i></span></button>
     <div class="kfacts">${starsHtml(h)}<span class="tk">${h.stage === "foal" ? "Too early to say much" : LOOKS[h.looks]}</span><span class="tk">${h.stage === "foal" ? "Races in two years" : h.stage === "yearling" ? "Comes into training in January" : "Ready for the yard"}</span></div>
     ${h.stage === "ready" ? `<div class="plan"><div class="p"></div><button class="btn sm" type="button" data-act="toYard" data-h="${h.id}" ${C.boxesFree(S) > 0 ? "" : "disabled"}>${C.boxesFree(S) > 0 ? "Move into the yard" : "No box free"}</button></div>` : ""}</div>`;
   const st = S.studs.filter((s) => s.until >= S.season);
-  return `<div class="pipe"><div><b>${S.mares.length}</b><i>Mares · ${T().pad} paddocks</i></div><div><b>${S.young.filter((h) => h.stage === "foal").length}</b><i>Foals</i></div><div><b>${S.young.filter((h) => h.stage !== "foal").length}</b><i>Yearlings</i></div></div>
+  const foals = S.young.filter((h) => h.stage === "foal"), olds = S.young.filter((h) => h.stage !== "foal");
+  const pipe = `<div class="pipe"><div><b>${S.mares.length}</b><i>Mares · ${T().pad} paddocks</i></div><div><b>${olds.length}</b><i>Yearlings</i></div><div><b>${foals.length}</b><i>Foals</i></div></div>`;
+  if (tab === "foals") return `${pipe}<p class="lede">This year's foals, at foot with their dams. They become yearlings on 1 January and race as two-year-olds the year after.</p>
+    <div class="rows">${foals.map(young).join("") || `<div class="empty">No foals this year. Cover your mares in the spring.</div>`}</div>`;
+  if (tab === "yearlings") return `${pipe}<p class="lede">Yearlings grow on at the stud and come into training in January as two-year-olds. Sell one at the yearling sales, or keep it.</p>
+    <div class="rows">${olds.map(young).join("") || `<div class="empty">No yearlings yet.</div>`}</div>`;
+  return `${pipe}
     <p class="lede">Breeding is the cheap way to a star, and the slow one: cover a mare this spring, the foal arrives next spring, and it races as a two-year-old the year after. The foal takes after both parents in class, trip, ground and build.</p>
-    <div class="sec"><h2>Your mares</h2></div><div class="rows">${S.mares.map(mare).join("") || `<div class="empty">No mares. Retire a filly to stud, or buy a mare at the December Sale.</div>`}</div>
-    <div class="sec"><h2>Foals and yearlings</h2></div><div class="rows">${S.young.map(young).join("") || `<div class="empty">No young stock yet.</div>`}</div>
-    ${st.length ? `<div class="sec"><h2>Your stallions</h2></div><div class="panel"><table class="kv">${st.map((s) => `<tr><td><b>${esc(s.n)}</b><i>${starTxt(s.stars)} · ${R.tripLabel(s.opt)} · free to your mares</i></td><td></td></tr>`).join("")}</table></div>` : ""}`;
+    <div class="rows">${S.mares.map(mare).join("") || `<div class="empty">No mares. Retire a filly to stud, or buy a mare at the December Sale.</div>`}</div>
+    ${st.length ? `<div class="sec"><h2>Your stallions</h2></div><div class="panel"><table class="kv">${st.map((s) => `<tr><td><b>${bl(s.n)}</b><i>${starTxt(s.stars)} · ${R.tripLabel(s.opt)} · free to your mares</i></td><td></td></tr>`).join("")}</table></div>` : ""}`;
 };
 
 // ---------------------------------------------------------------- the Hall of Fame (Palace House, owner 22 Nov): trophies, legends, money, reputation, goals
@@ -1034,6 +1074,10 @@ function drawPicker() {
       return `<button class="kopt ${cur && cur.id === j.id ? "cur" : ""}" type="button" data-act="bookJock" data-h="${h.id}" data-r="${r.id}" data-j="${j.id}" ${o.why ? "disabled" : ""}><span class="t"><b>${esc(j.n)}${mine ? ` <span class="ktg">Your jockey</span>` : ""}${o.knows ? ` <span class="ktg">Knows ${him(h)}</span>` : ""}${j.spec.includes(r.m.course) ? ` <span class="ktg">${esc(r.m.course)} specialist</span>` : ""}</b>
         <i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""} · ${srText(j)}${j.ret ? ` · retained by ${esc(j.ret)}` : ""}${o.rode ? ` · has ridden ${him(h)} ${o.rode} time${o.rode > 1 ? "s" : ""}` : ""}</i>${o.why ? `<i>${esc(o.why)}</i>` : worth ? `<i>${worth}</i>` : ""}</span>
         <span class="r"><small>${cur && cur.id === j.id ? "Booked" : mine ? "No fee" : money(o.fee)}</small></span></button>`; }).join("");
+  } else if (p.kind === "blood") {
+    const b = bloodOf(p.n); if (!b) { UI.picker = p.back || null; drawPicker(); return; }
+    head = `<i>${b.kind === "s" ? "Stallion" : "Broodmare"}</i><b>${esc(p.n)}</b>`;
+    body = bloodCard(b) + bloodFacts(b) + `<div class="rows"><button class="btn line" type="button" data-act="bloodBack">${p.back ? "Back" : "Close"}</button></div>`;
   } else if (p.kind === "msg") {
     head = `<i>${esc(p.k)}</i><b>${esc(p.title)}</b>`;
     body = `<p class="quote">“${esc(p.say)}”</p>${revs(p.rev)}<div class="rows" style="margin-top:14px"><button class="btn" type="button" data-act="unpick">Carry on</button></div>`;
@@ -1042,7 +1086,7 @@ function drawPicker() {
       .sort((a, b) => (!!R.pairProblem(a, m)) - (!!R.pairProblem(b, m)) || (a.fee > cap) - (b.fee > cap) || (a.fee > S.cash) - (b.fee > S.cash) || (b.own || 0) - (a.own || 0) || b.stars - a.stars || a.fee - b.fee);
     head = `<i>Choose a stallion</i><b>${esc(m.n)}</b><span>She is ${mareLine(m)}. Stars are class: she can go to a stallion of up to one star below her, or any above. An outcross (a different sire line) breeds a little better; the same line, and above all the same family, a little worse. A sire also passes on his trip, his ground and when his stock mature.</span>`;
     body = all.map((s) => { const bar = R.pairProblem(s, m), lock = !mine.includes(s), poor = !lock && s.fee > S.cash, note = R.lineNote(s, m);
-      return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor || bar ? "disabled" : ""}><span class="t"><b>${esc(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span>${note && !bar ? ` <span class="ktg">${note}</span>` : ""}${s.fresh != null && S.season - s.fresh < 3 ? ` <span class="ktg">First-season sire</span>` : ""}</b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
+      return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor || bar ? "disabled" : ""}><span class="t"><b>${bl(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span>${note && !bar ? ` <span class="ktg">${note}</span>` : ""}${s.fresh != null && S.season - s.fresh < 3 ? ` <span class="ktg">First-season sire</span>` : ""}</b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
         ${bar ? `<i>${esc(bar)}</i>` : lock ? `<i>His book opens at ${(C.TIERS.slice(1).find((t) => t.fee >= s.fee) || C.TIERS[5]).n}</i>` : poor ? `<i>More than the bank holds</i>` : ""}</span><span class="r"><b>${s.own ? "Yours, free" : money(s.fee)}</b></span></button>`; }).join("");
   } else if (p.kind === "sell") {
     const h = C.horse(S, p.hid) || S.young.find((x) => x.id === p.hid), v = h.stage ? C.youngValue(S, h) : C.valueOf(S, h);
@@ -1087,6 +1131,8 @@ const ACT = {
   tile: (d) => { UI.tile = d.k; render(); },
   pickRace: (d) => { UI.picker = { kind: "race", rid: +d.r }; save(); drawPicker(); },
   pickHorse: (d) => { UI.picker = { kind: "horse", hid: +d.h }; save(); drawPicker(); },
+  blood: (d) => { UI.picker = { kind: "blood", n: d.n, back: UI.picker && UI.picker.kind !== "blood" ? UI.picker : UI.picker && UI.picker.back || null }; drawPicker(); },
+  bloodBack: () => { const p = UI.picker; UI.picker = p && p.back ? p.back : null; drawPicker(); },
   pickSire: (d) => { UI.picker = { kind: "sire", mid: +d.m }; drawPicker(); },
   askSell: (d) => { UI.picker = { kind: "sell", hid: +d.h }; drawPicker(); },
   colours: (d) => { if (!window.SilksPaint) return toast("The colours maker hasn't loaded. Try again in a moment.", true);

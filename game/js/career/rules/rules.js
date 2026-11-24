@@ -320,6 +320,15 @@ function runRace(r, mine, opts) {
   for (const x of run) if (x.you) res.mine.push(settle(horse(x.hid), r, x, run, ctx[x.hid], res));
   return res;
 }
+// a run's figure from the result: what the runners it finished among are rated, and how far it was in front of them or behind
+function resultFig(h, x, run, r, hc) {
+  const L = lbPerL(r.f); let sw = 0, sv = 0;
+  for (const y of run) { if (y === x) continue;
+    const gap = (y.btn - x.btn) * L, w = 1 / (1 + Math.abs(y.btn - x.btn) / 3);
+    const base = hc ? h.or : y.or != null ? y.or : y.mean;
+    sv += (base + gap) * w; sw += w; }
+  return sw ? sv / sw : (h.or != null ? h.or : x.fig);
+}
 function settle(h, r, x, run, c, res) {
   const g = res.g, ty = res.ty, hc = r.cap != null, pos = x.pos, n = run.length, m = c.m, k = h.k, rev = [], out = { hid: h.id, pos, n, orOld: h.or };
   const share = [1, 0.38, 0.19, 0.09][pos - 1] || 0, prize = Math.round(r.p * 1000 * share), cl = CLS[r.cls];
@@ -329,10 +338,15 @@ function settle(h, r, x, run, c, res) {
   if (pos === 1) { ss.wins++; if (h.age === 2) ss.w2++; ss.best = Math.max(ss.best, cl.rk); if (cl.rk >= 10 && r.cls !== 'HH') ss.pat++; if (r.cls === 'G1') { ss.g1++; h.g1++; } if (classic) ss.classic++; if (cl.rk >= 12) h.grp++;
     if (r.big && cl.rk >= 9) h.big.push(r.n); if (r.cls === 'G1' || r.cls === 'HH') (S.troph[r.n] = S.troph[r.n] || []).push({ s: S.season, h: h.n }); }
   if (pos <= 3 && cl.rk >= 10) ss.patPl++;
-  // the handicapper
-  const perf = x.fig; h.perfs.push(Math.round(perf));
+  // the handicapper (owner, 24 Nov: "my horse ran pretty crap but had its rating nudged up: follow realistic handicapping
+  // rules on ratings ... where the jockey and trainer think the horse might be is the green line, not the rating"): a run is
+  // rated from the result alone, never from what the horse is underneath. Each rival gives a reading: in a handicap, the
+  // horse's own mark plus the pounds it beat that rival by (or minus those it was beaten by), the rival having run to its
+  // mark; in other races, the rival's known level plus the same. The runners that finished near it count most.
+  const perf = resultFig(h, x, run, r, hc); h.perfs.push(Math.round(perf));
+  const close = pos <= 3 || x.btn <= 3;                 // only a run in the first three, or beaten under 3 lengths, can raise a mark
   if (h.or == null) { if (pos === 1 || h.runs >= 2) { const av = h.perfs.reduce((a, b) => a + b, 0) / h.perfs.length; h.or = Math.round(av - 1); if (pos === 1) h.or = Math.max(h.or, Math.round(perf - 3)); } }
-  else { const d = perf - h.or; let ch = d > 0 ? Math.min(7, Math.round(d * 0.35)) : -Math.min(4, Math.round(-d * 0.33)); if (pos === 1) ch = Math.max(ch, hc ? 3 : 0); h.or += ch; }
+  else { const d = perf - h.or; let ch = d > 0 ? (close ? Math.min(8, Math.round(d * 0.7)) : 0) : -Math.min(5, Math.round(-d * 0.4)); if (pos === 1) ch = Math.max(ch, hc ? 2 : 0); h.or += ch; }
   if (h.or != null) { h.or = clamp(h.or, 30, 140); h.peak = Math.max(h.peak, h.or); }
   out.orNew = h.or; out.prize = prize; out.rep = rep;
   // what the run taught us
