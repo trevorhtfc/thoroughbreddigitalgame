@@ -15,7 +15,7 @@
     try { const b = JSON.stringify(info); if (!(navigator.sendBeacon && navigator.sendBeacon("/api/crash", b))) fetch("/api/crash", { method: "POST", body: b, keepalive: true }).catch(() => {}); } catch (e) {}
     window.TB_LASTCRASH = info;
   }
-  put(); setInterval(() => { me.beat = now(); put(); }, 2000);
+  put(); setInterval(() => { me.beat = now(); put(); }, 500);
   addEventListener("pagehide", () => { me.clean = 1; put(); });
   addEventListener("pageshow", (e) => { if (e.persisted) { me.clean = 0; put(); } });   // (back from the back-forward cache)
   document.addEventListener("visibilitychange", () => { me.hidden = document.hidden ? 1 : 0; step(document.hidden ? "hidden" : "shown"); });

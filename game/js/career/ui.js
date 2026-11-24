@@ -1342,9 +1342,10 @@ const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 
 const START = { cloud: null, asked: 0 };
 async function startCloud() {
   if (!SIGN || !SIGN.signed()) { START.cloud = null; return; }
-  const list = await SIGN.cloudList(); if (!list) return; START.cloud = list;
+  const L = (t) => window.TBLOG && TBLOG(t); L("cloud: list");
+  const list = await SIGN.cloudList(); if (!list) return; START.cloud = list; L("cloud: list back, " + list.length);
   // careers here that the account hasn't got, or has an older copy of: up they go
-  const x = slots(); for (const m of x.list) { const c = list.find((q) => q.slot === m.id); if (!c || (m.saved || 0) > ((c.meta && c.meta.saved) || 0) + 1000) { const s = loadSlot(m.id); if (s) SIGN.cloudPut(m.id, meta(m.id, s), s).then((ok) => { if (ok) { const y = slots(), e = y.list.find((q) => q.id === m.id); if (e) { e.cloud = e.saved; putSlots(y); } } }); } }
+  const x = slots(); for (const m of x.list) { const c = list.find((q) => q.slot === m.id); if (!c || (m.saved || 0) > ((c.meta && c.meta.saved) || 0) + 1000) { L("cloud: load " + m.id); const s = loadSlot(m.id); L("cloud: put " + m.id); if (s) SIGN.cloudPut(m.id, meta(m.id, s), s).then((ok) => { L("cloud: put done " + ok); if (ok) { const y = slots(), e = y.list.find((q) => q.id === m.id); if (e) { e.cloud = e.saved; putSlots(y); } } }); } }
   if (!$("cstart").hidden) drawStart(true);
 }
 if (SIGN) SIGN.onChange(() => { START.cloud = null; if (!$("cstart").hidden) drawStart(); });
@@ -1379,6 +1380,6 @@ function startCareer(id) {
 // reloads the page; the career that was open comes straight back, at the same moment, not the start screen
 { let live = null; try { live = sessionStorage.getItem("tb-career-live"); } catch (e) {}
   render(); if (live && !CRASH && loadSlot(live)) startCareer(live); else drawStart(); }
-addEventListener("engine-ready", () => render());   // the chances allow for the engine's luck once it has loaded
+addEventListener("engine-ready", () => { if (window.TBLOG) TBLOG("engine ready"); render(); });   // the chances allow for the engine's luck once it has loaded
 window.CAREER_UI = { get S() { return S; }, UI, open, close, render, ACT };
 })();
