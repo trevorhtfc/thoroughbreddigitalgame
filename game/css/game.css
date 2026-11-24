@@ -431,6 +431,9 @@ body.watching > :not(.watch):not(#toast){visibility:hidden!important}
 .lite #glow .halo{stroke-width:7;opacity:.18} .lite #glow .site.st-next .halo{stroke-width:9;opacity:.4} .lite #glow .site.hot .halo{stroke-width:10;opacity:.5}
 .lite #glow .site .rim,.lite #glow .site.st-next .halo{animation:none}
 .lite body.sheet-open #view,.lite body.sheet-open #races{visibility:hidden}
+/* (24 Nov: phones crashing) the camera wrapper's will-change made Safari paint the board and every layer on it at full size
+   times the screen's 3x, several hundred MB; without it they're painted at the size they're shown, just as sharp */
+.lite .lean{will-change:auto}
 .lite body.sheet-open #glow *{animation-play-state:paused}
 
 /* the planner's race chips: the four rating bands in the board game's colours, and clearer sex marks */
