@@ -456,8 +456,15 @@ const ageOk = (h, r) => ({ "2yo": h.age === 2, "3yo": h.age === 3, "2yo+": h.age
 const sexOk = (h, r) => !r.sex || (r.sex === "F" ? h.sex === "f" : r.sex === "C" ? h.sex !== "f" : h.sex !== "g");
 const hcapLike = (r) => r.hcap || r.type === "Classified";
 // The calendar's conditions, in words (null: none of them stops the horse). The rules have the last word (whyNot).
+// Declarations (owner, 24 Nov: "you shouldn't be able to enter horses on the day ... check proper racing rules"): British
+// Flat racing declares its runners at 10am two days before the race (48-hour declarations). From then a horse can't be
+// entered, and a declared runner can't be taken out by the player (the trainer still pulls one that's lame or on
+// ground it can't handle: a non-runner, as in racing).
+const DECL = 2;
+const declared = (S, r) => !!S.day && dayNo(r.m.date) - dayNo(S.day) < DECL;
 function barred(S, h, r) {
   if (S.day && r.m.week === S.week && (r.m.date < S.day || (r.m.date === S.day && S.raced === S.day))) return "Already run";
+  if (declared(S, r) && h.entries[r.m.date] !== r.id && r.m.date >= (S.day || "") && !(h.ranOn && h.ranOn.day === r.m.date && h.ranOn.yr === S.yr)) return "Declarations have closed: runners are declared two days before";
   if (!ageOk(h, r)) return "For " + r.ages.replace("yo", "-year-olds");
   if (!sexOk(h, r)) return r.sex === "F" ? "Fillies only" : r.sex === "C" ? "Colts and geldings only" : "No geldings";
   if (r.type === "Maiden" && h.wins) return "Maidens only: has won";
@@ -589,6 +596,7 @@ function enter(S, hid, rid) {
   const why = whyNot(S, h, r); if (why) return why;
   const other = S.horses.find((x) => x !== h && x.entries[r.m.date] === rid); if (other) return `${other.n} already runs for you in this race`;   // (one runner a race, for now)
   const close = tooClose(S, h, r); if (close) return close;
+  if (h.entries[r.m.date] != null && declared(S, RACES[h.entries[r.m.date]])) return `${h.n} is declared for ${RACES[h.entries[r.m.date]].name} that day`;
   if (h.entries[r.m.date] != null) withdraw(S, hid, r.m.date);
   h.entries[r.m.date] = rid; pay(S, "Entry fees", `${h.n}: ${r.name}, ${r.m.course}`, -entryFee(r), h.id); if (travelOf(r)) pay(S, "Travel", `${h.n} to ${abroadOf(r).n}: ${r.name}`, -travelOf(r), h.id); autoBook(S, h, r); return null;
 }
@@ -1525,7 +1533,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

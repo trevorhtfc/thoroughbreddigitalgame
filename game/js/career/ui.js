@@ -411,7 +411,7 @@ const SCREEN = {};
 function raceRow(r, m) {
   const mine = S.horses.find((h) => h.entries[m.date] === r.id), past = m.week < S.week || (m.week === S.week && (m.date < S.day || (m.date === S.day && S.raced === S.day))), canSee = !past && entriesOpen(m.week);
   let a = "";
-  if (mine) a = `<span class="kmine"><span>✓ ${esc(mine.n)}</span>${past ? "" : `<button type="button" data-act="withdraw" data-h="${mine.id}" data-r="${r.id}" aria-label="Withdraw ${esc(mine.n)}">×</button>`}</span>`;
+  if (mine) a = `<span class="kmine"><span>✓ ${esc(mine.n)}</span>${past || C.declared(S, r) ? (past ? "" : `<i class="decl">Declared</i>`) : `<button type="button" data-act="withdraw" data-h="${mine.id}" data-r="${r.id}" aria-label="Withdraw ${esc(mine.n)}">×</button>`}</span>`;
   else if (canSee) a = `<button class="btn sm ${S.horses.some((h) => !h.inj && !C.barred(S, h, r)) ? "" : "line"}" type="button" data-act="pickRace" data-r="${r.id}">${S.horses.some((h) => !h.inj && !C.barred(S, h, r)) ? "Enter" : "Field"}</button>`;
   return `<div class="krace ${r.big && r.type !== "Handicap" ? "big" : ""}" id="race-${r.id}"><span class="tm">${r.time}</span><div class="krt"><b>${esc(r.name)}</b><div class="ln">${typeChip(r)}<span>${cond(r)}</span></div></div><span class="pz">${money(r.prize)}</span><span class="act">${a}</span></div>`;
 }
@@ -469,7 +469,7 @@ function planLine(h) {
   if (h.inj > 0) return `<div class="plan"><div class="p"><b>On the easy list</b>Back in ${h.inj} week${h.inj > 1 ? "s" : ""}.</div></div>`;
   if (rid != null) { const r = C.RACES[rid], v = C.view(S, h, r);
     const jk = C.bookedFor(S, h, r);
-    return `<div class="plan run"><div class="p"><b>Runs ${day(r.m.date)} at ${esc(r.m.course)}</b>${esc(r.name)} · ${r.dist} · ${money(r.prize)}<button class="jrow" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? `Ridden by <b>${esc(jk.n)}</b>${jk.claim ? ` (${jk.claim}lb)` : ""}` : "No jockey booked"} · change</button></div>${chipHtml(v)}<button class="x" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}" aria-label="Withdraw">×</button></div>`; }
+    return `<div class="plan run"><div class="p"><b>Runs ${day(r.m.date)} at ${esc(r.m.course)}</b>${esc(r.name)} · ${r.dist} · ${money(r.prize)}<button class="jrow" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? `Ridden by <b>${esc(jk.n)}</b>${jk.claim ? ` (${jk.claim}lb)` : ""}` : "No jockey booked"} · change</button></div>${chipHtml(v)}${C.declared(S, r) ? `<span class="declt">Declared</span>` : `<button class="x" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}" aria-label="Withdraw">×</button>`}</div>`; }
   const later = nx, pn = C.onPlan(S, h) && planNext(h), pr = C.routePrompts(S).find((x) => x.h === h);
   if (pr && !later) return `<div class="plan run"><div class="p"><b>${esc(pr.text)}</b>${esc(pr.sub)}</div>${pr.k === "enter" && !pr.why ? `<button class="btn sm" type="button" data-act="enter" data-h="${h.id}" data-r="${pr.r.id}">Enter</button>` : pr.k === "enter" ? "" : `<button class="btn sm" type="button" data-act="pickHorse" data-h="${h.id}">Find a race</button>`}</div>`;
   const ns = !pn && C.nextStage(S, h), rt = C.routeOf(h), deb = rt && !h.runs && rt.stages.find((x) => x.step && x.yr === S.yr);
@@ -871,17 +871,24 @@ const isBig = (m) => C.weekInfo(m.week).heads.includes(`${m.name}, ${m.course}`)
 const bigChip = (m) => (isBig(m) ? `<span class="chip fest">The week's big meeting</span>` : "");
 // ---------------------------------------------------------------- to the races: this week's runners
 SCREEN.races = () => {
-  const run = C.runners(S);
-  footer(`<span class="f-info">${C.todayRunners(S).length ? "Race day: each race in turn, then back to the yard." : run.length ? "Your runners race on their own days this week." : "No runners this week."}</span><button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button>`);
+  // (owner, 24 Nov: "the To the Races page is an absolute mess, and I somehow withdrew my horse trying to watch the race")
+  const run = C.runners(S), today = run.filter((x) => x.r.m.date <= S.day), later = run.filter((x) => x.r.m.date > S.day);
+  footer(today.length ? `<span class="f-info">Each race in turn: the racecard, then the race.</span><button class="gold" type="button" data-act="advance">To the races${ARR}</button>`
+    : `<span class="f-info">${run.length ? "Your runners race on their own days this week." : "No runners this week."}</span><button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button>`);
   if (!run.length) return `<div class="empty"><b>No runners this week.</b><br>Enter a horse from its card or from the calendar, or let the trainer choose.</div>
     <div class="rows"><button class="btn" type="button" data-act="picks">Trainer's picks</button><button class="btn line" type="button" data-act="open" data-sheet="jockey">Open the calendar</button></div>`;
-  const wk = C.weekInfo(S.week), at = [...new Set(run.map(({ r }) => trackOf(r.m)))], bigs = wk.heads.map((x) => x.replace(/^The /, "the ")), atBig = run.some(({ r }) => isBig(r.m));
-  return `<p class="lede">Your runners this week: <b>${esc(at.join(", ").replace(/, ([^,]*)$/, " and $1"))}</b>.${bigs.length ? ` The week's big meeting${bigs.length > 1 ? "s are" : " is"} ${esc(bigs.join(" and "))}${atBig ? ", and you have a runner there" : ""}.` : ""} The going is known for this week's meetings.</p>
-    <div class="rows">${run.map(({ h, r }) => { const v = C.view(S, h, r); return `<div class="hcard"><button class="top" type="button" data-act="pickRace" data-r="${r.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${day(r.m.date)} · ${r.time} · ${esc(trackOf(r.m))}</i></span>${chipHtml(v)}</button>
+  const wk = C.weekInfo(S.week), bigs = wk.heads.map((x) => x.replace(/^The /, "the "));
+  const card = ({ h, r }, now) => { const v = C.view(S, h, r), dec = C.declared(S, r);
+    return `<div class="hcard rn"><div class="top" style="cursor:default">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${now ? "" : day(r.m.date) + " · "}${r.time} · ${esc(trackOf(r.m))}</i></span>${chipHtml(v)}</div>
       <div class="kfacts">${typeChip(r)}${bigChip(r.m)}<span class="tk">${esc(r.name)} · ${r.dist} · ${money(r.prize)}</span></div>
-      <div class="plan"><div class="p" style="display:flex;flex-wrap:wrap;gap:4px 12px">${fitRow(v)}${freshHtml(h)}</div><button class="x" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}" aria-label="Withdraw">×</button></div></div>`; }).join("")}</div>
-    <p class="knote">Tap a runner to see the field it meets.</p>`;
+      <div class="kfacts">${fitRow(v)}${freshHtml(h)}</div>
+      <div class="rnf"><button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
+  return `${today.length ? `<div class="sec"><h2>Racing today</h2><span>${esc(day(S.day))} · ${esc([...new Set(today.map(({ r }) => trackOf(r.m)))].join(" and "))}</span></div>
+      <div class="rows">${today.map((x) => card(x, true)).join("")}</div>` : ""}
+    ${later.length ? `<div class="sec"><h2>${today.length ? "Later this week" : "This week"}</h2></div><div class="rows">${later.map((x) => card(x, false)).join("")}</div>` : ""}
+    <p class="knote">${bigs.length ? `The week's big meeting${bigs.length > 1 ? "s are" : " is"} ${esc(bigs.join(" and "))}. ` : ""}Runners are declared two days before they race, and from then can't be withdrawn. Before that, Withdraw gives the entry fee back.</p>`;
 };
+
 
 // ---------------------------------------------------------------- race day: the racecard, the race, the result, one race at a time
 const PACE = { fast: "Plenty of front-runners, so expect a strong pace. That suits horses held up.", slow: "No obvious leader, so expect a slow pace. That suits horses ridden near the front.", even: "An even pace looks likely. No excuses for anyone." };
@@ -1221,7 +1228,8 @@ const ACT = {
   bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
   retainJock: (d) => { const J = C.jocks(S), was = J.ret, err = act(() => C.retainJockey(S, d.j ? +d.j : null)); toast(err || (J.ret ? `${C.jockOf(S, J.ret).n} is your jockey: first call on all your horses.` : `${C.jockOf(S, was).n} is released.`), !!err); },
   enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); UI.picker = null; drawPicker(); const jk = !err && C.bookedFor(S, h, r); toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${jk ? " " + jk.n + " rides." : ""}`, !!err); },
-  withdraw: (d) => { act(() => C.withdraw(S, +d.h, C.RACES[+d.r].m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
+  withdraw: (d) => { const r = C.RACES[+d.r]; if (C.declared(S, r)) { toast("Declared to run: it's too late to withdraw.", true); return; } if (!confirmTwice(d)) return;
+    act(() => C.withdraw(S, +d.h, r.m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
   picks: () => { const made = act(() => C.trainerPicks(S)); toast(made.length ? (made.length === 1 ? `The trainer has entered ${made[0].h.n} at ${made[0].r.m.course}.` : `The trainer has entered ${made.length} horses.`) : "The trainer sees nothing worth running for this week."); },
   bid: (d) => { const l = S.sale.lots.find((x) => x.id === +d.l), r = act(() => C.bid(S, +d.l)), name = l.m ? l.m.n : l.h.n;
     if (r === "won") { toast(`Sold! ${name} is yours.`); if (B.Sound.gavel) B.Sound.gavel(); } else if (r === "raised") toast(`${l.by} bids ${money(l.price)}.`); else if (BIDS[r]) toast(BIDS[r], true); },
