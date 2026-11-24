@@ -393,7 +393,7 @@ export function runRace(race, runners, data, options = {}) {
   const xcap = new Float64Array(n), vcap = new Float64Array(n), effort = new Uint8Array(n), vNew = new Float64Array(n), arrive = new Float64Array(n), projected = new Int32Array(n), spare = new Float64Array(n), holdV = new Float64Array(n);
   const order = Array.from({ length: n }, (_, i) => i);
   const events = [], kickedAt = new Float64Array(n).fill(NaN);
-  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n);   // switches, changes of side, seconds held up (for the result)
+  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), wideS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
   const ev = { leader: -1, cand: -1, candT: 0, lastSwitch: new Float64Array(n).fill(-99), room: new Float64Array(n), roomFrom: new Float64Array(n).fill(NaN), roomLast: [], spells: [], weak: new Uint8Array(n) };
   const pushFrame = () => keepFrames && frames.push(Array.from({ length: n }, (_, i) => [
     +x[i].toFixed(3), +(z[i] - MID).toFixed(3), +v[i].toFixed(3), effort[i], +atan2(vz[i], Math.max(v[i], 1)).toFixed(4)]));
@@ -440,7 +440,7 @@ export function runRace(race, runners, data, options = {}) {
     for (let i = 0; i < n; i++) {
       if (!live[i]) continue;
       const toGo = D - x[i];
-      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = false;
+      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = 0;
       const zo = z[i] + P.LANE_STEP, zi = z[i] - P.LANE_STEP;
       for (let j = 0; j < n; j++) {
         if (j === i || !live[j]) continue;
@@ -461,8 +461,10 @@ export function runRace(race, runners, data, options = {}) {
         if (adx < BL && dz > 0 && dz < SW) sideOut = true;
         if (adx < BL && dz < 0 && dz > -SW && dx > -P.CUT_IN) sideIn = true;
         if (adx < BL && dz < 0 && dz > -P.ALONGSIDE_W) alongside = true;
-        if (adx < BL && dz > 0 && dz < P.ALONGSIDE_W) outside = true;   // one alongside on our outside
-        if (dx > P.DRAFT_MIN_DX && dx < P.DRAFT_LEN && adz < P.DRAFT_W) covered = true;
+        if (adx < BL && dz > 0 && dz < P.ALONGSIDE_W && dx > -(P.OUTSIDE_BACK ?? BL)) outside = true;   // one alongside on our outside (and not already dropping back)
+        if (dx > P.DRAFT_MIN_DX && dx < P.DRAFT_LEN && adz < P.DRAFT_W) covered = 1;
+        // part cover sitting a lane off one in front, at its quarters (24 Nov: "sit 2 wide"; the inside draws got all the cover)
+        else if (P.DRAFT_W2 && dx > P.DRAFT_MIN_DX && dx < P.DRAFT_LEN && adz < P.DRAFT_W2 && covered < P.DRAFT_PART) covered = P.DRAFT_PART;
       }
       vfront[i] = vf;
       blocked[i] = Number.isFinite(vf) && want[i] > vf + P.BLOCK_MARGIN && x[i] > P.BLOCK_FROM ? 1 : 0;
@@ -564,7 +566,14 @@ export function runRace(race, runners, data, options = {}) {
         const settling = realBend && z[i] > wideFor && alongside && toGo <= (firstBend ? realBend[0] : join) + (P.TUCK_FROM ?? P.SETTLE_FROM) && toGo > home && !kick[i] && x[i] > (firstBend ? Math.max(P.SETTLE_MIN_X, P.TUCK_AFTER ?? 0) : P.SETTLE_MIN_X);
         const crosses = card[i].ridden <= 1;
         if (settling && why) why[i] += !crosses ? "T" : "t";   // tucking in (easing) / pushing on to cross
-        if (settling) want[i] *= !crosses ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
+        // (24 Nov: only the outermost of a row eases, one at a time: with all of them easing together none got behind the
+        // next and they went on easing to the bend, five lengths lost by the wide-drawn ones. TUCK_ONE_AT_A_TIME)
+        // (owner, 24 Nov: "wide draws are unrealistically ruining a horse's chance … it should be able to drop in or sit
+        // 2 wide or use a bit of early energy to get forwards"): a jockey gives up trying to drop in after TUCK_MAX_S
+        // seconds of easing and sits where he is, a length or so lost at most, not ten
+        const easing = settling && !crosses && !(P.TUCK_ONE_AT_A_TIME && outside) && !(P.TUCK_MAX_S != null && easeS[i] >= P.TUCK_MAX_S);
+        if (easing) easeS[i] += dt;
+        if (settling && (crosses || easing)) want[i] *= !crosses ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
         // stuck wide on a bend (owner, 24 Nov, York: his 127-rated front-runner from the widest draw ran the whole of the big
         // bend six wide with horses alongside on its inside, pushing on to cross and never getting there, and lost six
         // lengths in ground): on any real bend (or within WIDE_LOOK m of one), a horse more than WIDE_AT m off the rail with
@@ -573,7 +582,8 @@ export function runRace(race, runners, data, options = {}) {
         if (P.WIDE_EASE && !kick[i] && x[i] > P.EARLY && z[i] > Z0 + P.WIDE_AT && alongside && !(settling && firstBend) &&
             realBends.some((b) => toGo <= b[0] + P.WIDE_LOOK && toGo > b[1])) {
           // (only the outermost of a wall drops back, one at a time; else the whole row eased together and nobody got in)
-          if (card[i].ridden <= 1 && inDx < -P.WIDE_CROSS) want[i] *= 1 + P.TUCK_PUSH; else if (!outside) want[i] *= 1 - P.WIDE_EASE;
+          if (card[i].ridden <= 1 && inDx < -P.WIDE_CROSS) want[i] *= 1 + P.TUCK_PUSH;
+          else if (!outside && !(P.WIDE_MAX_S != null && wideS[i] >= P.WIDE_MAX_S)) { want[i] *= 1 - P.WIDE_EASE; wideS[i] += dt; }
           if (why) why[i] += "W";
           if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
         }
@@ -588,7 +598,7 @@ export function runRace(race, runners, data, options = {}) {
       const acc = v[i] < P.ACC_START_BELOW ? P.ACC_START : P.ACC * clip(1 + P.CLASS_ACC * (R[i] - (P.CLASS_PACE ? fieldRef : P.RATING_REF)), P.ACC_CLASS[0], P.ACC_CLASS[1]);
       vNew[i] = v[i] + clip(want[i] - v[i], -P.DECEL * dt, acc * dt);    // applied after every horse has looked round
       const over = Math.max(vNew[i] - (inB[i] ? burst[i] : 0) - vC[i], 0), q = over / ref[i];
-      E[i] -= ref[i] * q * q * dt * (covered ? 1 - draft : 1) + (card[i].keen && vp[i] < own[i] && !kick[i] ? P.KEEN_BURN : 0) * dt;
+      E[i] -= ref[i] * q * q * dt * (1 - draft * covered) + (card[i].keen && vp[i] < own[i] && !kick[i] ? P.KEEN_BURN : 0) * dt;
       // uphill costs energy; downhill is no free pass (balance): a smaller cost (owner, 8 Nov)
       E[i] -= (P.HILL_UP * Math.max(gr[i], 0) + P.HILL_DOWN * Math.max(-gr[i], 0)) * vNew[i] * dt;
       let k = 0;
@@ -635,7 +645,7 @@ export function runRace(race, runners, data, options = {}) {
 
       if (kick[i] && Number.isNaN(kickedAt[i])) { kickedAt[i] = t; kickE[i] = E[i] / E0[i]; }
     }
-    for (let i = 0; i < n; i++) x[i] += v[i] * dt / (1 + kap[i] * (z[i] - Z0));
+    for (let i = 0; i < n; i++) { const gk = P.BEND_GROUND != null && D - x[i] > home + (P.BEND_GROUND_TO ?? 0) ? P.BEND_GROUND : 1, g = v[i] * dt / (1 + gk * kap[i] * (z[i] - Z0)); if (live[i]) wideM[i] += v[i] * dt - g; x[i] += g; }
     t = Math.round((t + dt) * 1e6) / 1e6;
     for (let i = 0; i < n; i++) if (live[i] && x[i] >= D) {
       fin[i] = t - (x[i] - D) / Math.max(v[i], P.FINISH_MIN_SPEED); finV[i] = v[i];
@@ -720,7 +730,7 @@ export function runRace(race, runners, data, options = {}) {
       behind: +lenAt(i).toFixed(2),                                                    // lengths behind the winner
       style: H.STYLES[c.style], ridden: H.STYLES[c.ridden], group: c.group,
       dayRating: c.dayRating, form: +c.form.toFixed(2), lostLengths: +(lost[i] / P.LENGTH).toFixed(2),
-      switches: nSw[i], sideChanges: nRev[i], heldSeconds: +heldS[i].toFixed(1), bumpedSeconds: +bumpS[i].toFixed(1),
+      switches: nSw[i], sideChanges: nRev[i], heldSeconds: +heldS[i].toFixed(1), wideLengths: +(wideM[i] / P.BODY_L).toFixed(2), bumpedSeconds: +bumpS[i].toFixed(1),
       energyAtKick: +kickE[i].toFixed(3), energyLeft: +finE[i].toFixed(3),
     };
   });

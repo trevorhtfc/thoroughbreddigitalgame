@@ -296,3 +296,24 @@ Rebuilt from the day's Tour card (winners and times to the hundredth):
 Newmarket 9% → 3%; the most by one horse 19 → 6 and 13 → 7. `check/width.mjs` (Ascot bends): equal or better
 everywhere (round mile second bend 4+ wide 26% → 23%). Balance in the game, winners per 100 F/P/M/H: Ascot
 21/26/26/26, Newmarket 20/27/26/26, York 19/25/29/27 (unchanged).
+
+## 24 Nov (later): the draw
+
+Owner: "wide draws are unrealistically ruining a horse's chance … the horse should be able to drop in or sit 2 wide or
+use a bit of early energy to get forwards instead". Measured in the game's own cards (round-course races, draw in
+thirds by distance from the inside rail; winners per 100, 33 each = even): Ascot 45 / 31 / 23, York 50 / 27 / 20.
+`check/draw.mjs` does the same in Node and splits out the lengths lost to ground. Causes:
+
+- **Easing to tuck in had no limit.** Wide horses eased while one was alongside on their inside; that one was usually
+  easing too, so neither got behind the other, and they went on easing to the bend: a wide-drawn midfielder 12 lengths
+  down by halfway in a field of equals. Now a jockey gives up after `TUCK_MAX_S` (4 s) of easing for the first bend,
+  `WIDE_MAX_S` (6 s) for a later one, and sits where he is (2 or 3 wide). (`TUCK_ONE_AT_A_TIME`, only the outermost
+  of a row eases, was tried: it left more 5 wide at Ascot, so it's off.)
+- **Ground round the bends** cost the full geometric figure, about 2 lengths a horse-width on Ascot's 10f. Now
+  `BEND_GROUND` 0.6 of it until `BEND_GROUND_TO` (300 m) before the home straight; the home turn, where closers swing
+  wide by choice, still costs the lot.
+- Part cover a lane off the horse in front (`DRAFT_W2`, `DRAFT_PART`) was tried and made little difference: left at 0.
+
+After, in the game: Ascot 37 / 33 / 29, Newmarket 35 / 34 / 30, York 45 / 29 / 25. Winners per 100 by style F/P/M/H:
+Ascot 19 / 24 / 30 / 27, Newmarket 20 / 26 / 27 / 27, York 16 / 23 / 32 / 29. York still leans to low draws and away
+from front-runners (10f even pace: front-runners 9 wins per 100), the next thing to look at.
