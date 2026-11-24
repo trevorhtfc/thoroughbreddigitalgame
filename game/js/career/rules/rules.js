@@ -411,13 +411,15 @@ function retire(hid) {
 // Who may breed with whom: the live game's rules (js/rules.js -> pairProblem, lotMatch; owner, 23 Nov: "ensure matches have
 // the same rules regarding star ratings in terms of who's allowed to breed with who"). Your own coverings: a mare can't be
 // more than one star above the stallion, and a mare's card can rule some stallions out. A sale lot's parents also never
-// share both sire line and family, and the stallion is never more than two stars above the mare.
+// share both sire line and family, and the stallion is never more than three stars above the mare (owner, 24 Nov).
 function pairProblem(s, m) {
   if (m.stars > s.stars + 1) return `${m.n} is more than one star above him`;
+  // (owner, 24 Nov: "mares max 1 star up on the stallion; let's say 3 stars above" the other way)
+  if (s.stars > m.stars + 3) return `He is more than three stars above ${m.n}`;
   if ((m.blocked || []).includes(s.n)) return `${m.n} can't be bred with ${s.n}`;
   return '';
 }
-const lotMatch = (s, m) => !(s.line && s.code && s.line === m.line && s.code === m.code) && m.stars <= s.stars + 1 && s.stars <= m.stars + 2 && !(m.blocked || []).includes(s.n);
+const lotMatch = (s, m) => !(s.line && s.code && s.line === m.line && s.code === m.code) && m.stars <= s.stars + 1 && s.stars <= m.stars + 3 && !(m.blocked || []).includes(s.n);
 // the outcross note, as the live game shows it
 const lineNote = (s, m) => !s.line || !m.line ? '' : s.line !== m.line ? 'Outcross' : s.code === m.code ? 'Same family' : 'Same line';
 // a lot's sire, by fee, that the dam may be matched with (the dam re-dealt if none will do)

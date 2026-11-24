@@ -200,8 +200,8 @@ function newGame(seed, stable) {
   extras(S, gift, { gift: 1 }); gift.cost = 0; S.horses.push(gift);
   // the hub's stud: a mare to cover this spring with a foal at foot, an older mare about to foal, and a yearling
   // (owner, 24 Nov: "a 1* mare in foal to Mehmas? ensure any preset mares follow the rules": the pairings you start with
-  // follow the sales' rule as well as the covering rule: no mare more than a star above the stallion, no stallion more
-  // than two above the mare, no barred pairing, and not the same family)
+  // follow the rules: no mare more than a star above the stallion, no stallion more than three above the mare (owner,
+  // 24 Nov), no barred pairing, and not the same family)
   const okWith = (m, names) => names.every((n) => { const st = R.sireOf(n); return st && !R.pairProblem(st, m) && R.lotMatch(st, m); });
   const mare = (st, age, names) => { const m = pick(S, R.D.mares.filter((x) => x.stars === st && !S.mares.some((y) => y.n === x.n) && okWith(x, names))); return { id: S.nid++, n: m.n, stars: m.stars, opt: m.opt, peak: m.peak, gr: m.gr, line: m.line, code: m.code, blocked: m.blocked || [], age, cover: null, foals: 1, inFoal: null }; };
   const m1 = mare(2, 8, ["Havana Grey"]), m2 = mare(1, 11, ["Showcasing", "Study Of Man"]); m2.inFoal = { sire: "Showcasing", due: 1 }; S.mares.push(m1, m2);
