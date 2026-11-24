@@ -598,7 +598,7 @@ function rivalsRace(S) {
     if (r.m.week !== S.week || !/^Group [123]$/.test(r.type) || done.has(r.id)) continue;
     const race = weighed(S, r, raceOf(S, r)), g = race.g; if (!race.field.some((x) => x.star)) continue;
     const run = race.field.map((x) => ({ x, p: x.ab + (g == null ? 0 : R.groundMod(x.g, g)) + R.gauss(() => rnd(S)) * 4.5 })).sort((a, b) => b.p - a.p);
-    run.forEach((y, i) => { if (!y.x.star) return; const st = starOf(S, y.x.n, r); if (!st) return; (st.fm = st.fm || []).push(i > 8 ? 0 : i + 1); if (!i) starWon(S, st.n, r); });
+    run.forEach((y, i) => { if (!y.x.star) return; const st = starOf(S, y.x.n, r); if (!st) return; (st.fm = st.fm || []).push(i > 8 ? 0 : i + 1); (st.rec = st.rec || []).push({ yr: S.yr, rid: r.id, pos: i + 1, of: run.length }); if (!i) starWon(S, st.n, r); });
   }
 }
 const PENT = { "Group 1": "Group 1", "Group 2": "Group 2", "Group 3": "Group 3", Listed: "Listed", win: "race" };
@@ -1621,7 +1621,7 @@ const RANK_TRIPS = [["all", "All"], ["sprint", "Sprint"], ["mile", "Mile"], ["mi
 const tripGroup = (t) => (t <= 1 ? "sprint" : t <= 3 ? "mile" : t <= 5 ? "middle" : "stay");
 function worldRank(S) {
   use(S); const out = [];
-  for (const s of S.stars || []) out.push({ n: s.n, ag: s.ag, sex: s.sex, t: s.t, r: Math.round(R.starAb(s)), s: s.s, fm: s.fm || [], star: true });
+  for (const s of S.stars || []) out.push({ n: s.n, ag: s.ag === 4 ? s.yo || 4 : s.ag, sex: s.sex, t: s.t, r: Math.round(R.starAb(s)), s: s.s, fm: s.fm || [], star: true });
   for (const h of S.horses) if (h.or != null) out.push({ n: h.n, ag: h.age, sex: h.sex, t: h.gs ? h.gs.trip : h.trip, r: h.or, you: true, id: h.id, fm: [] });
   for (const x of out) x.grp = x.ag === 2 ? "two" : tripGroup(x.t);
   return out.sort((a, b) => b.r - a.r || (a.you ? -1 : 1));

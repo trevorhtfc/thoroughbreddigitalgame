@@ -155,18 +155,34 @@ function starters() {
 }
 
 // ---------------------------------------------------------------- the rivals' best horses, who turn up again and again in the big races
+// a star's peak age: most are at their best at four or five; stayers (and some sprinters) keep improving longer
+const peakAge = t => wpick(t >= 5 ? { 4: 15, 5: 40, 6: 45 } : t <= 1 ? { 4: 30, 5: 45, 6: 25 } : { 4: 45, 5: 40, 6: 15 }) | 0;
 function genStars() {
   const old = S.stars || [], out = [];
   for (const s of old) {
     if (s.ag === 2) out.push(Object.assign({}, s, { ag: 3, base: s.base + 9 + gauss() * 3, t: clamp(s.t + (rnd() < 0.6 ? 1 : 0) + (rnd() < 0.3 ? 1 : 0), 0, 6), fm: [] }));
-    else if (s.ag === 3 && rnd() < 0.45) out.push(Object.assign({}, s, { ag: 4, base: s.base + 5 + gauss() * 2, fm: [] }));
-    else if (s.ag === 4 && rnd() < 0.35) out.push(Object.assign({}, s, { base: s.base - 1 + gauss(), fm: [] }));
+    // (owner, 24 Nov: geldings racing on to 6 or 7, "it depends on the horse's peak age: if they start to dip at 5 they
+    // won't carry on till 7"). Each older star has a real age (yo) and a peak age (pk). Colts good enough for stud and
+    // fillies mostly retire at four or five; a gelding (sex g: some colts not wanted for stud are gelded at three) races on
+    // while he holds his form, improving a little up to his peak, then dropping 2 to 5 lb a year, and is retired as he
+    // slips (rarely past eight).
+    else if (s.ag === 3) { const stay = s.sex === 'f' ? 0.4 : s.base < 116 ? 0.6 : 0.42; if (rnd() < stay) {
+      const gd = s.sex === 'c' && s.base < 116 && rnd() < 0.45;
+      out.push(Object.assign({}, s, { ag: 4, yo: 4, pk: s.pk || peakAge(s.t), sex: gd ? 'g' : s.sex, base: s.base + 5 + gauss() * 2, fm: [] })); } }
+    else if (s.ag === 4) { const yo = (s.yo || 4) + 1, pk = s.pk || peakAge(s.t), past = yo - pk;
+      const stay = s.sex === 'g' ? (yo > 9 ? 0 : past <= 0 ? 0.88 : past === 1 ? 0.6 : past === 2 ? 0.3 : 0.1) : s.sex === 'f' ? (yo === 5 ? 0.35 : yo === 6 ? 0.12 : 0) : (yo === 5 ? 0.35 : yo === 6 ? 0.18 : 0);
+      if (rnd() < stay) out.push(Object.assign({}, s, { yo, pk, base: s.base + (past <= 0 ? 1 + gauss() * 1.2 : -(2 + Math.abs(gauss()) * 1.5) * Math.min(2, past)), fm: [] })); }
   }
   const band = t => t <= 1 ? 0 : t <= 3 ? 1 : t <= 5 ? 2 : 3, count = (ag, sex, b) => out.filter(s => s.ag === ag && (sex == null || s.sex === sex) && band(s.t) === b).length;
   const mkS = (ag, sex, b) => { const t = [ri(0, 1), ri(2, 3), ri(4, 5), 6][b]; let base = (ag === 2 ? 101 : ag === 3 ? 113 : 120) + gauss() * 3.8; if (rnd() < 0.05) base += 6;
     let n = rname(); for (let i = 0; i < 20 && out.some(q => q.n === n); i++) n = rname();   // one name, one star
-    out.push({ n, s: Math.floor(rnd() * D.silks.length), sex: sex || (rnd() < 0.35 ? 'f' : 'c'), ag, t, base, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: [] }); };
+    const x = { n, s: Math.floor(rnd() * D.silks.length), sex: sex || (rnd() < 0.35 ? 'f' : 'c'), ag, t, base, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: [] };
+    if (ag === 4) { x.pk = peakAge(t); if (x.sex === 'c' && rnd() < 0.35) x.sex = 'g';
+      x.yo = x.sex === 'g' ? clamp(4 + ri(0, 3), 4, x.pk + 1) : 4 + (rnd() < 0.3 ? 1 : 0); if (x.yo > x.pk) x.base -= 2.5 * (x.yo - x.pk); }
+    out.push(x); };
   const want = [[2, 'c', 0, 4], [2, 'c', 1, 4], [2, 'f', 0, 3], [2, 'f', 1, 3], [3, 'c', 0, 3], [3, 'c', 1, 4], [3, 'c', 2, 4], [3, 'c', 3, 2], [3, 'f', 0, 2], [3, 'f', 1, 3], [3, 'f', 2, 3], [4, null, 0, 4], [4, null, 1, 4], [4, null, 2, 5], [4, null, 3, 4]];
+  // the older horses who stay on keep their places only while they're among the best of their trip: as many as before
+  for (const [ag, sex, b, n] of want) if (ag === 4) { const inB = out.filter(s => s.ag === 4 && band(s.t) === b).sort((x, y) => y.base - x.base); for (const x of inB.slice(n)) out.splice(out.indexOf(x), 1); }
   for (const [ag, sex, b, n] of want) for (let i = count(ag, sex, b); i < n; i++) mkS(ag, sex, b);
   // prefer the big stables' colours for the best of them
   for (const s of out) if (s.base > (s.ag === 2 ? 103 : s.ag === 3 ? 115 : 122)) { const big = D.silks.map((x, i) => [x, i]).filter(x => x[0].t === 1); s.s = pick(big)[1]; }
@@ -196,7 +212,7 @@ function genField(r) {
   const form = ab => { let s = []; for (let i = 0; i < 3; i++) s.push(rnd() < 0.2 ? 1 : ri(1, 9) % 10); return s.join(''); };
   if (top) { // the season's stars
     const ag = r.a[1] === 2 ? 2 : r.a[0] === 3 && r.a[1] === 3 ? 3 : 0, p = r.cls === 'G1' ? 0.65 : r.cls === 'G2' ? 0.3 : 0.1, max = r.cls === 'G1' ? 5 : 3;
-    for (const s of S.stars) { if (out.length >= max) break; if (ag ? s.ag !== ag : (s.ag === 2 || s.ag < r.a[0])) continue; if (r.sx === 'F' && s.sex !== 'f' || r.sx === 'C' && s.sex !== 'c') continue; if (tripOff(s.t, r.f) > 0.5) continue;
+    for (const s of S.stars) { if (out.length >= max) break; if (ag ? s.ag !== ag : (s.ag === 2 || s.ag < r.a[0])) continue; if (r.sx === 'F' && s.sex !== 'f' || r.sx === 'C' && s.sex === 'f') continue; if (tripOff(s.t, r.f) > 0.5) continue;
       if (rnd() < p) out.push({ n: s.n, s: s.s, ab: Math.round(starAb(s) * 10) / 10, g: s.g, st: s.st, fm: s.fm.slice(-3).join('') || form(), star: 1 }); }
   }
   const sd = hc ? null : std(r);
@@ -315,7 +331,7 @@ function runRace(r, mine, opts) {
     run.sort((a, b) => b.sc - a.sc);
     run.forEach((x, i) => { x.pos = i + 1; x.btn = Math.min(40, (run[0].sc - x.sc) / lbPerL(r.f)); });
   }
-  for (const s of S.stars) { const x = run.find(y => y.star && y.n === s.n); if (x) s.fm.push(x.pos > 9 ? 0 : x.pos); }
+  for (const s of S.stars) { const x = run.find(y => y.star && y.n === s.n); if (x) { s.fm.push(x.pos > 9 ? 0 : x.pos); (s.rec = s.rec || []).push({ yr: S.yr, rid: r.id, pos: x.pos, of: run.length }); } }   // (s.rec: the star's whole career, owner 24 Nov)
   const res = { rid: r.id, big: r.big, n: r.n, co: r.co, cls: r.cls, f: r.f, p: r.p, g, ty, pace, a: r.a, sx: r.sx, cap: r.cap, run: run.map(x => ({ n: x.n, s: x.s, st: x.st, or: x.or, fm: x.fm, you: x.you, hid: x.hid, pos: x.pos, btn: Math.round(x.btn * 100) / 100, od: x.od.t, star: x.star })), mine: [] };
   for (const x of run) if (x.you) res.mine.push(settle(horse(x.hid), r, x, run, ctx[x.hid], res));
   return res;
