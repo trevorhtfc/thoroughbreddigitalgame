@@ -703,3 +703,27 @@ body.starting .tb-toast{z-index:100}
 .hcard .kfacts,.hcard .say{padding-left:14px}
 .hcard .hkey + .kfacts{padding-top:10px}
 .prim.big b{font-size:21px;line-height:1.15}
+
+/* ---- the horse page in tabs, and a simpler route and plan (owner, 24 Nov: "a bit too much and a bit busy") ---- */
+.htabs{display:grid;grid-template-columns:repeat(4,auto);gap:4px;margin:14px 0 4px;padding:4px;border-radius:10px;background:#e9e2d0}
+.htabs button{border:0;border-radius:7px;background:none;font:inherit;font-weight:700;font-size:13.5px;padding:9px 4px;color:#5d584c;white-space:nowrap}
+.htabs button.on{background:#fff;color:var(--tb-green);box-shadow:0 1px 3px rgba(40,30,10,.15)}
+.route .rsay,.rsay{margin:8px 0 4px;font-size:14px;line-height:1.4;color:#57503f}
+.rsay b{color:var(--tb-ink)}
+.rlist{display:flex;flex-direction:column;margin:8px 0 6px;border-top:1px solid #ece5d4}
+.rrow{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #ece5d4}
+.rrow .d{flex:none;width:56px;font-weight:700;font-size:13px;color:var(--tb-muted);line-height:1.15}
+.rrow .d small{display:block;font-weight:600;font-size:10.5px;color:var(--tb-gold)}
+.rrow .t{flex:1;min-width:0;display:flex;flex-direction:column}
+.rrow .t b{font-size:14.5px;line-height:1.2} .rrow .t i{font-style:normal;font-size:12px;color:var(--tb-muted)}
+.rrow.g1 .t b{color:#7a5a12}
+.rrow.step .t b{font-weight:600;font-style:italic}
+.rrow.done{opacity:.6} .rrow.gone{opacity:.45}
+.rrow .w{flex:none;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:9px;background:#e8efe9;color:var(--tb-green)}
+.rrow .w.w1{background:#f4ecd5;color:#8a6a1f} .rrow .w.w2{background:#f4e2d9;color:#9c4e33} .rrow .w.w3{background:#eee;color:#777}
+.rrow .x{flex:none;display:flex;gap:4px}
+.rrow .x button{border:1px solid var(--tb-line);background:#fff;border-radius:12px;font:inherit;font-size:11.5px;font-weight:700;padding:3px 8px;color:var(--tb-muted)}
+.radd{display:flex;gap:16px;margin:4px 0 2px}
+.radd button,.rfoot button,.plmore{border:0;background:none;font:inherit;font-weight:700;font-size:13.5px;color:var(--tb-green);padding:6px 0}
+.rfoot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:6px;padding-top:6px;border-top:1px solid #ece5d4;font-size:13px;color:var(--tb-muted)}
+.plmore{display:block;margin:2px 0 4px}

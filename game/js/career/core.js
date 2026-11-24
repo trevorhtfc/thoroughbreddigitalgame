@@ -730,7 +730,8 @@ const byName = new Map(); for (const r of RACES) if (!byName.has(r.name) || GRAD
 // how a race at yr suits the horse: lb above (or below) the field, and the word for it
 function stageEdge(S, h, r, yr) {
   const P = yr > S.yr ? futureRating(S, h, r.m.week) : planRating(S, h, r.m.week), [lo, hi] = raceBand(r), hc = hcapLike(r);
-  return hc ? 1 - 1.2 * Math.max(0, lo - P) : P - (lo + 0.6 * (hi - lo));
+  // (a handicap the horse is in the band for is realistic: that is what the handicapper's weights are for)
+  return hc ? 2 - 1.2 * Math.max(0, lo - P) : P - (lo + 0.6 * (hi - lo));
 }
 const edgeWord = (e) => (e >= 2 ? "Realistic" : e >= -3 ? "A stretch" : e >= -10 ? "A big ask" : "Dreaming");
 // can it run in this race in that season? (a year older next season; not past; not already run)
@@ -755,7 +756,7 @@ function handicapRoute(S, h) {
   const trip = h.gs ? h.gs.trip : h.trip, start = Math.max(planStart(S, h), h.age === 2 ? dayNo(`${S.day.slice(0, 4)}-08-01`) : 0), opts = [];
   for (let w = S.week; w <= 33; w++) for (const r of weekRaces(w)) {
     if (!hcapLike(r) || isClaim(r) || barredPlan(S, h, r) || dayNo(r.m.date) < start || R.tripOff(trip, r.f) > (h.k.trip >= 2 ? 0.55 : 1.05)) continue;
-    const P = planRating(S, h, w); if (Math.round(P) > r.top + 2) continue; const e = stageEdge(S, h, r, S.yr); if (e < -2) continue; opts.push({ r, e });
+    const P = planRating(S, h, w); if (Math.round(P) > r.top + 2) continue; const e = stageEdge(S, h, r, S.yr); if (e < -1) continue; opts.push({ r, e });
   }
   opts.sort((a, b) => b.r.prize - a.r.prize || b.e - a.e); const pick = [];
   for (const o of opts) { if (pick.length >= 4) break; if (pick.some((p) => Math.abs(dayNo(p.r.m.date) - dayNo(o.r.m.date)) < 28)) continue; pick.push(o); }
@@ -775,7 +776,9 @@ function routeFit(S, h, t, rt) {
 function routesFor(S, h) {
   use(S); if (h.age < 2) return [];
   const sx = h.sex === "f" ? "f" : "c", band = h.age >= 4 ? 4 : h.age, out = [];
-  for (const t of ROUTES) { if (t.who.age !== band || (t.who.sex && t.who.sex !== sx)) continue; const rt = makeRoute(S, h, t); rt.fit = routeFit(S, h, t, rt); if (rt.fit > -1e8) out.push(rt); }
+  // (owner, 24 Nov: "I shouldn't have a Derby route for a 59-rated horse ... they need to be semi-realistic": a big-race
+  // route is only offered when its big race is within reach, never one the trainer would call dreaming)
+  for (const t of ROUTES) { if (t.who.age !== band || (t.who.sex && t.who.sex !== sx)) continue; const rt = makeRoute(S, h, t); rt.fit = routeFit(S, h, t, rt); if (rt.fit > -1e8 && rt.edge >= -10) out.push(rt); }
   { const hr = handicapRoute(S, h); hr.fit = routeFit(S, h, null, hr) + 1; if (hr.fit > -1e8) out.push(hr); }
   out.sort((a, b) => b.fit - a.fit); return out.slice(0, 3);
 }
