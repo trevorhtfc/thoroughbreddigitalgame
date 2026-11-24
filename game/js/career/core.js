@@ -1161,6 +1161,39 @@ function engineStart(k, r) {
 const STYLE3D = { F: "front", P: "prominent", M: "midfield", H: "holdup" };
 const PACE3D = { slow: "slow", even: "even", strong: "fast", fast: "fast" };
 // The engine's race for a calendar race, and its decider for the rules. Returns null when the engine can't run it.
+// ---------------------------------------------------------------- the talk before the race (owner, 24 Nov: "a pre-race
+// conversation with the jockey, tuned around their knowledge of the horse if they've ridden it before, possible race
+// tactics, the horse's traits"). The instruction (h.instr[date]: F lead, P track the pace, M midfield, H hold up; none:
+// leave it to him) is how he rides in the race: the rules and the race engine run the horse in that style. Asked to ride
+// a horse against its nature it costs (about 1.5 lb a step from its own way of running; a keen horse held up or a lazy
+// one sent on a little more); left to him he rides it as it likes.
+const STY = ["F", "P", "M", "H"];
+function instrCost(h, st) { if (!st || st === h.style) return 0; let c = 1.5 * Math.abs(STY.indexOf(st) - STY.indexOf(h.style)); if (h.temp === "hot" && st === "H") c += 1; return c; }
+// how the race should be run, from the runners' known styles (the jockey's read of the field)
+function paceGuess(S, h, r) {
+  const f = raceOf(S, r).field, st = f.map((x) => x.st).concat([h.instr && h.instr[r.m.date] || h.style]), n = st.length, fr = st.filter((x) => x === "F").length / n;
+  return fr >= 0.28 ? "fast" : fr <= 0.1 ? "slow" : "even";
+}
+// what the jockey says before the race: what he knows of the horse (from riding it, or from the form book), the race
+function preRace(S, h, r) {
+  const jk = bookedFor(S, h, r), k = h.k, He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", his = h.sex === "f" ? "her" : "his";
+  const rode = jk ? (h.rec || []).filter((x) => x.jockey === jk.n) : [], out = [], pace = paceGuess(S, h, r), g = goingOf(S, r);
+  if (!jk) return { rode: 0, lines: ["No jockey booked yet."], pace };
+  if (rode.length) { const last = rode[rode.length - 1], lr = RACES[last.rid]; out.push(`I rode ${him} ${rode.length === 1 ? "at " + lr.m.course : rode.length + " times, last at " + lr.m.course}${last.pos === 1 ? ", and won" : `, ${last.pos}${["th", "st", "nd", "rd"][last.pos % 10 > 3 || [11, 12, 13].includes(last.pos % 100) ? 0 : last.pos % 10]}`}.`); }
+  else out.push(h.runs ? `I've not sat on ${him}, but I've watched ${his} runs.` : `I've not sat on ${him}, and nobody's seen ${him} on a racecourse yet.`);
+  if (k.style) out.push({ F: `${He} likes to be in front, and is happiest making it.`, P: `${He} likes to sit handy, just off the pace.`, M: `${He} likes to be dropped in midfield and brought through.`, H: `${He} wants holding up for one late run.` }[h.style]);
+  else out.push(`We'll find out today how ${he} likes to race.`);
+  if (k.temp && h.gs.temp === "hot") out.push(`${He}'s keen: I'll need to get ${him} settled early.`); else if (k.temp && h.gs.temp === "calm") out.push(`${He}'s straightforward: does everything you ask.`);
+  if (h.k.quirk === 2 && h.quirk === "slowstart") out.push(`${He} can be slow out of the stalls, so don't expect ${him} to lead.`);
+  const tOff = R.tripOff(k.trip ? h.gs.trip : h.trip, r.f); if (tOff >= 1) out.push(R.fIdx ? `The trip's ${R.fIdx(r.f) < (k.trip ? h.gs.trip : h.trip) ? "on the short side" : "a bit far"} for ${him}.` : "");
+  if (g) { const gi = R.GOINGS.indexOf(g); if (gi >= 0 && k.gr[gi] != null) out.push(k.gr[gi] === 2 ? `${He}'s proven on ${g.toLowerCase()} ground.` : k.gr[gi] === 0 ? `${He} hated ${g.toLowerCase()} ground last time.` : `${He} handles ${g.toLowerCase()} ground.`); }
+  out.push(pace === "fast" ? "There's plenty of pace in the race: they'll go hard up front." : pace === "slow" ? "There's no obvious leader: it could be a slow, tactical race." : "There should be an even gallop.");
+  // his advice
+  let adv = null; if (k.style) { if (pace === "slow" && (h.style === "H" || h.style === "M")) adv = "P"; else if (pace === "fast" && h.style === "F") adv = "P"; }
+  if (adv) out.push(adv === "P" ? `I'd keep ${him} a bit handier than usual today.` : "");
+  return { rode: rode.length, lines: out.filter(Boolean), pace, adv };
+}
+function setInstr(S, hid, rid, st) { const h = horse(S, hid), r = RACES[rid]; if (!h || !r) return; h.instr = h.instr || {}; if (st) h.instr[r.m.date] = st; else delete h.instr[r.m.date]; }
 function engineFor(S, r, race, jx) {
   const E = ENG(), k = E && engineCourse(r.m); if (!k) return null;
   const C = E.courses[k], key = engineStart(k, r), V = C.view.races[key], H = C.data.settings.horse;
@@ -1280,7 +1313,10 @@ function goRacing(S) {
     let jk = bookedFor(S, h, r); if (!jk || jockWhy(S, jk, r, h)) jk = autoBook(S, h, r);
     const jx = jk ? { lv: jk.lv, adj: jockAdj(S, jk, r, h) } : null;
     useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race, jx), craft0 = h.craft, or0 = h.or, gIdx = race.g;
-    h.jx = (jx ? jx.adj : 0) + (fac(S).hill ? 1 : 0) + weightOf(S, r, h, true).adj; let res; try { res = R.runRace(weighed(S, r, race), [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; } const m = res.mine[0];
+    const ins = h.instr && h.instr[r.m.date], own = h.style; if (h.instr) delete h.instr[r.m.date];
+    h.jx = (jx ? jx.adj : 0) + (fac(S).hill ? 1 : 0) + weightOf(S, r, h, true).adj - instrCost(h, ins); if (ins) h.style = ins;
+    let res; try { res = R.runRace(weighed(S, r, race), [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; h.style = own; } const m = res.mine[0];
+    if (ins && m.rev) for (const x of m.rev) if (x[0] === "Style") x[1] = R.LAB.style[own];   // (what the run showed is its own way of racing)
     if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events); if (w && !m.inj) m.say += " " + w; }
     // the jockey's word, and the run kept in the horse's record and the yard's results
     const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
@@ -1533,7 +1569,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -882,7 +882,7 @@ SCREEN.races = () => {
     return `<div class="hcard rn"><div class="top" style="cursor:default">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${now ? "" : day(r.m.date) + " · "}${r.time} · ${esc(trackOf(r.m))}</i></span>${chipHtml(v)}</div>
       <div class="kfacts">${typeChip(r)}${bigChip(r.m)}<span class="tk">${esc(r.name)} · ${r.dist} · ${money(r.prize)}</span></div>
       <div class="kfacts">${fitRow(v)}${freshHtml(h)}</div>
-      <div class="rnf"><button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
+      <div class="rnf"><span class="rnb"><button class="btn sm" type="button" data-act="talk" data-h="${h.id}" data-r="${r.id}">${(() => { const jk = C.bookedFor(S, h, r); return jk ? `Talk to ${esc(jk.n.split(" ")[0])}` : "Book a jockey"; })()}</button><button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button></span>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
   return `${today.length ? `<div class="sec"><h2>Racing today</h2><span>${esc(day(S.day))} · ${esc([...new Set(today.map(({ r }) => trackOf(r.m)))].join(" and "))}</span></div>
       <div class="rows">${today.map((x) => card(x, true)).join("")}</div>` : ""}
     ${later.length ? `<div class="sec"><h2>${today.length ? "Later this week" : "This week"}</h2></div><div class="rows">${later.map((x) => card(x, false)).join("")}</div>` : ""}
@@ -1120,15 +1120,23 @@ function drawPicker() {
     body += `<p class="pk-note">Best chances first in each week. The whole year is in the calendar.</p>`;
   } else if (p.kind === "jock") {
     const h = C.horse(S, p.hid), r = C.RACES[p.rid], cur = C.bookedFor(S, h, r);
-    head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>Who rides ${esc(h.n)}?</b><span>A ride costs the fee, plus 8% of a win and 4% of a place.</span>`;
+    head = `<i>${p.entered ? "Entered · " : ""}${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>Who rides ${esc(h.n)}?</b><span>A ride costs the fee, plus 8% of a win and 4% of a place.${cur ? ` The trainer has booked ${esc(cur.n)}.` : ""}</span>`;
     body = C.jockOptions(S, h, r).map((o) => { const j = o.j, mine = C.jocks(S).ret === j.id, worth = o.adj >= 0.5 ? `worth about ${Math.round(o.adj)} lb` : o.adj <= -0.5 ? `costs about ${Math.round(-o.adj)} lb` : "";
       return `<button class="kopt ${cur && cur.id === j.id ? "cur" : ""}" type="button" data-act="bookJock" data-h="${h.id}" data-r="${r.id}" data-j="${j.id}" ${o.why ? "disabled" : ""}><span class="t"><b>${esc(j.n)}${mine ? ` <span class="ktg">Your jockey</span>` : ""}${o.knows ? ` <span class="ktg">Knows ${him(h)}</span>` : ""}${j.spec.includes(r.m.course) ? ` <span class="ktg">${esc(r.m.course)} specialist</span>` : ""}</b>
         <i>${j.claim ? "Apprentice" : C.JWORD[j.lv]}${j.claim ? `, claims ${j.claim}lb` : ""} · ${srText(j)}${j.ret ? ` · retained by ${esc(j.ret)}` : ""}${o.rode ? ` · has ridden ${him(h)} ${o.rode} time${o.rode > 1 ? "s" : ""}` : ""}</i>${o.why ? `<i>${esc(o.why)}</i>` : worth ? `<i>${worth}</i>` : ""}</span>
         <span class="r"><small>${cur && cur.id === j.id ? "Booked" : mine ? "No fee" : money(o.fee)}</small></span></button>`; }).join("");
+    if (p.entered && cur) body = `<div class="rows" style="margin-bottom:10px"><button class="btn" type="button" data-act="unpick">Keep ${esc(cur.n)}</button></div>` + body;
   } else if (p.kind === "blood") {
     const b = bloodOf(p.n); if (!b) { UI.picker = p.back || null; drawPicker(); return; }
     head = `<i>${b.kind === "s" ? "Stallion" : "Broodmare"}</i><b>${esc(p.n)}</b>`;
     body = bloodCard(b) + bloodFacts(b) + `<div class="rows"><button class="btn line" type="button" data-act="bloodBack">${p.back ? "Back" : "Close"}</button></div>`;
+  } else if (p.kind === "talk") {
+    const h = C.horse(S, p.hid), r = C.RACES[p.rid], jk = C.bookedFor(S, h, r), t = C.preRace(S, h, r), cur = (h.instr || {})[r.m.date] || "";
+    head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>${jk ? `${esc(jk.n)} on ${esc(h.n)}` : `${esc(h.n)}: no jockey yet`}</b><span>${jk ? (t.rode ? `Has ridden ${him(h)} ${t.rode === 1 ? "once" : t.rode + " times"}` : `A first ride on ${him(h)}`) : "Book one first"}</span>`;
+    const opt = [["", "Leave it to me", "Ride the race as it comes"], ["F", "Make the running", "Lead from the start"], ["P", "Track the pace", "Sit just behind the leaders"], ["M", "Midfield", "Settle in the middle of the pack"], ["H", "Hold up", "Drop in at the back, one late run"]];
+    body = `<p class="quote">“${esc(t.lines.join(" "))}”</p>${jk ? `<div class="kday">How should ${esc(jk.n.split(" ")[0])} ride ${him(h)}?</div><div class="rows">${opt.map(([k, n, w]) => { const c = k && h.k.style ? C.instrCost(h, k) : 0;
+      return `<button class="kopt ${cur === k ? "cur" : ""}" type="button" data-act="instr" data-h="${h.id}" data-r="${r.id}" data-k="${k}"><span class="t"><b>${n}${t.adv === k && k ? ` <span class="ktg">He suggests this</span>` : ""}${k && h.k.style && k === h.style ? ` <span class="ktg">${his(h)} usual way</span>` : ""}</b><i>${w}${c ? ` · against ${his(h)} nature (about ${Math.round(c)} lb)` : ""}</i></span><span class="r"><small>${cur === k ? "Chosen" : ""}</small></span></button>`; }).join("")}</div>` : ""}
+      <div class="rows" style="margin-top:10px"><button class="btn line" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? "A different jockey" : "Book a jockey"}</button><button class="btn" type="button" data-act="unpick">Done</button></div>`;
   } else if (p.kind === "msg") {
     head = `<i>${esc(p.k)}</i><b>${esc(p.title)}</b>`;
     body = `<p class="quote">“${esc(p.say)}”</p>${revs(p.rev)}<div class="rows" style="margin-top:14px"><button class="btn" type="button" data-act="unpick">Carry on</button></div>`;
@@ -1227,7 +1235,11 @@ const ACT = {
   pickJock: (d) => { UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
   bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
   retainJock: (d) => { const J = C.jocks(S), was = J.ret, err = act(() => C.retainJockey(S, d.j ? +d.j : null)); toast(err || (J.ret ? `${C.jockOf(S, J.ret).n} is your jockey: first call on all your horses.` : `${C.jockOf(S, was).n} is released.`), !!err); },
-  enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); UI.picker = null; drawPicker(); const jk = !err && C.bookedFor(S, h, r); toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${jk ? " " + jk.n + " rides." : ""}`, !!err); },
+  enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); const jk = !err && C.bookedFor(S, h, r);
+    // (owner, 24 Nov: "we were not able to choose our jockey when entering a race"): on to who rides, the trainer's booking ready
+    UI.picker = err ? null : { kind: "jock", hid: h.id, rid: r.id, entered: 1 }; drawPicker(); toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${jk ? " " + jk.n + " is booked: keep him or choose another." : ""}`, !!err); },
+  talk: (d) => { UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
+  instr: (d) => { act(() => C.setInstr(S, +d.h, +d.r, d.k || null)); UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
   withdraw: (d) => { const r = C.RACES[+d.r]; if (C.declared(S, r)) { toast("Declared to run: it's too late to withdraw.", true); return; } if (!confirmTwice(d)) return;
     act(() => C.withdraw(S, +d.h, r.m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
   picks: () => { const made = act(() => C.trainerPicks(S)); toast(made.length ? (made.length === 1 ? `The trainer has entered ${made[0].h.n} at ${made[0].r.m.course}.` : `The trainer has entered ${made.length} horses.`) : "The trainer sees nothing worth running for this week."); },
