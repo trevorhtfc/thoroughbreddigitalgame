@@ -3732,6 +3732,7 @@ const toRunEl = document.getElementById("toRun"), toRunLabel = document.querySel
 const clock = new THREE.Clock();
 let framesDrawn = 0, stillFrames = 0, kickWarm = false, FIXED_DT = 0;
 function frame() {
+  if (TORN) return;
   const t0 = performance.now();
   const rawDt = FIXED_DT || clock.getDelta();
   const dt = Math.min(rawDt, 0.05);
@@ -3874,6 +3875,14 @@ if (MINI) MINI.init({
   crowdPalette: (on) => { for (const F of CROWD.figs) if (F.colsMini) F.cols = on ? F.colsMini : F.colsBase; CROWD.sig = ""; },
   redraw: () => { if (params.has("still") && window.__ready) { stillFrames = 0; window.__ready = false; requestAnimationFrame(frame); } },
 });
+// Shutting down (the game closes the view after a race, or the page goes): stop drawing and give back the graphics
+// memory at once. A phone (Safari above all) can otherwise hold the last race's pictures until it runs out of memory
+// as the next race loads.
+var TORN = false;
+window.__teardown = () => { if (TORN) return; TORN = true;
+  try { scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); } }); } catch (e) {}
+  try { renderer.renderLists.dispose(); renderer.dispose(); renderer.forceContextLoss(); } catch (e) {} };
+addEventListener("pagehide", () => window.__teardown());
 requestAnimationFrame(frame);
 // Checking aid (?still=1): jump to another moment of the race and draw it again: window.__seek(t), then wait for __ready.
 // Checking aid (?still=1): play on by exactly dt seconds and draw (the whole show, phases and all), for recording a

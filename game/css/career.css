@@ -826,3 +826,15 @@ body.starting .tb-toast{z-index:100}
 
 /* a young sire whose stock haven't run: his stars could move either way */
 .hc-vary{margin-left:6px;padding:1px 6px;border:1px dashed currentColor;border-radius:3px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+
+/* after a crash: the start screen says so */
+.cs-crash{margin:12px 0;padding:10px 13px;border-left:3px solid var(--tb-gold);background:rgba(246,239,220,.94);border-radius:0 4px 4px 0;color:#4a4236;font-size:14px;line-height:1.45}
+/* PHONES AND MEMORY (owner, 24 Nov: Safari "a problem repeatedly occurred" on the career page, well before any race).
+   On a phone the board is shown at about 0.4 of its size, but the camera wrapper's will-change:transform made Safari
+   paint the board and each of its layers (the picture, shade, warmth, lamps, smoke, banners...) at full size times the
+   screen's 3x: about 57 MB a layer, several hundred MB in all, and iOS closes the page. Without the hint Safari paints
+   them at the size they are shown, just as sharp on screen. And while a full-screen sheet covers the board, it's
+   hidden, so Safari can let its pictures go. */
+html.lite .lean{will-change:auto}
+html.lite body.sheet-open #view{visibility:hidden;transition:visibility 0s .4s}
+html.lite #life{display:none}   /* (the 3D life is never loaded on a phone: its empty canvas needn't be a layer) */

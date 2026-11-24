@@ -917,7 +917,7 @@ SCREEN.raceday = () => {
     // (sorted by the betting, never by the finishing order: the result is already in the save)
     const dec = (t) => (t === "Evens" ? 1 : ((a) => a[0] / a[1])(t.split("/").map(Number))), list = X.run.slice().sort((a, b) => dec(a.od) - dec(b.od) || hash(a.n) - hash(b.n));
     footer(`<button class="ghostb" type="button" data-act="rdResult">Just the result</button><button class="gold" type="button" data-act="rdWatch">Watch the race${ARR}</button>`);
-    return `${head}<p class="explain"><b>Pace forecast.</b> ${PACE[X.pace]}</p>
+    return `${head}${want3D() ? "" : `<p class="knote">The 3D race view is off on this device since the game closed during a race: races run as the quick 2D version. <span class="blink" role="link" tabindex="0" data-act="on3D">Turn 3D back on</span></p>`}<p class="explain"><b>Pace forecast.</b> ${PACE[X.pace]}</p>
       <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${x.star && !x.you ? stl(x.n) : esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${x.you ? esc(S.stable) : trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span>${wtCell(r, C.raceOf(S, r), x)}<span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
   }
   if (u.stage === "run") {
@@ -975,7 +975,22 @@ const MY_SILK = { body: { p: "halved", a: "#3d7153", b: "#b79042" }, sleeves: { 
 const COAT3D = { bay: ["#7a4a2a", "#1d1714"], brown: ["#4a2e1c", "#17110d"], chestnut: ["#a3552c", "#6a3317"], black: ["#2b2523", "#141110"], grey: ["#a8a6a0", "#6d6b66"] };
 const CARDK = { "": "black", o2: "red", o3: "yellow", o4: "blue" };
 let watching = null;
-const can3D = (X) => !!(X.view && X.view.runners && window.ENGINE && !window.__no3d);
+// CRASHES (owner, 24 Nov: "the game basically doesn't work, constantly crashing its Safari page"). Safari on a phone
+// closes a page that runs out of memory, reloads it, and after two goes shows "A problem repeatedly occurred". So:
+// - what the game was doing is noted as it goes (tb-crumb), and a page that closed properly says so (pagehide);
+//   a load with no proper close after it is a crash, and the start screen says where it happened;
+// - after a crash the game waits on the start screen (no straight-back-in, which made a loop), and a crash while a
+//   race was showing in 3D turns the 3D view off on this device (races show as the quick 2D run; it can go back on);
+// - on a phone the 3D view opens on Low, and it's shut down properly when you leave it (its memory given back at once).
+const crumb = (what) => { try { localStorage.setItem("tb-crumb", JSON.stringify({ t: Date.now(), what })); } catch (e) {} };
+addEventListener("pagehide", () => { try { localStorage.setItem("tb-clean", "1"); } catch (e) {} });
+const CRASH = (() => { try { const clean = localStorage.getItem("tb-clean"), c = JSON.parse(localStorage.getItem("tb-crumb") || "null"); localStorage.setItem("tb-clean", "0");
+  if (clean !== "0" || !c || Date.now() - c.t > 6 * 3600e3) return null;   // (first visit, a proper close, or long ago)
+  if (/^watch/.test(c.what)) localStorage.setItem("tb-3d", "off");
+  return c; } catch (e) { return null; } })();
+const PHONE = document.documentElement.classList.contains("lite");
+const want3D = () => { try { return localStorage.getItem("tb-3d") !== "off"; } catch (e) { return true; } };
+const can3D = (X) => !!(X.view && X.view.runners && window.ENGINE && !window.__no3d && want3D());
 // YOUR STABLE (step 8): the name and colours you choose (S.stable, S.colours), in the bar, on every racecard and in 3D.
 // The maker is the live game's (js/colours.js) made to fit the hub's slide-up sheet; the templates, palette and painting
 // are race-view/silks-paint.js, shared with the 3D race. Until you choose, the stable's green and gold.
@@ -1021,6 +1036,7 @@ function watch3D(X) {
       const cl = COAT3D[col] || COAT3D.bay;
       return { ...c, ...(x.you ? { silk: "own", silkSpec: mySpec(), silk2d: me } : { silk: rv.silk, silk2d: `img/silks/${rv.pic}.webp` }), odds: x.od, card: CARDK[oddsCls(x.od || "10/1")], coat: { body: cl[0], points: cl[1] }, mine: !!x.you }; }) };
   const box = document.createElement("div"); box.className = "watch";
+  crumb("watching a race in 3D at " + trackOf(r.m));
   box.innerHTML = `<iframe src="final-furlong.html?game=1&going=${encodeURIComponent(V.going)}" title="${esc(r.name)}" allow="fullscreen"></iframe><button class="x" type="button" id="closeWatch"><span class="lg">Back to race day</span><span class="sh">Back</span></button>`;
   document.body.appendChild(box); document.body.classList.add("watching"); if (B.Sound && B.Sound.hush) B.Sound.hush(true);
   watching = { box, frame: box.querySelector("iframe"), payload, sent: false };
@@ -1032,7 +1048,10 @@ function closeWatch(then) {
   if (!watching) return; clearTimeout(watching.timer);
   try { watching.frame.contentWindow.__soundStop && watching.frame.contentWindow.__soundStop(); } catch (e) {}
   if (B.Sound && B.Sound.hush) B.Sound.hush(false);
-  watching.box.remove(); watching = null; document.body.classList.remove("watching");
+  const fr = watching.frame, bx = watching.box;
+  try { fr.contentWindow.__teardown && fr.contentWindow.__teardown(); } catch (e) {}
+  try { fr.src = "about:blank"; } catch (e) {} setTimeout(() => bx.remove(), 60);   // (the blank page lets the race view's memory go at once)
+  bx.style.display = "none"; watching = null; document.body.classList.remove("watching"); crumb("race day");
   if (then === "result" && UI.rd) { UI.rd.stage = "result"; reveal(); }
   if (then === "next" && UI.rd) { UI.rd.stage = "result"; ACT.rdNext(); if (S.rd && UI.rd && UI.rd.stage === "card") ACT.rdWatch(); }
 }
@@ -1303,6 +1322,7 @@ const ACT = {
     const before = S.cash; moved(C.nextDay(S), before); },
   // straight on to the next thing that matters: your next race day, or the end of the week and its report
   skip: () => { if (S.rd || C.todayRunners(S).length) return ACT.advance(); const before = S.cash; moved(C.skip(S), before); },
+  on3D: () => { try { localStorage.setItem("tb-3d", "on"); } catch (e) {} toast("The 3D race view is back on."); render(); },
   rdWatch: () => { const X = S.rd.res[S.rd.i]; if (can3D(X)) return watch3D(X); UI.rd.stage = "run"; render(); $("shBody").scrollTop = 0; if (B.Sound.hooves) B.Sound.hooves(4); },
   rdResult: () => { UI.rd.stage = "result"; reveal(); },
   rdNext: () => { const rd = S.rd; if (rd.i < rd.res.length - 1) { rd.i++; UI.rd = { stage: "card" }; save(); render(); $("shBody").scrollTop = 0; } else finishDay(); },
@@ -1312,7 +1332,7 @@ const ACT = {
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]"); if (!el || el.disabled) { if (e.target.id === "pickerWrap") ACT.unpick(); else if (e.target.id === "sheetWrap") close(); return; }
-  const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el.dataset, el); }
+  const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); if (!watching) crumb((UI.sheet ? UI.sheet + ": " : "") + el.dataset.act); f(el.dataset, el); }
 });
 addEventListener("keydown", (e) => { if (e.key === "Escape") { if (UI.picker) ACT.unpick(); else if (UI.sheet) close(); } });
 
@@ -1339,6 +1359,7 @@ function drawStart(fromCloud) {
       <span class="b"><button class="btn" type="button" data-act="startGo" data-id="${m.id}" ${m.remote ? 'data-remote="1"' : ""} ${m.newer ? 'data-newer="1"' : ""}>${m.id === x.cur ? "Continue" : "Play"}</button><button class="btn line sm" type="button" data-act="startDel" data-id="${m.id}">Delete</button></span></div>`;
   el.innerHTML = `<div class="cs-in"><a class="cs-home" href="index.html?home">${BACK}Thoroughbred · Career or Daily Challenge</a>
       <div class="cs-k">Newmarket · season after season</div><h1 class="cs-t"><span>Thoroughbred</span><b>Career</b></h1>
+      ${CRASH ? `<p class="cs-crash"><b>The game closed unexpectedly last time.</b> Your career is saved: pick it up below.${/^watch/.test(CRASH.what) ? " The 3D race view is off on this device for now: races show as the quick 2D version, and you can turn 3D back on from race day." : ""}<br><small>Last step: ${esc(CRASH.what)}</small></p>` : ""}
       <p class="cs-lede">Buy, breed and race your own string, from a few boxes in Newmarket to the biggest yard in the land. It saves as you go.</p>
       <div class="cs-acct">${SIGN ? SIGN.chip() : ""}</div>
       ${rows.length ? `<div class="cs-h">Your careers</div><div class="cs-list">${rows.map(card).join("")}</div>` : ""}
@@ -1357,7 +1378,7 @@ function startCareer(id) {
 // (owner, 24 Nov: "the game crashes me out a lot, having to refresh back to the main menu"): a phone short of memory
 // reloads the page; the career that was open comes straight back, at the same moment, not the start screen
 { let live = null; try { live = sessionStorage.getItem("tb-career-live"); } catch (e) {}
-  render(); if (live && loadSlot(live)) startCareer(live); else drawStart(); }
+  render(); if (live && !CRASH && loadSlot(live)) startCareer(live); else drawStart(); }
 addEventListener("engine-ready", () => render());   // the chances allow for the engine's luck once it has loaded
 window.CAREER_UI = { get S() { return S; }, UI, open, close, render, ACT };
 })();
