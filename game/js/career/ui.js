@@ -758,7 +758,7 @@ function lotCard(l, bare) {
     actn = `<div class="plan"><div class="p">${l.lead === "riv" ? `<b>${esc(l.by)} bids ${money(l.price)}.</b>` : ""}${full ? (l.m ? "No paddock free." : toStud ? "No room at the stud." : "No box free in the yard.") : poor ? (S.sale.reserve ? "Beyond what you can spend." : "More than the bank holds.") : l.lead ? "" : "No bid yet."}</div>
       <button class="btn sm" type="button" data-act="bid" data-l="${l.id}" ${full || poor ? "disabled" : ""}>Bid ${money(nb)}</button><button class="btn sm line" type="button" data-act="passLot" data-l="${l.id}">${l.lead ? "Let it go" : "Pass"}</button></div>`; }
   if (bare) return `<div class="hcard">${actn}</div>`;
-  return `<div class="hcard ${l.done && l.done !== "you" ? "gone" : ""}"><${l.h ? `button type="button" data-act="lot" data-l="${l.id}"` : "div"} class="top"><span class="lotn">Lot<b>${l.id}</b></span>${top}<span class="mark"><b>${money(l.guide).replace(",000", "k")}</b><i>Guide</i></span></${l.h ? "button" : "div"}>
+  return `<div class="hcard ${l.done && l.done !== "you" ? "gone" : ""}"><${l.h ? `button type="button" data-act="lot" data-l="${l.id}"` : "div"} class="top"><span class="lotn">Lot<b>${l.id}</b></span>${top}<span class="mark"><b>${money(l.guide)}</b><i>Guide</i></span></${l.h ? "button" : "div"}>
     <div class="kfacts">${mid}</div>${extra}${say ? `<p class="say">“${esc(say)}”</p>` : ""}${l.vet ? `<p class="kvet"><b>The vet:</b> ${esc(l.vet)}</p>` : ""}${actn}</div>`;
 }
 // a bloodstock agent (owner, 23 Nov): three standards; the better he is, the closer his read of a horse's talent
@@ -812,7 +812,7 @@ SCREEN.stud = (tab) => {
     <div class="rows">${olds.map(young).join("") || `<div class="empty">No yearlings yet.</div>`}</div>`;
   return `${pipe}
     <p class="lede">Breeding is the cheap way to a star, and the slow one: cover a mare this spring, the foal arrives next spring, and it races as a two-year-old the year after. The foal takes after both parents in class, trip, ground and build.</p>
-    <div class="rows">${S.mares.map(mare).join("") || `<div class="empty">No mares. Retire a filly to stud, or buy a mare at the December Sale.</div>`}</div>
+    <div class="rows">${S.mares.map(mare).join("") || `<div class="empty">No mares. Retire a filly to stud, or buy a mare at the December Mares Sale.</div>`}</div>
     ${st.length ? `<div class="sec"><h2>Your stallions</h2></div><div class="panel"><table class="kv">${st.map((s) => `<tr><td><b>${bl(s.n)}</b><i>${starTxt(s.stars)} · ${R.tripLabel(s.opt)} · free to your mares</i></td><td></td></tr>`).join("")}</table></div>` : ""}`;
 };
 

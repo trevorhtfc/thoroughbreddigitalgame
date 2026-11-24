@@ -224,7 +224,7 @@ function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(
 // THE START (owner, 22 Nov: "how do we start that gives you the agency to kick on, and not just be reliant on luck of
 // the first horses?"): one honest old handicapper, a gift from your first owner, so there is always something to run;
 // £75,000 in the bank, of which £15,000 is kept back for the keep; and the opening sale at Tattersalls (openingSale),
-// a catalogue of horses in training and breeze-up two-year-olds with everything known about them shown, dealt so
+// a catalogue of horses in training with everything known about them shown, dealt so
 // there are fair buys at every price. The stud (two mares, a foal, a yearling) is as before.
 // (24 Nov: a career starts in week 1, the Lincoln meeting, with the Opening Sale that week; it used to start in week 4)
 function newGame(seed, stable) {
@@ -276,15 +276,17 @@ function drawGoing(S, m) {
 // shared out by kind: yearlings in October (the dearest in Book 1), breeze-up two-year-olds in spring (a yearling lot
 // a year older that has galloped against the clock), horses in training, and mares and foals in December.
 const SALES = { 4: { name: "The Craven Breeze-Up Sale", lots: [["breeze", 8]], blurb: "Two-year-olds, ready to run. Each has galloped two furlongs against the clock." },
-  6: { name: "The Guineas Breeze-Up and Horses in Training Sale", lots: [["breeze", 5], ["hit", 4]], blurb: "Late two-year-olds, and older horses with form and a handicap mark." },
+  // (owner, 24 Nov: "keep sales split to their types, they are very different": one kind of lot to a sale)
+  6: { name: "The Guineas Breeze-Up Sale", lots: [["breeze", 7]], blurb: "Later-maturing two-year-olds, ready to run. Each has galloped against the clock." },
   16: { name: "The July Sale", lots: [["hit", 8]], blurb: "Horses in training: instant runners with form in the book." },
   29: { name: "October Yearling Sale, Book 1", lots: [["yearling", 8, 1]], blurb: "The best-bred yearlings of the year. They race next season." },
   30: { name: "October Yearling Sale, Book 2", lots: [["yearling", 8, 2]], blurb: "Well-bred yearlings at more reachable prices." },
   31: { name: "October Yearling Sale, Books 3 and 4", lots: [["yearling", 10, 3]], blurb: "The bargain books: cheap yearlings, and now and then a good one." },
   32: { name: "The Autumn Horses in Training Sale", lots: [["hit", 10]], blurb: "The big clear-out: horses of every age and rating." },
-  34: { name: "The December Sale", lots: [["mare", 6], ["foal", 4]], blurb: "Broodmares and foals: the stud's shopping week." } };
+  33: { name: "The December Foal Sale", lots: [["foal", 8]], blurb: "This year's foals: the cheapest way into a well-bred racehorse, two years from the track." },
+  34: { name: "The December Mares Sale", lots: [["mare", 8]], blurb: "Broodmares, some in foal: the stud's shopping week." } };
 // ---------------------------------------------------------------- the opening sale: the first week's shopping
-// Horses in training (ready to run, with a rating and form) and breeze-up two-year-olds (unraced, with a time), in three
+// Horses in training (ready to run, with a rating and form), in three
 // price bands. In each band one lot is a fair buy (its rival buyer is less keen), and one unexposed three-year-old
 // is better than his mark (the trainer's read hints at it). Each lot carries a vet's note and the trainer's first read.
 function openingSale(S) {
@@ -303,15 +305,14 @@ function openingSale(S) {
   if (un) { pool.splice(pool.indexOf(un), 1); const h = un.h; h.runs = 3; h.wins = 0; h.form = [5, 3, 4]; h.pot += 7; h.k.pe += 3; un.gem = 1; mid.push(un); }
   const hits = [cheap, mid, dear];
   for (const b of hits) if (b.length) fair(b[Math.floor(rnd(S) * b.length)]);
-  // three breeze-up two-year-olds, as at the Craven
-  ys.sort((a, b) => a.guide - b.guide); const pick3 = [ys[Math.floor(ys.length * 0.3)], ys[Math.floor(ys.length * 0.6)], ys[Math.floor(ys.length * 0.85)]].filter(Boolean);
-  for (const l of pick3) { const h = l.h; h.age = 2; R.evid(h, 0.3); l.guide = R.nice(l.guide * 1.2); l.rmax *= 1.2; l.secs = Math.round((23.6 - (h.k.pe - 80) / 30 + (rnd(S) - 0.5) * 0.16) * 100) / 100; l.kind = "breeze"; }
+  // (no breeze-up two-year-olds here: they have their own sales, the Craven in week 4 and the Guineas in week 6)
+  const pick3 = [];
   const lots = [];
   for (const b of hits) for (const l of b.sort((a, c) => a.guide - c.guide)) { l.kind = "hit"; lots.push(l); }
   lots.push(...pick3);
   lots.forEach((l, i) => { l.id = i + 1; l.vet = vetNote(l.h); l.read = firstRead(l.h, l); l.by = bidderFor(S, l); });
   freeNames(S, pool.concat(ys.filter((l) => !pick3.includes(l))).concat(keep.filter((l) => l.h)));
-  return { week: S.week, name: "The Opening Sale", blurb: "Horses in training and breeze-up two-year-olds: your first string. Everything known about each lot is in the catalogue.", lots, opening: 1, reserve: 15000 };
+  return { week: S.week, name: "The Opening Sale", blurb: "Horses in training, ready to run, with form and a mark: your first string. Everything known about each lot is in the catalogue. Two-year-olds come at the Craven Breeze-Up in week 4.", lots, opening: 1, reserve: 15000 };
 }
 // the vet's word on a lot (it tells you its constitution, which is then known)
 function vetNote(h) {
