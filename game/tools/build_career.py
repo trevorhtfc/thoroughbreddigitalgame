@@ -22,5 +22,15 @@ for k in used:
 page = page.replace("%%ICONSET%%", ", ".join(f'"{k}": `{icons[k]}`' for k in used))
 page = re.sub(r"%%ICON:([a-z-]+)%%", icon, page)
 assert not re.findall(r"%%[A-Z]+[^%]*%%", page)
+# (owner, 24 Nov: a new career "loaded to week 4" on his phone: it had kept an old copy of the career's scripts) every
+# local script and stylesheet the page loads carries a version from its own contents, so a browser never runs an old
+# copy beside a new page
+import hashlib
+def versioned(m):
+    f = here / m.group(2)
+    if not f.exists() or "?" in m.group(2): return m.group(0)
+    return f'{m.group(1)}{m.group(2)}?v={hashlib.sha1(f.read_bytes()).hexdigest()[:10]}"'
+page = re.sub(r'((?:src|href)=")((?:js|css)/[^"?]+\.(?:js|css))"', versioned, page)
+page = re.sub(r'(src=")(silks-paint\.js)"', lambda m: f'{m.group(1)}{m.group(2)}?v={hashlib.sha1((here.parent / "race-view" / "silks-paint.js").read_bytes()).hexdigest()[:10]}"' if (here.parent / "race-view" / "silks-paint.js").exists() else m.group(0), page)
 (here / "career.html").write_text(page)
 print("career.html", len(page))
