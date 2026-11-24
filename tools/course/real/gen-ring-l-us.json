@@ -17449,6 +17449,7 @@
   ]
  },
  "perimeter": {
+  "infieldBoards": false,
   "festivals": [
    {
     "name": "infield opposite the stands",
@@ -19790,8 +19791,7 @@
    25.2,
    33.0
   ],
-  "infieldTrees": false,
-  "infieldBoards": false
+  "infieldTrees": false
  },
  "stands": {
   "_about": "American racetrack: gen_cupola_stand, park_mast_stand, york_stand_north (crib-sheet pieces, medium and smaller), from just past the post up the course, on one front line 18 m back from the outer rail.",
@@ -20291,7 +20291,6 @@
   ]
  },
  "view": {
-  "mapTurn": 180,
   "defaultRace": "1m",
   "feature": [
    "5f",
@@ -20344,6 +20343,7 @@
    "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands on one side and the festival on the other"
   },
   "stallsAway": true,
+  "mapTurn": 180,
   "lede": "The American Ring: the Ring's track as a turf course inside a 24 m dirt track, as at Churchill Downs, Santa Anita and Keeneland (the owner's maps), for the Breeders' Cup turf races. The dirt is scenery (no racing on it), with its own outer rail; the chutes cross it. A long white stand side beyond the dirt, an open infield with a results board, a paved plaza and a lake, and rows of stable barns beyond the back straight.",
   "notes": [
    [

@@ -7304,6 +7304,7 @@
   "standsIn": "Beverley, Carlisle, Hamilton, Pontefract, Bath, Chepstow (undulating)"
  },
  "perimeter": {
+  "infieldBoards": false,
   "festivals": [
    {
     "name": "infield opposite the stands",
@@ -7489,7 +7490,6 @@
   ]
  },
  "view": {
-  "mapTurn": 180,
   "defaultRace": "1m2f",
   "feature": [
    "5f",
@@ -7541,6 +7541,7 @@
    "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands on one side and the festival on the other"
   },
   "stallsAway": true,
+  "mapTurn": 180,
   "lede": "The Hill Track, left-handed: one of the five generic courses that every course without its own build races on for now (stiff, uphill finish), with the bigger of its two stand sides. A pear-shaped course of about 1m5f, wide at the stands end and narrow at the far end: a tight downhill turn into a 3\u00bdf run-in that climbs all the way to the post, and a stiff 6f sprint course uphill from start to finish. Dressed as a hill course, the bigger stand side.",
   "notes": [
    [

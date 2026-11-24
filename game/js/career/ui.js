@@ -167,8 +167,9 @@ const revs = (r) => (r && r.length ? `<div class="revs">${r.map((x, i) => `<span
 // colours: a rival's are the owner's own artwork; yours are a stand-in until the stable has colours of its own
 const slk = (x, h) => (x.you ? `<img class="slk me" style="height:${h}px;width:${Math.round(h * 0.76)}px" src="${myIcon()}" alt="">` : `<img class="slk" style="height:${h}px;width:${Math.round(h * 0.76)}px" src="img/silks/${(D.rivals[x.s] || D.rivals[0]).pic}.webp" alt="">`);
 // a rival runner's trainer, with a mark when his yard is in or out of form (the last fortnight)
-const trainerTag = (x) => { if (x.you) return ""; const t = C.trainerOf(S, x), f = C.trainerForm(S, t); return ` · ${esc(t.n)}${f.hot ? ` <span class="tform hot">in form</span>` : f.cold ? ` <span class="tform cold">out of form</span>` : ""}`; };
-const ownerOf = (x) => (x.you ? S.stable : (D.rivals[x.s] || {}).name || "");
+const trainerTag = (x) => { if (x.you) return ""; const t = C.trainerOf(S, x), f = C.trainerForm(S, t); return `${esc(t.n)}${f.hot ? ` <span class="tform hot">in form</span>` : f.cold ? ` <span class="tform cold">out of form</span>` : ""}`; };
+// (owner, 24 Nov: "you have given each colours names? Remove these": the rival owners are shown by their colours only)
+const ownerOf = (x) => (x.you ? S.stable : "");
 const day = (iso) => C.fmtDay(iso, S.yr);
 const weekName = (w) => C.weekInfo(w).label;
 const entriesOpen = (w) => w >= S.week && w <= S.week + 3;
@@ -350,7 +351,7 @@ function meetRow(m) {
   const big = m.races.filter((r) => r.big && r.type !== "Handicap" && r.type !== "Conditions").map((r) => r.name);
   const going = m.week === S.week ? `<span class="chip kgoing">${S.going[m.i]}</span>` : "";
   return `<div class="meet ${openIt ? "open" : ""} ${m.kind === "Festival" ? "fest" : ""}" id="meet-${m.i}"><button type="button" data-act="meet" data-m="${m.i}" aria-expanded="${openIt}">
-      <div class="mt"><b>${esc(trackOf(m))}</b><i>${esc(m.name)}${big.length ? " · " + esc(big.slice(0, 3).join(", ")) : ""}</i><div class="cps">${kindChip(m)}${going}<span class="chip">${m.races.length} races</span></div></div>
+      <div class="mt"><b>${esc(trackOf(m))}</b><i>${esc(m.name)}${big.length ? " · " + esc(big.slice(0, 3).join(", ")) : ""}</i><div class="cps">${bigChip(m)}${kindChip(m)}${going}<span class="chip">${m.races.length} races</span></div></div>
       ${inn ? `<span class="can in">${inn} entered</span>` : can && entriesOpen(m.week) ? `<span class="can">${can} can run</span>` : ""}<svg class="chv" viewBox="0 0 10 16" aria-hidden="true"><path d="M1.6 0 0 1.6 6.4 8 0 14.4 1.6 16l8-8z"/></svg></button>
     ${openIt ? `<div class="kraces">${m.races.map((r) => raceRow(r, m)).join("")}</div>` : ""}</div>`;
 }
@@ -620,7 +621,7 @@ function optGroups(h, per) {
   for (let w = S.week; w <= S.week + 2 && w <= C.NW; w++) { const list = all.filter((o) => o.r.m.week === w); if (!list.length) continue;
     const best = list[0].v.claim ? null : list[0]; let rich = null; for (const x of list) if (!x.v.claim && x.v.win >= 0.06 && (!rich || x.v.ev > rich.v.ev)) rich = x; if (rich === best) rich = null;
     const show = list.slice(0, per[w - S.week]); if (rich && !show.includes(rich)) show.push(rich); const cur = list.find((o) => h.entries[o.r.m.date] === o.r.id); if (cur && !show.includes(cur)) show.unshift(cur);
-    out.push(`<div class="kday">${w === S.week ? "This week" : w === S.week + 1 ? "Next week" : "In two weeks"} · ${esc(C.weekInfo(w).title)}${list.length > show.length ? ` · ${list.length} open to ${him(h)}` : ""}</div><div class="rows">${show.map((o) => optRow(h, o, h.entries[o.r.m.date] === o.r.id, o === best ? "Best chance" : o === rich ? "Big prize" : "")).join("")}</div>`); }
+    out.push(`<div class="kday">${w === S.week ? "This week" : w === S.week + 1 ? "Next week" : "In two weeks"} · ${esc(weekPhrase(w))}${list.length > show.length ? ` · ${list.length} open to ${him(h)}` : ""}</div><div class="rows">${show.map((o) => optRow(h, o, h.entries[o.r.m.date] === o.r.id, o === best ? "Best chance" : o === rich ? "Big prize" : "")).join("")}</div>`); }
   return out.join("");
 }
 function optRow(h, o, cur, tag) {
@@ -758,11 +759,11 @@ function repView() {
       ${i === t && nx ? `<div class="kprog"><span style="width:${Math.round((S.rep - x.rep) / (nx.rep - x.rep) * 100)}%"></span></div>` : ""}</span><span class="pts">${i === t ? S.rep + " pts" : x.rep + " pts"}</span></div>`; };
   const show = new Set([0, 1, 2, me - 2, me - 1, me, me + 1, me + 2].filter((i) => i >= 0 && i < tb.length)); let last = -1, rows = "";
   tb.forEach((x, i) => { if (!show.has(i)) return; if (i - last > 1) rows += `<tr class="gapr"><td colspan="3">⋯</td></tr>`; last = i;
-    rows += `<tr class="${x.you ? "you" : ""}"><td>${i + 1}</td><td>${x.pic ? `<img src="img/silks/${x.pic}.webp" alt="">` : x.you ? `<img src="${myIcon()}" alt="">` : ""}${esc(x.name)}${x.you ? " (you)" : ""}</td><td>${x.pts.toLocaleString("en-GB")}</td></tr>`; });
+    rows += `<tr class="${x.you ? "you" : ""}"><td>${i + 1}</td><td>${x.pic ? `<img src="img/silks/${x.pic}.webp" alt="">` : x.you ? `<img src="${myIcon()}" alt="">` : ""}${x.you ? `${esc(x.name)} (you)` : ""}</td><td>${x.pts.toLocaleString("en-GB")}</td></tr>`; });
   const above = tb[me - 1];
   return `<p class="lede">Reputation comes from <b>winning and placing</b>, and the bigger the race the more it's worth: a Class 5 handicap 3 points, a Listed race 25, a Group 1 100. ${nx ? `<b>${nx.rep - S.rep} more</b> makes you a ${nx.n}.` : "You are at the top of the ladder."}</p>
     <div class="sec"><h2>The ladder</h2></div><div class="ladder">${[1, 2, 3, 4, 5].map(rung).join("")}</div>
-    <div class="sec"><h2>The owners' table</h2><span>${me + 1}${ordinal(me + 1)} of ${tb.length}${above ? ` · next to catch: ${esc(above.name)}` : ""}</span></div>
+    <div class="sec"><h2>The owners' table</h2><span>${me + 1}${ordinal(me + 1)} of ${tb.length}${above ? ` · ${(above.pts - S.rep).toLocaleString("en-GB")} points to the next` : ""}</span></div>
     <div class="panel"><table class="tbl">${rows}</table></div>`;
 }
 function goalsView() {
@@ -778,15 +779,22 @@ function goalsView() {
     <div class="sec"><h2>This season's goals</h2></div><div class="panel">${goals}</div>`;
 }
 
+// (owner, 24 Nov: "I like the weeks being characterised by the big meetings, but it needs to be clear what is and isn't
+// the big meeting: I entered my horse at Wolves and the runners page says 'your runners for the Lincoln'")
+const lcThe = (t) => t.replace(/^The /, "the ");
+const weekPhrase = (w) => { const k = C.weekInfo(w); return k.heads.length ? `the week of ${lcThe(k.title)}` : lcThe(k.title); };
+const isBig = (m) => C.weekInfo(m.week).heads.includes(`${m.name}, ${m.course}`);
+const bigChip = (m) => (isBig(m) ? `<span class="chip fest">The week's big meeting</span>` : "");
 // ---------------------------------------------------------------- to the races: this week's runners
 SCREEN.races = () => {
   const run = C.runners(S);
   footer(`<span class="f-info">${C.todayRunners(S).length ? "Race day: each race in turn, then back to the yard." : run.length ? "Your runners race on their own days this week." : "No runners this week."}</span><button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button>`);
   if (!run.length) return `<div class="empty"><b>No runners this week.</b><br>Enter a horse from its card or from the calendar, or let the trainer choose.</div>
     <div class="rows"><button class="btn" type="button" data-act="picks">Trainer's picks</button><button class="btn line" type="button" data-act="open" data-sheet="jockey">Open the calendar</button></div>`;
-  return `<p class="lede">Your runners for <b>${esc(C.weekInfo(S.week).title)}</b>. The going is known for this week's meetings.</p>
+  const wk = C.weekInfo(S.week), at = [...new Set(run.map(({ r }) => trackOf(r.m)))], bigs = wk.heads.map((x) => x.replace(/^The /, "the ")), atBig = run.some(({ r }) => isBig(r.m));
+  return `<p class="lede">Your runners this week: <b>${esc(at.join(", ").replace(/, ([^,]*)$/, " and $1"))}</b>.${bigs.length ? ` The week's big meeting${bigs.length > 1 ? "s are" : " is"} ${esc(bigs.join(" and "))}${atBig ? ", and you have a runner there" : ""}.` : ""} The going is known for this week's meetings.</p>
     <div class="rows">${run.map(({ h, r }) => { const v = C.view(S, h, r); return `<div class="hcard"><button class="top" type="button" data-act="pickRace" data-r="${r.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${day(r.m.date)} · ${r.time} · ${esc(trackOf(r.m))}</i></span>${chipHtml(v)}</button>
-      <div class="kfacts">${typeChip(r)}<span class="tk">${esc(r.name)} · ${r.dist} · ${money(r.prize)}</span></div>
+      <div class="kfacts">${typeChip(r)}${bigChip(r.m)}<span class="tk">${esc(r.name)} · ${r.dist} · ${money(r.prize)}</span></div>
       <div class="plan"><div class="p" style="display:flex;flex-wrap:wrap;gap:4px 12px">${fitRow(v)}${freshHtml(h)}</div><button class="x" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}" aria-label="Withdraw">×</button></div></div>`; }).join("")}</div>
     <p class="knote">Tap a runner to see the field it meets.</p>`;
 };
@@ -803,7 +811,7 @@ SCREEN.raceday = () => {
     const dec = (t) => (t === "Evens" ? 1 : ((a) => a[0] / a[1])(t.split("/").map(Number))), list = X.run.slice().sort((a, b) => dec(a.od) - dec(b.od) || hash(a.n) - hash(b.n));
     footer(`<button class="ghostb" type="button" data-act="rdResult">Just the result</button><button class="gold" type="button" data-act="rdWatch">Watch the race${ARR}</button>`);
     return `${head}<p class="explain"><b>Pace forecast.</b> ${PACE[X.pace]}</p>
-      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span>${wtCell(r, C.raceOf(S, r), x)}<span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
+      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${x.you ? esc(S.stable) : trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span>${wtCell(r, C.raceOf(S, r), x)}<span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
   }
   if (u.stage === "run") {
     UI.after = () => playRace(X);
@@ -813,7 +821,7 @@ SCREEN.raceday = () => {
   }
   const top = X.run.slice(0, 4), extra = X.run.filter((x) => x.you && x.pos > 4);
   footer(`${last ? "" : `<button class="ghostb" type="button" data-act="rdAll">Skip the rest</button>`}<button class="gold" type="button" data-act="rdNext">${last ? "Back to the yard" : "Next race"}${ARR}</button>`);
-  return `${head}<div class="panel rc">${top.concat(extra).map((x) => `<div class="rcl${x.you ? " me" : ""}"><span class="posb p${x.pos}">${x.pos}${ordinal(x.pos)}</span>${slk(x, 26)}<span class="t"><b>${esc(x.n)}</b><span>${esc(ownerOf(x))} · ${x.pos === 1 ? "winner" : lengths(x.btn) + " behind"} · ${x.od}</span></span></div>`).join("")}</div>
+  return `${head}<div class="panel rc">${top.concat(extra).map((x) => `<div class="rcl${x.you ? " me" : ""}"><span class="posb p${x.pos}">${x.pos}${ordinal(x.pos)}</span>${slk(x, 26)}<span class="t"><b>${esc(x.n)}</b><span>${x.you ? esc(S.stable) : trainerTag(x)} · ${x.pos === 1 ? "winner" : lengths(x.btn) + " behind"} · ${x.od}</span></span></div>`).join("")}</div>
     <div class="res1${m.won ? " win" : ""}"><span class="posb big p${m.pos}">${m.pos}${ordinal(m.pos)}</span><span class="t"><b>${esc(X.hub.name)}${m.won ? " wins!" : ""}</b><span>${m.prize ? money(m.prize) + " prize money" : "No prize money"}${m.rep ? " · +" + m.rep + " reputation" : ""}</span></span>
       ${m.orNew != null ? `<span class="mark"><b>${m.orNew}</b><i>${m.orOld == null ? "First rating" : m.orNew > m.orOld ? "Up " + (m.orNew - m.orOld) : m.orNew < m.orOld ? "Down " + (m.orOld - m.orNew) : "Rating"}</i></span>` : ""}</div>
     <p class="quote">“${esc(m.say)}”</p>${X.jock ? `<p class="jock rd"><b>${esc(X.jockey || "The jockey")}:</b> ${esc(X.jock)}</p>` : ""}${X.hub.how ? `<p class="knote">${esc(X.hub.how)} In sellers and claimers every runner is for sale at the set price.</p>` : ""}
@@ -897,6 +905,7 @@ document.addEventListener("input", (e) => { if (e.target.id === "cmName" && UI.c
 function watch3D(X) {
   const r = C.RACES[X.hub.rid], V = X.view, rd = S.rd, h = S.horses.find((y) => y.id === X.hub.hid), me = myIcon();
   const payload = { type: "race", course: V.file, race: V.key, going: V.going, seed: V.seed, handicap: V.handicap, title: r.name,
+    courseName: trackOf(r.m), surface: r.m.aw ? "aw" : "turf",
     sound: !!(B.Sound && B.Sound.on),
     kicker: `${day(r.m.date)} · ${trackOf(r.m)} · ${r.time}${rd.res.length > 1 ? ` · Race ${rd.i + 1} of ${rd.res.length}` : ""}`,
     card: { grade: r.type, dist: r.dist, meeting: `${day(r.m.date)}, ${trackOf(r.m)}`, prizes: [1, 0.38, 0.19, 0.09].map((k) => Math.round(r.prize * k)), conditions: r.ages + (SEXT[r.sex] || ""),
@@ -948,7 +957,7 @@ SCREEN.report = () => {
   const prize = Rp.results.reduce((a, r) => a + r.prize, 0), keep = Rp.costs ? Rp.costs.total : 0, claimed = Rp.results.reduce((a, r) => a + (r.claimed || 0), 0), wins = Rp.results.filter((r) => r.pos === 1).length;
   const res = Rp.results.map((r) => { const race = C.RACES[r.rid];
     return `<div class="kres p${r.pos}"><div class="top"><span class="posn"><b>${r.pos}</b><i>of ${r.n}</i></span><span class="t"><b>${esc(r.name)}</b><i>${esc(race.name)} · ${esc(race.m.course)} · ${race.dist} · ${r.going}</i>
-        <i>${r.pos === 1 ? `Won by ${lengths(r.gap)}` : `Beaten ${lengths(r.gap)}${r.winner ? ` by ${esc(r.winner.horse)} (${esc(r.winner.trainer || r.winner.owner)})` : ""}`}</i></span><span class="won">${r.prize ? "+" + money(r.prize) : ""}</span></div>
+        <i>${r.pos === 1 ? `Won by ${lengths(r.gap)}` : `Beaten ${lengths(r.gap)}${r.winner ? ` by ${esc(r.winner.horse)} (${esc(r.winner.trainer || "")})` : ""}`}</i></span><span class="won">${r.prize ? "+" + money(r.prize) : ""}</span></div>
       <div class="say"><q>${esc(r.say)}</q>${r.jock ? `<p class="jock"><b>${esc(r.jockey || "The jockey")}:</b> ${esc(r.jock)}</p>` : ""}<div class="lrn">${r.rev.map((x) => `<span>${esc(x[0])}: ${esc(x[1])}</span>`).join("")}${r.orOld != null && r.orNew !== r.orOld ? `<span>Rating ${r.orOld} → ${r.orNew}</span>` : r.orOld == null && r.orNew != null ? `<span>First rating: ${r.orNew}</span>` : ""}${r.rep ? `<span>+${r.rep} reputation</span>` : ""}</div></div></div>`; }).join("");
   const rv = Rp.review, n = Rp.results.length;
   return `${Rp.tierUp ? `<div class="banner"><i>Your reputation has grown</i><b>You are now a ${C.TIERS[Rp.tierUp].n}</b><span>Better stallions and sale lots · a sharper trainer's eye</span></div>` : ""}
@@ -1011,7 +1020,7 @@ function drawPicker() {
     if (ab) body += `<p class="pk-note"><b>Racing abroad:</b> ${ab.paid ? "the organisers pay the way" : `the trip costs ${money(ab.travel)}, paid with the entry and back if you withdraw`}.${ab.long ? " A long flight home takes something out of a horse: give it time after." : ""}</p>`;
     if (C.isClaim(r)) body += `<p class="pk-note"><b>${r.type}:</b> every runner is for sale at ${money(C.claimPrice(r))}. A horse worth more than that will very likely be bought.</p>`;
     const fld = race.field.slice().sort((a, b) => (b.ab - (hc ? b.or : 0)) - (a.ab - (hc ? a.or : 0)) + ((hash(a.n) % 7) - (hash(b.n) % 7)) * 0.9);
-    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${esc(ownerOf(x))}${trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${wtCell(r, race, x)}${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
+    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${x.you ? esc(S.stable) : trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${wtCell(r, race, x)}${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
       <p class="pk-note">The chip is your trainer's view of the chance, from what you know so far. A ? means untested; an outlined mark is a guess.</p>`;
   } else if (p.kind === "horse") {
     const h = C.horse(S, p.hid), opts = optGroups(h, [6, 4, 4]);

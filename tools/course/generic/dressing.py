@@ -123,6 +123,9 @@ def dress(cid, fid, hand, size, S, L, C):
                       "railCrowd": {"from": 1.5, "to": 7.0, "dens": 0.6}})
     # little festival bits in the gaps at the ends of the stands
     perimeter = {
+        # (owner, 24 Nov: "the camera is from the wrong side around the far side and bends, and there are adverts on the
+        # inside of the loop"): the tracking car runs inside the loop there, so no boards on the inside rail
+        "infieldBoards": False,
         "festivals": fests,
         "backTrees": [{"x": [chain[0] - 40, max(chain[1], sx1) + 30], "z": [zs(back_z), zs(back_z + 11)], "every": 10.0,
                        "note": "a row of trees behind the stands"}],

@@ -12400,6 +12400,7 @@
   "standsIn": "Brighton and Lingfield (turf), and the two big downland courses until their own builds are in the game"
  },
  "perimeter": {
+  "infieldBoards": false,
   "festivals": [
    {
     "name": "infield opposite the stands",
@@ -12626,6 +12627,7 @@
    "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands on one side and the festival on the other"
   },
   "stallsAway": true,
+  "mapTurn": 0,
   "lede": "The Downs, right-handed: one of the five generic courses that every course without its own build races on for now (undulating, downhill turn), with the bigger of its two stand sides. A rolling triangle of about 1m4f on the downs: a climb along the back straight, a sweeping downhill turn into a 3f run-in that rises again in the last furlong, and a downhill 7f straight course. Dressed as a downland course.",
   "notes": [
    [

@@ -10254,6 +10254,7 @@
   "standsIn": "Wolverhampton, Lingfield (all-weather), Kempton, Chelmsford City"
  },
  "perimeter": {
+  "infieldBoards": false,
   "festivals": [
    {
     "name": "infield opposite the stands",
@@ -10421,7 +10422,6 @@
   ]
  },
  "view": {
-  "mapTurn": 180,
   "defaultRace": "1m",
   "feature": [
    "5f",
@@ -10474,6 +10474,7 @@
    "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands on one side and the festival on the other"
   },
   "stallsAway": true,
+  "mapTurn": 180,
   "lede": "The Ring, left-handed: one of the five generic courses that every course without its own build races on for now (very tight, near-circular), with the smaller of its two stand sides. A tight stadium oval of about 1m\u00bdf with a short run-in (about 1\u00bdf): no straight course, the sprints go round, chutes for the 6f, 7f and the long trips. Dressed as a suburban park.",
   "notes": [
    [

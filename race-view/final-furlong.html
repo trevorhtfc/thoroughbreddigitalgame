@@ -454,6 +454,13 @@ const silkFor = (i) => {
 // Par times and the going (courses/ascot-standards.json, shared with the race engine): the dock's pace reading.
 const STANDARDS = await fetch(`assets/course/${COURSE_ID}-standards.json`).then((r) => r.json());
 const GOING = STANDARDS.going[params.get("going")] ? params.get("going") : "Good";
+// An all-weather meeting (owner, 24 Nov: "I thought Wolves was all-weather? It's showing as turf"): the game says so
+// (GP.surface "aw", or ?surface=aw), and the track is laid as a dark synthetic surface, without the mown stripes or the
+// grass, and kicks back dark fibre, whatever course it is drawn on.
+const AW = (GP && GP.surface === "aw") || params.get("surface") === "aw";
+// the course's own name (owner, 24 Nov: "the race loading screen shouldn't refer to the generic names"): a course
+// drawn on a generic course is named as the game's course
+const COURSE_NAME = (GP && GP.courseName) || COURSE.name;
 const COATS = [
   { name: "Bay",      body: "#7a4a2a", points: "#1d1714" },
   { name: "Brown",    body: "#4a2e1c", points: "#17110d" },
@@ -480,7 +487,7 @@ if (COURSE.routes) {
 // inside rail (Ascot, Newmarket); -1 anticlockwise, the track on their right (courses/<id>.json -> hand).
 const HAND = COURSE.hand === -1 ? -1 : 1;
 const PRE = VIEW.startSequence;
-document.getElementById("courseName").textContent = GP ? `${COURSE.name} · ${GP.title}` : COURSE.name + " · " + RACE.label.toLowerCase();
+document.getElementById("courseName").textContent = GP ? `${COURSE_NAME} · ${GP.title}` : COURSE_NAME + " · " + RACE.label.toLowerCase();
 
 // World axes (courses/ascot.json): x east, z south, y up; the winning post on the inside rail is the origin.
 // On the home straight the horses run towards -x between the inside rail (z 0) and the outer rail (z 30);
@@ -997,8 +1004,8 @@ function buildTurf(colour) {
   const drapedOutline = () => drape(new TessellateModifier(5, 16).modify(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2)));
   const g = GROUND && COURSE.routes && COURSE.drapeTurf ? (params.get("turf") === "routes" ? routeStrips() : drapedOutline())
     : GROUND && PATH && !COURSE.routes ? turfStrip() : new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, turfLook(groundDetail(lanesMaterial(new THREE.MeshBasicMaterial({ color: colour, ...GROUND_UNDER,
-    ...(RELIEF ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 } : {}) }))), "turf"));
+  const base = new THREE.MeshBasicMaterial({ color: colour, ...GROUND_UNDER, ...(RELIEF ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 } : {}) });
+  const m = new THREE.Mesh(g, AW ? groundLight(base) : turfLook(groundDetail(lanesMaterial(base)), "turf"));   // (all-weather: a plain dark surface)
   m.position.y = RELIEF ? 0.02 : -0.03;
   m.renderOrder = -2;
   LAYERS.ground.push(m);
@@ -1333,7 +1340,7 @@ function buildPlainGround(G) {
     site.renderOrder = LEGACY_GROUND ? -3.5 : -1.5;
     scene.add(site); LAYERS.ground.push(site);
   }
-  buildTurf(new THREE.Color(tf[0], tf[1], tf[2]));
+  buildTurf(AW ? new THREE.Color(0.2, 0.135, 0.09) : new THREE.Color(tf[0], tf[1], tf[2]));
   buildLineStrips();
   // Live shadows of the field, laid over the turf round the runners (pulled towards the camera in depth, so it never
   // flashes against the ground beneath it). It moves with the field, lined up with the course (see the frame loop):
@@ -2483,16 +2490,19 @@ function directorShot(d, leadU) {
   // the head-on long lens from beyond the line for a stretch, then the stand camera to the line (raceDirector.path)
   if (PATH) {
     const P = DIR_.path;
+    // (a course whose loop car runs inside the loop, the generic courses: it hands over to the stand-side car as the
+    // field turns in, before it meets the infield's festival along the straight)
+    const homeAt = RCAMS.track_loop && RCAMS.track_loop.railSide === "inside" ? PATH.home + 20 : PATH.home - P.drone;
     if (d <= P.grandstand) return "grandstand";
     if (P.tracking) {                                // (owner, 9 Nov late) mainly tracking, drone flicks, drone from 3f
       if (d <= P.drone3f) return "drone_straight";
       const F = P.flicks, run = DIST - d;
       if (F && run > F.from && (run - F.from) % F.every < F.length && d > P.drone3f + 220) return "drone_straight";
-      if (RACE.course === "straight" || d < PATH.home - P.drone || !RCAMS.track_loop) return RCAMS.track_straight ? "track_straight" : "drone_straight";
+      if (RACE.course === "straight" || d < homeAt || !RCAMS.track_loop) return RCAMS.track_straight ? "track_straight" : "drone_straight";
       return "track_loop";
     }
     if (RCAMS.headon && DIST > P.headonMin && d <= P.headon[0] && d > P.headon[1]) return "headon";
-    if (RACE.course === "straight" || d < PATH.home - P.drone || !RCAMS.track_loop) return "drone_straight";
+    if (RACE.course === "straight" || d < homeAt || !RCAMS.track_loop) return "drone_straight";
     return "track_loop";
   }
   // down the round mile's chute the tracking car would be in the hedge: the drone, over the turf (owner, 7 Nov)
@@ -3098,7 +3108,8 @@ const KICK_GOING = {
   Quicker: { rate: 0.6, size: 0.85, big: 0.15, up: 0.9,  back: 0.95, lie: 0.3,  dust: 16, colours: CLOD(["#7a6a48", "#8a7a52", "#6f8a44", "#86a052", "#9aa860"]) },
   Quick:   { rate: 0.4, size: 0.72, big: 0.08, up: 0.8,  back: 0.9,  lie: 0.25, dust: 36, colours: CLOD(["#8f8058", "#a39468", "#8a9a55", "#a3ad68", "#b5b278"]) },
 };
-const KG = KICK_GOING[GOING] || KICK_GOING.Good;
+const KICK_AW = { rate: 1.1, size: 0.7, big: 0.04, up: 0.85, back: 1, lie: 0.3, dust: 0, colours: CLOD(["#2a211b", "#3a2d24", "#1e1814", "#47372b", "#2f2620"]) };
+const KG = AW ? KICK_AW : KICK_GOING[GOING] || KICK_GOING.Good;
 const clods = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: "#ffffff" }), KICK.maxClods);
 clods.frustumCulled = false; clods.count = 0; clods.castShadow = false;
 scene.add(clods);
@@ -3406,7 +3417,7 @@ const DOCK = (() => {
   });
   const secBox = document.getElementById("paceSections");
   const blocks = secs.map((s) => { const b = document.createElement("i"); b.style.flex = String(s.to - s.from); b.title = ""; secBox.appendChild(b); return b; });
-  document.getElementById("goingLine").textContent = `Going: ${GOING} · par ${Math.floor(par.seconds * (1 / STANDARDS.going[GOING].speed) / 60)}m ${(par.seconds / STANDARDS.going[GOING].speed % 60).toFixed(1)}s`;
+  document.getElementById("goingLine").textContent = `Going: ${AW ? "Standard" : GOING} · par ${Math.floor(par.seconds * (1 / STANDARDS.going[GOING].speed) / 60)}m ${(par.seconds / STANDARDS.going[GOING].speed % 60).toFixed(1)}s`;
   const word = document.getElementById("paceWord"), note = document.getElementById("paceNote"), title = document.getElementById("orderTitle");
 
   // the result: when each runner crossed the line (between timeline frames) and its speed there
@@ -3481,17 +3492,17 @@ const GAMEUI = (() => {
   const STYLE = { front: "Front-runner", prominent: "Prominent", midfield: "Midfield", holdup: "Hold-up" };
   const C = GP.card || {}, me = CARD.findIndex((h) => h.mine), icon = (i) => (GP.runners[i] && GP.runners[i].silk2d) || `assets/silks-icons/${silkFor(i).id}.png`;
   rc.hidden = false; rr.hidden = false;
-  document.querySelector(".plate h1").textContent = C.meeting || COURSE.name;
+  document.querySelector(".plate h1").textContent = C.meeting || COURSE_NAME;
   document.getElementById("courseName").textContent = GP.title || RACE.label;
   $("rcK").textContent = GP.kicker || "";
   $("rcT").textContent = GP.title || RACE.label;
-  $("rcF").innerHTML = [C.dist || RACE.label, esc(C.conditions), `Going <b>${GOING}</b>`, `<b>${CARD.length}</b> runners`, C.prizes ? `1st <b>${pounds(C.prizes[0])}</b>` : ""].filter(Boolean).join(" · ");
+  $("rcF").innerHTML = [C.dist || RACE.label, esc(C.conditions), `Going <b>${AW ? "Standard" : GOING}</b>`, `<b>${CARD.length}</b> runners`, C.prizes ? `1st <b>${pounds(C.prizes[0])}</b>` : ""].filter(Boolean).join(" · ");
   $("rcMeBox").innerHTML = me >= 0
     ? `<div class="rc-me"><img alt="" src="${icon(me)}"><span><b>${esc(CARD[me].name)}</b><small>Your runner · stall ${me + 1}${CARD[me].style ? " · " + STYLE[CARD[me].style] : ""}</small></span>${GP.runners[me].odds ? `<span class="rc-price ${GP.runners[me].card ? "k-" + GP.runners[me].card : ""}" title="Today's price, on a ${GP.runners[me].card || ""} card">${GP.runners[me].odds}</span>` : ""}</div>`
     : `<div class="rc-me"><span><small>You have no runner in this race</small></span></div>`;
   const placed = RESULT.placed, pos = me >= 0 ? placed.findIndex((q) => q.runner === me) + 1 : 0, nm = me >= 0 ? esc(CARD[me].name) : "";
   const row = (q, k) => `<li class="${q.runner === me ? "mine" : ""}"><span class="p">${ord(k + 1)}</span><img src="${icon(q.runner)}" alt=""><b>${esc(CARD[q.runner].name)}</b><i>${k === 0 ? (placed[1] ? "won by " + lengthsText(placed[1].margin) : "") : lengthsText(q.margin)}</i></li>`;
-  $("rrK").textContent = "The result · " + (C.meeting || COURSE.name);
+  $("rrK").textContent = "The result · " + (C.meeting || COURSE_NAME);
   $("rrT").textContent = GP.title || RACE.label;
   $("rrList").innerHTML = placed.slice(0, 4).map(row).join("") + (pos > 4 ? row(placed[pos - 1], pos - 1).replace(/<i>.*<\/i>/, `<i>beaten ${lengthsText(placed[pos - 1].behind)}</i>`) : "");
   const prize = pos >= 1 && pos <= 4 && C.prizes ? C.prizes[pos - 1] : 0;
@@ -3520,9 +3531,9 @@ const INTRO = (() => {
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const STYLE = { front: "Likes to lead", prominent: "Races prominently", midfield: "Settles in midfield", holdup: "Held up" };
   const C = (GP && GP.card) || {}, n = CARD.length;
-  $("inK").textContent = GP ? (GP.kicker || C.meeting || COURSE.name) : `${COURSE.name} · the runners`;
+  $("inK").textContent = GP ? (GP.kicker || C.meeting || COURSE_NAME) : `${COURSE_NAME} · the runners`;
   $("inT").textContent = GP ? (GP.title || RACE.label) : RACE.label;
-  $("inF").innerHTML = [C.dist || "", C.conditions ? esc(C.conditions) : "", `Going <b>${GOING}</b>`, `<b>${n}</b> runners`, C.prizes ? `1st <b>£${Math.round(C.prizes[0]).toLocaleString("en-GB")}</b>` : ""].filter(Boolean).join(" · ");
+  $("inF").innerHTML = [C.dist || "", C.conditions ? esc(C.conditions) : "", `Going <b>${AW ? "Standard" : GOING}</b>`, `<b>${n}</b> runners`, C.prizes ? `1st <b>£${Math.round(C.prizes[0]).toLocaleString("en-GB")}</b>` : ""].filter(Boolean).join(" · ");
   $("inList").innerHTML = CARD.map((c, i) => {
     const R = GP ? GP.runners[i] : null, odds = R ? R.odds : ODDS[i], mine = !!(R && R.mine);
     return `<li class="${mine ? "mine" : ""}"><span class="in-no">${i + 1}</span><img alt="" src="${R && R.silk2d ? R.silk2d : `assets/silks-icons/${silkFor(i).id}.png`}">`

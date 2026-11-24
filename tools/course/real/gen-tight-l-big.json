@@ -9459,6 +9459,7 @@
   "standsIn": "Catterick, Musselburgh, Southwell, Thirsk, Ripon, Windsor"
  },
  "perimeter": {
+  "infieldBoards": false,
   "festivals": [
    {
     "name": "infield opposite the stands",
@@ -9632,7 +9633,6 @@
   ]
  },
  "view": {
-  "mapTurn": 180,
   "defaultRace": "1m",
   "feature": [
    "5f",
@@ -9687,6 +9687,7 @@
    "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands on one side and the festival on the other"
   },
   "stallsAway": true,
+  "mapTurn": 180,
   "lede": "The Tight Track, left-handed: one of the five generic courses that every course without its own build races on for now (sharp oval with a sprint spur), with the bigger of its two stand sides. A small, sharp oval of about 1m2f with tight turns, a 3f run-in and a 6f sprint course carried on from the home straight. Dressed as a market-town course.",
   "notes": [
    [

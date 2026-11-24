@@ -277,7 +277,7 @@
    "raise": [],
    "frame": "field",
    "leadRoom": 2,
-   "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height)"
+   "note": "the car along the stand-side rail, up over the lawns and the festival (raise: x from, x to, height; owner, 21 Nov: \"as if filmed from a van moving alongside the track\": it stays 3 m up until the crowd at the rail, about 1.2f out, was from x 720)"
   },
   "track_loop": {
    "label": "Tracking",
@@ -298,10 +298,10 @@
     65,
     90
    ],
-   "railSide": "outer",
+   "railSide": "inside",
    "frame": "field",
    "leadRoom": 2,
-   "note": "the car down the leg and round the bend, on the stand side of the track (the outside of the bend at the Rowley Mile, the inside on the July Course)"
+   "note": "the car on the inside of the loop round the far side and the bends, looking out at the field with the outside boards and trees behind it; up the home straight the stand-side car (track_straight) takes over"
   },
   "drone_straight": {
    "label": "Drone",

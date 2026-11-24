@@ -12409,6 +12409,7 @@
   "standsIn": "Newcastle, Redcar, Yarmouth, Salisbury, Chepstow, Ayr, Ffos Las, Nottingham, Leicester, Wetherby, Bath"
  },
  "perimeter": {
+  "infieldBoards": false,
   "festivals": [
    {
     "name": "infield opposite the stands",
@@ -12632,6 +12633,7 @@
    "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands on one side and the festival on the other"
   },
   "stallsAway": true,
+  "mapTurn": 0,
   "lede": "The Park, right-handed: one of the five generic courses that every course without its own build races on for now (galloping), with the smaller of its two stand sides. A big, flat, galloping left- or right-handed oval with a long run-in and a straight mile, the teardrop shape the owner settled on for the kit Park (16 Nov: 'a little more teardrop / angular ... 2 chutes'). Dressed as a country galloping course.",
   "notes": [
    [

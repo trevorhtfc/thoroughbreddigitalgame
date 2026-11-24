@@ -231,6 +231,9 @@ def main(cid):
         cams["sideon"]["at"], cams["sideon"]["look"] = mz(cams["sideon"]["at"]), mz(cams["sideon"]["look"])
     cams["sideon"]["fov"] = [46, 46]
     cams["track_straight"]["raise"] = []
+    if CF.get("generic"):     # (owner, 24 Nov: on the far side and round the bends the car runs inside the loop, looking out at
+        cams["track_loop"]["railSide"] = "inside"      # the field with the outer boards behind it; the stand side up the straight)
+        cams["track_loop"]["note"] = "the car on the inside of the loop round the far side and the bends, looking out at the field with the outside boards and trees behind it; up the home straight the stand-side car (track_straight) takes over"
     zs = -1 if hand < 0 else 1
     prelude = {"label": "The runners", "seconds": 9, "eye": [[-60, 18, -zs * 30], [-45, 17, -zs * 28]],
                "at": [[150, 6, zs * 60], [165, 6, zs * 62]], "fov": 46, "list": [7, 0.6], "cardAfter": 3.5}
