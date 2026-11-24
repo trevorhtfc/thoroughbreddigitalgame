@@ -439,7 +439,7 @@ SCREEN.jockey = (tab) => {
       ${w !== S.week ? `<button class="btn sm line now" type="button" data-act="calWeek" data-w="${S.week}">Today</button>` : ""}
       <button class="nv" type="button" data-act="calWeek" data-w="${w + 1}" ${w >= C.NW ? "disabled" : ""} aria-label="The week after"><svg viewBox="0 0 10 16"><path d="M1.6 0 0 1.6 6.4 8 0 14.4 1.6 16l8-8z"/></svg></button></div>
     ${wk.note ? `<p class="lede">${esc(wk.note)}</p>` : ""}
-    ${w > S.week + 3 ? `<p class="knote">Entries open three weeks before a race. You can look as far ahead as you like.</p>` : ""}
+    ${w > S.week + 3 ? tip("entries", "When entries open", "Entries open three weeks before a race. You can look as far ahead as you like.") : ""}
     ${Object.keys(days).sort().map((d) => `<div class="kday">${day(d)}</div>${days[d].map(meetRow).join("")}`).join("")}`;
 };
 function seasonView() {
@@ -557,7 +557,7 @@ SCREEN.stables = () => {
   const free = C.boxesFree(S), idle = C.todos(S).some((t) => t.k === "enter");
   return `<div class="sec"><h2>In training</h2><span>${S.horses.length} of ${T().boxes} boxes${free > 0 ? ` · ${free} free` : " · full"}</span>${idle ? `<button class="btn sm line r" type="button" data-act="picks">Trainer's picks</button>` : ""}</div>
     ${S.horses.length ? `<div class="rows">${S.horses.map(horseCard).join("")}</div>` : `<div class="empty">The yard is empty. Tattersalls is the place to start.</div>`}
-    <p class="knote"><b>The bar</b> is the trainer's view of ability: solid green up to what a horse can run to now, lighter green on to what it could become, shaded where the trainer isn't sure yet (gallops and runs close it up), and a black line for its official rating, against a scale marked every 10. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.</p>
+    ${tip("bar", "How the bar works", `<b>The bar</b> is the trainer's view of ability: solid green up to what a horse can run to now, lighter green on to what it could become, shaded where the trainer isn't sure yet (gallops and runs close it up), and a black line for its official rating, against a scale marked every 10. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.`)}
     <div class="sec"><h2>Your yard</h2><span>${T().boxes} boxes · ${T().pad} paddocks · ${money(C.monthlyBill(S).total)} a month</span></div>
     <div class="rows">${Object.entries(C.FAC).map(([k, f]) => { const have = C.fac(S)[k] || 0, done = have >= f.max;
       return `<div class="hcard fac${have ? " have" : ""}"><div class="plan${have ? " run" : ""}"><div class="p"><b>${esc(f.n)}${f.max > 1 && have ? ` · ${have} of ${f.max}` : have ? " ✓" : ""}</b>${esc(f.what)}<i class="facc">${done ? `Upkeep ${money(f.up)} a month` : `${money(f.cost)}, then ${money(f.up)} a month`}</i></div>${done ? "" : `<button class="btn sm" type="button" data-act="buyFac" data-k="${k}" ${S.cash >= f.cost ? "" : "disabled"}>Buy</button>`}</div></div>`; }).join("")}</div>
@@ -670,6 +670,14 @@ function resultsView() {
 }
 // kind: "mine" (in training), "young" (at the stud) or "lot" (in the sale ring)
 const HTABS = [["profile", "Profile"], ["plan", "Route & plan"], ["races", "Races"], ["record", "Record"]];
+// How-it-works notes (owner, 24 Nov: "instructions such as the green bar should be able to be seen and then leave the
+// screen, with access to ? or something later on"): shown until "Got it", then a small "?" brings them back. Remembered
+// on this device for every career.
+let TIPS = {}; try { TIPS = JSON.parse(localStorage.getItem("tb-career-tips") || "{}"); } catch (e) { TIPS = {}; }
+function tip(k, label, html, cls) {
+  if (TIPS[k] && !(UI.tipOpen && UI.tipOpen[k])) return `<button class="tipq" type="button" data-act="tipShow" data-k="${k}"><span>?</span>${label}</button>`;
+  return `<p class="${cls || "knote"} tipbox">${html} <button class="tipx" type="button" data-act="tipHide" data-k="${k}">Got it</button></p>`;
+}
 // enter for a coming sale (the result comes in the news when the sale opens)
 function saleBtn(id, mare, sm) {
   const k = C.lotKind(S, id, mare); if (!k) return ""; const w = C.consignedFor(S, k, id), L = C.salesFor(S, k, id);
@@ -685,7 +693,7 @@ function horseView(h, kind, lot) {
   const tab = mine && h.age >= 2 ? UI.htab || "profile" : null;
   if (!tab || tab === "profile") b += `
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
-    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}<p>${h.age < 2 ? `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.` : `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up.`}</p></div>
+    <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}${h.age < 2 ? tip("potY", "What this shows", `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.`, "x") : tip("potH", "How the bar works", `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up. The black line is the official rating.`, "x")}</div>
     ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if (h.big.length && (!tab || tab === "profile" || tab === "record")) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
   if (kind === "lot" && lot) b += `<div class="sec"><h2>In the ring</h2></div>${lotCard(lot, true)}`;
@@ -732,7 +740,7 @@ SCREEN.warren = () => {
       return `<div class="hcard"><button class="top" type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i></span>${rated(h)}</button>
         <div class="kfacts"><span class="tk${x.kind === "box" ? " kwarn" : ""}">${esc(x.health)}</span><span class="tk${x.ok || x.kind === "box" ? "" : " kwarn"}">${esc(x.fit)}</span><span class="tk">${WORK[x.kind]}</span></div>
         ${x.text ? `<p class="say">“${esc(x.text)}”</p>` : ""}${x.rev.length ? revs(x.rev) : ""}</div>`; }).join("") || `<div class="empty">No horses in training.</div>`}</div>
-    <p class="knote">Each week every horse gets what it needs: a serious gallop once a fortnight to find out more about it, schooling in between for the green ones, and an easy week for a tired one. Racing teaches most of all. The next report comes in at the end of this ${C.isWinter(S.week) ? "month" : "week"}.</p>`;
+    ${tip("train", "How training works", `Each week every horse gets what it needs: a serious gallop once a fortnight to find out more about it, schooling in between for the green ones, and an easy week for a tired one. Racing teaches most of all. The next report comes in at the end of this ${C.isWinter(S.week) ? "month" : "week"}.`)}`;
 };
 
 // ---------------------------------------------------------------- the sales (Tattersalls): the ring, with a rival bidder on every lot
@@ -812,12 +820,12 @@ SCREEN.stud = (tab) => {
   const st = S.studs.filter((s) => s.until >= S.season);
   const foals = S.young.filter((h) => h.stage === "foal"), olds = S.young.filter((h) => h.stage !== "foal");
   const pipe = `<div class="pipe"><div><b>${S.mares.length}</b><i>Mares · ${T().pad} paddocks</i></div><div><b>${olds.length}</b><i>Yearlings</i></div><div><b>${foals.length}</b><i>Foals</i></div></div>`;
-  if (tab === "foals") return `${pipe}<p class="lede">This year's foals, at foot with their dams. They become yearlings on 1 January and race as two-year-olds the year after.</p>
+  if (tab === "foals") return `${pipe}${tip("foals", "About foals", "This year's foals, at foot with their dams. They become yearlings on 1 January and race as two-year-olds the year after.", "lede")}
     <div class="rows">${foals.map(young).join("") || `<div class="empty">No foals this year. Cover your mares in the spring.</div>`}</div>`;
-  if (tab === "yearlings") return `${pipe}<p class="lede">Yearlings grow on at the stud and come into training in January as two-year-olds. Sell one at the yearling sales, or keep it.</p>
+  if (tab === "yearlings") return `${pipe}${tip("yearl", "About yearlings", "Yearlings grow on at the stud and come into training in January as two-year-olds. Sell one at the yearling sales, or keep it.", "lede")}
     <div class="rows">${olds.map(young).join("") || `<div class="empty">No yearlings yet.</div>`}</div>`;
   return `${pipe}
-    <p class="lede">Breeding is the cheap way to a star, and the slow one: cover a mare this spring, the foal arrives next spring, and it races as a two-year-old the year after. The foal takes after both parents in class, trip, ground and build.</p>
+    ${tip("breed", "How breeding works", "Breeding is the cheap way to a star, and the slow one: cover a mare this spring, the foal arrives next spring, and it races as a two-year-old the year after. The foal takes after both parents in class, trip, ground and build.", "lede")}
     <div class="rows">${S.mares.map(mare).join("") || `<div class="empty">No mares. Retire a filly to stud, or buy a mare at the December Mares Sale.</div>`}</div>
     ${st.length ? `<div class="sec"><h2>Your stallions</h2></div><div class="panel"><table class="kv">${st.map((s) => `<tr><td><b>${bl(s.n)}</b><i>${starTxt(s.stars)} · ${R.tripLabel(s.opt)} · free to your mares</i></td><td></td></tr>`).join("")}</table></div>` : ""}`;
 };
@@ -892,7 +900,7 @@ SCREEN.races = () => {
   return `${today.length ? `<div class="sec"><h2>Racing today</h2><span>${esc(day(S.day))} · ${esc([...new Set(today.map(({ r }) => trackOf(r.m)))].join(" and "))}</span></div>
       <div class="rows">${today.map((x) => card(x, true)).join("")}</div>` : ""}
     ${later.length ? `<div class="sec"><h2>${today.length ? "Later this week" : "This week"}</h2></div><div class="rows">${later.map((x) => card(x, false)).join("")}</div>` : ""}
-    <p class="knote">${bigs.length ? `The week's big meeting${bigs.length > 1 ? "s are" : " is"} ${esc(bigs.join(" and "))}. ` : ""}Runners are declared two days before they race, and from then can't be withdrawn. Before that, Withdraw gives the entry fee back.</p>`;
+    ${bigs.length ? `<p class="knote">The week's big meeting${bigs.length > 1 ? "s are" : " is"} ${esc(bigs.join(" and "))}.</p>` : ""}${tip("decl", "About declarations", "Runners are declared two days before they race, and from then can't be withdrawn. Before that, Withdraw gives the entry fee back.")}`;
 };
 
 
@@ -1243,6 +1251,8 @@ const ACT = {
   startNew: () => startCareer(null),
   startDel: (d) => { if (!confirmTwice(d)) return; const x = slots(); x.list = x.list.filter((q) => q.id !== d.id); if (x.cur === d.id) x.cur = null; putSlots(x); try { localStorage.removeItem(SKEY(d.id)); } catch (e) {} if (CUR === d.id) CUR = null; if (SIGN && SIGN.signed()) SIGN.cloudDel(d.id); START.cloud = (START.cloud || []).filter((c) => c.slot !== d.id); drawStart(); toast("That career is deleted."); },
   unpick: () => { UI.picker = null; drawPicker(); },
+  tipShow: (d) => { UI.tipOpen = Object.assign({}, UI.tipOpen, { [d.k]: 1 }); render(); },
+  tipHide: (d) => { TIPS[d.k] = 1; try { localStorage.setItem("tb-career-tips", JSON.stringify(TIPS)); } catch (e) {} if (UI.tipOpen) delete UI.tipOpen[d.k]; render(); },
   askSale: (d) => { UI.picker = { kind: "sale", id: +d.id, mare: !!d.m }; drawPicker(); },
   consign: (d) => { act(() => C.consign(S, d.k, +d.id, +d.w)); toast(`Entered for ${C.SALES[+d.w].name}.`); drawPicker(); render(); },
   unconsign: (d) => { act(() => C.unconsign(S, d.k, +d.id)); toast("Taken out of the sale."); drawPicker(); render(); },
