@@ -481,7 +481,7 @@ window.LIFE = { procession, noDraw: false,
 B.addFrame((t, dt) => {
   if (!renderer || lost) return;
   // nothing to draw while the board is out of sight: at Ascot, or under a sheet on a phone (where the sheet fills the screen)
-  if (document.body.classList.contains("at-ascot") || B.covered) return;   // still behind a sheet, like the board
+  if (document.body.classList.contains("at-ascot") || document.body.classList.contains("menu-up") || B.covered) return;   // still behind a sheet, like the board
   holdGroups();
   // on a phone each horse's legs are worked out every other frame (half of them one frame, half the next): at 20 pixels
   // long nobody can tell, and it pays for the extra horses now on the board

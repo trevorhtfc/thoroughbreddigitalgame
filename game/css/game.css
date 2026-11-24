@@ -434,6 +434,8 @@ body.watching > :not(.watch):not(#toast){visibility:hidden!important}
 /* (24 Nov: phones crashing) the camera wrapper's will-change made Safari paint the board and every layer on it at full size
    times the screen's 3x, several hundred MB; without it they're painted at the size they're shown, just as sharp */
 .lite .lean{will-change:auto}
+/* and the board isn't drawn behind the front page's menu on a phone (it covers the screen; measured 200 MB at 3x) */
+.lite body.menu-up #view{visibility:hidden}
 .lite body.sheet-open #glow *{animation-play-state:paused}
 
 /* the planner's race chips: the four rating bands in the board game's colours, and clearer sex marks */

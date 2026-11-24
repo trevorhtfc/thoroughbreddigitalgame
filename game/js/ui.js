@@ -674,11 +674,11 @@ function menuStage(st) {
 }
 document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("#doorDaily, #menuBack"); if (!t) return; menuStage(t.id === "doorDaily" ? "daily" : "doors"); if (t.id === "doorDaily") paintMenu(); });
 function openMenu() {
-  menuOpen = true; newArmed = false; const m = $("#menu"); m.hidden = false; menuStage();
+  menuOpen = true; newArmed = false; const m = $("#menu"); m.hidden = false; menuStage(); document.body.classList.add("menu-up");
   paintMenu(); const v = $("#menuVid"); try { if (v && v.play && !v.dataset.still) v.play().catch(() => {}); } catch (e) {}
   const on = m.querySelector(".sw.on"), st = on && on.parentNode; if (st) st.scrollLeft = Math.max(0, on.offsetLeft - (st.clientWidth - on.offsetWidth) / 2);
 }
-function closeMenu() { menuOpen = false; $("#menu").hidden = true; const v = $("#menuVid"); try { v && v.pause(); } catch (e) {} }
+function closeMenu() { menuOpen = false; $("#menu").hidden = true; document.body.classList.remove("menu-up"); const v = $("#menuVid"); try { v && v.pause(); } catch (e) {} }
 function paintMenu(keepScroll) {
   const strip = $("#menu .swatches"), x = strip ? strip.scrollLeft : 0;
   // the Newmarket season's cover is a still of the Rowley Mile instead of the Ascot film

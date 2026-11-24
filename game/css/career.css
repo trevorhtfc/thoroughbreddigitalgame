@@ -838,3 +838,7 @@ body.starting .tb-toast{z-index:100}
 html.lite .lean{will-change:auto}
 html.lite body.sheet-open #view{visibility:hidden;transition:visibility 0s .4s}
 html.lite #life{display:none}   /* (the 3D life is never loaded on a phone: its empty canvas needn't be a layer) */
+
+/* (24 Nov, measured in WebKit at a phone's 3x: the start screen over a live board cost about 200 MB more at its peak,
+   and Safari keeps what it has taken) the board isn't drawn behind the start screen on a phone */
+html.lite body.starting #view{visibility:hidden}
