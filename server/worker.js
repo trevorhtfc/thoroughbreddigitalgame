@@ -192,6 +192,14 @@ async function getBoard(env, q) {
   return json({ ok: true, season, view: view === "best" ? "best" : view === "yesterday" ? "yesterday" : "today", day, today: ukDay(now), count, rows: rows.map(show), me: mine ? show(mine, 0) : null });
 }
 
+// A page that closed without a proper goodbye (Safari on a phone out of memory, 24 Nov 2026): what it was doing, so the
+// crash can be found. The page sends this the next time it opens (js/crashlog.js). Text only, capped; nothing personal.
+async function postCrash(env, body, request) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS crashes (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, page TEXT NOT NULL, info TEXT NOT NULL)").run();
+  const page = String(body.page || "").slice(0, 40), info = JSON.stringify(Object.assign({}, body, { ua: String(request.headers.get("user-agent") || "").slice(0, 200) })).slice(0, 1900);
+  await env.DB.prepare("INSERT INTO crashes (at, page, info) VALUES (?, ?, ?)").bind(Date.now(), page, info).run();
+  return json({ ok: true });
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -204,6 +212,7 @@ export default {
         if (!body || typeof body !== "object") return bad("json");
         if (url.pathname === "/api/player") return await postPlayer(env, body);
         if (url.pathname === "/api/score") return await postScore(env, body);
+        if (url.pathname === "/api/crash") return await postCrash(env, body, request);
         const A = { "/api/signup": postSignup, "/api/login": postLogin, "/api/logout": postLogout, "/api/me": postMe, "/api/saves": postSaves, "/api/save": postSave, "/api/load": postLoad, "/api/unsave": postUnsave }[url.pathname];
         if (A) return await A(env, body);
       }

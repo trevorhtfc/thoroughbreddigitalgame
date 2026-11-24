@@ -982,7 +982,7 @@ let watching = null;
 // - after a crash the game waits on the start screen (no straight-back-in, which made a loop), and a crash while a
 //   race was showing in 3D turns the 3D view off on this device (races show as the quick 2D run; it can go back on);
 // - on a phone the 3D view opens on Low, and it's shut down properly when you leave it (its memory given back at once).
-const crumb = (what) => { try { localStorage.setItem("tb-crumb", JSON.stringify({ t: Date.now(), what })); } catch (e) {} };
+const crumb = (what) => { try { localStorage.setItem("tb-crumb", JSON.stringify({ t: Date.now(), what })); } catch (e) {} if (window.TBLOG) TBLOG(what); };
 addEventListener("pagehide", () => { try { localStorage.setItem("tb-clean", "1"); } catch (e) {} });
 const CRASH = (() => { try { const clean = localStorage.getItem("tb-clean"), c = JSON.parse(localStorage.getItem("tb-crumb") || "null"); localStorage.setItem("tb-clean", "0");
   if (clean !== "0" || !c || Date.now() - c.t > 6 * 3600e3) return null;   // (first visit, a proper close, or long ago)
