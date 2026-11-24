@@ -1,0 +1,135 @@
+Camera settings for each filmed race clip (frames/clips), from film_clips.py (CLIPS and COURSES), 24 Nov 2026.
+Each clip was filmed from the game's 3D race view, staged locally (see README), at 720x1280, JPEG quality 92, one file per frame.
+
+How to read a clip's settings:
+  course:   which staged race (see COURSES below: port, ground and the race view's query string).
+  camera:   'free' = the filming hook (window.__spec) places the camera; otherwise one of the race view's own cameras by id.
+  start:    a number = metres to go for the leader at the clip's middle; 't123.96' = an exact race time in seconds.
+  frames, dt: how many frames, and race seconds per frame (1/30 = real time; smaller = slow motion).
+  spec:     the free camera. a = metres along the course from the leader (or from the post when post=1), v = metres across
+            ('L' = the leader's lane; dv = offset from it), h = height in metres; la/lv/lh = where it looks (same terms);
+            fov = lens in degrees; weye/wat = a fixed eye and look point in world metres.
+  spec1:    if given, the camera moves from spec to spec1 across the clip.
+  hide:     True = horses and kick-back hidden (empty-course shots).
+
+COURSES:
+  rowley     port 8802  going Heavy  query set=rowley&course=newmarket&race=1m4f&going=Heavy&n=14&seed=860&mine=6&mcoat=2
+  ascot      port 8802  going Quick  query set=ascot&course=ascot&race=1m2f&going=Quick&n=14&seed=6&mine=11
+  ascotpk    port 8802  going Quick  query set=ascot&course=ascot&race=1m2f&going=Quick&n=14&seed=6&mine=11&mcoat=3&c9=2
+  ascotm     port 8802  going Quick  query set=ascot&course=ascot&race=mile&going=Quick&n=14&seed=6&mine=11
+  york       port 8802  going Good  query set=rowley&course=york&race=1m2f&going=Good&n=12&seed=7&mine=3&mcoat=1
+  epsom      port 8802  going Quicker  query set=rowley&course=epsom&race=1m4f10y&going=Quicker&n=14&seed=7&mine=3&mcoat=1
+  goodwood   port 8803  going Quick  query set=rowley&course=goodwood&race=1m4f&going=Quick&n=12&seed=11&mine=4&mcoat=0
+
+CLIPS:
+  p_ascot_up
+      course ascotm  camera free  start t0.02  frames 66 (on disk 66)  dt 0.00040  hide False
+      spec {"post": 1, "a": 10, "v": 14, "h": 38, "la": -1560, "lv": 0, "lh": 0, "fov": 26}
+      spec1 {"fov": 20}
+  p_rowley_turf
+      course rowley  camera free  start t175  frames 66 (on disk 66)  dt 0.03333  hide True
+      spec {"post": 1, "a": -130, "v": -3, "h": 0.32, "la": 40, "lv": 8, "lh": 5, "fov": 52}
+      spec1 {"a": -112, "h": 0.42}
+  p_epsom_stalls
+      course epsom  camera free  start t0.02  frames 66 (on disk 66)  dt 0.00040  hide False
+      spec {"a": 9, "v": "L", "dv": -7, "h": 1.5, "la": -1, "lv": "L", "dlv": 4, "lh": 1.4, "fov": 48}
+      spec1 {"dv": 1}
+  o_epsom_gates
+      course epsom  camera free  start t0.0  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"a": 16, "v": "L", "dv": -5, "h": 1.6, "la": -2, "lv": "L", "dlv": 4, "lh": 1.3, "fov": 48}
+  m_epsom_hill
+      course epsom  camera rail_1  start 2180  frames 60 (on disk 60)  dt 0.03333  hide False
+      spec null
+  m_gw_back
+      course goodwood  camera free  start 2150  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"away": [130, 45], "back": 30, "side": 0, "h": 5, "ahead": 80, "lh": 4, "fov": 30}
+  m_epsom_fest
+      course epsom  camera free  start 2150  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"away": [60, -70], "back": 30, "side": 0, "h": 5, "ahead": 80, "lh": 3, "fov": 34}
+  m_york_drone
+      course york  camera drone_straight  start 400  frames 48 (on disk 48)  dt 0.03333  hide False
+      spec null
+  m_york_behind
+      course york  camera free  start 520  frames 48 (on disk 48)  dt 0.03333  hide False
+      spec {"a": -14, "v": "L", "dv": -2, "h": 2.6, "la": 200, "lv": "L", "lh": 8, "fov": 32}
+  low_rowley
+      course rowley  camera free  start 260  frames 30 (on disk 30)  dt 0.03333  hide False
+      spec {"a": 16, "v": "L", "dv": 0.5, "h": 0.9, "la": -6, "lv": "L", "lh": 1.4, "fov": 20}
+  low_ascot
+      course ascot  camera free  start 260  frames 30 (on disk 30)  dt 0.03333  hide False
+      spec {"a": 16, "v": "L", "dv": 0.5, "h": 0.9, "la": -6, "lv": "L", "lh": 1.4, "fov": 20}
+  low_york
+      course york  camera free  start 260  frames 30 (on disk 30)  dt 0.03333  hide False
+      spec {"a": 16, "v": "L", "dv": 0.5, "h": 0.9, "la": -6, "lv": "L", "lh": 1.4, "fov": 20}
+  low_goodwood
+      course goodwood  camera free  start 260  frames 30 (on disk 30)  dt 0.03333  hide False
+      spec {"a": 16, "v": "L", "dv": 0.5, "h": 0.9, "la": -6, "lv": "L", "lh": 1.4, "fov": 20}
+  low_epsom
+      course epsom  camera free  start 260  frames 30 (on disk 30)  dt 0.03333  hide False
+      spec {"a": 16, "v": "L", "dv": 0.5, "h": 0.9, "la": -6, "lv": "L", "lh": 1.4, "fov": 20}
+  m_epsom_tatt
+      course epsom  camera headon_3  start 770  frames 60 (on disk 60)  dt 0.03333  hide False
+      spec null
+  m_epsom_tatt_hi
+      course epsom  camera free  start 790  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"a": 70, "v": "L", "dv": 34, "h": 24, "la": -8, "lv": "L", "lh": 0, "fov": 34}
+  m_gw_turn
+      course goodwood  camera free  start 700  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"a": -14, "v": "L", "dv": -2, "h": 2.6, "la": 170, "lv": "L", "lh": 5, "fov": 34}
+  m_ascot_crowd
+      course ascot  camera free  start 360  frames 48 (on disk 48)  dt 0.03333  hide False
+      spec {"post": 1, "a": 20, "v": 60, "h": 35, "la": -480, "lv": 0, "lh": 0, "fov": 40}
+  m_york_fest
+      course york  camera free  start 150  frames 48 (on disk 48)  dt 0.03333  hide False
+      spec {"weye": [60, 18, -50], "wat": "L", "lh": 1, "fov": 46}
+  m_gw_tent
+      course goodwood  camera free  start 160  frames 48 (on disk 48)  dt 0.03333  hide False
+      spec {"weye": [130, 15, 38], "wat": "L", "lh": 1, "fov": 48}
+  m_rowley_legs
+      course rowley  camera free  start 560  frames 42 (on disk 42)  dt 0.03333  hide False
+      spec {"a": 6, "v": "L", "dv": 2.6, "h": 0.6, "la": -4, "lv": "L", "lh": 1.2, "fov": 38}
+  f_bend
+      course ascotpk  camera free  start 600  frames 66 (on disk 66)  dt 0.03333  hide False
+      spec {"a": -14, "v": "L", "dv": 0, "h": 3.0, "la": 40, "lv": "L", "lh": 1.2, "fov": 40}
+  f_fairlady
+      course ascot  camera free  start 260  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"post": 1, "a": -260, "v": -27, "h": 3.4, "la": -260, "lv": 35, "lh": 3.5, "fov": 52}
+  f_headon
+      course ascotpk  camera free  start 110  frames 72 (on disk 72)  dt 0.03333  hide False
+      spec {"a": 40, "v": "L", "dv": 0, "h": 1.5, "la": -4, "lv": "L", "lh": 1.6, "fov": 18}
+  f_line
+      course ascot  camera free  start 0  frames 90 (on disk 90)  dt 0.01111  hide False
+      spec {"post": 1, "a": 0, "v": 30, "h": 3, "la": 0, "lv": 0, "lh": 1.5, "fov": 30}
+  f_line2
+      course ascot  camera free  start 0  frames 90 (on disk 83)  dt 0.01111  hide False
+      spec {"post": 1, "a": 0, "v": -19, "h": 1.7, "la": 0, "lv": 30, "lh": 3.5, "fov": 38}
+  f_duel
+      course ascotpk  camera free  start 80  frames 30 (on disk 30)  dt 0.03333  hide False
+      spec {"a": 0.5, "v": "L", "dv": -5.5, "h": 1.3, "la": 0.5, "lv": "L", "lh": 1.4, "fov": 34}
+  f_crowd
+      course ascotpk  camera free  start 55  frames 24 (on disk 24)  dt 0.03333  hide False
+      spec {"post": 1, "a": 8, "v": 24, "h": 4.8, "la": -150, "lv": 0, "lh": 0, "fov": 30}
+  f_legs
+      course ascotpk  camera free  start 70  frames 24 (on disk 24)  dt 0.03333  hide False
+      spec {"a": 6, "v": "L", "dv": 2.6, "h": 0.6, "la": -4, "lv": "L", "lh": 1.2, "fov": 38}
+  f_heads
+      course ascotpk  camera free  start 38  frames 30 (on disk 30)  dt 0.03333  hide False
+      spec {"a": 60, "v": "L", "dv": 0, "h": 1.6, "la": 0, "lv": "L", "lh": 1.5, "fov": 7}
+  f_photo
+      course ascotpk  camera free  start t123.96  frames 66 (on disk 66)  dt 0.00667  hide False
+      spec {"weye": [0, 1.7, 31], "wat": [0, 1.2, 5], "fov": 13}
+  f_flyby
+      course ascotpk  camera free  start 780  frames 45 (on disk 45)  dt 0.03333  hide False
+      spec {"post": 1, "a": -780, "v": -17.5, "h": 0.45, "la": -805, "lv": 6, "lh": 1.0, "fov": 62}
+  m_rowley_terr
+      course rowley  camera free  start 380  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"weye": [8, 5.0, 93], "wat": "L", "lh": 1, "fov": 28}
+  f_after
+      course ascotpk  camera free  start -45  frames 54 (on disk 54)  dt 0.03333  hide False
+      spec {"a": 9, "v": "L", "dv": -1.5, "h": 1.3, "la": 0, "lv": "L", "lh": 1.8, "fov": 30}
+
+Notes:
+  f_photo was re-filmed on 21 Nov with Paper Kite (runner 11) moved 0.32 m forward so his nose is first on the line:
+  NUDGE='{"11":0.32}' python3 film_clips.py f_photo (a filming aid added to the staged race view's sample(): window.__nudge).
+  His nose is on the line in frame 15 (v22.LINE_F = 15 in v26.py). The old take is in frames/clips_photo_old (not included).
+  Every Rowley Mile clip (name contains 'rowley') gets the rain look in the edit (rain.py), not in the frames.
