@@ -271,3 +271,28 @@ into the 1m2f, 378 m into the 7f chute), which counted as "the first bend". Now 
 `TUCK_MIN_DEG` (15°) or more and never in the first `TUCK_AFTER` (200) m. First to last after a furlong at York 3.5–3.8 L
 (was 4.4–7.0) with no early slides; Ascot's first-bend widths as before. The slides left are in the run for home
 (held behind slower horses, switching, a pull when boxed) and the stringing-out of strongly run races.
+
+## 24 Nov: running wide round York's big bend, and the zig-zag
+
+Owner, 24 Nov: "Horses are going round bends 5/6 horses wide [at York] … great horses are coming miles behind because of
+it … At Newmarket … my horse trying to make a run goes left right left right left right stuck on a horse's tail."
+
+Rebuilt from the day's Tour card (winners and times to the hundredth):
+
+- **Juddmonte (York 10f)**: his 127-rated front-runner from stall 12 got in to six wide and then, with horses alongside
+  on its inside, pushed on to cross for the whole of York's 129° bend and never got there; 9 lengths down at the
+  furlong-4 marker, 9th. Tucking in only applied to the first bend, which at York is a gentle kink by the stalls. Now on
+  every bend of `WIDE_MIN_DEG` (45°) or more, and from `WIDE_LOOK` (400 m) before it, a horse more than `WIDE_AT` (3.4 m)
+  off the rail with one alongside on its inside drops in behind it (`WIDE_EASE`, 3%), the outermost of a row first;
+  a front-runner or prominent horse pushes on to cross only if already `WIDE_CROSS` (1.5 m) clear of the one inside.
+  Rebuilt: in on the rail by the middle of the bend, 3rd beaten 1½ L.
+- **Cambridgeshire (Newmarket 9f)**: switched in round the horse in front, then the swing-wide and fan-out steering
+  pulled it straight back out behind the same horse, then it switched in again. Now once a horse has switched it only
+  fans or swings out the way it switched (`FAN_KEEP_SIDE`); in the run for home it switches only into a lane with room
+  ahead (nothing slower than it wants within `RUNWAY`, 10 m) and goes back the other way at most `MAX_SIDE_CHANGES` (1)
+  time. Rebuilt: one switch, 2nd beaten 1½ L.
+
+`check/wiggle.mjs` counts sideways direction changes in the last 1000 m. Horses with 3 or more: Ascot 10% → 3%,
+Newmarket 9% → 3%; the most by one horse 19 → 6 and 13 → 7. `check/width.mjs` (Ascot bends): equal or better
+everywhere (round mile second bend 4+ wide 26% → 23%). Balance in the game, winners per 100 F/P/M/H: Ascot
+21/26/26/26, Newmarket 20/27/26/26, York 19/25/29/27 (unchanged).

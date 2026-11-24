@@ -259,6 +259,7 @@ export function runRace(race, runners, data, options = {}) {
   // the first real bend (owner, 22 Nov, York: the round course's first 'bends' are gentle kinks of 11-19 degrees just past
   // the stalls, so horses were tucking in from the off): the first that turns TUCK_MIN_DEG or more
   const realBend = bends.find((b) => b[2] * 180 / PI >= (P.TUCK_MIN_DEG ?? 0)) || null;   // none: no tucking in at all
+  const realBends = bends.filter((b) => b[2] * 180 / PI >= (P.WIDE_MIN_DEG ?? 45));
   const std = standardFor(data.standards, race.course, D);
   const goingName = data.standards.going[race.going] ? race.going : "Good";
   const going = data.standards.going[goingName];
@@ -439,7 +440,7 @@ export function runRace(race, runners, data, options = {}) {
     for (let i = 0; i < n; i++) {
       if (!live[i]) continue;
       const toGo = D - x[i];
-      let zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, covered = false;
+      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = false;
       const zo = z[i] + P.LANE_STEP, zi = z[i] - P.LANE_STEP;
       for (let j = 0; j < n; j++) {
         if (j === i || !live[j]) continue;
@@ -449,6 +450,9 @@ export function runRace(race, runners, data, options = {}) {
         // others): from TRACK_GAP metres off its quarters, closing no faster than CLOSE_RATE m/s a metre of gap
         if (P.TRACK_GAP && dx >= BL && dx < BL + P.TRACK_GAP && adz < BW) { const cap = v[j] + P.CLOSE_RATE * (dx - BL); if (cap < vf) vf = cap; }
         if (dx > -P.GAP_BEHIND && dx < P.GAP_AHEAD) { if (Math.abs(z[j] - zo) < BW) occOut = true; if (Math.abs(z[j] - zi) < BW) occIn = true; }
+        // the room a switch would lead to: the slowest horse within RUNWAY metres ahead in each neighbouring lane
+        if (P.RUNWAY && dx > 0 && dx < P.RUNWAY) { if (Math.abs(z[j] - zo) < BW && v[j] < vRunOut) vRunOut = v[j]; if (Math.abs(z[j] - zi) < BW && v[j] < vRunIn) vRunIn = v[j]; }
+        if (adx < BL && dz < 0 && dz > -P.ALONGSIDE_W && dx > inDx) inDx = dx;   // how far ahead of us the horse on our inside is
         if (dx > 0 && dx < P.SEE_AHEAD && adz < BW) { trouble = true; if (v[j] < vSee) vSee = v[j]; }
         if (adx < P.SEE_AHEAD) { if (dz > 0 && dz < 4) crowdOut++; else if (dz < 0 && dz > -4) crowdIn++; }
         if (P.SWING_FROM && dx > 0 && dx < P.SWING_LOOK && dz > -BW && z[j] > zWall) zWall = z[j];
@@ -457,6 +461,7 @@ export function runRace(race, runners, data, options = {}) {
         if (adx < BL && dz > 0 && dz < SW) sideOut = true;
         if (adx < BL && dz < 0 && dz > -SW && dx > -P.CUT_IN) sideIn = true;
         if (adx < BL && dz < 0 && dz > -P.ALONGSIDE_W) alongside = true;
+        if (adx < BL && dz > 0 && dz < P.ALONGSIDE_W) outside = true;   // one alongside on our outside
         if (dx > P.DRAFT_MIN_DX && dx < P.DRAFT_LEN && adz < P.DRAFT_W) covered = true;
       }
       vfront[i] = vf;
@@ -486,8 +491,12 @@ export function runRace(race, runners, data, options = {}) {
         if (P.SIDE_CHANGE != null && nSw[i]) pref = switchDir[i];
         else if (straight) pref = P.SIDE_CHANGE != null ? (crowdOut < crowdIn ? 1 : crowdIn < crowdOut ? -1 : rnd.next() < P.PREF_OUT_STRAIGHT ? 1 : -1) : rnd.next() < P.PREF_OUT_STRAIGHT ? 1 : -1;
         else pref = 1;
-        let dirn = pref > 0 ? (cOut ? 1 : cIn ? -1 : 0) : (cIn ? -1 : cOut ? 1 : 0);
-        if (dirn !== 0 && nSw[i] && dirn !== switchDir[i] && P.SIDE_CHANGE != null && (desperate < 0.5 || nRev[i] >= 2) && rnd.next() >= P.SIDE_CHANGE) dirn = 0;   // (back the other way at most twice)
+        // (owner, 24 Nov: "my horse trying to make a run goes left right left right left right stuck on a horse's tail"):
+        // in the run for home a jockey only switches into a lane with room in it, nothing slower than he wants within RUNWAY
+        // metres ahead, not just a gap alongside; and he goes back the other way at most MAX_SIDE_CHANGES times
+        const roomOut = cOut && (!kick[i] || !P.RUNWAY || vRunOut >= freeWant[i] - P.SLOW_AHEAD), roomIn = cIn && (!kick[i] || !P.RUNWAY || vRunIn >= freeWant[i] - P.SLOW_AHEAD);
+        let dirn = pref > 0 ? (roomOut ? 1 : roomIn ? -1 : 0) : (roomIn ? -1 : roomOut ? 1 : 0);
+        if (dirn !== 0 && nSw[i] && dirn !== switchDir[i] && (nRev[i] >= (P.MAX_SIDE_CHANGES ?? 2) || (P.SIDE_CHANGE != null && desperate < 0.5 && rnd.next() >= P.SIDE_CHANGE))) dirn = 0;
         if (dirn !== 0) { if (nSw[i] && dirn !== switchDir[i]) nRev[i]++; nSw[i]++; switchDir[i] = dirn; switchT[i] = P.SWITCH_TIME; started = true; lineT[i] = t + (P.HOLD_LINE_S || 0); }
       }
       if (!started) switchT[i] -= dt;
@@ -521,7 +530,8 @@ export function runRace(race, runners, data, options = {}) {
       // swinging wide for a run (owner, 21 Nov: hold-up horses never came from behind; they were shut in behind a wall
       // of horses in the short Ascot straight): from SWING_FROM metres before the home straight, a midfield or hold-up
       // horse that has horses in front of it (within SWING_LOOK m) angles out to the outside of them
-      if (P.SWING_FROM && !straight && card[i].ridden >= 2 && toGo < home + P.SWING_FROM && toGo > P.SWING_UNTIL && Number.isFinite(zWall) && rank[i] >= P.LEADERS_ON_RAIL)
+      if (P.SWING_FROM && !straight && card[i].ridden >= 2 && toGo < home + P.SWING_FROM && toGo > P.SWING_UNTIL && Number.isFinite(zWall) && rank[i] >= P.LEADERS_ON_RAIL &&
+          !(P.FAN_KEEP_SIDE && nSw[i] && switchDir[i] < 0))   // (24 Nov: not straight back out after switching in: the zig-zag)
         tz = Math.max(tz, Math.min(zWall + P.LANE_STEP, Z1));
       // from the off to the end of the first bend a jockey drawn wide angles in more firmly, to find a place on the
       // rail or tucked in behind before the turn (owner, 21 Nov: horses ran 5 or 6 wide round the early bends)
@@ -529,7 +539,10 @@ export function runRace(race, runners, data, options = {}) {
       let az = clip((tz - z[i]) * P.STEER_GAIN, -steerMax, steerMax);
       const fanSide = straight ? (z[i] >= tz ? 1 : -1) : 1;
       const clearFan = fanSide > 0 ? cOut : cIn;
-      if (inlane && clearFan && toGo < P.FAN_FROM && rank[i] >= 1 && (!straight || P.FAN_STRAIGHT > 0)) az = fanSide * P.FAN_RATE;
+      // (24 Nov: the zig-zag. A horse switched in round the one in front, found another tail there and fanned straight back
+      // out again, then switched in again, left right left right. Once it has switched it fans only the way it switched.)
+      const fanOk = !(P.FAN_KEEP_SIDE && nSw[i] && fanSide !== switchDir[i]);
+      if (inlane && clearFan && fanOk && toGo < P.FAN_FROM && rank[i] >= 1 && (!straight || P.FAN_STRAIGHT > 0)) az = fanSide * P.FAN_RATE;
       const vzt = switchT[i] > 0 ? switchDir[i] * P.SWITCH_SPEED : az + rep;
       const free = clip((x[i] - P.FREE_FROM) / P.FREE_OVER, 0, 1);
       let nvz = clip(vz[i] + (vzt - vz[i]) * P.VZ_BLEND, -P.VZ_MAX * free, P.VZ_MAX * free);
@@ -549,8 +562,21 @@ export function runRace(race, runners, data, options = {}) {
         const firstBend = realBend && toGo > realBend[1];
         const wideFor = firstBend && P.TUCK_WIDE != null ? P.TUCK_WIDE : P.SETTLE_WIDE;
         const settling = realBend && z[i] > wideFor && alongside && toGo <= (firstBend ? realBend[0] : join) + (P.TUCK_FROM ?? P.SETTLE_FROM) && toGo > home && !kick[i] && x[i] > (firstBend ? Math.max(P.SETTLE_MIN_X, P.TUCK_AFTER ?? 0) : P.SETTLE_MIN_X);
-        if (settling && why) why[i] += card[i].ridden >= 2 ? "T" : "t";   // tucking in (easing) / pushing on to cross
-        if (settling) want[i] *= card[i].ridden >= 2 ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
+        const crosses = card[i].ridden <= 1;
+        if (settling && why) why[i] += !crosses ? "T" : "t";   // tucking in (easing) / pushing on to cross
+        if (settling) want[i] *= !crosses ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
+        // stuck wide on a bend (owner, 24 Nov, York: his 127-rated front-runner from the widest draw ran the whole of the big
+        // bend six wide with horses alongside on its inside, pushing on to cross and never getting there, and lost six
+        // lengths in ground): on any real bend (or within WIDE_LOOK m of one), a horse more than WIDE_AT m off the rail with
+        // one alongside on its inside drops in behind it (WIDE_EASE), or, ridden forward and already WIDE_CROSS m clear of
+        // it, pushes on to cross; never in the run for home
+        if (P.WIDE_EASE && !kick[i] && x[i] > P.EARLY && z[i] > Z0 + P.WIDE_AT && alongside && !(settling && firstBend) &&
+            realBends.some((b) => toGo <= b[0] + P.WIDE_LOOK && toGo > b[1])) {
+          // (only the outermost of a wall drops back, one at a time; else the whole row eased together and nobody got in)
+          if (card[i].ridden <= 1 && inDx < -P.WIDE_CROSS) want[i] *= 1 + P.TUCK_PUSH; else if (!outside) want[i] *= 1 - P.WIDE_EASE;
+          if (why) why[i] += "W";
+          if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
+        }
         if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
       }
       if (switchT[i] > 0 && kick[i]) want[i] *= 1 - P.SWITCH_COST * (1 - 0.5 * card[i].reader);
