@@ -59,9 +59,12 @@
   }
 
   // ---------------------------------------------------------------- careers in the account (gzipped, base64)
+  // (24 Nov: the owner's iPhone closed the career page a second or two after it opened, signed in, as the start screen
+  // copied the career up; the copy was gzipped through CompressionStream, which this Safari can fall over on. A career
+  // is well inside the server's 2 MB as plain text, so it goes up as text; copies already in the account still unpack.)
   async function pack(obj) {
     const text = JSON.stringify(obj);
-    if (typeof CompressionStream === "undefined") return "js:" + text;
+    if (text.length < 1500000 || typeof CompressionStream === "undefined") return "js:" + text;
     const buf = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
     let s = "", b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
     return "gz:" + btoa(s);
