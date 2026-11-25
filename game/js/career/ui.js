@@ -84,6 +84,21 @@ const NAV = [["map", "Map", NAVI.map], ["jockey", "Calendar", ico("calendar")], 
 const he = (h) => (h.sex === "f" ? "she" : "he"), him = (h) => (h.sex === "f" ? "her" : "him"), his = (h) => (h.sex === "f" ? "her" : "his"), He = (h) => (h.sex === "f" ? "She" : "He");
 const ordinal = (n) => (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
 const hash = (s) => { let x = 7; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x >>> 0; };
+// DAYS SINCE THE LAST RUN (owner, 25 Nov: "make it nice and clear how many days since each horse's last run, (28) for
+// example"), as a racecard shows it: a small figure after the name. Dates are in the first year's terms plus 364 a season.
+const absDay = (iso, yr) => Math.round(new Date(iso + "T12:00:00Z") / 864e5) + 364 * ((yr == null ? 1 : yr) - 1);   // (yr 0: last season, before the career)
+function daysOff(h, iso) { const runs = (h.rec || []).filter((x) => x.day); if (!runs.length) return null;
+  const last = runs.reduce((a, x) => (absDay(x.day, x.yr) > absDay(a.day, a.yr) ? x : a)); const d = absDay(iso || S.day, S.yr) - absDay(last.day, last.yr); return d >= 0 ? d : null; }
+// a rival on a racecard: a star from its record; anyone else (no record kept) a steady figure for that race
+function rivalOff(x, r) {
+  if (x.star) { const st = (S.stars || []).find((q) => q.n === x.n), L = st && (st.rec || []).filter((q) => C.RACES[q.rid] && q.rid !== r.id);
+    if (L && L.length) { const last = L.reduce((a, q) => (absDay(C.RACES[q.rid].m.date, q.yr) > absDay(C.RACES[a.rid].m.date, a.yr) ? q : a)), d = absDay(r.m.date, S.yr) - absDay(C.RACES[last.rid].m.date, last.yr); if (d > 0) return d; } }
+  if (!x.fm || /^-+$/.test(String(x.fm))) return null;
+  const u = hash(x.n + "|" + r.id) % 1000 / 1000; return 7 + Math.round(u < 0.7 ? u / 0.7 * 28 : 28 + (u - 0.7) / 0.3 * 140);
+}
+const dsl = (d) => (d == null ? "" : ` <span class="dsl" title="Days since the last run">${d}</span>`);
+const lastRan = (h, iso) => { const d = h.runs || (h.rec || []).length ? daysOff(h, iso) : null; return d == null ? "" : ` · <span class="dslt">${d === 0 ? "ran today" : d === 1 ? "ran yesterday" : `${d} days since the last run`}</span>`; };
+const dslH = (h, iso) => (h.runs || (h.rec || []).length ? dsl(daysOff(h, iso)) : "");
 const starTxt = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 // potential, from the trainer's estimate only: gold is what he is sure of, pale what the horse might be
 const potOf = (h) => ({ lo: R.potStar(h.k.pe - h.k.pw), hi: R.potStar(h.k.pe + h.k.pw) });
@@ -296,7 +311,7 @@ function drawBar() {
 }
 function badges() {
   const td = C.todos(S), n = (k) => { const x = td.find((q) => q.k === k); return x ? x.n || 1 : 0; }, unread = S.news.filter((x) => !x.read).length;
-  return { td, stables: n("enter"), warren: n("report"), tatts: n("sale") ? "Sale on" : 0, stud: n("cover") + n("box"), races: C.runners(S).length, money: n("bank") ? "!" : 0, unread };
+  return { td, stables: 0, warren: n("report"), tatts: n("sale") ? "Sale on" : 0, stud: n("cover") + n("box"), races: C.runners(S).length, money: n("bank") ? "!" : 0, unread };
 }
 function drawNav() {
   const b = badges(), dot = { stables: b.stables, palace: b.money, more: (b.warren ? 1 : 0) + (b.tatts ? 1 : 0) + (b.stud ? 1 : 0) + (b.unread ? 1 : 0) };
@@ -347,6 +362,15 @@ function skipLabel() {
   const n = C.nextMoment(S); if (n.day === C.addDays(S.day, 1) && n.why === "race") return "";
   return n.why === "race" ? `Skip to ${day(n.day)}<small>${esc(n.h.n)} runs</small>` : `Skip to ${C.isWinter(S.week) ? "month" : "week"}'s end<small>${day(n.day)}</small>`;
 }
+// THE SALES (owner, 25 Nov: "the narrative of when the sales are needs to be clearer, at the moment it's too easy to miss"):
+// the dock always says which sale is on now, or which is coming and when (up to a month ahead), at the top, in gold.
+function saleRow() {
+  if (S.sale) { const left = S.sale.lots.filter((l) => !l.done).length, end = C.weekInfo(S.week).b;
+    return `<li class="salerow"><button type="button" data-act="open" data-sheet="tatts"><span class="ic sale">${ico("gavel")}</span><span class="tx"><b>On now at Tattersalls: ${esc(S.sale.name)}</b><span>${left ? `${left} lot${left > 1 ? "s" : ""} to bid on` : "Every lot sold"}${end ? ` · closes ${day(end)}` : ""}</span></span>${ARR}</button></li>`; }
+  const w = Object.keys(C.SALES).map(Number).sort((a, b) => a - b).find((x) => x > S.week); if (!w || w > S.week + 4) return "";
+  const x = C.SALES[w], n = w - S.week;
+  return `<li class="salerow next"><button type="button" data-act="open" data-sheet="tatts"><span class="ic sale">${ico("gavel")}</span><span class="tx"><b>${n === 1 ? "Next week" : `In ${n} weeks`}: ${esc(x.name)}</b><span>${C.fmtSpan(w, S.yr)} · ${esc(x.blurb)}</span></span>${ARR}</button></li>`;
+}
 function drawDock() {
   const wk = C.weekInfo(S.week), b = badges(), run = C.runners(S), rows = [];
   if (S.rd) rows.push(`<li><button type="button" data-act="open" data-sheet="raceday"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>At the races</b><span>Race ${S.rd.i + 1} of ${S.rd.res.length}</span></span>${ARR}</button></li>`);
@@ -354,21 +378,21 @@ function drawDock() {
     const today = C.todayRunners(S);
     if (today.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>Race day: ${today.length} runner${today.length > 1 ? "s" : ""} today</b><span>${today.map((x) => esc(x.h.n) + " at " + x.r.m.course + ", " + x.r.time).join(" · ")}</span></span>${ARR}</button></li>`);
     else if (run.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>${run.length} runner${run.length > 1 ? "s" : ""} this week</b><span>${run.map((x) => esc(x.h.n) + " · " + day(x.r.m.date) + " at " + x.r.m.course).join(" · ")}</span></span>${ARR}</button></li>`);
-    for (const t of b.td) rows.push(`<li><button type="button" ${t.hid ? `data-act="openHorse" data-h="${t.hid}"` : `data-act="open" data-sheet="${t.go}"`}${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
+    const sr = saleRow(); if (sr) rows.unshift(sr);
+    for (const t of b.td.filter((t) => t.k !== "enter" && t.k !== "sale")) rows.push(`<li><button type="button" ${t.hid ? `data-act="openHorse" data-h="${t.hid}"` : `data-act="open" data-sheet="${t.go}"`}${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
     if (b.unread) rows.push(`<li><button type="button" data-act="open" data-sheet="news"><span class="ic quiet">${ico("scroll-unfurled")}</span><span class="tx"><b>${b.unread} new in the post</b><span>${esc(S.news.find((x) => !x.read).title)}</span></span>${ARR}</button></li>`);
     if (!rows.length) rows.push(`<li><button type="button" data-act="open" data-sheet="jockey"><span class="ic quiet">${ico("calendar")}</span><span class="tx"><b>Nothing needs doing</b><span>Look ahead in the calendar, or move on.</span></span>${ARR}</button></li>`);
   }
-  const idle = !S.rd && b.td.some((t) => t.k === "enter");
   // on a computer the card is a column beside the board, with room for the week's note and the string at a glance
   const str = S.rd ? "" : S.horses.map((h) => { const r = C.nextEntry(S, h);
-    return `<button type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="tx"><b>${esc(h.n)}</b><span class="${r ? "go" : ""}">${h.inj > 0 ? `Off for ${h.inj} week${h.inj > 1 ? "s" : ""}` : r ? `Runs ${day(r.m.date)} · ${esc(r.m.course)} · ${r.dist}` : h.fresh < 75 ? "Resting after a run" : "Ready · no race entered"}</span></span><span class="rtg">${h.or != null ? h.or : "–"}</span></button>`; }).join("");
+    return `<button type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="tx"><b>${esc(h.n)}${dslH(h)}</b><span class="${r ? "go" : ""}">${h.inj > 0 ? `Off for ${h.inj} week${h.inj > 1 ? "s" : ""}` : r ? `Runs ${day(r.m.date)} · ${esc(r.m.course)} · ${r.dist}` : h.fresh < 75 ? "Resting after a run" : "Ready · no race entered"}</span></span><span class="rtg">${h.or != null ? h.or : "–"}</span></button>`; }).join("");
   $("dock").className = "dock" + (UI.dockShut ? " shut" : "");
   $("dock").innerHTML = `<button class="dock-h" type="button" data-act="dock" aria-expanded="${!UI.dockShut}"><span class="t"><span class="k">${wk.label} · ${C.fmtSpan(S.week, S.yr)} · ${wk.phase}</span><b>${esc(wk.title)}</b></span>
       <span class="count">${rows.length}</span><span class="chev">${ARR}</span></button>
     ${wk.note ? `<p class="dock-note">${esc(wk.note)}</p>` : ""}
     <ul class="todo">${rows.slice(0, 5).join("")}</ul>
     <div class="dock-str">${S.rd ? "" : `<div class="k">Your string · ${S.horses.length} of ${T().boxes} boxes</div>${str || `<p class="dock-note">No horses in training.</p>`}`}</div>
-    <div class="dock-go">${idle ? `<button class="ghostb" type="button" data-act="picks">Trainer's<br>picks</button>` : ""}${skipLabel() ? `<button class="ghostb skipb" type="button" data-act="skip">${skipLabel()}</button>` : ""}<button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button></div>`;
+    <div class="dock-go">${skipLabel() ? `<button class="ghostb skipb" type="button" data-act="skip">${skipLabel()}</button>` : ""}<button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button></div>`;
 }
 
 // ---------------------------------------------------------------- sheets
@@ -451,7 +475,7 @@ function seasonView() {
     const mine = S.horses.filter((h) => C.entriesIn(h, wk.w).length).length;
     html += `<button class="wk ${wk.w < S.week ? "past" : wk.w === S.week ? "now" : ""}" type="button" data-act="calWeek" data-w="${wk.w}" data-tab="week" id="wk-${wk.w}"><span class="n"><b>${wk.label}</b><i>${C.fmtSpan(wk.w, S.yr)}</i></span>
       <span class="t"><b>${esc(wk.title)}</b>${wk.g1.length ? `<i>${esc(wk.g1.join(" · "))}</i>` : ""}<span>${wk.n} meetings${wk.winter ? " over the month" : ""}</span></span>
-      ${mine ? `<span class="kmine">${mine} entered</span>` : ""}${wk.w === S.week ? `<span class="ktag">Now</span>` : ""}</button>`;
+      ${C.SALES[wk.w] ? `<span class="ksale">${ico("gavel")}Sale</span>` : ""}${mine ? `<span class="kmine">${mine} entered</span>` : ""}${wk.w === S.week ? `<span class="ktag">Now</span>` : ""}</button>`;
   }
   return html;
 }
@@ -550,14 +574,14 @@ function planSection(h) {
   return b;
 }
 function horseCard(h) {
-  return `<div class="hcard" id="h-${h.id}"><button class="top" type="button" data-act="horse" data-h="${h.id}">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i>${formLine(h)}</span>${rated(h)}</button>
+  return `<div class="hcard" id="h-${h.id}"><button class="top" type="button" data-act="horse" data-h="${h.id}">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}${lastRan(h)}</i>${formLine(h)}</span>${rated(h)}</button>
     <div class="hkey">${ability(h)}${primary(h)}</div>
     <div class="kfacts">${freshHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}</div>`;
 }
 SCREEN.stables = () => {
   if (UI.horse) { const h = C.horse(S, UI.horse); if (h) return horseView(h, "mine"); UI.horse = null; }
-  const free = C.boxesFree(S), idle = C.todos(S).some((t) => t.k === "enter");
-  return `<div class="sec"><h2>In training</h2><span>${S.horses.length} of ${T().boxes} boxes${free > 0 ? ` · ${free} free` : " · full"}</span>${idle ? `<button class="btn sm line r" type="button" data-act="picks">Trainer's picks</button>` : ""}</div>
+  const free = C.boxesFree(S);
+  return `<div class="sec"><h2>In training</h2><span>${S.horses.length} of ${T().boxes} boxes${free > 0 ? ` · ${free} free` : " · full"}</span></div>
     ${S.horses.length ? `<div class="rows">${S.horses.map(horseCard).join("")}</div>` : `<div class="empty">The yard is empty. Tattersalls is the place to start.</div>`}
     ${tip("bar", "How the bar works", `<b>The bar</b> is the trainer's view of ability: solid green up to what a horse can run to now, lighter green on to what it could become, shaded where the trainer isn't sure yet (gallops and runs close it up), and a black line for its official rating, against a scale marked every 10. <b>Rating</b> is the handicapper's number, earned after two runs or a win. Tap a horse to see everything known about it.`)}
     <div class="sec"><h2>Your yard</h2><span>${T().boxes} boxes · ${T().pad} paddocks · ${money(C.monthlyBill(S).total)} a month</span></div>
@@ -689,7 +713,7 @@ function saleBtn(id, mare, sm) {
 function horseView(h, kind, lot) {
   const mine = kind === "mine", stage = h.age < 2 ? (h.age === 1 ? "Yearling" : "Foal") + " " + (h.sex === "f" ? "filly" : "colt") : `${h.age}yo ${C.sexWord(h)}`;
   let b = `<button class="back" type="button" data-act="horse" data-h="">${BACK}${mine ? "All your horses" : kind === "lot" ? "Back to the sale" : "Back to the stud"}</button>
-    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${starTxt(h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i>${h.age >= 2 ? formLine(h) : ""}</span>${h.age >= 2 ? rated(h) : ""}</div>
+    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${mine ? lastRan(h) : ""}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${starTxt(h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i>${h.age >= 2 ? formLine(h) : ""}</span>${h.age >= 2 ? rated(h) : ""}</div>
       ${mine ? `<div class="kfacts">${freshHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
     ${mine && h.age >= 2 ? `<div class="htabs">${HTABS.map(([k, n]) => `<button type="button" data-act="htab" data-k="${k}" class="${(UI.htab || "profile") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}`;
   const tab = mine && h.age >= 2 ? UI.htab || "profile" : null;
@@ -739,7 +763,7 @@ SCREEN.warren = () => {
   rows.sort((a, b) => worth(a) - worth(b));
   return `<p class="lede">The assistant trainer's report for <b>${esc(C.weekInfo(Rp.week).label)}, ${esc(C.weekInfo(Rp.week).title)}</b>. ${rows.length ? "Anything worth a look comes first." : ""}</p>
     <div class="rows">${rows.map((x) => { const h = C.horse(S, x.hid);
-      return `<div class="hcard"><button class="top" type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}</b><i>${who(h)}</i></span>${rated(h)}</button>
+      return `<div class="hcard"><button class="top" type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}${dslH(h)}</b><i>${who(h)}</i></span>${rated(h)}</button>
         <div class="kfacts"><span class="tk${x.kind === "box" ? " kwarn" : ""}">${esc(x.health)}</span><span class="tk${x.ok || x.kind === "box" ? "" : " kwarn"}">${esc(x.fit)}</span><span class="tk">${WORK[x.kind]}</span></div>
         ${x.text ? `<p class="say">“${esc(x.text)}”</p>` : ""}${x.rev.length ? revs(x.rev) : ""}</div>`; }).join("") || `<div class="empty">No horses in training.</div>`}</div>
     ${tip("train", "How training works", `Each week every horse gets what it needs: a serious gallop once a fortnight to find out more about it, schooling in between for the green ones, and an easy week for a tired one. Racing teaches most of all. The next report comes in at the end of this ${C.isWinter(S.week) ? "month" : "week"}.`)}`;
@@ -891,11 +915,11 @@ SCREEN.races = () => {
   const run = C.runners(S), today = run.filter((x) => x.r.m.date <= S.day), later = run.filter((x) => x.r.m.date > S.day);
   footer(today.length ? `<span class="f-info">Each race in turn: the racecard, then the race.</span><button class="gold" type="button" data-act="advance">To the races${ARR}</button>`
     : `<span class="f-info">${run.length ? "Your runners race on their own days this week." : "No runners this week."}</span><button class="gold" type="button" data-act="advance">${goLabel()}${ARR}</button>`);
-  if (!run.length) return `<div class="empty"><b>No runners this week.</b><br>Enter a horse from its card or from the calendar, or let the trainer choose.</div>
-    <div class="rows"><button class="btn" type="button" data-act="picks">Trainer's picks</button><button class="btn line" type="button" data-act="open" data-sheet="jockey">Open the calendar</button></div>`;
+  if (!run.length) return `<div class="empty"><b>No runners this week.</b><br>Enter a horse from its card or from the calendar.</div>
+    <div class="rows"><button class="btn line" type="button" data-act="open" data-sheet="jockey">Open the calendar</button></div>`;
   const wk = C.weekInfo(S.week), bigs = wk.heads.map((x) => x.replace(/^The /, "the "));
   const card = ({ h, r }, now) => { const v = C.view(S, h, r), dec = C.declared(S, r);
-    return `<div class="hcard rn"><div class="top" style="cursor:default">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${now ? "" : day(r.m.date) + " · "}${r.time} · ${esc(trackOf(r.m))}</i></span>${chipHtml(v)}</div>
+    return `<div class="hcard rn"><div class="top" style="cursor:default">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${now ? "" : day(r.m.date) + " · "}${r.time} · ${esc(trackOf(r.m))}${lastRan(h, r.m.date)}</i></span>${chipHtml(v)}</div>
       <div class="kfacts">${typeChip(r)}${bigChip(r.m)}<span class="tk">${esc(r.name)} · ${r.dist} · ${money(r.prize)}</span></div>
       <div class="kfacts">${fitRow(v)}${freshHtml(h)}</div>
       <div class="rnf"><span class="rnb"><button class="btn sm" type="button" data-act="talk" data-h="${h.id}" data-r="${r.id}">${(() => { const jk = C.bookedFor(S, h, r); return jk ? `Talk to ${esc(jk.n.split(" ")[0])}` : "Book a jockey"; })()}</button><button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button></span>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
@@ -918,7 +942,7 @@ SCREEN.raceday = () => {
     const dec = (t) => (t === "Evens" ? 1 : ((a) => a[0] / a[1])(t.split("/").map(Number))), list = X.run.slice().sort((a, b) => dec(a.od) - dec(b.od) || hash(a.n) - hash(b.n));
     footer(`<button class="ghostb" type="button" data-act="rdResult">Just the result</button><button class="gold" type="button" data-act="rdWatch">Watch the race${ARR}</button>`);
     return `${head}${want3D() ? "" : `<p class="knote">The 3D race view is off on this device since the game closed during a race: races run as the quick 2D version. <span class="blink" role="link" tabindex="0" data-act="on3D">Turn 3D back on</span></p>`}<p class="explain"><b>Pace forecast.</b> ${PACE[X.pace]}</p>
-      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${x.star && !x.you ? stl(x.n) : esc(x.n)}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${x.you ? esc(S.stable) : trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span>${wtCell(r, C.raceOf(S, r), x)}<span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
+      <div class="panel rc">${list.map((x) => `<div class="rcl${x.you ? " me" : ""}">${slk(x, 30)}<span class="t"><b>${x.star && !x.you ? stl(x.n) : esc(x.n)}${x.you ? dslH(S.horses.find((y) => y.id === x.hid) || {}, r.m.date) : dsl(rivalOff(x, r))}${x.you ? ` <span class="ktg">Yours</span>` : x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${x.you ? esc(S.stable) : trainerTag(x)}${x.you && X.jockey ? " · ridden by " + esc(X.jockey) : ""} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}${x.or != null && X.cap != null ? " · rated " + x.or : ""}</span></span>${wtCell(r, C.raceOf(S, r), x)}<span class="odds ${oddsCls(x.od)}">${x.od}</span></div>`).join("")}</div>`;
   }
   if (u.stage === "run") {
     UI.after = () => playRace(X);
@@ -1135,18 +1159,18 @@ function drawPicker() {
     const ab = C.abroadOf(r);
     head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))}${ab ? ` · ${esc(ab.n)}` : ""}</i><b>${esc(r.name)}</b><span>${cond(r)} · ${money(r.prize)} to the winner${ab ? ` · ${ab.paid ? "travel paid by the organisers" : `travel ${money(ab.travel)}`}${ab.long ? ", a long flight" : ""}` : ""}${w === S.week ? " · going " + S.going[r.m.i].toLowerCase() : ""} · ${R.TYPE[race.ty].toLowerCase()} track${hc ? ` · rated ${R.floorOf(race)} to ${race.cap}` : ""}</span>`;
     body = `<div class="kday">Your horses</div>` + (S.horses.map((h) => { const why = C.whyNot(S, h, r);
-      if (why) return `<button class="kopt" type="button" disabled><span class="t"><b>${esc(h.n)}</b><i>${esc(why)}</i></span></button>`;
+      if (why) return `<button class="kopt" type="button" disabled><span class="t"><b>${esc(h.n)}${dslH(h, r.m.date)}</b><i>${esc(why)}</i></span></button>`;
       const close = h.entries[r.m.date] === r.id ? null : C.tooClose(S, h, r);
-      if (close) return `<button class="kopt" type="button" disabled><span class="t"><b>${esc(h.n)}</b><i>${esc(close)}</i></span></button>`;
+      if (close) return `<button class="kopt" type="button" disabled><span class="t"><b>${esc(h.n)}${dslH(h, r.m.date)}</b><i>${esc(close)}</i></span></button>`;
       const v = C.view(S, h, r), cur = h.entries[r.m.date] === r.id, other = h.entries[r.m.date] != null && !cur ? C.RACES[h.entries[r.m.date]] : null;
-      return `<button class="kopt ${cur ? "cur" : ""}" type="button" data-act="${cur ? "withdraw" : "enter"}" data-h="${h.id}" data-r="${r.id}"><span class="t"><b>${esc(h.n)}</b><i>${who(h)}${h.or != null ? " · rated " + h.or : ""}</i>
+      return `<button class="kopt ${cur ? "cur" : ""}" type="button" data-act="${cur ? "withdraw" : "enter"}" data-h="${h.id}" data-r="${r.id}"><span class="t"><b>${esc(h.n)}${dslH(h, r.m.date)}</b><i>${who(h)}${h.or != null ? " · rated " + h.or : ""}</i>
         <span class="ln">${fitRow(v)}${freshHtml(h)}</span>${(() => { const w = C.carried(S, r, race, h, true); return `<i>Would carry ${w.text}${w.why.length ? `: ${esc(w.why.join(", "))}` : ""}</i>`; })()}${other ? `<i>Would switch from the ${esc(other.name)} at ${esc(other.m.course)}</i>` : ""}${v.low ? `<i>Rated below this race</i>` : ""}</span>
         <span class="r">${chipHtml(v)}<small>${cur ? "Entered: tap to withdraw" : "Fee " + money(v.fee)}</small></span></button>`; }).join("") || `<div class="empty">No horses in training.</div>`);
     { const cs = conditions(r); if (cs) body += `<p class="pk-note"><b>Weights:</b> ${cs}</p>`; }
     if (ab) body += `<p class="pk-note"><b>Racing abroad:</b> ${ab.paid ? "the organisers pay the way" : `the trip costs ${money(ab.travel)}, paid with the entry and back if you withdraw`}.${ab.long ? " A long flight home takes something out of a horse: give it time after." : ""}</p>`;
     if (C.isClaim(r)) body += `<p class="pk-note"><b>${r.type}:</b> every runner is for sale at ${money(C.claimPrice(r))}. A horse worth more than that will very likely be bought.</p>`;
     const fld = race.field.slice().sort((a, b) => (b.ab - (hc ? b.or : 0)) - (a.ab - (hc ? a.or : 0)) + ((hash(a.n) % 7) - (hash(b.n) % 7)) * 0.9);
-    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${x.star ? stl(x.n) : esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${x.you ? esc(S.stable) : trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${wtCell(r, race, x)}${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
+    body += `<div class="kday">The opposition · ${fld.length} runners</div><div class="panel rc">${fld.map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${x.star ? stl(x.n) : esc(x.n)}${dsl(rivalOff(x, r))}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${x.you ? esc(S.stable) : trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st]}</span></span>${wtCell(r, race, x)}${hc ? `<span class="mark"><b>${x.or}</b><i>Rating</i></span>` : ""}</div>`).join("")}</div>
       <p class="pk-note">The chip is your trainer's view of the chance, from what you know so far. A ? means untested; an outlined mark is a guess.</p>`;
   } else if (p.kind === "horse") {
     const h = C.horse(S, p.hid), opts = optGroups(h, [6, 4, 4]);

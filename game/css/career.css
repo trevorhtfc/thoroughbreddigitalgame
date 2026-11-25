@@ -842,3 +842,15 @@ html.lite #life{display:none}   /* (the 3D life is never loaded on a phone: its 
 /* (24 Nov, measured in WebKit at a phone's 3x: the start screen over a live board cost about 200 MB more at its peak,
    and Safari keeps what it has taken) the board isn't drawn behind the start screen on a phone */
 html.lite body.starting #view{visibility:hidden}
+
+/* days since the last run, after a horse's name (as on a racecard) */
+.dsl{display:inline-block;white-space:nowrap;margin-left:5px;padding:0 5px;border:1px solid currentColor;border-radius:3px;font-family:var(--tb-body,inherit);font-size:.62em;font-weight:700;line-height:1.45;letter-spacing:0;vertical-align:.32em;opacity:.7}
+
+/* the sale on now / coming, at the top of the dock, in gold; sale weeks in the calendar */
+.todo li.salerow > button{background:linear-gradient(90deg,rgba(201,162,74,.22),rgba(201,162,74,.06));border-left:3px solid var(--tb-gold)}
+.todo li.salerow.next > button{background:rgba(201,162,74,.08)}
+.todo li.salerow .ic.sale{background:var(--tb-gold);color:#fff}
+.todo li.salerow .ic.sale svg{fill:#fff}
+.wk .ksale{display:inline-flex;align-items:center;gap:4px;flex:none;margin-left:6px;padding:2px 7px;border-radius:3px;background:var(--tb-gold);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.wk .ksale svg{width:12px;height:12px;fill:#fff}
+.dslt{font-weight:700;color:var(--tb-ink);white-space:nowrap}
