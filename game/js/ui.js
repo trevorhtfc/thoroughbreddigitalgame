@@ -369,7 +369,7 @@ const FOOTS = {
 /* ----- The Jockey Club: the draw, the programme ----- */
 function programmeBody() {
   const going = goingKnown();
-  return `<div class="tb-head"><p class="tb-lede">${bw(W.lede === "Your five races at Royal Ascot, one a day over five days" ? W.lede + ": Group races, Listed races and big handicaps." : W.lede)} Each needs a minimum rating to run, and handicaps take horses rated ${HCAP_MAX} or less. ${going ? "The going has been declared." : W.goingWhen}</p></div>
+  return `<div class="tb-head"><p class="tb-lede">${bw(W.lede === "Your five races at Royal Ascot, one a day over five days" ? W.lede + ": Group races, Listed races and big handicaps." : W.lede)} Each needs a minimum rating to run, and handicaps take horses rated ${HCAP_MAX} or less. <b>${W.entryRule}.</b> ${going ? "The going has been declared." : W.goingWhen}</p><button class="gd-link" type="button" data-guide="races">What the races mean ›</button></div>
     <div class="prog">${DAYS.map((d, k) => `<section class="prog-day"><h3>${d}${going ? ` <span class="gday g-${CARD.going[k]}">${CARD.going[k]}</span>` : ""}</h3>
       ${RACES.filter(r => r.day === k).map(r => { const res = S.results[r.id], h = horse(S.entries[r.id]), t = (S.targets || {})[r.id] && horse(S.targets[r.id]);
         return `<div class="prog-r">${raceFace(r)}<div class="prog-who">${h ? `${silkImg(mySilkN())}<b>${esc2(h.name)}</b>` : t ? `<span class="plan">Planned: ${esc2(t.name)}</span>` : `<span class="none">No runner yet</span>`}
@@ -439,7 +439,7 @@ function drawBody() {
   return `<div class="deal in-sheet" id="deal"><div class="deal-in">
       <div class="deal-head"><div><div class="deal-k" id="dealKicker">${seasonName()} · the draw</div><h2 class="deal-t" id="dealTitle">Your ${racesWordFor(S.play)} races</h2></div><button class="deal-skip" id="dealSkip" type="button">Skip</button></div>
       <div class="deal-body" id="dealBody"></div>
-      <div class="deal-foot"><p class="deal-sum" id="dealSum"></p><button class="tb-btn" id="dealNext" type="button" hidden></button></div>
+      <div class="deal-foot"><p class="deal-sum" id="dealSum"></p><button class="tb-btn ghost" id="dealHow" type="button" data-guide="races" hidden>What the races mean</button><button class="tb-btn" id="dealNext" type="button" hidden></button></div>
     </div><div class="deal-deck" id="dealDeck" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
 }
 function startDeal() { UI.dealing = true; D = { phase: 0, timers: [] }; dealRaces(); }
@@ -479,6 +479,9 @@ function racesDone(instant) {
   $("#dealSum").classList.add("on");
   $("#dealDeck").classList.add("gone"); $("#dealSkip").hidden = true;
   const n = $("#dealNext"); n.hidden = false; n.innerHTML = `${isSimple() ? "To the National Stud" : "Draft your team"} <span aria-hidden="true">›</span>`;
+  const how = $("#dealHow"); if (how) how.hidden = false;
+  // what the races mean, once by itself as the cards land (js/ui-flow.js)
+  if (typeof guideOnce === "function") setTimeout(() => { if (D && D.phase === 2 && !document.getElementById("kp")) guideOnce("races"); }, instant ? 300 : 1100);
 }
 function skipDeal() { clearDeal(); $("#dealBody").querySelectorAll(".dc").forEach(c => { c.getAnimations().forEach(a => a.finish()); turnUp(c, true); }); if (D && D.phase === 1) racesDone(); }
 // jockey rides you haven't booked are booked for you as you leave entries (owner, 14 Nov: "jockey cards need to be
@@ -622,6 +625,9 @@ async function arriveNewmarket(withFilm = true) {
   BOARD.setHour(CHAPTERS[phase()].hour); BOARD.holdDay = false;
   paintBar(); paintBoard();
   // the film the first time in a visit, and on the way home from Ascot; otherwise the board simply comes back
+  // on a phone the board is wider than the screen: slide it first to the place the film hands over to, so the film lands
+  // where the board then sits instead of jumping across it after the film (owner, 25 Nov: "a weird skip on the mobile")
+  if (withFilm) { try { BOARD.panTo(nextPlace(), true); } catch (e) {} }
   if (withFilm) await film("video/newmarket-arrive.mp4", { from: "cover", to: "board", fadeIn: true });
   UI.arrived = true;
 }

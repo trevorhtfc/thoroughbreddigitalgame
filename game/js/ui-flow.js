@@ -147,11 +147,71 @@ function showHeadline(force) {
   S.seenTips = S.seenTips || {};
   if (!force && (S.seenTips[ph] || tipsOff())) return;
   S.seenTips[ph] = 1; save();
+  // (the stud's first time: its key points, then what the cards mean)
+  if (ph === "breed" && !force && guideOnce("stud", H.pts.filter(p => !/outcross/i.test(p)))) return;
   const ch = CHAPTERS[ph];
   kpShow(`<div class="kp-k">Step ${ch.step} of 5 · ${esc2(SHEET_TITLE[H.place] || "")}</div><h2 id="kpT">${esc2(H.t)}</h2>
     <ol class="kp-l">${H.pts.map(p => `<li>${p}</li>`).join("")}</ol>
     <div class="kp-b"><button class="tb-btn" type="button" data-kpok="1">Got it <span aria-hidden="true">›</span></button></div>
     <label class="kp-off"><input type="checkbox" data-kpoff="1" ${tipsOff() ? "checked" : ""}><span>Don't pop these up at each step (the <b>i</b> at the top still shows them)</span></label>`);
+}
+/* ================= Guides: what the races mean, and how mares and stallions work ================= */
+// (owner, 25 Nov: "ensure in the jockey club races unveiling there is a pop up with clear descriptions of what the races
+// mean what horses qualify etc" and "we need to ensure all the instructions are really clear.. for example we need to
+// explain mares.. and stallions and what the cards mean"). Each comes up once by itself (after the draw; as the stud
+// opens) and again from its own button.
+const gdItem = (what, text) => `<div class="gd-i"><dt>${what}</dt><dd>${text}</dd></div>`;
+const gdNo = html => html.replace(/\sdata-(mare|stallion|race|card|ropen|pick)="[^"]*"/g, "");
+function raceGuideHTML() {
+  const r = RACES.find(x => x.grade === "Group 1") || RACES[0];
+  const sexes = [...new Set(RACES.map(x => x.sex || "O"))];
+  return `<div class="gd-card" inert aria-hidden="true">${r ? gdNo(raceFace(r)) : ""}</div>
+    <dl class="gd">
+      ${gdItem("The grade", `How good the race is. <b>Group 1</b> is the top, then <b>Group 2</b>, <b>Group 3</b> and <b>Listed</b>. A <b>handicap</b> is only for horses rated ${HCAP_MAX} or less, so a top horse can't run in one.`)}
+      ${gdItem("The trip", `The race's distance, shown on the bar among every distance in the game, from 5f sprints to staying races of ${isBeginner() ? "16f" : "2 miles"} and more${isBeginner() ? " (a mile is 8f)" : ""}. Each horse has a best trip: every step away from it costs 5 from its rating, and more than 3 steps away it can't run.`)}
+      ${gdItem("The age", `<b>2YO</b> races are for 2-year-olds, <b>3YO</b> for 3-year-olds, <b>4YO+</b> for horses of 4 and older. Every horse you breed or buy is a 2-year-old: develop it to 3 or 4 before entries to run in the older races. Developing changes its rating and its best trip.`)}
+      ${gdItem("Who can run", `${sexes.includes("O") ? "<b>Open</b> (colts and fillies): any horse. " : ""}<b>Colts</b>: colts only. <b>Fillies</b>: fillies only; <b>F &amp; M</b>: fillies and mares (females of any age the race takes).`)}
+      ${gdItem("The rating it needs", `Every race has a minimum rating to run, shown on the race planner (such as <b>105+</b>). The higher your horse's rating on the day, the better its chance against the field.`)}
+      ${gdItem("The prize", `What the winner gets. Prize money is its own pot, apart from your budget: it's your score.`)}
+      ${gdItem("Runs", `<b>${W.entryRule}.</b>`)}
+    </dl>`;
+}
+function studGuideHTML() {
+  const mn = (S.hand && S.hand[0]) || (S.usedMares && S.usedMares[0]);
+  const st = STALLIONS.map(x => stallion(x.name)).find(x => x.unproven) || stallion(STALLIONS[0].name);
+  const cards = `${mn ? gdNo(mareCard(mn)) : ""}${st ? gdNo(stallionCard(st)) : ""}`;
+  return `${cards ? `<div class="gd-cards" inert aria-hidden="true">${cards}</div>` : ""}
+    <h3 class="gd-h">On every card</h3>
+    <dl class="gd">
+      ${gdItem("Stars", `<b>M</b> is a mare, <b>S</b> a stallion. The stars are ability, from 1 to 5. The better both parents, the better the foal. Mares come from three Weatherbys decks: ${PILES.map(p => `<b>${p.name}</b> (${p.stars.join(" or ")} star${p.stars.length > 1 || p.stars[0] > 1 ? "s" : ""})`).join(", ")}.`)}
+      ${gdItem("The trip", isBeginner() ? `The distance the horse is best at, and under it the range it can run (in furlongs: a mile is 8f). A foal's best trip comes from both parents'.` : `The distance the horse is best at, with the shortest and longest it can run either side. A foal's best trip comes from both parents'.`)}
+      ${gdItem("Peaks", `The age the line is at its best: <b>2YO</b> types are quick to come to hand, <b>4YO</b> types keep improving. A foal peaks around the parents' average.`)}
+      ${gdItem("Line | family", `The sire line and the family (such as <b>${(st && st.sireLine) || "S-Line"} | ${(st && st.sireCode) || "CH"}</b>). An <b>outcross</b>, a stallion from a different line to the mare, adds 1 to 3 to the foal's rating. The <b>same line</b> can take up to 4 off, and the <b>same family</b> up to 7.`)}
+      ${gdItem("The going", `The ground the horse likes, from Heavy to Quick. A foal takes after its parents, and a horse runs better on going it likes.`)}
+    </dl>
+    <h3 class="gd-h">On a stallion's card</h3>
+    <dl class="gd">
+      ${gdItem("The fee", `What it costs to send a mare to him, paid from your budget.`)}
+      ${gdItem("Unproven", `A young stallion's stars are a guess: he may really be a star better or worse than he looks.`)}
+    </dl>
+    <h3 class="gd-h">Who can go to whom</h3>
+    <dl class="gd">
+      ${gdItem("Stars", `A mare can be at most one star above her stallion, and a stallion at most three above her. Stallions that can't cover the mare you picked are greyed out, with the reason.`)}
+      ${gdItem("The foal", `Breed a mare and her foal is yours: a 2-year-old for this season, with a rating, a best trip and the going it likes. You see them as it's born.`)}
+    </dl>`;
+}
+function showGuide(which, pts) {
+  const races = which === "races";
+  kpShow(`<div class="kp-k">${races ? `The Jockey Club · ${W.where}` : "The National Stud"}</div><h2 id="kpT">${races ? "What the races mean" : "Mares, stallions and their cards"}</h2>
+    ${pts && pts.length ? `<ol class="kp-l">${pts.map(p => `<li>${p}</li>`).join("")}</ol>` : ""}
+    ${races ? raceGuideHTML() : studGuideHTML()}
+    <div class="kp-b"><button class="tb-btn" type="button" data-kpok="1">Got it <span aria-hidden="true">›</span></button></div>`, "gd-kp");
+}
+// once by itself: after the draw (racesDone), and as the stud first opens
+function guideOnce(which, pts) {
+  S.seenTips = S.seenTips || {}; const k = "guide-" + which;
+  if (S.seenTips[k] || tipsOff()) return false;
+  S.seenTips[k] = 1; save(); showGuide(which, pts); return true;
 }
 function kpShow(html, cls) {
   kpClose();
@@ -200,6 +260,7 @@ document.addEventListener("click", e => {
   const d = t.dataset;
   if (d.kpoff) { try { localStorage.setItem(TIPS_OFF, t.checked ? "1" : "0"); } catch (err) {} return; }
   if (d.kpok) { kpClose(); return; }
+  if (d.guide) { showGuide(d.guide); return; }
   if (d.teampop) { openTeamPop(); return; }
   if (d.stables) { if (atAscot()) return; if (UI.sheet !== "stables") { closeSheet({ quiet: true }); UI.tab.stables = "string"; openSheet("stables"); } return; }
   if (d.hx) { UI.hx[d.hx] = !UI.hx[d.hx]; render(); return; }

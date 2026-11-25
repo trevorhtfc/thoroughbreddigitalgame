@@ -1987,8 +1987,8 @@ details.fold > summary > span{font-size:13px}
 @media (max-width:760px){ .rf-lad b.fl{font-size:8.5px} .rf-lad b.fl.hit{font-size:10.5px} }
 
 /* five seasons (22 Nov: Goodwood and the Grand Tour join): one row on a wide screen; on a narrower one three, then two */
-.menu-where{display:grid;grid-template-columns:repeat(5,auto)}
-@media (max-width:760px){.menu-where{grid-template-columns:repeat(3,1fr);width:100%}.menu-where button:nth-child(3n+1){border-left:0}.menu-where button:nth-child(n+4){border-top:1px solid rgba(232,207,142,.4)}.menu-where button:nth-child(5):last-child{grid-column:span 2}}
+.menu-where{display:grid;grid-template-columns:repeat(3,auto)}
+@media (max-width:760px){.menu-where{grid-template-columns:repeat(3,1fr);width:100%}.menu-where button:nth-child(3n+1){border-left:0}}
 /* ---- the front page (owner, 23 Nov): Career or Daily Challenge, then the Daily Challenge's own steps ---- */
 .menu[data-stage="doors"] .menu-in > :not(.menu-doors){display:none!important}
 .menu:not([data-stage="doors"]) .menu-doors{display:none}
@@ -2022,3 +2022,21 @@ details.pn-cant summary::before{content:"+ ";font-weight:700}
 details.pn-cant[open] summary::before{content:"− "}
 details.pn-cant p{margin:3px 0 0;font-size:12px;line-height:1.45}
 .pn-say{font-style:normal;font-family:inherit;font-weight:500;font-size:13.5px;color:var(--tb-muted)}
+
+/* the planner's race cards (owner, 25 Nov, iPad: "the race cards in the planner should be consistent"): the trip and the
+   rating it needs on one line, the age, who can run and the prize on the next, every card the same, all under the name */
+.pn-rh .pn-crit{flex-direction:column;align-items:flex-start;gap:5px;padding-left:16px}
+.pn-rh .pn-cg{flex-wrap:wrap;row-gap:4px}
+/* guides: what the races mean; mares, stallions and their cards (owner, 25 Nov) */
+.gd-link{display:inline;padding:0;border:0;background:none;font:inherit;font-weight:700;color:var(--tb-green);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tb-head .gd-link{margin-top:6px;font-size:14px}
+.gd-kp{max-width:640px}
+.gd-card{margin:4px 0 12px;pointer-events:none;max-width:420px}
+.gd-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 12px;pointer-events:none;max-width:460px}
+.gd-cards .hc{width:100%;cursor:default}
+.gd-h{margin:14px 0 6px;font-family:var(--tb-display);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--tb-gold)}
+.gd{margin:0;display:grid;gap:8px}
+.gd-i{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:baseline}
+.gd-i dt{font-weight:800;font-size:13.5px;color:var(--tb-ink)}
+.gd-i dd{margin:0;font-size:14px;line-height:1.45;color:var(--tb-ink)}
+@media (max-width:520px){ .gd-i{grid-template-columns:1fr;gap:1px} }

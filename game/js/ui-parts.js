@@ -158,7 +158,7 @@ function studView() {
   const deal = UI.mareAnim && S.hand.length && !S.usedMares.length;
   if (!m) return `${teamAtStud()}<section class="sect mhand ${deal ? "mdeal" : ""}"><div class="sect-h"><h2 class="tb-h2">YOUR MARES</h2><span>${S.hand.length ? `${S.hand.length} to breed` : "all covered"}${S.usedMares.length ? ` · ${S.usedMares.length} covered` : ""}</span></div>
     ${deckStrip()}
-    ${S.hand.length ? `<p class="mh-do"><b>Tap a mare</b> to choose her stallion.</p>` : ""}
+    ${S.hand.length ? `<p class="mh-do"><b>Tap a mare</b> to choose her stallion. <button class="gd-link" type="button" data-guide="stud">How mares and stallions work ›</button></p>` : ""}
     <div class="grid mgrid">${S.hand.map(n => deal ? flipWrap(n) : mareCard(n, true)).join("") || `<p class="tb-empty">${S.usedMares.length ? (extraLeft() > 0 ? "Every mare has been covered. Buy another below, or head to Tattersalls." : "Every mare has been covered: on to Tattersalls.") : "No mares yet. Buy one below."}</p>`}</div>
     ${handList()}</section>
     ${maresSale()}${studFoals()}`;
@@ -166,7 +166,7 @@ function studView() {
   // (owner, 15 Nov: "the breed button or an X should sit close as you select the stallion")
   const strip = ok ? breedStrip(st, m) : "";
   return `<section class="sect pick-mare"><div class="sect-h"><h2 class="tb-h2">BREEDING ${esc2(m.name).toUpperCase()}</h2><button class="tb-btn ghost sm" id="changeMare">‹ A different mare</button></div>
-    <div class="pm-row">${mareCard(m.name)}<p class="pm-help">${st && !ok ? esc2(pairProblem(st, m)) + "." : `Tap a stallion below for ${esc2(m.name)}. Its <b>Breed</b> button opens under it.`}</p></div></section>
+    <div class="pm-row">${mareCard(m.name)}<p class="pm-help">${st && !ok ? esc2(pairProblem(st, m)) + "." : `Tap a stallion below for ${esc2(m.name)}. Its <b>Breed</b> button opens under it.`} <button class="gd-link" type="button" data-guide="stud">How mares and stallions work ›</button></p></div></section>
     <section class="sect"><div class="sect-h"><h2 class="tb-h2">STALLIONS</h2>
       <label class="sortby">Sort by <select id="sort"><option value="fee" ${S.sort === "fee" ? "selected" : ""}>Fee</option><option value="stars" ${S.sort === "stars" ? "selected" : ""}>Stars</option><option value="trip" ${S.sort === "trip" ? "selected" : ""}>Trip</option></select></label></div>
     <div class="filters">${trips.map(x => `<button class="tb-chip ${(S.trip || "all") === x[0] ? "on" : ""}" data-trip="${x[0]}">${x[1]}</button>`).join("")}</div>

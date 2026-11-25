@@ -151,10 +151,12 @@ function fit() {
 }
 addEventListener("resize", fit);
 // on a phone held upright the board is wider than the screen: slide it so a place is in view
-function panTo(id) {
+// (now: at once, no slide; the arrival film lands on the board where it will sit, owner 25 Nov: "the map unveil thing
+// does a weird skip on the mobile games")
+function panTo(id, now) {
   const p = placeOf(id); if (!p || !view.classList.contains("pan")) return;
   const x = p.at[0] * scale - view.clientWidth / 2;
-  view.scrollTo({ left: x, behavior: REDUCED ? "auto" : "smooth" });
+  view.scrollTo({ left: x, behavior: now || REDUCED ? "auto" : "smooth" });
 }
 
 // ---------------------------------------------------------------- the roads (the owner's route markup, kept to the roads)

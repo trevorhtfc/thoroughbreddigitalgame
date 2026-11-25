@@ -122,7 +122,7 @@ window.MEETINGS["newmarket"] = {
     goingWhen: "The going for each meeting is declared when you go to the races, after your entries are in.", goingCounts: "on the day", backToRacing: "Back to the races",
     coverPicture: "img/newmarket-cover.jpg",          // the cover shows the Rowley Mile, not the Ascot film
     cardBack: "NEWMARKET", dayWord: "meeting",
-    entryRule: "One horse per race, and a horse can run at every meeting it qualifies for, once at each",
+    entryRule: "One horse per race, but a horse can run more than once: at every meeting it qualifies for, once at each",
     film: null, still: "img/newmarket-still.jpg",
     filmCaption: "",
     coverKicker: "Newmarket · five meetings · one season",

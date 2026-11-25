@@ -120,7 +120,7 @@
       <p class="menu-playnote" id="menuPlayNote" hidden></p>
       <div class="menu-step">2 · Pick your course</div>
       <!-- the seasons (owner, 10 Nov): each has its own saved game, history, titles and (later) leaderboard -->
-      <div class="menu-season menu-where" role="group" aria-label="Choose your season"><button data-season="royal-ascot">Royal Ascot<small>One week in June</small></button><button data-season="newmarket">Newmarket<small>Five meetings, April to October</small></button><button data-season="york">York<small>May and August</small></button><button data-season="goodwood">Goodwood<small>Late July</small></button><button data-season="tour">Grand Tour<small>Ten courses, March to October</small></button></div>
+      <div class="menu-season menu-where" role="group" aria-label="Choose your season"><button data-season="royal-ascot">Royal Ascot<small>June · each horse runs once</small></button><button data-season="newmarket">Newmarket<small>April to October · a horse can run again</small></button><button data-season="tour">Grand Tour<small>March to October · a horse can run again</small></button></div>
       <div class="menu-k" id="menuKick">Newmarket · Royal Ascot · one season</div>
       <h1 class="menu-t" id="menuTitle"><span>Thoroughbred</span><b id="menuWord">Ascot</b></h1>
       <p class="menu-lede" id="menuLede">Build a stable in Newmarket, breed and buy your string, then take them to Royal Ascot and win as much prize money as you can. Win enough and you're crowned <b>Royal Ascot Champion</b>.</p>
@@ -142,6 +142,9 @@
 <script>(() => {
   const q = new URLSearchParams(location.search).get("season"); let m = q || "";
   try { if (q) localStorage.setItem("tb-season", q); m = m || localStorage.getItem("tb-season") || ""; } catch (e) {}
+  // (owner, 25 Nov: only Royal Ascot, Newmarket and the Grand Tour on the cover; York and Goodwood are in the Grand Tour
+  // and the race lab. A remembered York or Goodwood opens Royal Ascot; ?season=york or ?season=goodwood still opens one.)
+  if (!q && (m === "york" || m === "goodwood")) { m = "royal-ascot"; try { localStorage.setItem("tb-season", m); } catch (e) {} }
   window.MEETING_ID = ["newmarket", "york", "goodwood", "tour"].includes(m) ? m : "royal-ascot";
   document.documentElement.dataset.season = window.MEETING_ID;
   if (window.MEETING_ID === "newmarket") document.title = "Thoroughbred Newmarket";
