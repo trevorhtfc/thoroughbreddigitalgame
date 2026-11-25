@@ -271,3 +271,65 @@ into the 1m2f, 378 m into the 7f chute), which counted as "the first bend". Now 
 `TUCK_MIN_DEG` (15°) or more and never in the first `TUCK_AFTER` (200) m. First to last after a furlong at York 3.5–3.8 L
 (was 4.4–7.0) with no early slides; Ascot's first-bend widths as before. The slides left are in the run for home
 (held behind slower horses, switching, a pull when boxed) and the stringing-out of strongly run races.
+
+## 24 Nov: running wide round York's big bend, and the zig-zag
+
+Owner, 24 Nov: "Horses are going round bends 5/6 horses wide [at York] … great horses are coming miles behind because of
+it … At Newmarket … my horse trying to make a run goes left right left right left right stuck on a horse's tail."
+
+Rebuilt from the day's Tour card (winners and times to the hundredth):
+
+- **Juddmonte (York 10f)**: his 127-rated front-runner from stall 12 got in to six wide and then, with horses alongside
+  on its inside, pushed on to cross for the whole of York's 129° bend and never got there; 9 lengths down at the
+  furlong-4 marker, 9th. Tucking in only applied to the first bend, which at York is a gentle kink by the stalls. Now on
+  every bend of `WIDE_MIN_DEG` (45°) or more, and from `WIDE_LOOK` (400 m) before it, a horse more than `WIDE_AT` (3.4 m)
+  off the rail with one alongside on its inside drops in behind it (`WIDE_EASE`, 3%), the outermost of a row first;
+  a front-runner or prominent horse pushes on to cross only if already `WIDE_CROSS` (1.5 m) clear of the one inside.
+  Rebuilt: in on the rail by the middle of the bend, 3rd beaten 1½ L.
+- **Cambridgeshire (Newmarket 9f)**: switched in round the horse in front, then the swing-wide and fan-out steering
+  pulled it straight back out behind the same horse, then it switched in again. Now once a horse has switched it only
+  fans or swings out the way it switched (`FAN_KEEP_SIDE`); in the run for home it switches only into a lane with room
+  ahead (nothing slower than it wants within `RUNWAY`, 10 m) and goes back the other way at most `MAX_SIDE_CHANGES` (1)
+  time. Rebuilt: one switch, 2nd beaten 1½ L.
+
+`check/wiggle.mjs` counts sideways direction changes in the last 1000 m. Horses with 3 or more: Ascot 10% → 3%,
+Newmarket 9% → 3%; the most by one horse 19 → 6 and 13 → 7. `check/width.mjs` (Ascot bends): equal or better
+everywhere (round mile second bend 4+ wide 26% → 23%). Balance in the game, winners per 100 F/P/M/H: Ascot
+21/26/26/26, Newmarket 20/27/26/26, York 19/25/29/27 (unchanged).
+
+## 24 Nov (later): the draw
+
+Owner: "wide draws are unrealistically ruining a horse's chance … the horse should be able to drop in or sit 2 wide or
+use a bit of early energy to get forwards instead". Measured in the game's own cards (round-course races, draw in
+thirds by distance from the inside rail; winners per 100, 33 each = even): Ascot 45 / 31 / 23, York 50 / 27 / 20.
+`check/draw.mjs` does the same in Node and splits out the lengths lost to ground. Causes:
+
+- **Easing to tuck in had no limit.** Wide horses eased while one was alongside on their inside; that one was usually
+  easing too, so neither got behind the other, and they went on easing to the bend: a wide-drawn midfielder 12 lengths
+  down by halfway in a field of equals. Now a jockey gives up after `TUCK_MAX_S` (4 s) of easing for the first bend,
+  `WIDE_MAX_S` (6 s) for a later one, and sits where he is (2 or 3 wide). (`TUCK_ONE_AT_A_TIME`, only the outermost
+  of a row eases, was tried: it left more 5 wide at Ascot, so it's off.)
+- **Ground round the bends** cost the full geometric figure, about 2 lengths a horse-width on Ascot's 10f. Now
+  `BEND_GROUND` 0.6 of it until `BEND_GROUND_TO` (300 m) before the home straight; the home turn, where closers swing
+  wide by choice, still costs the lot.
+- Part cover a lane off the horse in front (`DRAFT_W2`, `DRAFT_PART`) was tried and made little difference: left at 0.
+
+After, in the game: Ascot 37 / 33 / 29, Newmarket 35 / 34 / 30, York 45 / 29 / 25. Winners per 100 by style F/P/M/H:
+Ascot 19 / 24 / 30 / 27, Newmarket 20 / 26 / 27 / 27, York 16 / 23 / 32 / 29. York still leans to low draws and away
+from front-runners (10f even pace: front-runners 9 wins per 100), the next thing to look at.
+
+## 24 Nov (late): drawn wide into a hot pace, take a pull
+
+Owner: "It all depends on the pace: if a lot of horses go forwards from wide it can be costly to use energy vs taking a
+pull and sitting in behind a strong pace should be valid." In the game the pace already shapes the draw (Ascot,
+winners per 100 by draw third: slow pace 43/30/26, fast 35/30/36), and a wide-drawn horse that pushes on into a hot
+pace pays for it (York, fast pace: wide front-runners in the front half 21% of the time). What was missing was the
+choice. Now on the round course a jockey drawn in the outer 40% of the field (`WIDE_DRAW_FROM` 0.6), on a front-runner
+or prominent horse that will settle (not set in its ways, not keen), takes a pull and sits in behind when the card
+promises a strong pace (half the time) or a fast one (8 in 10) (`WIDE_PULL` [0, 0, 0.5, 0.8]); the result carries
+`tookPull`. Set horses still go and pay. And dropping in costs less the hotter the pace: `TUCK_MAX_S` [4, 4, 6, 8],
+`WIDE_MAX_S` [6, 6, 8, 10] by pace as run. Its own dice, so nothing else in a race moves.
+
+`check/pull.mjs` (hot cards, those horses, pulling off → on): Ascot won 4.8% → 5.9%, front half 36% → 43%; Newmarket
+won 5.1% → 7.0%, front half 40% → 45%. In the game, winners per 100 by style F/P/M/H: Ascot 20/25/29/26, Newmarket
+20/26/27/27, York 17/23/32/28; by draw third: Ascot 39/32/28, Newmarket 36/33/30, York 44/29/25.
