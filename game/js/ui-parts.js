@@ -827,7 +827,10 @@ function closeWatch() {
   if (!watching) return; clearTimeout(watching.timer);
   try { watching.frame.contentWindow.__soundStop && watching.frame.contentWindow.__soundStop(); } catch (e) {}
   if (window.BOARD) BOARD.Sound.hush(false);
-  watching.box.remove(); watching = null; document.body.style.overflow = ""; document.body.classList.remove("watching"); render(); }
+  // (25 Nov: an iPad closed the page on its second 3D race) the race view gives its graphics memory back at once
+  const fr = watching.frame, bx = watching.box; try { fr.contentWindow.__teardown && fr.contentWindow.__teardown(); } catch (e) {}
+  try { fr.src = "about:blank"; } catch (e) {} bx.style.display = "none"; setTimeout(() => bx.remove(), 60);
+  watching = null; document.body.style.overflow = ""; document.body.classList.remove("watching"); render(); }
 // D shows or hides the race view's diagnostics (frame rate, draw calls, triangles, pixel ratio) while a race is on
 addEventListener("keydown", e => {
   if (watching && (e.key === "d" || e.key === "D") && !e.metaKey && !e.ctrlKey && !e.altKey) watching.frame.contentWindow.postMessage({ type: "diag" }, "*");
