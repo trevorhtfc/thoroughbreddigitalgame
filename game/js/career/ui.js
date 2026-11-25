@@ -1305,6 +1305,9 @@ const ACT = {
       if (!obj) { if (!d.remote) return startCareer(d.id); return toast("Couldn't reach your account just now. Try again with signal.", true); }
       try { localStorage.setItem(SKEY(d.id), JSON.stringify(obj)); const x = slots(), m = Object.assign(meta(d.id, obj), { saved: e.meta.saved || e.updated, cloud: e.meta.saved || e.updated }), i = x.list.findIndex((q) => q.id === d.id); if (i >= 0) x.list[i] = m; else x.list.unshift(m); putSlots(x); }
       catch (err) { return toast("This device's storage is full. Delete a career on it first.", true); } }
+    // (25 Nov: the owner's iPhone closed the page a second after Continue, as the map came up over the start screen's
+    // memory) on a phone the page reloads straight into the career, so it opens with nothing else held
+    if (PHONE) { try { sessionStorage.setItem("tb-career-live", d.id); } catch (err) {} if (window.TBLOG) TBLOG("reload into the career"); location.reload(); return; }
     startCareer(d.id); },
   startNew: () => startCareer(null),
   startDel: (d) => { if (!confirmTwice(d)) return; const x = slots(); x.list = x.list.filter((q) => q.id !== d.id); if (x.cur === d.id) x.cur = null; putSlots(x); try { localStorage.removeItem(SKEY(d.id)); } catch (e) {} if (CUR === d.id) CUR = null; if (SIGN && SIGN.signed()) SIGN.cloudDel(d.id); START.cloud = (START.cloud || []).filter((c) => c.slot !== d.id); drawStart(); toast("That career is deleted."); },
