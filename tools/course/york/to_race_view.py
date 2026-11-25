@@ -339,6 +339,12 @@ def main():
         "winningPost": [0, 0],
         "ground": ground_grid(),
     }
+    # keep the course's own engine figures (balance, 25 Nov: RUN_BOOST), which the race engine lays over settings.json
+    try:
+        old = json.loads((NM.OUT / "york.json").read_text())
+        if "engine" in old: course["engine"] = old["engine"]
+    except (OSError, ValueError, NameError):
+        pass
     NM.write("york.json", course)
 
     # ---- stalls: each start's stalls across the track from its inside rail, stall 1 on the inside (the infield side)

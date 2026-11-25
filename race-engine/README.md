@@ -333,3 +333,12 @@ promises a strong pace (half the time) or a fast one (8 in 10) (`WIDE_PULL` [0, 
 `check/pull.mjs` (hot cards, those horses, pulling off → on): Ascot won 4.8% → 5.9%, front half 36% → 43%; Newmarket
 won 5.1% → 7.0%, front half 40% → 45%. In the game, winners per 100 by style F/P/M/H: Ascot 20/25/29/26, Newmarket
 20/26/27/27, York 17/23/32/28; by draw third: Ascot 39/32/28, Newmarket 36/33/30, York 44/29/25.
+
+## 25 Nov: York made even
+
+Owner: "we need to just make it even really for now". York's course file (`race-view/assets/course/york.json`) now
+carries its own `"engine"` entry, like Ascot's (`tools/course/york/to_race_view.py` keeps it when it rewrites the file):
+`RUN_BOOST` by pace as run, and `BEND_GROUND_TO` 0 (York's big bend is the home turn, so the lighter cost of running
+wide holds all the way round it). In the game's York cards, 2,000 races, winners per 100 F/P/M/H: before 17/23/32/28,
+now 23/24/27/27; even pace 25/23/26/26, slow 41/28/25/17, strong 20/24/27/31, fast 15/22/31/45. Draw thirds
+inside/middle/outside: 44/29/25 → 40/31/27. Still uneven by trip: front-runners over 1m2f at an even pace win few.
