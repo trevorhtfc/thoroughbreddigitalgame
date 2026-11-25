@@ -309,6 +309,7 @@ export function runRace(race, runners, data, options = {}) {
   }
   // the jockeys read the likely pace from the racecard and, if the horse allows, ride it to suit
   const expected = paceLevel(P, card.filter((c) => c.style === 0).length / n, card.filter((c) => c.style <= 1).length / n);
+  const drawPull = makeRandom(String(race.seed ?? 1) + ":draw");   // its own dice, so no other figure in the race moves
   for (const c of card) {
     let shift = 0;
     const wantShift = expected === 0 ? -1 : expected >= 3 ? 1 : expected === 2 ? (rnd.chance(0.5) ? 1 : 0) : 0;
@@ -317,6 +318,12 @@ export function runRace(race, runners, data, options = {}) {
     if (c.keen && shift > 0) shift = 0;                      // a keen horse won't settle further back
     if (c.flex === 2 && reads && rnd.chance(P.DOUBLE)) shift *= 2;
     c.ridden = clip(c.style + shift, 0, 3);
+    // drawn wide into a hot pace (owner, 24 Nov: "if a lot of horses go forwards from wide it can be costly to use energy
+    // vs taking a pull and sitting in behind a strong pace"): on the round course a jockey drawn in the outer
+    // WIDE_DRAW_FROM of the field, on a horse ridden on the pace that will settle, takes a pull and sits in behind when
+    // the card promises a strong or fast pace (WIDE_PULL by pace: the chance he does)
+    if (!straight && P.WIDE_PULL && c.ridden <= 1 && c.flex > 0 && !c.keen && drawPull.chance(P.WIDE_PULL[expected] || 0) &&
+        card.filter((o) => o.z < c.z).length >= P.WIDE_DRAW_FROM * n) { c.ridden += 1; c.pulled = true; }
     if (c.instruction != null && c.instruction !== "jockey") {   // the trainer's instruction overrides the jockey
       const want = indexOf(H.STYLES, c.instruction, "instruction"), reach = H.INSTRUCTION_REACH[H.FLEX[c.flex]];
       c.ridden = want;
@@ -352,6 +359,7 @@ export function runRace(race, runners, data, options = {}) {
     };
   });
   const paceAll = paceLevel(P, card.filter((c) => c.ridden === 0).length / n, card.filter((c) => c.ridden <= 1).length / n);
+  const byPace = (f) => (Array.isArray(f) ? f[paceAll] : f);   // a figure given by pace as run (slow, even, strong, fast)
   const paceScale = straight ? 1 : P.PACE_ROUND_SCALE;          // bends steady the pace: less extreme both ways
   const paceA = P.PACE.map((p) => 1 + (p - 1) * paceScale);
   const paceNoise = 1 + rnd.normal(0, P.PACE_NOISE);
@@ -571,7 +579,7 @@ export function runRace(race, runners, data, options = {}) {
         // (owner, 24 Nov: "wide draws are unrealistically ruining a horse's chance … it should be able to drop in or sit
         // 2 wide or use a bit of early energy to get forwards"): a jockey gives up trying to drop in after TUCK_MAX_S
         // seconds of easing and sits where he is, a length or so lost at most, not ten
-        const easing = settling && !crosses && !(P.TUCK_ONE_AT_A_TIME && outside) && !(P.TUCK_MAX_S != null && easeS[i] >= P.TUCK_MAX_S);
+        const easing = settling && !crosses && !(P.TUCK_ONE_AT_A_TIME && outside) && !(P.TUCK_MAX_S != null && easeS[i] >= byPace(P.TUCK_MAX_S));
         if (easing) easeS[i] += dt;
         if (settling && (crosses || easing)) want[i] *= !crosses ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
         // stuck wide on a bend (owner, 24 Nov, York: his 127-rated front-runner from the widest draw ran the whole of the big
@@ -583,7 +591,7 @@ export function runRace(race, runners, data, options = {}) {
             realBends.some((b) => toGo <= b[0] + P.WIDE_LOOK && toGo > b[1])) {
           // (only the outermost of a wall drops back, one at a time; else the whole row eased together and nobody got in)
           if (card[i].ridden <= 1 && inDx < -P.WIDE_CROSS) want[i] *= 1 + P.TUCK_PUSH;
-          else if (!outside && !(P.WIDE_MAX_S != null && wideS[i] >= P.WIDE_MAX_S)) { want[i] *= 1 - P.WIDE_EASE; wideS[i] += dt; }
+          else if (!outside && !(P.WIDE_MAX_S != null && wideS[i] >= byPace(P.WIDE_MAX_S))) { want[i] *= 1 - P.WIDE_EASE; wideS[i] += dt; }
           if (why) why[i] += "W";
           if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
         }
@@ -730,7 +738,7 @@ export function runRace(race, runners, data, options = {}) {
       behind: +lenAt(i).toFixed(2),                                                    // lengths behind the winner
       style: H.STYLES[c.style], ridden: H.STYLES[c.ridden], group: c.group,
       dayRating: c.dayRating, form: +c.form.toFixed(2), lostLengths: +(lost[i] / P.LENGTH).toFixed(2),
-      switches: nSw[i], sideChanges: nRev[i], heldSeconds: +heldS[i].toFixed(1), wideLengths: +(wideM[i] / P.BODY_L).toFixed(2), bumpedSeconds: +bumpS[i].toFixed(1),
+      switches: nSw[i], sideChanges: nRev[i], tookPull: !!card[i].pulled, heldSeconds: +heldS[i].toFixed(1), wideLengths: +(wideM[i] / P.BODY_L).toFixed(2), bumpedSeconds: +bumpS[i].toFixed(1),
       energyAtKick: +kickE[i].toFixed(3), energyLeft: +finE[i].toFixed(3),
     };
   });

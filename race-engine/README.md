@@ -317,3 +317,19 @@ thirds by distance from the inside rail; winners per 100, 33 each = even): Ascot
 After, in the game: Ascot 37 / 33 / 29, Newmarket 35 / 34 / 30, York 45 / 29 / 25. Winners per 100 by style F/P/M/H:
 Ascot 19 / 24 / 30 / 27, Newmarket 20 / 26 / 27 / 27, York 16 / 23 / 32 / 29. York still leans to low draws and away
 from front-runners (10f even pace: front-runners 9 wins per 100), the next thing to look at.
+
+## 24 Nov (late): drawn wide into a hot pace, take a pull
+
+Owner: "It all depends on the pace: if a lot of horses go forwards from wide it can be costly to use energy vs taking a
+pull and sitting in behind a strong pace should be valid." In the game the pace already shapes the draw (Ascot,
+winners per 100 by draw third: slow pace 43/30/26, fast 35/30/36), and a wide-drawn horse that pushes on into a hot
+pace pays for it (York, fast pace: wide front-runners in the front half 21% of the time). What was missing was the
+choice. Now on the round course a jockey drawn in the outer 40% of the field (`WIDE_DRAW_FROM` 0.6), on a front-runner
+or prominent horse that will settle (not set in its ways, not keen), takes a pull and sits in behind when the card
+promises a strong pace (half the time) or a fast one (8 in 10) (`WIDE_PULL` [0, 0, 0.5, 0.8]); the result carries
+`tookPull`. Set horses still go and pay. And dropping in costs less the hotter the pace: `TUCK_MAX_S` [4, 4, 6, 8],
+`WIDE_MAX_S` [6, 6, 8, 10] by pace as run. Its own dice, so nothing else in a race moves.
+
+`check/pull.mjs` (hot cards, those horses, pulling off → on): Ascot won 4.8% → 5.9%, front half 36% → 43%; Newmarket
+won 5.1% → 7.0%, front half 40% → 45%. In the game, winners per 100 by style F/P/M/H: Ascot 20/25/29/26, Newmarket
+20/26/27/27, York 17/23/32/28; by draw third: Ascot 39/32/28, Newmarket 36/33/30, York 44/29/25.
