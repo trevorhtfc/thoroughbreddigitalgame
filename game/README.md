@@ -1283,3 +1283,11 @@ Owner, 23:15–23:19: "leave only ascot, Newmarket and grand tour to the pick yo
 ## The season off the address (25 Nov 2026, late)
 
 Owner: "Is there a way I can change the website name? To remove the Royal ascot bit?" … "https://thoroughbreddigitalgame.trevorastevenson.workers.dev/?season=royal-ascot is the webpage I have". The page still reads `?season=` (and remembers it on the device as before), then takes it off the address bar with `history.replaceState`, so the address reads plain https://thoroughbreddigitalgame.trevorastevenson.workers.dev/. Links with `?season=` still open that season; other bits of the address are kept. `window.SEASON_IN_URL` tells the cover the page was opened on a season (it opens on the Daily Challenge, as before).
+
+## The board's sounds: no more hiss (25 Nov 2026, late)
+
+Owner, with a film of Royal Ascot's race week on an iPad: "what on earth is this sound? This needs removing", then "some gentle countryside town sounds and galloping would be a good background to the map and menus".
+- The sound was the "crowd": filtered white noise wobbling up and down (`murmur`), loudest in race week, under the sale ring, the Jockey Club, the stables and Palace House too. It's gone from every place (src/board.src.js `runScene`); the places keep their own sounds (hooves, whinnies, the auctioneer and gavel, the clock, the bells).
+- Race week: the horn once as it opens (it came round every 12 seconds), and a field galloping past, far off, every 10 to 16 seconds.
+- Under everything, on the map and the menus (`runBed`): a softer breeze and the birdsong as before, and every 12 to 26 seconds one far-off thing: a string cantering past, the church clock, a horse calling from a yard, or the rooks.
+- A win and the season's result (`Sound.cheer`): the horn and the bells, not a burst of noise.

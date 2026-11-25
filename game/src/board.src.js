@@ -631,11 +631,9 @@ const Sound = (() => {
     const stops = [], timers = [];
     const every = (min, max, fn, first = 0) => { const go = () => { if (!S.on) return; fn(now() + 0.05); timers.push(setTimeout(go, (min + Math.random() * (max - min)) * 1000)); }; timers.push(setTimeout(go, first * 1000)); };
     if (id === "tatts-ring") {
-      stops.push(murmur(bus, 0.12));
       every(3, 6, (t) => { const p = Math.random() - 0.5; for (let i = 0; i < 4; i++) clip(bus, t + i * 0.32, 0.12, p); });
       every(10, 16, (t) => whinny(bus, t, 600, 1.1, 0.06), 6);
     } else if (id === "tatts") {
-      stops.push(murmur(bus, 0.18));
       let lot = 0;
       every(17, 20, (t) => {
         const name = LOTS[lot++ % LOTS.length], price = [40, 55, 70, 85][lot % 4];
@@ -649,7 +647,6 @@ const Sound = (() => {
       let dir = 1; every(6.5, 8.5, (t) => { gallop(bus, t, 5.5, 3, dir); dir = -dir; });
       every(4, 9, (t) => snort(bus, t), 3); every(3, 7, (t) => chirp(bus, t, Math.random() * 1.6 - 0.8), 1);
     } else if (id === "stables") {
-      stops.push(murmur(bus, 0.04, [600]));
       every(1.6, 2.6, (t) => scrape(bus, t), 0.2);
       every(5, 9, (t) => clank(bus, t), 2.5);
       every(2.5, 5, (t) => { const p = Math.random() - 0.5; clip(bus, t, 0.2, p); clip(bus, t + 0.25, 0.18, p); }, 1);
@@ -661,17 +658,16 @@ const Sound = (() => {
       every(1.5, 4, (t) => chirp(bus, t, Math.random() * 1.6 - 0.8));
       every(6, 10, (t) => { for (let i = 0; i < 8; i++) thud(bus, t + i * 0.26 + (i % 2) * 0.05, 0.12, 0.3); }, 5);
     } else if (id === "palace") {
-      stops.push(murmur(bus, 0.035, [500]));
       every(16, 16, (t) => { [659, 523, 587, 392].forEach((f, i) => bell(bus, t + i * 0.9, f, 0.12)); }, 0.3);
       every(1, 1, (t) => tick(bus, t), 0.5);
     } else if (id === "jockey") {
-      stops.push(murmur(bus, 0.09, [300, 550, 900]));
       every(2, 5, (t) => ping(bus, t), 1); every(1, 1, (t) => tick(bus, t), 0.2);
     } else if (id === "races") {
-      const g = gainAt(bus, 0); g.gain.setValueAtTime(0.0001, now()); g.gain.exponentialRampToValueAtTime(1, now() + 3);
-      stops.push(murmur(g, 0.3, [400, 800, 1300, 2000]));
-      every(12, 12, (t) => horn(bus, t), 0.5);
-      every(9, 12, (t) => gallop(bus, t, 4, 6, 1), 4);
+      // (owner, 25 Nov, a film of race week: "what on earth is this sound? This needs removing": the crowd was a hiss of
+      // filtered noise, and the horn came round every 12 seconds; now the horn once, and a field galloping past now and then)
+      const far = gainAt(filt(bus, "lowpass", 1800, 0.7), 0.6);
+      timers.push(setTimeout(() => S.on && horn(bus, now() + 0.05), 500));
+      every(10, 16, (t) => gallop(far, t, 4, 5, Math.random() < 0.5 ? 1 : -1), 4);
     }
     return { stop() {
       timers.forEach(clearTimeout); try { speechSynthesis.cancel(); } catch (e) {}
@@ -680,12 +676,27 @@ const Sound = (() => {
     } };
   }
   // always there while sound is on: the breeze and the birds (the owl only before sunrise)
+  // (owner, 25 Nov: "some gentle countryside town sounds and galloping would be a good background to the map and menus"):
+  // a soft breeze and birdsong, a string cantering past on the far side of town now and then, the church clock, a horse
+  // calling from a yard, the rooks; all far off and quiet, and never two at once
   function runBed() {
-    const bus = gainAt(out, 0.7), stop = breeze(bus, 0.06), timers = [];
+    const bus = gainAt(out, 0.7), stop = breeze(bus, 0.035), timers = [];
+    const far = gainAt(filt(bus, "lowpass", 1500, 0.7), 0.35);
     const loop = () => { if (!S.on) return; const h = hourNow(), t = now() + 0.05;
       if (h > 4.8 && h < 20) chirp(bus, t, Math.random() * 1.8 - 0.9); else if (Math.random() < 0.35) owl(bus, t);
       timers.push(setTimeout(loop, (3 + Math.random() * 6) * 1000)); };
     loop();
+    let last = 0;
+    const town = () => { if (!S.on) return; const t = now() + 0.05, h = hourNow(), r = Math.random();
+      if (t - last > 6) {
+        if (r < 0.45) gallop(far, t, 4.5, 2 + Math.floor(Math.random() * 3), Math.random() < 0.5 ? 1 : -1);
+        else if (r < 0.65) [0, 1.6, 3.2].forEach((d) => bell(far, t + d, 392, 0.05));
+        else if (r < 0.85) whinny(far, t, 600 + Math.random() * 200, 1.1, 0.05);
+        else if (h > 5 && h < 20) for (let i = 0; i < 3; i++) caw(far, t + i * (0.4 + Math.random() * 0.4), Math.random() * 1.4 - 0.7);
+        last = t;
+      }
+      timers.push(setTimeout(town, (12 + Math.random() * 14) * 1000)); };
+    timers.push(setTimeout(town, 5000));
     return { stop() { timers.forEach(clearTimeout); stop(); bus.disconnect(); } };
   }
   // hushed: the board's own sounds rest while a race is being watched (the race view has its own crowd and horses,
@@ -717,11 +728,11 @@ const Sound = (() => {
   S.horn = () => { if (ac && S.on) horn(out, now() + 0.05); };
   S.whinny = () => { if (ac && S.on) whinny(out, now() + 0.05, 640, 1.2, 0.12); };
   S.chime = () => { if (ac && S.on) [784, 659, 988].forEach((f, i) => bell(out, now() + 0.05 + i * 0.32, f, 0.09)); };
-  S.cheer = (secs = 4) => {
+  // a win and the season's result: the horn and the bells, not a hiss of noise for a crowd (owner, 25 Nov)
+  S.cheer = () => {
     if (!ac || !S.on) return;
-    const g = gainAt(out, 0); g.gain.setValueAtTime(0.0001, now()); g.gain.exponentialRampToValueAtTime(1, now() + 0.6);
-    g.gain.setValueAtTime(1, now() + secs - 1.2); g.gain.exponentialRampToValueAtTime(0.0001, now() + secs);
-    const stop = murmur(g, 0.5, [500, 900, 1500, 2300]); setTimeout(() => { stop(); g.disconnect(); }, secs * 1000 + 200);
+    horn(out, now() + 0.05);
+    [784, 659, 988, 784].forEach((f, i) => bell(out, now() + 2.1 + i * 0.32, f, 0.08));
   };
   return S;
 })();
