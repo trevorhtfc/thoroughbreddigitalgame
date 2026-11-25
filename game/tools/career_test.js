@@ -27,7 +27,7 @@ for (let k = 0; k < N; k++) {
       const lim = racing && C.boxesFree(S) > 0 ? Math.min(l.guide * (l.kind === "breeze" ? [0.6, 0.95, 1.3, 1.7][l.wh] : 1), spare() * 0.5)
         : l.kind === "yearling" && S.young.length < 3 && S.cash > 90000 ? Math.min(l.guide * [0.6, 0.95, 1.3, 1.7][l.wh], S.cash * 0.15)
         : l.kind === "mare" && C.paddocksFree(S) > 0 && S.cash > 150000 ? Math.min(l.guide, S.cash * 0.15) : 0;
-      let r = null; while (R.nextBid(l) <= lim && (r = C.bid(S, l.id)) === "raised"); if (r !== "won") C.pass(S, l.id); }
+      C.ringAuto(S, l.id, lim); }
     if (C.coveringOpen(S)) for (const m of S.mares) if (!m.inFoal) { const st = R.sires().filter((x) => x.fee < Math.max(0, spare()) * 0.25).sort((a, b) => b.stars - a.stars || a.fee - b.fee)[0]; if (st) C.cover(S, m.id, st.n); }
     for (const h of S.young.filter((x) => x.stage === "ready")) if (!C.moveToYard(S, h.id)) { const worst = S.horses.slice().sort((a, b) => (a.or || 60) - (b.or || 60))[0]; if (worst && worst.age >= 4) { C.sell(S, worst.id); C.moveToYard(S, h.id); } }
     for (const h of S.horses.slice()) if (h.age >= 7 || (h.age >= 4 && h.runs > 8 && (h.or || 0) < 55 && S.horses.length > 2)) { if (!(h.sex === "f" && h.peak >= 85 && C.retire(S, h.id))) C.sell(S, h.id); }

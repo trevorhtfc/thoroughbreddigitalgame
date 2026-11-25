@@ -114,10 +114,10 @@ const AB = [40, 146], abX = (v) => Math.max(0, Math.min(100, (v - AB[0]) / (AB[1
 // as gallops and runs narrow the doubt, the shaded zones close up. The official rating is the black line; the scale
 // is marked every 10.
 const TICKS = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
-function abilityBar(h, big, withScale) {
+function abilityBar(h, big, withScale, potOnly) {
   const k = h.k, now = R.estAb(h), dn = Math.max(1, k.pw * 0.3), pot = Math.max(now + dn, k.pe), dp = Math.max(1.5, k.pw * 0.9);
   const G = "var(--tb-green)", L = "#a9cfb4", pc = (v) => abX(v).toFixed(1) + "%";
-  const young = h.age < 2, Z = "rgba(169,207,180,0)";
+  const young = h.age < 2 || !!potOnly, Z = "rgba(169,207,180,0)";
   const grad = young ? `linear-gradient(90deg, ${Z} 0%, ${Z} ${pc(k.pe - dp * 1.3)}, ${L} ${pc(k.pe - dp * 0.35)}, ${L} ${pc(k.pe + dp * 0.35)}, ${Z} ${pc(k.pe + dp * 1.3)})`
     : `linear-gradient(90deg, ${G} 0%, ${G} ${pc(now - dn)}, ${L} ${pc(now + dn)}, ${L} ${pc(Math.max(now + dn, pot - dp * 0.5))}, rgba(169,207,180,0) ${pc(pot + dp)})`;
   const ticks = TICKS.map((v) => `<span class="tk${v % 20 === 0 ? " maj" : ""}" style="left:${pc(v)}"></span>`).join("");
@@ -722,7 +722,6 @@ function horseView(h, kind, lot) {
     <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}${h.age < 2 ? tip("potY", "What this shows", `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.`, "x") : tip("potH", "How the bar works", `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up. The black line is the official rating.`, "x")}</div>
     ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if (h.big.length && (!tab || tab === "profile" || tab === "record")) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
-  if (kind === "lot" && lot) b += `<div class="sec"><h2>In the ring</h2></div>${lotCard(lot, true)}`;
   if (tab === "plan") b += planSection(h);
   if (tab === "races") { const opts = optGroups(h, [4, 2, 2]); b += `<div class="sec"><h2>Races to suit</h2><span>this week and the next two</span></div>${opts || `<div class="empty">${h.inj > 0 ? "Nothing until " + he(h) + " is sound again." : "Nothing suitable in the next three weeks. Look further ahead in the calendar."}</div>`}`; }
   if (h.age >= 2 && (!tab || tab === "record")) b += `<div class="sec"><h2>Race record</h2>${h.runs ? `<span>form ${esc(C.formFigs(h))}</span>` : ""}</div>${raceRecord(h)}`;
@@ -770,36 +769,219 @@ SCREEN.warren = () => {
 };
 
 // ---------------------------------------------------------------- the sales (Tattersalls): the ring, with a rival bidder on every lot
+// (a breeze-up two-year-old is seen on the gallop, not in the paddock)
+const BZLOOKS = ["Breezed without much fire", "A neat type who breezed well within himself", "Strong and well made, with a lovely action on the gallop", "A real eyecatcher on the gallop"];
+const looksOf = (l) => (l.kind === "breeze" ? BZLOOKS : LOOKS)[l.h.looks];
 const LOOKS = ["Small and backward", "Plain, but a good walker", "Athletic, with a lovely action", "A real eyecatcher"], WH = ["Not for me.", "Fine. Nothing special.", "I like this one.", "I love this one. Don't lose it."];
 const mareLine = (m) => `${starTxt(m.stars)} · ${R.tripLabel(Math.min(6, m.opt))} · ${R.groundLabel(m.gr)}`;
 const KINDW = { yearling: "Yearling", breeze: "Two-year-old", foal: "Foal" };
-function lotCard(l, bare) {
-  const nb = R.nextBid(l), toStud = l.kind === "yearling" || l.kind === "foal"; let top, mid, say = "";
-  // what a buyer looks at depends on the sale (owner, 23 Nov): yearlings the pedigree; breeze-ups the time against the
-  // others breezing, and the pedigree; horses in training the form, and the pedigree; mares their record and family
-  const tags = C.lotTags(l).map(([k, v]) => `<span class="ltag"><i>${k}</i>${esc(v)}</span>`).join(""), ag = C.agentRead(S, l), pick = C.agentPick(S) === l;
-  let ped = "", extra = "";
-  if (l.m) { const m = l.m; top = `<span class="id"><b>${esc(m.n)}</b><i>Broodmare, ${m.age}yo</i></span>`;
-    mid = `<span class="tk">${mareLine(m)}</span>`;
-    extra = `<p class="lped">${m.peakOR ? `Raced to a rating of ${m.peakOR}. ` : ""}${m.foals ? `${m.foals} foal${m.foals > 1 ? "s" : ""} so far.` : "Her first foal is to come."}${m.inFoal ? ` In foal to ${bl(m.inFoal.sire)}.` : ""}</p>`; }
-  else { const h = l.h, sire = R.sireOf(h.sire);
-    ped = `<p class="lped"><b>By ${bl(h.sire)}</b> (${starTxt(h.ss)}${sire ? ` · his stock best at ${R.tripLabel(sire.opt)}, ${sire.peak === "e" ? "early types" : sire.peak === "l" ? "late developers" : "improving with time"}, ${R.groundLabel(sire.gr).toLowerCase()}` : ""})<br><b>Out of ${bl(h.dam)}</b> (${starTxt(h.ds)} · ${["", "a modest family", "a winning family", "a good family", "a black-type family", "a top-class family"][h.ds]})</p>`;
-    top = `<span class="id"><b>${esc(h.n)}</b><i>${l.kind === "hit" ? `${h.age}yo ${C.sexWord(h)} in training, rated ${h.or}` : `${KINDW[l.kind]} ${h.sex === "f" ? "filly" : "colt"}`} · by ${bl(h.sire)}</i></span>`;
-    if (l.kind === "hit") { mid = `${starsHtml(h)}${formHtml(h)}<span class="tk">${h.runs} runs, ${h.wins} win${h.wins === 1 ? "" : "s"} · best at ${R.tripLabel(h.trip)} · ${LAB.con[h.con]}, ${LAB.temp[h.temp].toLowerCase()}</span>`; say = l.read || "You know what you're getting. Ready to run."; }
-    else if (l.kind === "breeze") { const bz = C.breezeRank(S, l);
-      mid = `<span class="tk btime"><b>${l.secs.toFixed(2)}s</b> for two furlongs${bz ? ` · ${bz.pos === 1 ? "the fastest" : `${bz.pos}${ordinal(bz.pos)} fastest`} of ${bz.of}${bz.pos > 1 ? `, ${bz.off.toFixed(2)}s off the quickest` : ""}` : ""}</span><span class="tk">${LOOKS[h.looks]}</span>`; say = WH[l.wh] + (l.read ? " " + l.read : ""); }
-    else { mid = `<span class="tk">${LOOKS[h.looks]}</span>`; say = WH[l.wh] + (l.read ? " " + l.read : ""); } }
-  mid = `${mid}</div><div class="ltags">${tags}`;
-  extra += ped + (ag ? `<p class="lagent${ag.cheap ? " good" : ag.dear ? " bad" : ""}"><b>${esc(ag.who)}${pick ? " · his pick of the sale" : ""}:</b> ${esc(ag.say)}</p>` : "");
-  let actn;
-  if (l.done === "you") actn = `<div class="plan run"><div class="p"><b>Yours for ${money(l.price)}.</b>${l.m ? "She is in your paddocks." : toStud ? "At the stud until two." : "In the yard."}</div></div>`;
-  else if (l.done) actn = `<div class="plan"><div class="p">Sold to ${esc(l.by)} for ${money(l.price)}.</div></div>`;
-  else { const full = l.m ? C.paddocksFree(S) <= 0 : toStud ? C.youngRoom(S) <= 0 : C.boxesFree(S) <= 0, poor = nb > S.cash - (S.sale.reserve || 0);
-    actn = `<div class="plan"><div class="p">${l.lead === "riv" ? `<b>${esc(l.by)} bids ${money(l.price)}.</b>` : ""}${full ? (l.m ? "No paddock free." : toStud ? "No room at the stud." : "No box free in the yard.") : poor ? (S.sale.reserve ? "Beyond what you can spend." : "More than the bank holds.") : l.lead ? "" : "No bid yet."}</div>
-      <button class="btn sm" type="button" data-act="bid" data-l="${l.id}" ${full || poor ? "disabled" : ""}>Bid ${money(nb)}</button><button class="btn sm line" type="button" data-act="passLot" data-l="${l.id}">${l.lead ? "Let it go" : "Pass"}</button></div>`; }
-  if (bare) return `<div class="hcard">${actn}</div>`;
-  return `<div class="hcard ${l.done && l.done !== "you" ? "gone" : ""}"><${l.h ? `button type="button" data-act="lot" data-l="${l.id}"` : "div"} class="top"><span class="lotn">Lot<b>${l.id}</b></span>${top}<span class="mark"><b>${money(l.guide)}</b><i>Guide</i></span></${l.h ? "button" : "div"}>
-    <div class="kfacts">${mid}</div>${extra}${say ? `<p class="say">“${esc(say)}”</p>` : ""}${l.vet ? `<p class="kvet"><b>The vet:</b> ${esc(l.vet)}</p>` : ""}${actn}</div>`;
+// ---- the catalogue (owner, 25 Nov: "make a nicer log book"): read like a Tattersalls catalogue. The list is one line a
+// lot, in catalogue order (by the dam's name); a lot's own page has the consignor, the pedigree and the family, the
+// breeze or the form, the vet, your trainer's and your agent's word, and the guide, with the way into the ring.
+const CONSIGN = { stud: ["Ashgrove Stud", "Kilcarn Park Stud", "Mount Hollow Stud", "Hazelbrook Farm", "Fern Hill Stud", "Ballyreagh Stud", "Castleton Lodge Stud", "Orchard House Stud", "Windmill Stud", "Ridgeway Farm", "Glebe House Stud", "Thornbury Park"],
+  bz: ["Longstone Breeze-Ups", "Kilbride Pinhooking", "Oakmere Stables", "Clonard House", "Brackenhill Farm", "Starfield Breezers"] };
+const COATW = { bay: "bay", chestnut: "chestnut", brown: "brown", grey: "grey", black: "black" };
+const lotSexW = (l) => (l.m ? "mare" : l.h.sex === "f" ? "filly" : l.h.sex === "g" ? "gelding" : "colt");
+const lotKindW = (l) => (l.m ? "Broodmare" : l.kind === "hit" ? `${l.h.age}yo ${lotSexW(l)} in training` : l.kind === "breeze" ? `Two-year-old ${lotSexW(l)}` : l.kind === "foal" ? `Foal, ${lotSexW(l)}` : `Yearling ${lotSexW(l)}`);
+function consignor(l) { const n = C.lotName(l), r = C.jhash(n, "cons");
+  if (l.kind === "hit") { const T = C.trainers(S).list; return `the yard of ${T[Math.floor(r * T.length)].n}`; }
+  if (l.kind === "breeze") return CONSIGN.bz[Math.floor(r * CONSIGN.bz.length)];
+  return CONSIGN.stud[Math.floor(r * CONSIGN.stud.length)]; }
+// the family, as the catalogue writes it under the 1st dam: her own racing and her best produce, dealt from her stars
+// (the same every time for the same mare)
+function family(damN, st) {
+  const r = (k) => C.jhash(damN, "fam" + k), N = (k) => { const A = R.D.NA || ["Silver"], B2 = R.D.NB || ["Arrow"]; return A[Math.floor(r(k + "a") * A.length)] + " " + B2[Math.floor(r(k + "b") * B2.length)]; };
+  const own = [[55, 70], [66, 80], [76, 92], [88, 104], [98, 114]][st - 1] || [60, 75], or = Math.round(own[0] + r(1) * (own[1] - own[0])), wins = st <= 1 && r(2) < 0.4 ? 0 : 1 + Math.floor(r(3) * (st + 1));
+  const bt = st >= 5 ? "Group" : st >= 4 ? "Listed" : "";
+  const raced = wins ? `won ${wins} race${wins > 1 ? "s" : ""}${bt ? ` including a ${bt === "Group" ? "Group " + (r(4) < 0.4 ? 1 : r(4) < 0.7 ? 2 : 3) : "Listed"} race` : ""}, rated ${or}` : `placed, rated ${or}`;
+  const runners = 1 + Math.floor(r(5) * 5), winners = Math.min(runners, Math.floor(runners * (0.3 + st * 0.12) + r(6)));
+  const best = [], bo = [[58, 72], [68, 84], [76, 96], [86, 108], [96, 118]][st - 1] || [60, 75];
+  for (let i = 0; i < Math.min(winners, 2); i++) { const v = Math.round(bo[0] + r(7 + i) * (bo[1] - bo[0])); best.push(`<b>${esc(N(i))}</b> (${v >= 110 ? "Group winner, " : v >= 100 ? "Listed winner, " : "won, "}rated ${v})`); }
+  const produce = runners === 1 ? (winners ? `Her one runner so far, ${best[0]}, has won.` : "Her one runner so far has yet to win.")
+    : `Dam of ${runners} runners${winners ? `, ${winners} winner${winners > 1 ? "s" : ""}, including ${best.join(" and ")}` : ", none a winner yet"}.`;
+  return `<b>${esc(damN)}</b> ${raced}. ${produce}`;
+}
+// the lot's one line in the list: the figure a buyer looks for first, by the kind of sale
+function keyFact(l) {
+  if (l.m) { const m = l.m; return `${starTxt(m.stars)} · ${m.age}yo${m.inFoal ? ` · in foal to ${esc(m.inFoal.sire)}` : " · empty"}`; }
+  const h = l.h;
+  if (l.kind === "hit") return `<b>Rated ${h.or}</b> · form ${esc(C.formFigs(h, 6)) || "–"} · ${h.wins} win${h.wins === 1 ? "" : "s"}`;
+  if (l.kind === "breeze") { const bz = C.breezeRank(S, l); return `<b>${l.secs.toFixed(2)}s</b> breeze${bz ? ` · ${bz.pos === 1 ? "fastest" : bz.pos + ordinal(bz.pos) + " fastest"} of ${bz.of}` : ""}`; }
+  return `${C.lotTags(l)[1][1]} pedigree · ${LOOKS[h.looks].split(",")[0].toLowerCase()}`;
+}
+function lotRow(l) {
+  const pick = C.agentPick(S) === l, h = l.h, st = l.done === "you" ? `<span class="cst you">Yours · ${money(l.price)}</span>` : l.done === "riv" ? `<span class="cst">Sold · ${money(l.price)}</span>` : l.done === "out" ? `<span class="cst">Not sold</span>` : "";
+  const tags = [pick ? `<span class="ctg ag">Agent's pick</span>` : "", h && l.wh === 3 && !l.done ? `<span class="ctg tr">Trainer loves</span>` : "", l.gem && !l.done ? `<span class="ctg tr">Trainer's eye</span>` : ""].join("");
+  return `<button class="cat${l.done ? " gone" : ""}${l.done === "you" ? " mine" : ""}" type="button" data-act="lot" data-l="${l.id}"><span class="cno"><i>Lot</i><b>${l.id}</b></span>
+    <span class="cmn"><b>${esc(C.lotName(l))}</b><i>${l.m ? `${l.m.age}yo mare` : `${esc(COATW[h.colour] || "bay")} ${lotSexW(l)}${l.kind === "hit" ? `, ${h.age}` : ""}`} · ${l.m ? `${esc(R.tripLabel(Math.min(6, l.m.opt)))} family` : `by ${esc(h.sire)} out of ${esc(h.dam)}`}</i><span class="ck">${keyFact(l)}</span>${tags || st ? `<span class="ctgs">${st}${tags}</span>` : ""}</span>
+    <span class="cg"><b>${money(l.guide)}</b><i>Guide</i></span></button>`;
+}
+// sort and filter, kept while the sale is on
+const CSORT = { lot: "Lot", lo: "Cheapest", hi: "Dearest", fast: "Fastest", or: "Highest rated", ped: "Best bred", st: "Most stars" };
+function catList() {
+  const L = S.sale.lots, k = L[0] && L[0].kind, c = UI.cat || (UI.cat = { s: "lot", f: "all" });
+  const own = k === "breeze" ? "fast" : k === "hit" ? "or" : k === "mare" ? "st" : "ped", sorts = ["lot", "lo", "hi", own];
+  if (!sorts.includes(c.s)) c.s = "lot";
+  const reach = (l) => { const x = C.ringCan(S, l); return !x.full && C.ringOpen(l) <= x.to; };
+  const F = { all: () => true, c: (l) => l.h && l.h.sex !== "f", f: (l) => l.h && l.h.sex === "f", reach: (l) => !l.done && reach(l), left: (l) => !l.done };
+  const fl = [["all", "All"], ...(k === "mare" ? [] : [["c", "Colts"], ["f", "Fillies"]]), ["reach", "In reach"], ["left", "To come"]];
+  if (!F[c.f] || (k === "mare" && (c.f === "c" || c.f === "f"))) c.f = "all";
+  const key = { lot: (l) => l.id, lo: (l) => l.guide, hi: (l) => -l.guide, fast: (l) => l.secs, or: (l) => -l.h.or, ped: (l) => -((l.h.ss || 1) + (l.h.ds || 1)) * 1e7 - l.guide, st: (l) => -l.m.stars * 1e7 - l.guide }[c.s];
+  const list = L.filter(F[c.f]).sort((a, b) => key(a) - key(b) || a.id - b.id);
+  const chips = (arr, cur, act) => arr.map(([v, t]) => `<button type="button" data-act="${act}" data-k="${v}" class="${cur === v ? "on" : ""}">${t}</button>`).join("");
+  return `<div class="catbar"><div class="ctabs mini">${chips(sorts.map((v) => [v, CSORT[v]]), c.s, "catSort")}</div><div class="ctabs mini">${chips(fl, c.f, "catFilt")}</div></div>
+    <div class="catlist">${list.map(lotRow).join("") || `<div class="empty">No lots to show.</div>`}</div>`;
+}
+// a lot's page in the catalogue
+function lotPage(l) {
+  const h = l.h, m = l.m, n = C.lotName(l), box = 100 + Math.floor(C.jhash(n, "box") * 380), barn = "ABCDEFGH"[Math.floor(C.jhash(n, "barn") * 8)];
+  const can = C.ringCan(S, l), sire = h ? R.sireOf(h.sire) : null, ag = C.agentRead(S, l), pick = C.agentPick(S) === l, yr = 2025 + S.yr;
+  let b = `<button class="back" type="button" data-act="lot" data-l="">${BACK}Back to the catalogue</button>
+    <article class="catpg"><header class="cp-top"><span class="cp-lot"><i>Lot</i><b>${l.id}</b></span><span class="cp-con">Consigned by <b>${esc(consignor(l))}</b><br>Barn ${barn}, box ${box} · ${esc(S.sale.name)}</span></header>
+    <div class="cp-id">${h ? hpic(h, true) : ""}<div><h3>${esc(n)}</h3><p>${m ? `${[8, 11, 18].includes(m.age) ? "An" : "A"} ${m.age}-year-old broodmare${m.inFoal ? `, in foal to ${bl(m.inFoal.sire)}` : ", not in foal"}` : `A ${esc(COATW[h.colour] || "bay")} ${lotSexW(l)}${l.kind === "hit" ? `, ${h.age} years old` : `, foaled ${yr - h.age}`}`}</p>${l.done ? "" : `<p class="cp-quick"><span>Guide <b>${money(l.guide)}</b></span><button class="btn sm ring" type="button" data-act="ring2" data-l="${l.id}">Into the ring</button></p>`}</div></div>`;
+  // the pedigree: sire over dam, as the catalogue sets it out
+  if (h) b += `<table class="ped"><tr><th>Sire</th><td><b>${bl(h.sire)}</b> ${pips(h.ss)}${sire && sire.vary ? ` <span class="hc-vary">Unproven</span>` : ""}<small>${sire && sire.by ? `by ${bl(sire.by)} · ` : ""}${sire ? `stock best at ${R.tripLabel(Math.min(6, sire.opt))}, ${sire.peak === "e" ? "early types" : sire.peak === "l" ? "late developers" : "improving with time"}${sire.own ? "" : ` · fee ${money(sire.fee)}`}` : ""}</small></td></tr>
+      <tr><th>Dam</th><td><b>${bl(h.dam)}</b> ${pips(h.ds)}<small>${["", "a modest family", "a winning family", "a good family", "a black-type family", "a top-class family"][h.ds]}${(() => { const d = bloodOf(h.dam); return d && d.x.line ? ` · ${esc(d.x.line)} | ${esc(d.x.code)}` : ""; })()}</small></td></tr></table>
+    <div class="cp-fam"><i>1st dam</i><p>${family(h.dam, h.ds)}</p></div>`;
+  else b += `<table class="ped"><tr><th>Class</th><td>${pips(m.stars)}<small>${m.stars}-star mare · her stock ${R.tripLabel(Math.min(6, m.opt))} · ${R.groundLabel(m.gr).toLowerCase()}${m.line ? ` · ${esc(m.line)} | ${esc(m.code)}` : ""}</small></td></tr></table><div class="cp-fam"><i>Her family</i><p>${family(m.n, m.stars)}</p></div>${bloodFacts({ kind: "m", x: m })}`;
+  // what this sale's buyers look at first
+  if (l.kind === "breeze") { const bz = C.breezeRank(S, l), best = S.sale.lots.filter((x) => x.secs).reduce((a, x) => Math.min(a, x.secs), 99);
+    b += `<div class="cp-key bz"><div><i>The breeze</i><b>${l.secs.toFixed(2)}s</b><small>two furlongs, on the all-weather</small></div><div><i>Of ${bz.of} breezed</i><b>${bz.pos === 1 ? "Fastest" : bz.pos + ordinal(bz.pos)}</b><small>${bz.pos === 1 ? "the quickest time of the sale" : `${bz.off.toFixed(2)}s off ${best.toFixed(2)}s`}</small></div></div>`; }
+  if (l.kind === "hit") b += `<div class="cp-key"><div><i>Rating</i><b>${h.or}</b><small>${h.runs} runs · ${h.wins} win${h.wins === 1 ? "" : "s"} · ${h.pl} placed</small></div><div><i>Form</i><b class="fm">${esc(C.formFigs(h, 8)) || "–"}</b><small>latest on the right</small></div></div>`;
+  if (h) b += `<div class="panel pot"><div><i>${l.kind === "hit" ? "Ability" : `What ${he(h)} could become`}</i><b>${pword(h)}</b></div>${abilityBar(h, true, false, !h.runs)}</div>
+    ${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
+  if (l.vet) b += `<p class="kvet cp-vet"><b>The vet:</b> ${esc(l.vet)}</p>`;
+  const say = h ? (l.kind === "hit" ? l.read : `${WH[l.wh]}${h.looks != null ? " " + looksOf(l) + "." : ""}${l.read ? " " + l.read : ""}`) : "";
+  if (say) b += `<p class="quote">“${esc(say)}”<br><small>Your trainer</small></p>`;
+  if (ag) b += `<p class="lagent${ag.cheap ? " good" : ag.dear ? " bad" : ""}"><b>${esc(ag.who)}${pick ? " · his pick of the sale" : ""}:</b> ${esc(ag.say)}</p>`;
+  else if (h) b += `<p class="knote">A bloodstock agent would give you a closer read of the talent beyond the pedigree. Hire one below the catalogue.</p>`;
+  // the guide and the way in
+  b += `<div class="cp-go"><div class="cp-g"><i>Guide</i><b>${money(l.guide)}</b><small>Bidding opens at ${money(C.ringOpen(l))}</small></div>`;
+  if (l.done === "you") b += `<div class="cp-st you"><b>Yours for ${money(l.price)}.</b>${m ? " She is in your paddocks." : l.kind === "yearling" || l.kind === "foal" ? " At the stud until two." : " In the yard."}</div>`;
+  else if (l.done === "riv") b += `<div class="cp-st">Sold to ${esc(l.by)} for ${money(l.price)}.</div>`;
+  else if (l.done === "out") b += `<div class="cp-st">Not sold: nobody bid.</div>`;
+  else b += `<button class="btn ring" type="button" data-act="ring2" data-l="${l.id}">${ico("gavel")}Into the ring</button><small class="cp-can">${can.full ? esc(can.why) + ": you can watch, not bid." : `You can bid up to ${money(can.to)}${S.sale.reserve ? ` (${money(S.sale.reserve)} kept back for the keep)` : ""}.`}</small>`;
+  return b + `</div></article>`;
+}
+// ---- the sale ring (owner, 25 Nov: the short game's live auction): the lot walks the ring under the board, five rival
+// trainers sit round it, the clock runs to "going once, going twice" and the hammer. C.ringSeats are the rivals and their
+// limits; the timing is chance. It sits over everything, so on a phone the board and the sheet under it are hidden
+// (body.auc-open) and its two timers stop when it closes.
+let A = null;
+const aucEl = (id) => A && A.box.querySelector("#" + id);
+function aucOpen(id) {
+  const l = S.sale && S.sale.lots.find((x) => x.id === id); if (!l || l.done || A) return;
+  const can = C.ringCan(S, l), seats = C.ringStart(S, id); save();
+  A = { l, seats: seats.map((r) => ({ ...r, wait: null })), price: null, lead: null, last: performance.now(), log: [], call: -1, done: false, to: can.full ? 0 : can.to, why: can.why,
+    autoOn: false, ang: Math.random() * 6.28 };
+  A.auto = Math.max(C.ringOpen(l), Math.min(A.to, l.guide));
+  const box = document.createElement("div"); box.className = "auc"; box.id = "auc"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", `Tattersalls, lot ${l.id}`);
+  box.innerHTML = aucHTML(); document.body.appendChild(box); document.body.classList.add("auc-open");
+  A.box = box; box.addEventListener("click", aucClick); aucPaint(); A.timer = setInterval(aucTick, 100); A.raf = requestAnimationFrame(aucWalk);
+  if (window.TBLOG) TBLOG("ring " + id);
+}
+function aucHTML() {
+  const l = A.l, h = l.h, n = C.lotName(l), sx = lotSexW(l).toUpperCase(), fact = keyFact(l);
+  const seat = (r) => `<div class="seat" id="seat-${r.i}" style="left:${r.seat[0]}%;top:${r.seat[1]}%;--c:${r.c}"><span class="seat-bub"></span><span class="seat-dot"></span><span class="seat-tag">${esc(r.sh)}</span></div>`;
+  return `<div class="auc-scene"><div class="auc-img" role="img" aria-label="The Tattersalls sale ring from above"></div>
+      <div class="auc-board" aria-hidden="true"><div class="ab-l">LOT ${l.id} · ${sx}</div><div class="ab-p" id="abP">—</div><div class="ab-w" id="abW">OPENING</div></div>
+      <div class="auc-lot" id="aucLot" aria-hidden="true">LOT ${l.id}</div>
+      <svg class="auc-clock" id="aucClock" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="arc" id="abArc" cx="50" cy="50" r="44" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg>
+      <div class="auc-call" id="aucCall" aria-live="assertive"></div>
+      ${A.seats.map(seat).join("")}
+      <div class="seat me" id="seat-me" style="left:${C.RING_ME[0]}%;top:${C.RING_ME[1]}%"><span class="seat-bub"></span><img class="silk" src="${myIcon(64)}" alt=""><span class="tri"></span></div>
+    </div>
+    <div class="auc-panel">
+      <div class="auc-top"><h2 class="auc-h">Lot ${l.id} · ${esc(n)}</h2><div class="auc-k">TATTERSALLS · ${esc(S.sale.name.toUpperCase())}</div></div>
+      <div class="auc-ped">${h ? `<span><i>S</i><b>${esc(h.sire)}</b> ${starTxt(h.ss)}</span><span><i>D</i><b>${esc(h.dam)}</b> ${starTxt(h.ds)}</span>` : `<span><i>M</i><b>${esc(n)}</b> ${starTxt(l.m.stars)}</span><span>${l.m.inFoal ? `In foal to <b>${esc(l.m.inFoal.sire)}</b>` : "Not in foal"}</span>`}</div>
+      <div class="auc-facts"><span>${fact}</span><span>Guide <b>${money(l.guide)}</b></span><span>${A.to ? `You can go to <b>${money(A.to)}</b>` : `<b>${esc(A.why || "No money to bid")}</b>`}</span></div>
+      <div class="auc-now" aria-live="polite"><div class="lbl" id="aucLbl">Opening bid</div><div class="big" id="aucBig"></div><div class="who" id="aucWho">No bids yet</div></div>
+      <button class="btn auc-bid" type="button" id="aucBid" data-a="bid">Bid</button>
+      <div class="auc-auto"><span>Bid for me up to</span><button class="auc-sq" type="button" data-a="minus" aria-label="Lower my limit">−</button><span class="amt" id="autoAmt"></span><button class="auc-sq" type="button" data-a="plus" aria-label="Raise my limit">+</button><button class="auc-on" type="button" id="autoOn" data-a="auto" aria-pressed="false">Off</button></div>
+      <ul class="auc-log" id="aucLog"></ul>
+      <button class="btn line auc-x" type="button" id="aucLeave" data-a="leave">Leave the ring</button>
+    </div>`;
+}
+function aucClick(e) {
+  const b = e.target.closest("[data-a]"); if (!b || !A) return; const k = b.dataset.a;
+  if (k === "bid") aucPlace("me");
+  else if (k === "leave") aucLeave();
+  else if (k === "auto") { A.autoOn = !A.autoOn; aucPaint(); }
+  else if (k === "minus" || k === "plus") { const st = C.ringInc(A.auto) * 2; A.auto = Math.max(C.ringOpen(A.l), Math.min(A.to, A.auto + (k === "plus" ? st : -st))); aucPaint(); }
+}
+const aucNext = () => C.ringNext(A.l, A.price);
+const aucTimes = () => (A.price == null ? [3.2, 4.9, 6.3] : [2.2, 3.5, 4.8]);
+function aucWalk() {
+  if (!A) return; const el = aucEl("aucLot");
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !A.done) A.ang += 0.0035;
+  if (el) { el.style.left = (49.5 + 19 * Math.cos(A.ang)) + "%"; el.style.top = (51.5 + 13.5 * Math.sin(A.ang)) + "%"; }
+  A.raf = requestAnimationFrame(aucWalk);
+}
+// nearer their limit, the longer a rival hesitates
+function rivalWait(r, nx) { const q = nx / r.ceil, x = Math.random(); return Math.min(4.4, q < 0.7 ? 0.4 + x * 0.9 : q < 0.9 ? 0.9 + x * 1.6 : 1.8 + x * 2.5); }
+function aucTick() {
+  if (!A || A.done) return;
+  const e = (performance.now() - A.last) / 1000, nx = aucNext(); let who = null;
+  for (const r of A.seats) { if (r.i === A.lead || r.ceil < nx) { r.wait = null; continue; } if (r.wait == null) r.wait = rivalWait(r, nx); if (e >= r.wait && (!who || r.wait < who.wait)) who = r; }
+  if (who) return aucPlace(who.i);
+  if (A.autoOn && A.lead !== "me" && nx <= A.auto && nx <= A.to && e >= 0.6) return aucPlace("me");
+  const T3 = aucTimes(), call = e >= T3[2] ? 3 : e >= T3[1] ? 2 : e >= T3[0] ? 1 : 0;
+  if (call !== A.call) { A.call = call; if (call === 3) return aucHammer(); aucCall(call); }
+  const arc = aucEl("abArc"); if (arc) arc.setAttribute("stroke-dashoffset", (276.5 * (1 - Math.min(1, e / T3[2]))).toFixed(1));
+  aucEl("aucClock").classList.toggle("hot", call >= 2);
+}
+function aucCall(k) {
+  const txt = A.price == null ? ["", `Who'll start me at ${money(C.ringOpen(A.l))}?`, "Anyone at all?", ""][k] : ["", "Going once…", "Going twice…", ""][k];
+  const c = aucEl("aucCall"); c.className = "auc-call"; c.textContent = txt; void c.offsetWidth; if (txt) c.classList.add("pop");
+}
+function aucPlace(id) {
+  if (!A || A.done) return; const nx = aucNext();
+  if (id === "me" && (nx > A.to || A.lead === "me")) return;
+  A.price = nx; A.lead = id; A.last = performance.now(); A.call = -1; A.seats.forEach((r) => (r.wait = null));
+  const name = id === "me" ? "You" : A.seats[id].n;
+  A.log.unshift(`${money(nx)} · ${name}`); A.log = A.log.slice(0, 6);
+  const seat = aucEl("seat-" + id);
+  if (seat) { seat.querySelector(".seat-bub").textContent = money(nx); seat.classList.remove("pop"); void seat.offsetWidth; seat.classList.add("pop"); clearTimeout(seat._h); seat._h = setTimeout(() => seat.classList.remove("pop"), 1400); }
+  const p = aucEl("abP"); p.classList.remove("flash"); void p.offsetWidth; p.classList.add("flash");
+  aucCall(0); aucPaint();
+}
+function aucPaint() {
+  if (!A) return; const nx = aucNext(), me = A.lead === "me", lead = A.lead != null && !me ? A.seats[A.lead] : null;
+  aucEl("abP").textContent = money(A.price == null ? C.ringOpen(A.l) : A.price);
+  aucEl("abW").textContent = A.done ? (A.lead != null ? "SOLD" : "NOT SOLD") : me ? "BID: YOUR SEAT" : lead ? "BID: " + lead.sh.toUpperCase() : "OPENING";
+  aucEl("aucLbl").textContent = A.price == null ? "Opening bid" : "Current bid";
+  aucEl("aucBig").textContent = money(A.price == null ? C.ringOpen(A.l) : A.price);
+  const w = aucEl("aucWho"); w.className = "who " + (me ? "me" : lead ? "them" : "");
+  w.textContent = A.done && me ? "Knocked down to you" : A.done && lead ? `Sold to ${lead.n}` : A.done ? "Not sold" : me ? "You're the top bidder" : lead ? `${lead.n} has it` : "No bids yet";
+  const bid = aucEl("aucBid"), can = !A.done && !me && nx <= A.to;
+  bid.disabled = !can; bid.textContent = A.done ? "Hammer down" : me ? "You hold the bid" : !A.to ? A.why || "You can't bid" : nx > A.to ? `Can't go to ${money(nx)}` : `Bid ${money(nx)}`;
+  aucEl("autoAmt").textContent = money(A.auto);
+  const on = aucEl("autoOn"); on.textContent = A.autoOn ? "On" : "Off"; on.classList.toggle("on", A.autoOn); on.setAttribute("aria-pressed", A.autoOn); on.disabled = !A.to;
+  const lv = aucEl("aucLeave"); lv.disabled = !A.done && me; lv.textContent = A.done ? "Back to the catalogue" : "Leave the ring";
+  aucEl("aucLog").innerHTML = A.log.map((x) => `<li>${esc(x)}</li>`).join("");
+  A.seats.forEach((r) => { const s2 = aucEl("seat-" + r.i); if (s2) s2.classList.toggle("out", A.done || (r.i !== A.lead && r.ceil < nx)); });
+}
+function aucHammer() {
+  A.done = true; clearInterval(A.timer);
+  const l = A.l, c = aucEl("aucCall"), arc = aucEl("abArc"), n = C.lotName(l); if (arc) arc.setAttribute("stroke-dashoffset", 0);
+  const r = C.ringEnd(S, l.id, A.lead, A.price); let msg;
+  if (r === "won") { msg = "SOLD!"; A.out = { won: 1, text: `${n} is yours for ${money(A.price)}.` }; }
+  else if (r === "unsold") { msg = "Not sold"; A.out = { text: `Nobody bid on lot ${l.id}. ${n} leaves the ring unsold.` }; }
+  else { msg = "Sold"; A.out = { text: `Lot ${l.id} sold to ${A.seats[A.lead].n} for ${money(A.price)}.` }; }
+  c.className = "auc-call sold"; c.textContent = msg; void c.offsetWidth; c.classList.add("pop");
+  if (B.Sound && B.Sound.gavel) B.Sound.gavel();
+  A.log.unshift(A.out.won ? `Knocked down to you at ${money(A.price)}` : A.out.text); aucPaint(); save();
+  if (A.out.won) { const before = A.price; setTimeout(() => { if (A && A.out && A.out.won) aucClose(); }, 1800); tumble(-before); }
+}
+// walking out: the rivals settle it between themselves
+function aucLeave() {
+  if (!A) return; if (A.done) return aucClose(); if (A.lead === "me") return;
+  const r = C.ringFinish(S, A.l, A.price, A.lead); A.price = r.price; A.lead = r.lead; aucHammer(); aucClose();
+}
+function aucClose() {
+  if (!A) return; clearInterval(A.timer); cancelAnimationFrame(A.raf);
+  const out = A.out; A.box.removeEventListener("click", aucClick); A.box.remove(); A = null; document.body.classList.remove("auc-open");
+  if (out) toast(out.text); save(); render();
 }
 // a bloodstock agent (owner, 23 Nov): three standards; the better he is, the closer his read of a horse's talent
 function agentPanel() {
@@ -816,19 +998,21 @@ function sellPanel() {
     <div class="panel"><table class="kv">${L.map((x) => `<tr><td><b>${esc(x.n)}</b><i>${esc(x.what)}</i></td><td><button class="btn sm bad" type="button" data-act="ring" data-k="${x.kind}" data-id="${x.id}">Into the ring</button></td></tr>`).join("")}</table></div>`;
 }
 SCREEN.tatts = () => {
-  if (UI.lot) { const l = S.sale && S.sale.lots.find((x) => x.id === UI.lot); if (l && l.h) return horseView(l.h, "lot", l); UI.lot = null; }
+  if (UI.lot) { const l = S.sale && S.sale.lots.find((x) => x.id === UI.lot); if (l) return lotPage(l); UI.lot = null; }
   const ahead = Object.keys(C.SALES).map(Number).sort((a, b) => a - b);
-  const list = ahead.map((w) => { const d = w - S.week; return `<tr><td><b>${esc(C.SALES[w].name)}</b><i>${weekName(w)} · ${C.fmtSpan(w, S.yr)} · ${esc(C.SALES[w].blurb)}</i></td><td>${d === 0 ? "On now" : d < 0 ? "Next year" : d === 1 ? "Next week" : `In ${d} weeks`}</td></tr>`; }).join("");
+  const list = ahead.map((w) => { const d = w - S.week; return `<tr><td><b>${esc(C.SALES[w].name)}</b><i>${weekName(w)} · ${C.fmtSpan(w, S.yr)} · ${C.SALES[w].lots[0][1]} lots · ${esc(C.SALES[w].blurb)}</i></td><td>${d === 0 ? "On now" : d < 0 ? "Next year" : d === 1 ? "Next week" : `In ${d} weeks`}</td></tr>`; }).join("");
   const sell = S.horses.map((h) => `<tr><td><b>${esc(h.n)}</b><i>${who(h)}${h.or != null ? " · rated " + h.or : ""}</i></td><td><button class="btn sm bad" type="button" data-act="askSell" data-h="${h.id}">Sell · ${money(C.valueOf(S, h))}</button></td></tr>`).join("");
   const bf = C.boxesFree(S), pf = C.paddocksFree(S);
-  return `${S.sale ? `<div class="banner"><i>${weekName(S.week)} · ${S.sale.lots.filter((l) => !l.done).length} lots to come</i><b>${esc(S.sale.name)}</b><span>${esc(S.sale.blurb)}</span></div>
-      <p class="lede">${S.sale.reserve ? `<b>${money(Math.max(0, S.cash - S.sale.reserve))}</b> to spend (${money(S.sale.reserve)} kept back for the keep) ·` : `<b>${money(S.cash)}</b> to spend ·`} <b>${Math.max(0, bf)}</b> box${bf === 1 ? "" : "es"} free · <b>${pf}</b> paddock${pf === 1 ? "" : "s"} free. You know the pedigree, the look of them and what your trainer whispers. Another buyer wants every lot: bid until one of you stops.</p>
-      ${agentPanel()}
-      <div class="rows">${S.sale.lots.map((l) => lotCard(l)).join("")}</div>${sellPanel()}`
-    : `<div class="empty"><b>No sale at Tattersalls this week.</b><br>The sales come round through the year: the breeze-ups in spring, the yearlings in October, the mares in December.</div>`}
+  if (!S.sale) return `<div class="empty"><b>No sale at Tattersalls this week.</b><br>The sales come round through the year: the breeze-ups in spring, the yearlings in October, the mares in December.</div>
     <div class="sec"><h2>The sales this year</h2></div><div class="panel"><table class="kv">${list}</table></div>
-    <div class="sec"><h2>Sell a horse</h2></div>
-    <div class="panel">${sell ? `<table class="kv">${sell}</table>` : `<div class="empty">No horses in training.</div>`}</div>`;
+    <div class="sec"><h2>Sell a horse</h2></div><div class="panel">${sell ? `<table class="kv">${sell}</table>` : `<div class="empty">No horses in training.</div>`}</div>`;
+  const left = S.sale.lots.filter((l) => !l.done).length;
+  return `<div class="banner cat-cover"><i>Tattersalls · Park Paddocks, Newmarket · ${weekName(S.week)}</i><b>${esc(S.sale.name)}</b><span>${esc(S.sale.blurb)}</span><span class="cc-n">${S.sale.lots.length} lots · ${left} still to come under the hammer</span></div>
+    <p class="lede">${S.sale.reserve ? `<b>${money(Math.max(0, S.cash - S.sale.reserve))}</b> to spend (${money(S.sale.reserve)} kept back for the keep)` : `<b>${money(S.cash)}</b> to spend`} · <b>${Math.max(0, bf)}</b> box${bf === 1 ? "" : "es"} free · <b>${pf}</b> paddock${pf === 1 ? "" : "s"} free. Open a lot to read its page, then take it into the ring: the rival trainers bid against you.</p>
+    ${catList()}
+    ${agentPanel()}${sellPanel()}
+    <div class="sec"><h2>The sales this year</h2></div><div class="panel"><table class="kv">${list}</table></div>
+    <div class="sec"><h2>Sell a horse</h2></div><div class="panel">${sell ? `<table class="kv">${sell}</table>` : `<div class="empty">No horses in training.</div>`}</div>`;
 };
 
 // ---------------------------------------------------------------- the stud (National Stud)
@@ -1267,7 +1451,7 @@ const ACT = {
   horse: (d) => { UI.horse = +d.h || null; UI.lot = null; UI.planK = null; UI.routeLook = null; UI.planAll = false; UI.htab = d.t || "profile"; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
   htab: (d) => { UI.htab = d.k; UI.planAll = false; render(); },
   planAll: () => { UI.planAll = true; render(); },
-  lot: (d) => { UI.lot = +d.l; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
+  lot: (d) => { UI.lot = +d.l || null; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
   tile: (d) => { UI.tile = d.k; render(); },
   pickRace: (d) => { UI.picker = { kind: "race", rid: +d.r }; save(); drawPicker(); },
   pickHorse: (d) => { UI.picker = { kind: "horse", hid: +d.h }; save(); drawPicker(); },
@@ -1333,9 +1517,9 @@ const ACT = {
   withdraw: (d) => { const r = C.RACES[+d.r]; if (C.declared(S, r)) { toast("Declared to run: it's too late to withdraw.", true); return; } if (!confirmTwice(d)) return;
     act(() => C.withdraw(S, +d.h, r.m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
   picks: () => { const made = act(() => C.trainerPicks(S)); toast(made.length ? (made.length === 1 ? `The trainer has entered ${made[0].h.n} at ${made[0].r.m.course}.` : `The trainer has entered ${made.length} horses.`) : "The trainer sees nothing worth running for this week."); },
-  bid: (d) => { const l = S.sale.lots.find((x) => x.id === +d.l), r = act(() => C.bid(S, +d.l)), name = l.m ? l.m.n : l.h.n;
-    if (r === "won") { toast(`Sold! ${name} is yours.`); if (B.Sound.gavel) B.Sound.gavel(); } else if (r === "raised") toast(`${l.by} bids ${money(l.price)}.`); else if (BIDS[r]) toast(BIDS[r], true); },
-  passLot: (d) => { const l = S.sale.lots.find((x) => x.id === +d.l); act(() => C.pass(S, +d.l)); toast(`Sold to ${l.by} for ${money(l.price)}.`); },
+  ring2: (d) => aucOpen(+d.l),
+  catSort: (d) => { (UI.cat = UI.cat || { s: "lot", f: "all" }).s = d.k; render(); },
+  catFilt: (d) => { (UI.cat = UI.cat || { s: "lot", f: "all" }).f = d.k; render(); },
   sell: (d) => { UI.picker = null; UI.horse = null; const v = act(() => C.sell(S, +d.h)); toast(`Sold for ${money(v)}.`); },
   retire: (d) => { const h = C.horse(S, +d.h), ok = act(() => C.retire(S, +d.h)); if (!ok) { toast("That can't be done just now.", true); return; } UI.horse = null; toast(`${h.n} has gone to stud.`); open("stud"); },
   toYard: (d) => { const ok = act(() => C.moveToYard(S, +d.h)); UI.horse = null; render(); toast(ok ? "Into the yard." : "No box free.", !ok); },

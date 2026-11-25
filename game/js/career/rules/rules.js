@@ -458,24 +458,38 @@ function setCover(mid, sn) { const m = S.mares.find(x => x.id === mid), s = sn ?
 const guideOf = (sire, ds, looks) => nice((sire.fee * 0.55 + [0, 3, 8, 20, 45, 90][ds] * 1000) * [0.8, 0.92, 1.08, 1.3][looks == null ? 1 : looks]);
 const SALEW = [null, [{ 10000: 55, 30000: 38, 75000: 7 }, { 1: 50, 2: 35, 3: 15 }], [{ 10000: 30, 30000: 45, 75000: 22, 125000: 3 }, { 1: 30, 2: 40, 3: 25, 4: 5 }], [{ 10000: 12, 30000: 35, 75000: 35, 125000: 13, 200000: 5 }, { 1: 15, 2: 30, 3: 35, 4: 15, 5: 5 }],
   [{ 30000: 10, 75000: 30, 125000: 30, 200000: 30 }, { 2: 10, 3: 30, 4: 35, 5: 25 }], [{ 75000: 15, 125000: 35, 200000: 50 }, { 3: 20, 4: 40, 5: 40 }]];
+// one lot of each kind (genSale below deals a mixed batch; the career's sales ask for the kind and standard they want:
+// fw the weights of the stallions' fees, dw of the dams' stars)
+const WHN = [0, 1.1, 0.95, 0.8, 0.65, 0.5];
+const whisper = h => { const z = h.res / 10 + gauss() * WHN[tier()]; return z > 0.9 ? 3 : z > 0.2 ? 2 : z > -0.6 ? 1 : 0; };
+function saleYearling(fw, dw, o) {
+  const [sire, dam] = lotPair(() => +wpick(fw), () => pick(D.mares.filter(m => m.stars === +wpick(dw)))), h = foal(sire, dam, o || {});
+  const guide = guideOf(sire, dam.stars, h.looks);
+  return { ty: 'y', h, guide, wh: whisper(h), rmax: guide * Math.exp(gauss() * 0.28) * [0.8, 0.95, 1.1, 1.35][h.looks], by: pick(BUYERS), price: 0, lead: null, done: null };
+}
+// a horse in training: you know what you are getting (pot its potential; fw the fees its sire may have stood at)
+function saleHit(pot, age, fw, dmax) {
+  const [sire, dam] = lotPair(() => +wpick(fw || { 10000: 1, 30000: 1, 75000: 1 }), () => pick(D.mares.filter(m => m.stars <= (dmax || 3)))), h = foal(sire, dam, { age, pot, mat: age === 2 ? pick(['e', 'n']) : pick(['e', 'n', 'l']) });
+  h.runs = age === 2 ? ri(1, 4) : ri(4, 9); h.wins = ri(0, Math.min(2, h.runs)); h.pl = ri(1, 3); h.craft = 3; h.or = Math.round(ability(h, 1) + gauss() * 2 - 1); h.peak = h.or; h.perfs = [h.or];
+  // (owner, 24 Nov: "horses who have won can't run in maidens": the form figures are its runs, with exactly its wins
+  // and places in them, so the record, the form and the count of wins always agree)
+  { h.pl = Math.max(0, Math.min(h.pl, h.runs - h.wins)); const f = []; for (let i = 0; i < h.wins; i++) f.push(1); for (let i = 0; i < h.pl; i++) f.push(rnd() < 0.5 ? 2 : 3); while (f.length < h.runs) f.push(rnd() < 0.15 ? 0 : ri(4, 9));
+    for (let i = f.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [f[i], f[j]] = [f[j], f[i]]; } h.form = f; } h.earn = h.wins * 6000 + h.pl * 1500;
+  Object.assign(h.k, { pe: h.pot + gauss() * 3, pw: 5, mat: 2, trip: 2, build: 2, style: 2, temp: 2, con: 2, quirk: h.quirk ? 1 : 2 }); h.gs = { mat: h.mat, trip: h.trip, build: h.build, temp: h.temp, con: h.con };
+  for (let g = h.gr[0]; g <= h.gr[1]; g++) if (rnd() < 0.7) h.k.gr[g] = 2; regroundGuess(h);
+  const guide = valueOf(Object.assign({}, h, { age: age + 1 }));
+  return { ty: 't', h, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null };
+}
+function saleMare(st) {
+  const m0 = pick(D.mares.filter(m => m.stars === st)), guide = nice([0, 6, 15, 35, 80, 160][st] * 1000 * (0.85 + rnd() * 0.3));
+  return { ty: 'm', m: { id: S.nid++, n: m0.n, stars: m0.stars, opt: m0.opt, peak: m0.peak, gr: m0.gr, line: m0.line, code: m0.code, blocked: m0.blocked || [], age: ri(4, 8), cover: null, foals: 0 }, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null };
+}
 function genSale() {
-  const t = tier(), [fw, dw] = SALEW[t], lots = [], noise = [0, 1.1, 0.95, 0.8, 0.65, 0.5][t];
-  const whisper = h => { const z = h.res / 10 + gauss() * noise; return z > 0.9 ? 3 : z > 0.2 ? 2 : z > -0.6 ? 1 : 0; };
-  for (let i = 0; i < 8; i++) { const [sire, dam] = lotPair(() => +wpick(fw), () => pick(D.mares.filter(m => m.stars === +wpick(dw)))); const h = foal(sire, dam);
-    const guide = guideOf(sire, dam.stars, h.looks); lots.push({ ty: 'y', h, guide, wh: whisper(h), rmax: guide * Math.exp(gauss() * 0.28) * [0.8, 0.95, 1.1, 1.35][h.looks], by: pick(BUYERS), price: 0, lead: null, done: null }); }
+  const t = tier(), [fw, dw] = SALEW[t], lots = [];
+  for (let i = 0; i < 8; i++) lots.push(saleYearling(fw, dw));
   lots.sort((a, b) => a.guide - b.guide);
-  for (let i = 0; i < 2; i++) { // horses in training: you know what you are getting
-    const [sire, dam] = lotPair(() => pick([10000, 30000, 75000]), () => pick(D.mares.filter(m => m.stars <= 3))), age = ri(2, 4), h = foal(sire, dam, { age, pot: 60 + t * 5 + ri(0, 14), mat: age === 2 ? pick(['e', 'n']) : pick(['e', 'n', 'l']) });
-    h.runs = ri(4, 9); h.wins = ri(0, 2); h.pl = ri(1, 3); h.craft = 3; h.or = Math.round(ability(h, 1) + gauss() * 2 - 1); h.peak = h.or; h.perfs = [h.or];
-    // (owner, 24 Nov: "horses who have won can't run in maidens": the form figures are its runs, with exactly its wins
-    // and places in them, so the record, the form and the count of wins always agree)
-    { h.pl = Math.min(h.pl, h.runs - h.wins); const f = []; for (let i = 0; i < h.wins; i++) f.push(1); for (let i = 0; i < h.pl; i++) f.push(rnd() < 0.5 ? 2 : 3); while (f.length < h.runs) f.push(rnd() < 0.15 ? 0 : ri(4, 9));
-      for (let i = f.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [f[i], f[j]] = [f[j], f[i]]; } h.form = f; } h.earn = h.wins * 6000 + h.pl * 1500;
-    Object.assign(h.k, { pe: h.pot + gauss() * 3, pw: 5, mat: 2, trip: 2, build: 2, style: 2, temp: 2, con: 2, quirk: h.quirk ? 1 : 2 }); h.gs = { mat: h.mat, trip: h.trip, build: h.build, temp: h.temp, con: h.con };
-    for (let g = h.gr[0]; g <= h.gr[1]; g++) if (rnd() < 0.7) h.k.gr[g] = 2; regroundGuess(h);
-    const guide = valueOf(Object.assign({}, h, { age: age + 1 })); lots.push({ ty: 't', h, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null }); }
-  for (let i = 0; i < 2; i++) { const st = +wpick(dw), m0 = pick(D.mares.filter(m => m.stars === st)); const guide = nice([0, 6, 15, 35, 80, 160][st] * 1000 * (0.85 + rnd() * 0.3));
-    lots.push({ ty: 'm', m: { id: S.nid++, n: m0.n, stars: m0.stars, opt: m0.opt, peak: m0.peak, gr: m0.gr, line: m0.line, code: m0.code, blocked: m0.blocked || [], age: ri(4, 8), cover: null, foals: 0 }, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null }); }
+  for (let i = 0; i < 2; i++) { const age = ri(2, 4); lots.push(saleHit(60 + t * 5 + ri(0, 14), age, { 10000: 1, 30000: 1, 75000: 1 })); }
+  for (let i = 0; i < 2; i++) lots.push(saleMare(+wpick(dw)));
   return lots;
 }
 const arriving = () => S.young.filter(y => y.due === S.season + 1);
@@ -504,6 +518,6 @@ const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, C
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
-  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, arriving, boxesFree, nextBid, bid, pass, newYear };
+  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, saleYearling, saleHit, saleMare, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);

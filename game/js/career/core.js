@@ -254,7 +254,7 @@ function pastRuns(S, h) {
 const LOOKKEYS = [["mat", ["e", "n", "l"]], ["build", ["gal", "agi", "ver"]], ["temp", ["calm", "even", "hot"]]];
 function yardRead(h) { if (!h || !h.k || h.age < 1) return; for (const [key, opts] of LOOKKEYS) if (!h.k[key]) { h.gs[key] = R.guess(h, key, opts); h.k[key] = 1; } }
 // what the hub keeps on a horse beside the rules' own record
-const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
+const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: h.colour || pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
 // a homebred at the stud: a foal (age 0) or a yearling (age 1), waiting to come into training at two
 function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(s, m, { bred: 1, cost: Math.round(s.fee * 0.4) }); y.age = age; y.stage = age ? "yearling" : "foal"; return extras(S, y); }
 // THE START (owner, 22 Nov: "how do we start that gives you the agency to kick on, and not just be reliant on luck of
@@ -308,48 +308,57 @@ function drawGoing(S, m) {
   const o = reg === "Ireland" ? GOING_IRE(mo) : reg && reg !== "France" ? GOING_FAST : mo; let u = rnd(S) * 100; const tot = o.reduce((a, b) => a + b, 0); u *= tot / 100;
   for (let i = 0; i < 5; i++) { u -= o[i]; if (u < 0) return GOINGS[i]; } return "Good";
 }
-// The sales through the year (their usual weeks at Tattersalls). The lots themselves are the rules' (TBRULES.genSale),
-// shared out by kind: yearlings in October (the dearest in Book 1), breeze-up two-year-olds in spring (a yearling lot
-// a year older that has galloped against the clock), horses in training, and mares and foals in December.
-const SALES = { 4: { name: "The Craven Breeze-Up Sale", lots: [["breeze", 8]], blurb: "Two-year-olds, ready to run. Each has galloped two furlongs against the clock." },
-  // (owner, 24 Nov: "keep sales split to their types, they are very different": one kind of lot to a sale)
-  6: { name: "The Guineas Breeze-Up Sale", lots: [["breeze", 7]], blurb: "Later-maturing two-year-olds, ready to run. Each has galloped against the clock." },
-  16: { name: "The July Sale", lots: [["hit", 8]], blurb: "Horses in training: instant runners with form in the book." },
-  29: { name: "October Yearling Sale, Book 1", lots: [["yearling", 8, 1]], blurb: "The best-bred yearlings of the year. They race next season." },
-  30: { name: "October Yearling Sale, Book 2", lots: [["yearling", 8, 2]], blurb: "Well-bred yearlings at more reachable prices." },
-  31: { name: "October Yearling Sale, Books 3 and 4", lots: [["yearling", 10, 3]], blurb: "The bargain books: cheap yearlings, and now and then a good one." },
-  32: { name: "The Autumn Horses in Training Sale", lots: [["hit", 10]], blurb: "The big clear-out: horses of every age and rating." },
-  33: { name: "The December Foal Sale", lots: [["foal", 8]], blurb: "This year's foals: the cheapest way into a well-bred racehorse, two years from the track." },
-  34: { name: "The December Mares Sale", lots: [["mare", 8]], blurb: "Broodmares, some in foal: the stud's shopping week." } };
+// The sales through the year (their usual weeks at Tattersalls), one kind of lot to each (owner, 24 Nov: "keep sales split
+// to their types, they are very different"). Each sale has its own standard (owner, 25 Nov: "they're mainly quite poor:
+// only one worth me looking at"): q.f weighs the fees of the lots' sires, q.d the dams' stars, so Book 1 is the
+// best-bred of the year and Book 3 the bargain basement, whatever the size of your yard. The breeze-ups are forward
+// types (q.mat). The horses-in-training sales give a spread of ratings (q.pot: bands of potential, weighted; q.age).
+const SALES = {
+  4: { name: "The Craven Breeze-Up Sale", lots: [["breeze", 20]], q: { f: { 10000: 10, 30000: 30, 75000: 35, 125000: 18, 200000: 7 }, d: { 2: 25, 3: 35, 4: 27, 5: 13 }, mat: { e: 70, n: 30 } },
+    blurb: "The pick of the spring's two-year-olds: forward, ready to run, and each breezed two furlongs against the clock." },
+  6: { name: "The Guineas Breeze-Up Sale", lots: [["breeze", 18]], q: { f: { 10000: 40, 30000: 45, 75000: 15 }, d: { 1: 20, 2: 35, 3: 35, 4: 10 }, mat: { e: 50, n: 50 } },
+    blurb: "More two-year-olds ready to run, at kinder prices. Each has breezed two furlongs against the clock." },
+  16: { name: "The July Sale", lots: [["hit", 22]], q: { pot: [[58, 68, 25], [68, 78, 30], [78, 88, 25], [88, 98, 15], [98, 108, 5]], age: { 2: 30, 3: 45, 4: 25 } },
+    blurb: "Horses in training: instant runners with form in the book, from handicappers to a few with black type in them." },
+  29: { name: "October Yearling Sale, Book 1", lots: [["yearling", 32, 1]], q: { f: { 75000: 25, 125000: 35, 200000: 40 }, d: { 3: 25, 4: 40, 5: 35 } },
+    blurb: "The best-bred yearlings of the year, by the leading sires out of black-type families. They race next season." },
+  30: { name: "October Yearling Sale, Book 2", lots: [["yearling", 28, 2]], q: { f: { 30000: 40, 75000: 45, 125000: 15 }, d: { 2: 30, 3: 45, 4: 25 } },
+    blurb: "Well-bred yearlings at more reachable prices." },
+  31: { name: "October Yearling Sale, Books 3 and 4", lots: [["yearling", 28, 3]], q: { f: { 10000: 60, 30000: 40 }, d: { 1: 40, 2: 40, 3: 20 } },
+    blurb: "The bargain books: cheap yearlings, and now and then a good one." },
+  32: { name: "The Autumn Horses in Training Sale", lots: [["hit", 26]], q: { pot: [[50, 60, 20], [60, 70, 25], [70, 80, 25], [80, 90, 18], [90, 100, 9], [100, 110, 3]], age: { 2: 35, 3: 35, 4: 20, 5: 10 } },
+    blurb: "The big clear-out: horses of every age and rating." },
+  33: { name: "The December Foal Sale", lots: [["foal", 22]], q: { f: { 10000: 30, 30000: 35, 75000: 25, 125000: 8, 200000: 2 }, d: { 1: 15, 2: 30, 3: 30, 4: 20, 5: 5 } },
+    blurb: "This year's foals: the cheapest way into a well-bred racehorse, two years from the track." },
+  34: { name: "The December Mares Sale", lots: [["mare", 18]], q: { st: { 1: 15, 2: 25, 3: 30, 4: 20, 5: 10 }, inFoal: 0.5 },
+    blurb: "Broodmares, many in foal: the stud's shopping week." } };
+// the catalogue's order: as at Tattersalls, by the dam's name (a mare by her own)
+const damOf = (l) => (l.m ? l.m.n : l.h.dam);
+const catOrder = (a, b) => damOf(a).localeCompare(damOf(b)) || lotName(a).localeCompare(lotName(b));
 // ---------------------------------------------------------------- the opening sale: the first week's shopping
-// Horses in training (ready to run, with a rating and form), in three
-// price bands. In each band one lot is a fair buy (its rival buyer is less keen), and one unexposed three-year-old
-// is better than his mark (the trainer's read hints at it). Each lot carries a vet's note and the trainer's first read.
+// Horses in training (ready to run, with a rating and form), in three price bands. In each band one lot is a fair buy (its
+// rival buyers are less keen), and one unexposed three-year-old is better than his mark (the trainer's read hints at it).
+// Each lot carries a vet's note and the trainer's first read. (25 Nov: 18 lots, rated about 50 to 90, was 12)
 function openingSale(S) {
-  use(S); const pool = [], ys = [], keep = [];
-  for (let k = 0; k < 30; k++) for (const l of R.genSale()) (l.ty === "t" && l.h.age >= 3 ? pool : l.ty === "y" ? ys : keep).push(l);
-  const fair = (l) => { l.rmax = l.guide * (0.72 + rnd(S) * 0.1); };
+  use(S); const all = [], spare = [];
+  const POT = [[55, 66, 4], [66, 76, 6], [76, 86, 5], [86, 96, 3]];
+  for (const [lo, hi, n] of POT) for (let i = 0; i < n; i++) { const pot = Math.round(lo + rnd(S) * (hi - lo)), age = 3 + Math.floor(rnd(S) * 3);
+    all.push(R.saleHit(pot, age, pot >= 86 ? { 75000: 1, 125000: 1 } : pot >= 72 ? { 30000: 1, 75000: 1 } : { 10000: 1, 30000: 1 }, pot >= 86 ? 5 : 3)); }
   const priced = (l) => { const h = l.h, d = Math.round(R.ability(h, 1) - R.ability(h)); if (d) { h.or -= d; h.peak = h.or; h.perfs = [h.or]; }
     l.guide = R.nice(R.valueOf(h)); l.rmax = l.guide * Math.exp(R.gauss() * 0.2); return l; };
-  pool.forEach(priced);
-  // the dearer band: a few made better (and priced as such)
-  const dear = pool.splice(0, 3); for (const l of dear) { const h = l.h, up = 10 + Math.floor(rnd(S) * 8); h.pot += up; h.k.pe += up; h.or = Math.round(R.ability(h) + R.gauss() * 2 - 1); h.peak = h.or; h.perfs = [h.or]; priced(l); }
-  const band = (lo, hi, n) => { const got = pool.filter((l) => l.guide >= lo && l.guide < hi).slice(0, n); for (const l of got) pool.splice(pool.indexOf(l), 1); return got; };
-  const cheap = band(0, 12000, 4), mid = band(12000, 30000, 4);
-  // one unexposed three-year-old in the middle band is better than his mark: the trainer half sees it
-  const un = pool.find((l) => l.h.age === 3 && l.guide >= 9000 && l.guide < 30000) || pool.find((l) => l.h.age === 3) || pool.find((l) => l.guide < 30000);
-  if (un) { pool.splice(pool.indexOf(un), 1); const h = un.h; h.runs = 3; h.wins = 0; h.form = [5, 3, 4]; h.pot += 7; h.k.pe += 3; un.gem = 1; mid.push(un); }
-  const hits = [cheap, mid, dear];
-  for (const b of hits) if (b.length) fair(b[Math.floor(rnd(S) * b.length)]);
-  // (no breeze-up two-year-olds here: they have their own sales, the Craven in week 4 and the Guineas in week 6)
-  const pick3 = [];
-  const lots = [];
-  for (const b of hits) for (const l of b.sort((a, c) => a.guide - c.guide)) { l.kind = "hit"; lots.push(l); }
-  lots.push(...pick3);
-  lots.forEach((l, i) => { l.id = i + 1; l.vet = vetNote(l.h); l.read = firstRead(l.h, l); l.by = bidderFor(S, l); });
-  freeNames(S, pool.concat(ys.filter((l) => !pick3.includes(l))).concat(keep.filter((l) => l.h)));
+  all.forEach(priced);
+  // one unexposed three-year-old is better than his mark: the trainer half sees it
+  const un = all.find((l) => l.h.age === 3 && l.guide >= 9000 && l.guide < 30000) || all.find((l) => l.h.age === 3);
+  if (un) { const h = un.h; h.runs = 3; h.wins = 0; h.pl = 1; h.form = [5, 3, 4]; h.earn = 1500; h.pot += 7; h.k.pe += 3; un.gem = 1; }
+  // in each price band one lot is a fair buy
+  for (const [lo, hi] of [[0, 12000], [12000, 30000], [30000, 1e9]]) { const b = all.filter((l) => l.guide >= lo && l.guide < hi && !l.gem); if (b.length) { const f = b[Math.floor(rnd(S) * b.length)]; f.rmax = f.guide * (0.72 + rnd(S) * 0.1); } }
+  const lots = all.sort(catOrder);
+  lots.forEach((l, i) => { l.kind = "hit"; l.id = i + 1; l.h.colour = coatPick(S); l.vet = vetNote(l.h); l.read = firstRead(l.h, l); l.by = bidderFor(S, l); });
+  freeNames(S, spare);
   return { week: S.week, name: "The Opening Sale", blurb: "Horses in training, ready to run, with form and a mark: your first string. Everything known about each lot is in the catalogue. Two-year-olds come at the Craven Breeze-Up in week 4.", lots, opening: 1, reserve: 15000 };
 }
+const COATS = ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"];
+const coatPick = (S) => pick(S, COATS);
 // the vet's word on a lot (it tells you its constitution, which is then known)
 function vetNote(h) {
   if (h.k) { h.k.con = 2; h.gs.con = h.con; }
@@ -477,31 +486,111 @@ function ringConsigned(S) {
 }
 // names of lots nobody of yours bought go back in the hat
 const freeNames = (S, lots) => { for (const l of lots) if (l.h && l.done !== "you") delete S.used[l.h.n]; };
+// a sale's catalogue: its lots, of its own kind and standard (SALES above)
 function makeSale(S, def) {
-  use(S); const lots = [], spare = [], taken = new Set(S.mares.map((m) => m.n));
-  const batch = (ty, calls) => { const out = []; for (let k = 0; k < calls; k++) for (const l of R.genSale()) (l.ty === ty ? out : spare).push(l); return out; };
-  const scale = (l, k) => { l.guide = R.nice(l.guide * k); l.rmax *= k; };
-  for (const [kind, n, book] of def.lots) {
-    let got = [];
-    if (kind === "mare") { for (let k = 0; k < 8 && got.length < n; k++) for (const l of batch("m", 1)) { if (got.length < n && !taken.has(l.m.n)) { taken.add(l.m.n); l.m.inFoal = null; got.push(l); } } }
-    else if (kind === "hit") { got = batch("t", Math.ceil(n / 2)).slice(0, n);
-      // the rules rate a sale horse as it will be at the season's end: in a spring or summer sale it is rated as it is today
-      for (const l of got) { const h = l.h, d = Math.round(R.ability(h, 1) - R.ability(h)); if (S.week < 30 && d) { h.or -= d; h.peak = h.or; h.perfs = [h.or]; const g = R.valueOf(h); l.rmax *= g / l.guide; l.guide = g; } } }
-    else { const pool = batch("y", book === 1 || book === 3 ? 3 : book === 2 ? 2 : Math.ceil(n / 8)).sort((a, b) => a.guide - b.guide);
-      if (book === 1) got = pool.slice(-n); else if (book === 3) got = pool.slice(0, n); else if (book === 2) got = pool.slice(Math.floor((pool.length - n) / 2)).slice(0, n);
-      else { got = pool.slice(); while (got.length > n) got.splice(Math.floor(rnd(S) * got.length), 1); }
-      for (const l of got) { const h = l.h;
-        if (kind === "breeze") { h.age = 2; R.evid(h, 0.3); scale(l, 1.2); l.secs = Math.round((23.6 - (h.k.pe - 80) / 30 + (rnd(S) - 0.5) * 0.16) * 100) / 100; }
-        else if (kind === "foal") { h.age = 0; scale(l, 0.6); } }
-      spare.push(...pool.filter((l) => !got.includes(l))); }
-    for (const l of got) { l.kind = kind; l.id = lots.length + 1; lots.push(l); if (l.h) { l.read = firstRead(l.h, l); if (kind === "hit") l.vet = vetNote(l.h); } }
+  use(S); const lots = [], spare = [], q = def.q || {}, taken = new Set(S.mares.map((m) => m.n)), seen = new Set();
+  const wp = (w) => { let t = 0; for (const k in w) t += w[k]; let x = rnd(S) * t; for (const k in w) { x -= w[k]; if (x <= 0) return +k; } return +Object.keys(w)[0]; };
+  for (const [kind, n] of def.lots) {
+    const got = [];
+    for (let k = 0; got.length < n && k < n * 4; k++) {
+      let l;
+      if (kind === "mare") { l = R.saleMare(wp(q.st)); if (taken.has(l.m.n)) continue; taken.add(l.m.n);
+        const m = l.m; m.inFoal = null;
+        if (rnd(S) < q.inFoal) { const ok = R.D.stallions.filter((x) => R.lotMatch(x, m) && !R.pairProblem(x, m) && x.fee <= [0, 30000, 75000, 125000, 200000, 200000][m.stars]);
+          if (ok.length) { const st = pick(S, ok); m.inFoal = { sire: st.n, due: S.yr + 1 }; l.guide = R.nice(l.guide * 1.15 + st.fee * 0.5); l.rmax = l.guide * Math.exp(R.gauss() * 0.22); } } }
+      else if (kind === "hit") { const band = (() => { let t = 0; for (const x of q.pot) t += x[2]; let u = rnd(S) * t; for (const x of q.pot) { u -= x[2]; if (u <= 0) return x; } return q.pot[0]; })();
+        const pot = Math.round(band[0] + rnd(S) * (band[1] - band[0])), age = wp(q.age);
+        l = R.saleHit(pot, age, pot >= 88 ? { 75000: 1, 125000: 1 } : pot >= 72 ? { 30000: 1, 75000: 1 } : { 10000: 1, 30000: 1 }, pot >= 88 ? 5 : pot >= 72 ? 4 : 3);
+        // the rules rate a sale horse as it will be at the season's end: in a spring or summer sale it is rated as it is today
+        const h = l.h, d = Math.round(R.ability(h, 1) - R.ability(h)); if (S.week < 30 && d) { h.or -= d; h.peak = h.or; h.perfs = [h.or]; const g = R.valueOf(h); l.rmax *= g / l.guide; l.guide = g; } }
+      else { const o = kind === "breeze" ? { mat: rnd(S) * (q.mat.e + q.mat.n) < q.mat.e ? "e" : "n" } : {};
+        l = R.saleYearling(q.f, q.d, o); const h = l.h;
+        // (owner, 25 Nov: "some of them are rated 25") a breeze-up two-year-old is a forward type, and its breeze is how
+        // fast it is now: about 21 to 23 seconds for the two furlongs, quicker the better it is today, sprinters a touch quicker
+        if (kind === "breeze") { h.age = 2; R.evid(h, 0.3); h.gs.mat = R.guess(h, "mat", ["e", "n", "l"]); h.k.mat = 1; l.guide = R.nice(l.guide * 1.2); l.rmax *= 1.2;
+          l.secs = Math.round((22.35 - (R.ability(h) - 65) / 30 - (h.trip <= 1 ? 0.12 : 0) + R.gauss() * 0.14) * 100) / 100; }
+        else if (kind === "foal") { h.age = 0; l.guide = R.nice(l.guide * 0.6); l.rmax *= 0.6; } }
+      // one lot to a dam where it can be (a mare has one foal a year); the name never twice
+      if (l.h && (seen.has(l.h.n) || seen.has("d|" + l.h.dam) && k < n * 3)) { spare.push(l); continue; } if (l.h) seen.add(l.h.n), seen.add("d|" + l.h.dam);
+      l.kind = kind; got.push(l);
+    }
+    lots.push(...got);
   }
+  lots.sort(catOrder);
+  lots.forEach((l, i) => { l.id = i + 1; if (l.h) { l.h.colour = coatPick(S); l.read = firstRead(l.h, l); l.vet = l.kind === "hit" || l.kind === "breeze" ? vetNote(l.h) : scopeNote(S, l.h); } l.by = bidderFor(S, l); });
   freeNames(S, spare);
-  for (const l of lots) l.by = bidderFor(S, l);
   return { week: S.week, name: def.name, blurb: def.blurb, lots };
 }
+// a yearling's or a foal's vet's note: the X-rays and the scope, which tell you little about its constitution (that is learned in training)
+function scopeNote(S, h) { const r = jhash(h.n, "scope"); return h.con === "del" && r < 0.5 ? "X-rays show a small chip in a hock. The vet doesn't expect it to matter." : r < 0.12 ? "Scoped: a slightly slack palate, which often tightens up with age." : "Scoped and X-rayed. Clean."; }
+
+// ---------------------------------------------------------------- the sale ring (owner, 25 Nov: "the sales are still a bit non-eventy:
+// use the auction-style UI from the short game"). The live auction is drawn by ui.js; these are its rules, shared with the
+// robots' careers (ringAuto). Five of the rival trainers sit round the ring for each lot, the yards that buy at its
+// price; each will go to his own limit (or sits this one out). The one most keen goes to the lot's market value (l.rmax);
+// the others stop short of it. Fixed per lot, so leaving the page and coming back can't change who wants it.
+const RING_SEATS = [[27, 23], [73, 23], [9, 47], [91, 51], [23, 87]], RING_ME = [77, 86], RING_C = ["#d9b04f", "#e0603f", "#6fa3c0", "#9b7ccc", "#5fb07f"];
+const lotTier = (g) => (g >= 60000 ? 1 : g >= 25000 ? 2 : g >= 9000 ? 3 : 4);
+function ringSeats(S, l) {
+  const T = trainers(S), tier = lotTier(l.guide), key = lotName(l) + S.yr + "|" + S.week;
+  const near = T.list.filter((t) => Math.abs(t.tier - tier) <= 1 && t.n !== l.by).sort((a, b) => jhash(key, a.n) - jhash(key, b.n));
+  const lead = T.list.find((t) => t.n === l.by) || near.shift(), list = [lead, ...near.slice(0, 4)];
+  for (const t of T.list) { if (list.length >= 5) break; if (!list.includes(t)) list.push(t); }
+  return list.map((t, i) => { const keen = i === 0 || jhash(key, t.n + "k") < 0.6;
+    return { i, n: t.n, sh: t.n.split(" ").slice(-1)[0], c: RING_C[i], seat: RING_SEATS[i], ceil: !keen ? 0 : i === 0 ? l.rmax : l.rmax * (0.5 + 0.42 * jhash(key, t.n + "c")) }; });
+}
+// the auctioneer's steps (smaller at a cheap lot, as in the real ring), and where he starts (about half the guide)
+const ringInc = (p) => (p < 5000 ? 250 : p < 10000 ? 500 : p < 30000 ? 1000 : p < 60000 ? 2000 : p < 120000 ? 5000 : p < 300000 ? 10000 : 25000);
+const ringOpen = (l) => Math.max(1000, R.nice(l.guide * 0.5));
+const ringNext = (l, price) => (price == null ? ringOpen(l) : price + ringInc(price));
+// how far you can go on this lot (money and room), and why not if you can't bid at all
+function ringCan(S, l) {
+  use(S); const toStud = l.kind === "yearling" || l.kind === "foal";
+  const full = l.m ? paddocksFree(S) <= 0 : toStud ? youngRoom(S) <= 0 : boxesFree(S) <= 0;
+  return { full, to: Math.max(0, S.cash - (S.sale.reserve || 0)), why: full ? (l.m ? "No paddock free" : toStud ? "No room at the stud" : "No box free in the yard") : "" };
+}
+// into the ring: the lot is marked (a reload now and it has gone to the rivals: ringLost on the next load)
+function ringStart(S, lotId) { const l = lotOf(S, lotId); if (!l || l.done) return null; l.ring = 1; return ringSeats(S, l); }
+// the rivals settle it between themselves from where it stands (you walked out, or the page closed)
+function ringFinish(S, l, price, lead) {
+  const seats = ringSeats(S, l); let k = 0;
+  for (;;) { const nx = ringNext(l, price), keen = seats.filter((r) => r.i !== lead && r.ceil >= nx); if (!keen.length || ++k > 400) break;
+    lead = keen[Math.floor(jhash(lotName(l), "walk" + k) * keen.length)].i; price = nx; }
+  return { lead, price };
+}
+// the hammer: to you (bought), to a rival seat, or not sold
+function ringEnd(S, lotId, who, price) {
+  use(S); const l = lotOf(S, lotId); if (!l || l.done) return null; delete l.ring;
+  if (who === "me") return takeLot(S, l, price);
+  if (who == null) { l.done = "out"; l.price = 0; return "unsold"; }
+  const seat = ringSeats(S, l)[who]; l.done = "riv"; l.by = seat.n; l.price = price; return "sold";
+}
+// lots left marked in the ring by a closed page go to the rivals
+function ringLost(S) { if (!S.sale) return; for (const l of S.sale.lots) if (l.ring && !l.done) { const r = ringFinish(S, l, null, null); ringEnd(S, l.id, r.lead, r.price); } }
+// bought: paid for, and into the yard, the stud or the paddocks
+function takeLot(S, l, p) {
+  const c = ringCan(S, l); if (c.full) return "full"; if (p > S.cash) return "cash";
+  const toStud = l.kind === "yearling" || l.kind === "foal";
+  noted({ cat: "Horses bought", text: `${lotName(l)}${l.m ? ", a broodmare" : l.h.age ? `, ${l.h.age}yo ${SEXN[l.h.sex]} by ${l.h.sire}` : `, a foal by ${l.h.sire}`} (${S.sale.name})`, hid: l.h ? l.h.id : 0 }, () => R.cash(-p, "purchase"));
+  l.done = "you"; l.price = p;
+  if (l.m) { S.mares.push(l.m); return "won"; }
+  const h = l.h; h.cost = p; extras(S, h, { fromSale: l.kind !== "hit" }); pastRuns(S, h);
+  if (toStud) { h.stage = l.kind; S.young.push(h); } else S.horses.push(h);
+  if (l.read) h.read = l.read;
+  const a = agentOf(S); if (a) { R.evid(h, a.learn); pay(S, "Sales", `${a.n}'s commission on ${h.n} (${Math.round(a.com * 100)}%)`, -Math.round(p * a.com)); }
+  return "won";
+}
+// a whole auction at once, for a buyer who bids up to a limit (the robots' careers; the same rules as the live ring)
+function ringAuto(S, lotId, lim) {
+  use(S); const l = lotOf(S, lotId); if (!l || l.done) return null; const c = ringCan(S, l), seats = ringSeats(S, l), top = Math.min(lim, c.full ? 0 : c.to);
+  let price = null, lead = null;
+  for (let k = 0; k < 400; k++) { const nx = ringNext(l, price), keen = seats.filter((r) => r.i !== lead && r.ceil >= nx);
+    if (lead !== "me" && nx <= top) { price = nx; lead = "me"; continue; }
+    if (!keen.length) break; lead = keen[Math.floor(rnd(S) * keen.length)].i; price = nx; }
+  return ringEnd(S, l.id, lead, price);
+}
 function startWeek(S, first) {
-  use(S); if (S.sale) freeNames(S, S.sale.lots);
+  use(S); if (S.sale) { ringLost(S); freeNames(S, S.sale.lots); }
   J.startWeek(S, S.week);
   if (S.week >= 36) S.prog = 0;                                  // after 1 January the horses are a year older and at the start of that year's growing
   S.going = {}; for (const m of MEETS_OF[S.week - 1]) S.going[m.i] = drawGoing(S, m);
@@ -1636,7 +1725,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, jhash, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
