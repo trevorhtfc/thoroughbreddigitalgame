@@ -1006,3 +1006,5 @@ html.lite body.auc-open #view,html.lite body.auc-open .sheet-wrap,html.lite body
 html.lite .auc-img{animation:none}
 .catpg .lagent{margin:10px 0}.catpg .kvet{margin:12px 0 0}.catpg .knote{margin:10px 0}
 .cp-quick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 0!important}.cp-quick span{font-size:14px;color:var(--tb-muted)}.cp-quick b{color:var(--tb-ink)}.cp-quick .btn.ring{min-height:36px;font-size:14px}
+.cs-t .beta{font-size:13px;vertical-align:.5em}
+.cstart .names-note{margin:16px 0 0;text-align:center;max-width:none}

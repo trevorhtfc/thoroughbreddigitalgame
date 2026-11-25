@@ -2008,3 +2008,8 @@ details.fold > summary > span{font-size:13px}
 .menu-head .menu-play{margin-top:0}
 @media (max-width:820px){ .door{padding:16px 16px} .door b{font-size:28px} .door span{font-size:14px} .menu-doors{padding:2vh 0} }
 .menu-acct{align-self:flex-start;margin-bottom:6px}
+
+/* (owner, 25 Nov) the career is in beta; the note on real horses' names */
+.beta{display:inline-block;margin-left:8px;padding:2px 7px 1px;border-radius:3px;background:#e8cf8e;color:#1f2a20;font-family:Jost,sans-serif;font-style:normal;font-weight:600;font-size:11px;letter-spacing:.16em;line-height:1.4;text-transform:uppercase;vertical-align:middle}
+.names-note{max-width:520px;margin:6px 0 0;font-size:12px;line-height:1.5;color:rgba(246,241,230,.72)}
+.names-note a{color:#e8cf8e;text-decoration:underline;overflow-wrap:anywhere}

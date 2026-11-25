@@ -1570,12 +1570,13 @@ function drawStart(fromCloud) {
       <span class="t"><b>${esc(m.stable || "Your stable")}</b><i>Season ${m.yr || 1} · ${m.day ? C.fmtDay(m.day, m.yr) : ""} · ${money(m.cash || 0)} · ${m.horses} horse${m.horses === 1 ? "" : "s"}</i><small>Saved ${ago(m.saved)}${m.remote ? " · in your account" : m.newer ? " · a newer copy in your account" : m.inAcct ? " · in your account too" : ""}</small></span>
       <span class="b"><button class="btn" type="button" data-act="startGo" data-id="${m.id}" ${m.remote ? 'data-remote="1"' : ""} ${m.newer ? 'data-newer="1"' : ""}>${m.id === x.cur ? "Continue" : "Play"}</button><button class="btn line sm" type="button" data-act="startDel" data-id="${m.id}">Delete</button></span></div>`;
   el.innerHTML = `<div class="cs-in"><a class="cs-home" href="index.html?home">${BACK}Thoroughbred · Career or Daily Challenge</a>
-      <div class="cs-k">Newmarket · season after season</div><h1 class="cs-t"><span>Thoroughbred</span><b>Career</b></h1>
+      <div class="cs-k">Newmarket · season after season</div><h1 class="cs-t"><span>Thoroughbred</span><b>Career <em class="beta">Beta</em></b></h1>
       ${CRASH ? `<p class="cs-crash"><b>The game closed unexpectedly last time.</b> Your career is saved: pick it up below.${/^watch/.test(CRASH.what) ? " The 3D race view is off on this device for now: races show as the quick 2D version, and you can turn 3D back on from race day." : ""}<br><small>Last step: ${esc(CRASH.what)}</small></p>` : ""}
       <p class="cs-lede">Buy, breed and race your own string, from a few boxes in Newmarket to the biggest yard in the land. It saves as you go.</p>
       <div class="cs-acct">${SIGN ? SIGN.chip() : ""}</div>
       ${rows.length ? `<div class="cs-h">Your careers</div><div class="cs-list">${rows.map(card).join("")}</div>` : ""}
-      <div class="cs-go"><button class="btn gold" type="button" data-act="startNew" ${full ? "disabled" : ""}>Start a new career</button>${full ? `<p>${MAXS} careers saved: delete one to start another.</p>` : x.list.length ? "" : `<p>A gifted old handicapper, two mares, £75,000 and the Opening Sale to spend it at.</p>`}</div></div>`;
+      <div class="cs-go"><button class="btn gold" type="button" data-act="startNew" ${full ? "disabled" : ""}>Start a new career</button>${full ? `<p>${MAXS} careers saved: delete one to start another.</p>` : x.list.length ? "" : `<p>A gifted old handicapper, two mares, £75,000 and the Opening Sale to spend it at.</p>`}</div>
+      <p class="names-note">Thoroughbred is a free game made for fun: we make no money from it. Some stallions and mares carry the names of real horses. If you would like a name removed, email us at <a href="mailto:Thoroughbredracinggame@gmail.com">Thoroughbredracinggame@gmail.com</a>.</p></div>`;
   el.hidden = false; document.body.classList.add("starting");
 }
 function startCareer(id) {
