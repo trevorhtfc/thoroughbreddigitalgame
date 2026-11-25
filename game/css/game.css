@@ -2013,3 +2013,12 @@ details.fold > summary > span{font-size:13px}
 .beta{display:inline-block;margin-left:8px;padding:2px 7px 1px;border-radius:3px;background:#e8cf8e;color:#1f2a20;font-family:Jost,sans-serif;font-style:normal;font-weight:600;font-size:11px;letter-spacing:.16em;line-height:1.4;text-transform:uppercase;vertical-align:middle}
 .names-note{max-width:520px;margin:6px 0 0;font-size:12px;line-height:1.5;color:rgba(246,241,230,.72)}
 .names-note a{color:#e8cf8e;text-decoration:underline;overflow-wrap:anywhere}
+
+/* the options age by age (owner, 25 Nov: tidier): the races a horse can't run at an age folded into one line */
+details.pn-cant{margin:2px 0 0}
+details.pn-cant summary{cursor:pointer;color:var(--tb-muted);font-size:12.5px;list-style:none}
+details.pn-cant summary::-webkit-details-marker{display:none}
+details.pn-cant summary::before{content:"+ ";font-weight:700}
+details.pn-cant[open] summary::before{content:"− "}
+details.pn-cant p{margin:3px 0 0;font-size:12px;line-height:1.45}
+.pn-say{font-style:normal;font-family:inherit;font-weight:500;font-size:13.5px;color:var(--tb-muted)}

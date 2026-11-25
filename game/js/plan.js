@@ -154,18 +154,18 @@ function pnOutlook(h) {
 /* ================= A horse's options: age by age ================= */
 // mode "foal": a new foal not yet in your string (its flags wait on S.foal.flags); "horse": a horse in your string
 function pnFoalFlags() { const F = S.foal; if (!F) return []; F.flags = F.flags || []; return F.flags; }
+// (owner, 25 Nov: "the development age recommendations etc need to be slightly tidier there is a lot of info on there
+// I'd just do it by age rather than having main recommendation and then the ages": the options go age by age, and each
+// race says just its rating here, what the trip costs and where that ranks; the stars give the class)
 function pnRowComment(h, o, isBest) {
   const p = pnHe(h);
   if (o.v === "x") return o.c && o.c.why ? `${o.c.why.replace(/\.$/, "")}.` : `Can't run here.`;
-  const r = o.r, b = r.bands, where = `${ord(o.c.rank)} of ${o.c.of} on ratings`, big = r.grade === "Group 1";
-  // off the horse's best trip: say so, and what it costs (owner, 16 Nov: "why is this horse best fit a race he doesn't run
-  // the distance of?")
-  const st = o.c.steps || 0, day = st && isBeginner() ? `${o.c.day} (${tripCost(h, o.r, o.c, o.age, " for the trip")})` : st ? `${o.c.day} (${st === 1 ? "a step" : st + " steps"} ${o.r.step > Math.max(...tripAt(h, o.age)) ? "beyond" : "short of"} ${p.p} best trip, −${st * 5})` : o.c.day;
-  const tune = o.tune ? ` A tune-up from ${o.tune.who} (+${o.tune.b}) would make ${p.o} ${["", "Outside", "Good", "Strong"][o.tune.v]}.` : "";
-  if (o.v === "t") return `Outside ${p.p} best trip. Trip work from your trainer would get ${p.o} in: rated ${day}, ${["", "an outside chance", "a good chance", "a strong chance"][o.tv]} (${where}).`;
-  if (o.v === 3) return `${isBest && big ? "The big one. " : ""}Rated ${day} here: top class for this race (${b[0]}+), ${where}.${isBest ? " Go for it." : ""}`;
-  if (o.v === 2) return `Rated ${day} here: one class below the best (${b[1]}+; top class is ${b[0]}+). ${where}.${tune}`;
-  return `Rated ${day} here: below this race's top classes (${b[1]}+ for a good chance). ${where}.${tune}`;
+  const where = `${ord(o.c.rank)} of ${o.c.of} on ratings`;
+  const st = o.c.steps || 0, cost = !st ? "" : isBeginner() ? tripCost(h, o.r, o.c, o.age, " for the trip")
+    : `${st === 1 ? "a step" : st + " steps"} ${o.r.step > Math.max(...tripAt(h, o.age)) ? "beyond" : "short of"} ${p.p} best trip: −${st * 5}`;
+  const tune = o.tune ? ` A tune-up from ${o.tune.who} (+${o.tune.b}) makes it ${["", "Outside", "Good", "Strong"][o.tune.v]}.` : "";
+  if (o.v === "t") return `Outside ${p.p} best trip: your trainer's trip work gets ${p.o} in. Rated ${o.c.day}, ${where}.`;
+  return `Rated ${o.c.day}${cost ? ` (${cost})` : ""}, ${where}.${tune}`;
 }
 // why a horse can't run, in a few words
 function pnWhy(o) {
@@ -181,7 +181,9 @@ function pnPaths(h, mode) {
   const flags = new Set(foal ? pnFoalFlags() : pnFlagsOf(h).map(r => r.id));
   const byAge = ages.map(a => ({ a, rows: RACES.map(r => pnOpt(h, r, [a])).filter(Boolean).sort((x, y) => pnScore(y) - pnScore(x) || y.r.prizes[0] - x.r.prizes[0]) }));
   const all = byAge.flatMap(x => x.rows).filter(o => o.v !== "x"), recs = pnRecs(all), best = recs.best, purse = recs.purse;
-  const recLabel = o => o === best ? (recs.perfect ? "Perfect fit" : "Best fit") : o === purse ? "Big purse" : "";
+  // ("Perfect fit" only at the horse's best trip: a race a furlong or two off it is the best fit, not a perfect one)
+  const perfect = o => recs.perfect && !(o.c && o.c.steps);
+  const recLabel = o => o === best ? (perfect(o) ? "Perfect fit" : "Best fit") : o === purse ? "Big purse" : "";
   const ageSub = a => { const x = h.r[a - 2], now = foal ? a === 2 : a === h.age, ty = pnTypeShort(h.d[a - 2]).toLowerCase();
     const lead = now ? "Now" : a === h.peakAge ? `${p.P} peak` : x < h.r[a - 3] - 2 ? "Past " + p.p + " best" : "Holds " + p.p + " form";
     return `${lead} · a ${pnLevel(x)} ${ty === "middle distance" ? "middle-distance horse" : ty}${h.stay && h.stay[a - 2] ? ` · stayer's boost +${h.stay[a - 2]} built in` : ""}`; };
@@ -193,8 +195,8 @@ function pnPaths(h, mode) {
     const other = !foal ? null : horse(pnFlags()[o.r.id]);
     return `<div class="pn-row v${o.v} ${on ? "on" : ""}">
       <div class="pn-v">${pnStars(o.v)}${o.v === "t" ? pnStars(o.tv, "sm") : ""}${o.tune ? pnTuneMark(o) : ""}<span>${o.v === "x" ? "Can't run" : o.v === "t" ? "Trainer job" : ["", "Outside", "Good", "Strong"][o.v]}</span></div>
-      <div class="pn-rt"><div class="pn-rn"><b>${esc2(o.r.name)}</b><span class="g ${g.cls}">${g.short}</span>${isBest || isPurse ? `<em class="pn-best ${isPurse ? "purse" : recs.perfect ? "perfect" : ""}">${recLabel(o)}</em>` : ""}</div>
-        <div class="pn-meta">${pnMeta(o.r)}</div><p class="pn-say">${esc2(pnRowComment(h, o, isBest))}${isPurse ? ` The big purse: ${money(o.r.prizes[0])} to the winner, for a smaller chance than ${p.p} best fit.` : isBest && recs.perfect && all.length > 1 ? " The best chance and the best prize for the chance: a perfect fit." : ""}</p>
+      <div class="pn-rt"><div class="pn-rn"><b>${esc2(o.r.name)}</b><span class="g ${g.cls}">${g.short}</span>${isBest || isPurse ? `<em class="pn-best ${isPurse ? "purse" : perfect(o) ? "perfect" : ""}">${recLabel(o)}</em>` : ""}</div>
+        <div class="pn-meta">${pnMeta(o.r)}</div><p class="pn-say">${esc2(pnRowComment(h, o, isBest))}</p>
         ${other && o.v !== "x" ? `<p class="pn-note">Flagged now: ${esc2(other.name)}. Your flag would take its place.</p>` : ""}</div>
       ${o.v === "x" ? "" : `<button class="pn-flag ${on ? "on" : ""}" type="button" ${foal ? `data-ffl="${o.r.id}"` : `data-pflag="${o.r.id}:${h.id}"`} aria-pressed="${on}" aria-label="${on ? "Remove the flag" : "Flag this race"}">${PN_FLAG}<span>${on ? "Flagged" : "Flag"}</span></button>`}
     </div>`; };
@@ -203,19 +205,16 @@ function pnPaths(h, mode) {
       <div class="pn-sbody"><div class="pn-sh"><h4>${foal ? (a === 2 ? "Race as a 2-year-old" : `Develop to ${a}`) : a === h.age ? `As ${p.s} is: ${a} years old` : `Develop to ${a}`}</h4>${isBest ? `<em class="pn-bestp">Best path</em>` : ""}</div>
         <p class="pn-ssub">${ageSub(a)}</p>
         ${rows.filter(o => o.v !== "x").map(row).join("") || `<p class="pn-none">No race on your card ${p.s} could run at ${a}.</p>`}
-        ${rows.some(o => o.v === "x") ? `<p class="pn-cant"><b>Not for ${p.o} at ${a}:</b> ${rows.filter(o => o.v === "x").map(o => `${esc2(shortRace(o.r))} <span>(${esc2(pnWhy(o))})</span>`).join(", ")}</p>` : ""}
+        ${rows.some(o => o.v === "x") ? ((x) => `<details class="pn-cant"><summary>${x.length} race${x.length === 1 ? "" : "s"} ${p.s} can't run at ${a}</summary><p>${x.map(o => `${esc2(shortRace(o.r))} <span>(${esc2(pnWhy(o))})</span>`).join(", ")}</p></details>`)(rows.filter(o => o.v === "x")) : ""}
         ${devBtn(a) ? `<div class="pn-sfoot">${devBtn(a)}</div>` : ""}</div></li>`; }).join("");
   const nf = flags.size;
   return `<section class="pn-opts" id="pnOpts" data-h="${h.id}" data-mode="${mode}">
-    <div class="pn-oh"><h3>${p.P} options</h3><p>Every race on your card ${p.s} could run, at each age. <b>Flag the ones you like</b>: they show in your race planner.</p></div>
-    ${best ? `<div class="pn-recs">${[[best, recs.perfect ? "Perfect fit" : "Best fit", recs.perfect ? "perfect" : "", recs.perfect ? "The most stars, and the best prize for the chance" : "The most stars: the best chance of winning"], ...(purse ? [[purse, "Big purse", "purse", `The richest race where ${p.s}'s still a good chance`]] : [])].map(([o, label, cls, why]) => { const on = flags.has(o.r.id);
-      return `<div class="pn-rec ${cls}"><em class="pn-best ${cls}">${label}</em><div class="pn-rect"><b>${esc2(o.r.name)}</b><small>${raceBits(o.r)} · ${money(o.r.prizes[0])} · ${o.age > (foal ? 2 : h.age) ? `develop to ${o.age}` : `as a ${o.age}-year-old`}</small><small class="why">${why}</small></div>${pnStars(pnStarsShown(o), "sm")}
-        <button class="pn-flag ${on ? "on" : ""}" type="button" ${foal ? `data-ffl="${o.r.id}"` : `data-pflag="${o.r.id}:${h.id}"`} aria-pressed="${on}">${PN_FLAG}<span>${on ? "Flagged" : "Flag"}</span></button></div>`; }).join("")}</div>` : ""}
+    <div class="pn-oh"><h3>${p.P} options, age by age</h3><p>The races ${p.s} could run at each age, best first. <b>Flag the ones you like</b> for your planner.</p></div>
     <div class="pn-tp"><i class="pn-trface" aria-hidden="true"></i><span><b>Not sure where to start?</b> Your trainer flags ${p.p} strongest chances for you.</span>
       <button class="tb-btn sm pn-gold" type="button" ${foal ? `data-fpicks="1"` : `data-hpicks="${h.id}"`}>${PN_FLAG} Flag the trainer's picks</button></div>
     ${pnKey()}
     <ol class="pn-route">${stages}</ol>
-    <div class="pn-ofoot">${PN_FLAG}<span><b>${nf ? `${nf} race${nf === 1 ? "" : "s"} flagged` : "Nothing flagged yet"}</b>${foal ? ` · Not sure yet? Save ${p.o} as a 2-year-old: ${p.p} flags go to your planner and you can develop ${p.o} any time before entries.` : ""}</span></div>
+    ${foal ? `<div class="pn-ofoot"><span>Not sure yet? Save ${p.o} as a 2-year-old: ${p.p} flags go to your planner and you can develop ${p.o} any time before entries.</span></div>` : ""}
   </section>`;
 }
 function pnKey() {

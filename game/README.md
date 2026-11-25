@@ -1258,3 +1258,13 @@ before): 1m4f+ parents now 1m6f+ 90% and 2m+ 62% of the time (1m6f+ and 115+: 28
 draw (a 1m4f+ mare in it about 3 hands in 4); when the card has a race at 1m6f or further, the extra mare you may buy is
 always offered with a stayer among the two turned over, whichever deck (`STAY.offerStayer`; was about 2 in 3), and each
 Tattersalls Book holds about 2.5 staying lots (both parents 1m4f+; was about 2).
+
+## A horse's options, age by age (25 Nov 2026)
+
+Owner: "the sort of development age recommendations etc need to be slightly tidier there is a lot of info on there I'd just do it by age rather than having main recommendation and then the ages?"
+
+- The Best fit / Big purse block at the top of a horse's (and a new foal's) options is gone: the options are age by age only ("His options, age by age"), the best age still marked Best path and its best race still tagged Best fit (or Big purse) in place.
+- Each race says only its rating there, what the trip costs and where that ranks ("Rated 101 (2f shorter than his best of 9–10f: −10), 4th of 15 on ratings."), in plain type, not the italic paragraph; the stars give the class. A trainer's tune-up still gets its line.
+- The races a horse can't run at an age fold into one line ("+ 2 races he can't run at 3") that opens to the list.
+- "Perfect fit" only for a race at the horse's best trip; off it, the best race is the "Best fit".
+- The "Nothing flagged yet" line under the options went (the bar at the foot already says it); a foal keeps its "Not sure yet? Save him as a 2-year-old…" note.
