@@ -669,7 +669,7 @@ const hasProgress = () => S.dealt || S.step > 1 || S.stable.length > 0 || S.budg
 function menuStage(st) {
   const m = $("#menu"); if (st) { try { sessionStorage.setItem("tb-stage", st); } catch (e) {} }
   let v = st; if (!v) { try { v = sessionStorage.getItem("tb-stage"); } catch (e) {} }
-  const q = new URLSearchParams(location.search); if (!st && q.has("home")) v = "doors"; else if (!st && q.get("season") && !v) v = "daily";
+  const q = new URLSearchParams(location.search); if (!st && q.has("home")) v = "doors"; else if (!st && (q.get("season") || window.SEASON_IN_URL) && !v) v = "daily";
   m.dataset.stage = v === "daily" ? "daily" : "doors";
   if (m.dataset.stage === "doors") { let note = "Start a career, or carry on with a saved one";
     try { const x = JSON.parse(localStorage.getItem("tb-career-slots") || "null"), c = x && x.list && (x.list.find((q) => q.id === x.cur) || x.list[0]); if (c) note = `Continue: ${c.stable || "your stable"}, season ${c.yr || 1}${x.list.length > 1 ? ` · ${x.list.length} careers saved` : ""}`; } catch (e) {}

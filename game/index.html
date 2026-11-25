@@ -147,6 +147,10 @@
   if (!q && (m === "york" || m === "goodwood")) { m = "royal-ascot"; try { localStorage.setItem("tb-season", m); } catch (e) {} }
   window.MEETING_ID = ["newmarket", "york", "goodwood", "tour"].includes(m) ? m : "royal-ascot";
   document.documentElement.dataset.season = window.MEETING_ID;
+  // the season stays out of the address bar (owner, 25 Nov: "?season=royal-ascot is the webpage I have"): it's read,
+  // remembered on the device as before, then taken off the address; links with it on still open that season
+  window.SEASON_IN_URL = !!q;
+  if (q) { try { const rest = location.search.replace(/([?&])season=[^&]*&?/, "$1").replace(/[?&]$/, ""); history.replaceState(history.state, "", location.pathname + rest + location.hash); } catch (e) {} }
   if (window.MEETING_ID === "newmarket") document.title = "Thoroughbred Newmarket";
   if (window.MEETING_ID === "york") document.title = "Thoroughbred York";
   if (window.MEETING_ID === "goodwood") document.title = "Thoroughbred Goodwood";
