@@ -114,7 +114,7 @@ const AB = [40, 146], abX = (v) => Math.max(0, Math.min(100, (v - AB[0]) / (AB[1
 // as gallops and runs narrow the doubt, the shaded zones close up. The official rating is the black line; the scale
 // is marked every 10.
 const TICKS = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140];
-function abilityBar(h, big, withScale, potOnly) {
+function abilityBar(h, big, withScale, potOnly, ag) {
   const k = h.k, now = R.estAb(h), dn = Math.max(1, k.pw * 0.3), pot = Math.max(now + dn, k.pe), dp = Math.max(1.5, k.pw * 0.9);
   const G = "var(--tb-green)", L = "#a9cfb4", pc = (v) => abX(v).toFixed(1) + "%";
   const young = h.age < 2 || !!potOnly, Z = "rgba(169,207,180,0)";
@@ -122,12 +122,12 @@ function abilityBar(h, big, withScale, potOnly) {
     : `linear-gradient(90deg, ${G} 0%, ${G} ${pc(now - dn)}, ${L} ${pc(now + dn)}, ${L} ${pc(Math.max(now + dn, pot - dp * 0.5))}, rgba(169,207,180,0) ${pc(pot + dp)})`;
   const ticks = TICKS.map((v) => `<span class="tk${v % 20 === 0 ? " maj" : ""}" style="left:${pc(v)}"></span>`).join("");
   const bar = `<span class="abar${big ? " big" : ""}" title="Solid green: what ${he(h)} can run to now. Lighter green: what ${he(h)} could become. The shaded edges are what the trainer isn't sure of yet.${h.or != null ? " Black line: rated " + h.or + "." : ""}">
-    <span class="fill" style="background:${grad}"></span>${ticks}${h.or != null ? `<span class="or" style="left:${pc(h.or)}">${big ? `<i>${h.or}</i>` : ""}</span>` : ""}</span>`;
+    <span class="fill" style="background:${grad}"></span>${ticks}${ag ? `<span class="agr" style="left:${pc(ag.lo)};width:${(abX(ag.hi) - abX(ag.lo)).toFixed(1)}%"></span>` : ""}${h.or != null ? `<span class="or" style="left:${pc(h.or)}">${big ? `<i>${h.or}</i>` : ""}</span>` : ""}</span>`;
   const scale = `<div class="ascale n">${TICKS.map((v) => `<span style="left:${pc(v)}">${v}</span>`).join("")}</div>`;
   if (!big) return withScale ? bar + scale : bar;
   const marks = [[62, "Handicap"], [97, "Listed"], [118, "Group 1"]];
   return `<div class="abig">${bar}${scale}<div class="ascale w">${marks.map(([v, t]) => `<span style="left:${pc(v)}">${t}</span>`).join("")}</div>
-    <div class="akey">${young ? "" : `<span><i class="k now"></i>Can run to now</span>`}<span><i class="k pot"></i>Could become</span><span><i class="k soft"></i>Not sure yet</span>${h.or != null ? `<span><i class="k or"></i>Rated ${h.or}</span>` : ""}</div></div>`;
+    <div class="akey">${young ? "" : `<span><i class="k now"></i>Can run to now</span>`}<span><i class="k pot"></i>Could become</span><span><i class="k soft"></i>Not sure yet</span>${ag ? `<span><i class="k ag"></i>Agent's read</span>` : ""}${h.or != null ? `<span><i class="k or"></i>Rated ${h.or}</span>` : ""}</div></div>`;
 }
 const starsHtml = (h, big) => abilityBar(h, big);
 // (owner, 24 Nov: "the ability bar ... is the key item telling you how good your horse is ... make that bolder, and bring
@@ -158,13 +158,19 @@ function bloodOf(n) {
 const stl = (n) => `<span class="blink" role="link" tabindex="0" data-act="star" data-n="${esc(n)}">${esc(n)}</span>`;
 const bl = (n) => (n && bloodOf(n) ? `<span class="blink" role="link" tabindex="0" data-act="blood" data-n="${esc(n)}">${esc(n)}</span>` : esc(n || ""));
 const pips = (n) => { let o = ""; for (let i = 1; i <= 5; i++) o += `<svg class="${i <= n ? "" : "off"}"><use href="#pip"/></svg>`; return `<span class="pips" role="img" aria-label="${n} star">${o}</span>`; };
+// (owner, 26 Nov: "unproven stallions should have the same could be up, down or equal star rating"): until his first crop
+// has raced, a stallion's stars are a range a star either side of the market's view, the middle one most likely
+const uRange = (n) => [Math.max(1, n - 1), Math.min(5, n + 1)];
+const pipsU = (n) => { const [a, b] = uRange(n); let o = ""; for (let i = 1; i <= 5; i++) o += `<svg class="${i <= a ? "" : i <= b ? "mb" : "off"}"><use href="#pip"/></svg>`; return `<span class="pips u" role="img" aria-label="${a} to ${b} stars, unproven">${o}</span><span class="hc-vary">${a}–${b}★ · unproven</span>`; };
+const sirePips = (name, n) => { const x = R.sireOf(name); return x && x.vary ? pipsU(x.stars) : pips(x ? x.stars : n); };
+const sireTxt = (name, n) => { const x = R.sireOf(name); if (x && x.vary) { const [a, b] = uRange(x.stars); return `${a}–${b}★, unproven`; } return starTxt(x ? x.stars : n); };
 const PEAKW = { e: "early", n: "with time", l: "late" };
 // the cards' star (the main game's #pip symbol)
 if (typeof document !== "undefined" && document.body && !document.getElementById("pip")) document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pip" viewBox="0 0 40 40"><g fill="currentColor"><path d="M20 5 L35 20 L20 35 L5 20Z"/><circle cx="20" cy="3.6" r="3.2"/><circle cx="20" cy="36.4" r="3.2"/><circle cx="3.6" cy="20" r="3.2"/><circle cx="36.4" cy="20" r="3.2"/></g><circle cx="20" cy="20" r="4" fill="#fffdf7"/></symbol></svg>`);
 function bloodCard(b) {
   const x = b.x, s = b.kind === "s";
   return `<div class="hc ${s ? "s" : "m"} bcard"><div class="hc-top"><span class="hc-l">${s ? "S" : "M"}</span><span class="hc-n">${esc(x.n)}</span></div>
-    <div class="hc-b"><div class="hc-r">${pips(x.stars)}${s && x.vary ? `<span class="hc-vary">Unproven</span>` : ""}${s ? `<span class="hc-fee">${x.own ? "Yours" : money(x.fee)}</span>` : x.age ? `<span class="hc-pk"><b>${x.age}</b> years old</span>` : ""}</div>
+    <div class="hc-b"><div class="hc-r">${s && x.vary ? pipsU(x.stars) : pips(x.stars)}${s ? `<span class="hc-fee">${x.own ? "Yours" : money(x.fee)}</span>` : x.age ? `<span class="hc-pk"><b>${x.age}</b> years old</span>` : ""}</div>
     <div class="hc-trip"><b>${R.tripLabel(Math.min(6, x.opt))}</b></div>
     <div class="hc-meta"><span><b>${esc(x.line || "–")} | ${esc(x.code || "–")}</b></span><span>Stock peak <b>${PEAKW[x.peak] || "with time"}</b></span></div>
     <div class="hc-g">${R.groundLabel(x.gr)}</div></div></div>`;
@@ -248,20 +254,21 @@ const lengths = (x) => (x < 0.08 ? "a nose" : x < 0.15 ? "a short head" : x < 0.
 function toast(text, bad) { const t = $("toast"); t.textContent = text; t.className = "tb-toast show" + (bad ? " error" : ""); clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = "tb-toast"), 2600); }
 // the trainer's one line on a horse
 // (owner, 24 Nov: "the trainer comments should be more specific to this horse: a late developer, let him strengthen up")
+// (owner, 26 Nov: "the messaging is often muddled, such as forward and sharp but bred to want a trip so no rush: we need
+// language that doesn't muddle the horse's traits"): one trait to a sentence, each named, so maturity (when a horse is
+// ready, and when it is at its best) is never confused with trip (how far it wants to race)
 function unracedNote(h) {
-  const k = h.k, g = h.gs, H = He(h), hs = he(h), hm = him(h), two = h.age === 2, out = [];
-  const mat = k.mat ? g.mat : null, trip = k.trip ? g.trip : h.trip;
-  if (mat === "l") out.push(two ? `A big, backward ${h.sex === "f" ? "filly" : "colt"}. We'll let ${hm} strengthen up: a run or two in the autumn at most, and next year is ${his(h)} year.` : `Still filling out. Let ${hm} strengthen up and bring ${hm} along quietly.`);
-  else if (mat === "e") out.push(two ? `Forward and sharp. ${H}'ll be ready to run early in the season.` : `${H}'s ready to go now.`);
-  else if (mat === "n") out.push(two ? `A normal, honest sort. ${H}'ll want a run or two to learn ${his(h)} job, from the summer on.` : `${H}'s coming along nicely.`);
-  if (two && trip >= 4) out.push(`Bred to want a trip, so no rushing ${hm} over sprints.`);
-  else if (two && trip <= 0 && mat !== "l") out.push(`Bred to be quick: five or six furlongs to start.`);
-  else if (k.temp && g.temp === "hot") out.push(`Keen at home, so we'll take ${hm} steadily.`);
-  else if (k.temp && g.temp === "calm") out.push(`Laid-back: does nothing wrong at home.`);
-  else if (k.build && g.build === "gal") out.push(`Long-striding: a big, galloping track will suit ${hm}.`);
-  else if (k.build && g.build === "agi") out.push(`Neat and nimble: a sharp track won't bother ${hm}.`);
-  if (out.length < 2) out.push(k.pw > 12 ? `We won't know what we have until ${hs} sees a racecourse.` : `The work says ${hs} can go a bit.`);
-  return out.slice(0, 2).join(" ");
+  const k = h.k, g = h.gs, H = He(h), hm = him(h), two = h.age === 2, out = [];
+  const mat = k.mat ? g.mat : null, trip = k.trip ? g.trip : h.trip, guess = k.mat && k.mat < 2 ? " (my first impression)" : "";
+  if (mat === "l") out.push(two ? `Maturity: backward${guess}. ${H} needs time to strengthen: a run or two in the autumn at most, and ${he(h)}'ll be at ${his(h)} best at five.` : `Maturity: backward${guess}. Still filling out: ${he(h)}'ll keep improving into ${his(h)} four-year-old year.`);
+  else if (mat === "e") out.push(two ? `Maturity: forward${guess}. ${H}'ll be ready to race this spring, and at ${his(h)} best at three.` : `Maturity: forward${guess}. ${H}'s about the finished article now.`);
+  else if (mat === "n") out.push(two ? `Maturity: normal${guess}. ${H}'ll be ready to race from the summer, and at ${his(h)} best at four.` : `Maturity: normal${guess}. ${H} should keep improving this year.`);
+  else out.push(`Maturity: not known yet. A serious gallop will give me a first idea.`);
+  const sure = k.trip >= 2 ? "best over" : "bred for";
+  if (two && trip >= 4) out.push(`Trip: ${sure} ${R.tripLabel(trip)}. That's a long way for a two-year-old, so ${he(h)}'ll start over seven furlongs or a mile and step up.`);
+  else if (two && trip <= 1) out.push(`Trip: ${sure} ${R.tripLabel(trip)}. Bred to be quick: five or six furlongs to start.`);
+  else out.push(`Trip: ${sure} ${R.tripLabel(trip)}.`);
+  return out.join(" ");
 }
 function note(h) {
   if (h.inj > 0) return `On the easy list. Back in ${h.inj} week${h.inj > 1 ? "s" : ""}.`;
@@ -713,7 +720,7 @@ function saleBtn(id, mare, sm) {
 function horseView(h, kind, lot) {
   const mine = kind === "mine", stage = h.age < 2 ? (h.age === 1 ? "Yearling" : "Foal") + " " + (h.sex === "f" ? "filly" : "colt") : `${h.age}yo ${C.sexWord(h)}`;
   let b = `<button class="back" type="button" data-act="horse" data-h="">${BACK}${mine ? "All your horses" : kind === "lot" ? "Back to the sale" : "Back to the stud"}</button>
-    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${mine ? lastRan(h) : ""}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${starTxt(h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i>${h.age >= 2 ? formLine(h) : ""}</span>${h.age >= 2 ? rated(h) : ""}</div>
+    <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${mine ? lastRan(h) : ""}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${sireTxt(h.sire, h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i>${h.age >= 2 ? formLine(h) : ""}</span>${h.age >= 2 ? rated(h) : ""}</div>
       ${mine ? `<div class="kfacts">${freshHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
     ${mine && h.age >= 2 ? `<div class="htabs">${HTABS.map(([k, n]) => `<button type="button" data-act="htab" data-k="${k}" class="${(UI.htab || "profile") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}`;
   const tab = mine && h.age >= 2 ? UI.htab || "profile" : null;
@@ -721,6 +728,7 @@ function horseView(h, kind, lot) {
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
     <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}${h.age < 2 ? tip("potY", "What this shows", `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.`, "x") : tip("potH", "How the bar works", `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up. The black line is the official rating.`, "x")}</div>
     ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
+  if ((!tab || tab === "profile") && kind !== "lot") b += devPanel(h);
   if (h.big.length && (!tab || tab === "profile" || tab === "record")) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
   if (tab === "plan") b += planSection(h);
   if (tab === "races") { const opts = optGroups(h, [4, 2, 2]); b += `<div class="sec"><h2>Races to suit</h2><span>this week and the next two</span></div>${opts || `<div class="empty">${h.inj > 0 ? "Nothing until " + he(h) + " is sound again." : "Nothing suitable in the next three weeks. Look further ahead in the calendar."}</div>`}`; }
@@ -732,6 +740,31 @@ function horseView(h, kind, lot) {
     ${h.sex === "c" && stud ? `<button class="btn line" type="button" data-act="retire" data-h="${h.id}">Retire him to stand as a stallion · +${money(R.studFee(h))}</button>` : ""}</div>`; }
   if (kind === "young") b += `<div class="rows" style="margin-top:14px">${h.stage === "ready" ? `<button class="btn" type="button" data-act="toYard" data-h="${h.id}" ${C.boxesFree(S) > 0 ? "" : "disabled"}>${C.boxesFree(S) > 0 ? "Move into the yard" : "No box free"}</button>` : ""}${saleBtn(h.id)}<button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell · ${money(C.youngValue(S, h))}</button></div>`;
   return b;
+}
+
+// HOW IT SHOULD DEVELOP (owner, 26 Nov: "the horse's progression worked out in the game engine, and players able to
+// understand the forecast and how to meaningfully impact it"): the trainer's forecast (rules: forecast) and what you
+// control (rules: devState, RUNCAP): how much racing, racing fresh, a good season, racecraft
+const MATW = { e: "forward", n: "normal", l: "backward" }, AGEW = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+function devPanel(h) {
+  const F = R.forecast(h), D = R.devState(h), He2 = He(h), hs = he(h), hm = him(h), hi = his(h);
+  const lab = { now: "Now", end: "End of this season", next: `Next season, at ${h.age + 1}`, best: `At ${hi} best`, two: "At two", three: "At three" };
+  const box = (p) => `<div class="fcp${p.k === "now" ? " now" : ""}"><i>${lab[p.k]}${p.k === "best" ? ` (at ${AGEW[p.age] || p.age})` : ""}</i><b>${p.v}</b><small>${p.lo}–${p.hi}</small></div>`;
+  const it = (cls, t, d) => `<li class="${cls}"><b>${t}</b>${d}</li>`, L = [];
+  if (h.age < 2) L.push(it("", "At the stud until two", `Nothing to do yet. Once ${hs}'s in training, how much ${hs} races, how fresh ${hs} is when ${hs} runs and a good season all shape what ${hs} becomes.`));
+  else {
+    if (D.cap) L.push(it(D.over ? "bad" : D.runs >= D.cap ? "warn" : "ok", `Racing this season: ${D.runs} of about ${D.cap} runs`, D.over ? `${He2}'s been over-raced this year, and it has cost ${hm} for good. No more this season if you can help it.` : `A ${MATW[F.mat]} ${AGEW[h.age]}-year-old shouldn't have more than about ${D.cap} runs a season. Every run past that costs ${hm} a pound for good.`));
+    if (D.prePeak) L.push(it(D.hurt || D.over ? "bad" : D.good >= R.DEVGOOD[0] ? "ok" : "", `A good season: ${Math.floor(D.good)} of ${R.DEVGOOD[0]} good runs`, D.hurt ? `${He2} was injured this year, so this season won't bring ${hm} on.` : D.over ? `Over-raced this year, so this season won't bring ${hm} on.` :
+      `Runs made fresh and within ${hi} limit count, and serious gallops a little. Sound all season and not over-raced, ${hs} comes on a pound for good at the New Year (two at ${R.DEVGOOD[1]} good runs).${D.late2 ? ` Or give ${hm} time: three runs or fewer at two, and a backward horse comes on a pound for the patience.` : ""}`));
+    else L.push(it("", "Past the age of improving", `From here ${hs} holds ${hi} level for a while, then loses a little each year. A tough horse goes on longest.`));
+    L.push(it(h.fresh < 50 ? "bad" : h.fresh < 75 ? "warn" : "ok", "Run fresh", `A run when ${hs}'s tired risks an injury, and an injury after a hard run can cost ${hm} for good. The freshness bar on ${hi} card shows how ready ${hs} is.`));
+    if (h.craft < 3) L.push(it("", `Racecraft: ${CRAFT[h.craft].toLowerCase()}`, `Racing and schooling teach ${hm} the job. Until ${hs}'s a professional, ${hs} runs up to 6 lb below ${hm}self on the day. That isn't lost ability, and it comes back.`));
+    if (D.dv) L.push(it("ok", `Come on ${D.dv} lb for good`, `From well-handled seasons so far (up to ${D.max} in all).`));
+  }
+  return `<div class="sec"><h2>How ${hs} should develop</h2><span>your trainer's forecast</span></div>
+    <div class="panel dev"><div class="fc">${F.pts.map(box).join("")}</div>
+      <p class="fcw">Two things decide it. <b>Maturity</b> sets <i>when</i>: ${MATW[F.mat]}${F.sureMat ? "" : " is your trainer's guess"}, so ${hs} should be at ${hi} best at ${AGEW[F.peak]}. <b>Potential</b> sets <i>how far</i>: the lighter green on the bar. The ranges narrow as gallops and runs show more.</p>
+      <ul class="dvl">${L.join("")}</ul></div>`;
 }
 // a horse's options, week by week: the best few of each, with the trainer's chance and how trip, ground and track fit
 function optGroups(h, per) {
@@ -809,11 +842,12 @@ function keyFact(l) {
   if (l.kind === "breeze") { const bz = C.breezeRank(S, l); return `<b>${l.secs.toFixed(2)}s</b> breeze${bz ? ` · ${bz.pos === 1 ? "fastest" : bz.pos + ordinal(bz.pos) + " fastest"} of ${bz.of}` : ""}`; }
   return `${C.lotTags(l)[1][1]} pedigree · ${LOOKS[h.looks].split(",")[0].toLowerCase()}`;
 }
+const keyFactA = (l) => { const a = l.h && C.agentRead(S, l); return keyFact(l) + (a ? ` · <span class="cka">agent ${a.lo}–${a.hi}</span>` : ""); };
 function lotRow(l) {
   const pick = C.agentPick(S) === l, h = l.h, st = l.done === "you" ? `<span class="cst you">Yours · ${money(l.price)}</span>` : l.done === "riv" ? `<span class="cst">Sold · ${money(l.price)}</span>` : l.done === "out" ? `<span class="cst">Not sold</span>` : "";
   const tags = [pick ? `<span class="ctg ag">Agent's pick</span>` : "", h && l.wh === 3 && !l.done ? `<span class="ctg tr">Trainer loves</span>` : "", l.gem && !l.done ? `<span class="ctg tr">Trainer's eye</span>` : ""].join("");
   return `<button class="cat${l.done ? " gone" : ""}${l.done === "you" ? " mine" : ""}" type="button" data-act="lot" data-l="${l.id}"><span class="cno"><i>Lot</i><b>${l.id}</b></span>
-    <span class="cmn"><b>${esc(C.lotName(l))}</b><i>${l.m ? `${l.m.age}yo mare` : `${esc(COATW[h.colour] || "bay")} ${lotSexW(l)}${l.kind === "hit" ? `, ${h.age}` : ""}`} · ${l.m ? `${esc(R.tripLabel(Math.min(6, l.m.opt)))} family` : `by ${esc(h.sire)} out of ${esc(h.dam)}`}</i><span class="ck">${keyFact(l)}</span>${tags || st ? `<span class="ctgs">${st}${tags}</span>` : ""}</span>
+    <span class="cmn"><b>${esc(C.lotName(l))}</b><i>${l.m ? `${l.m.age}yo mare` : `${esc(COATW[h.colour] || "bay")} ${lotSexW(l)}${l.kind === "hit" ? `, ${h.age}` : ""}`} · ${l.m ? `${esc(R.tripLabel(Math.min(6, l.m.opt)))} family` : `by ${esc(h.sire)} out of ${esc(h.dam)}`}</i><span class="ck">${keyFactA(l)}</span>${tags || st ? `<span class="ctgs">${st}${tags}</span>` : ""}</span>
     <span class="cg"><b>${money(l.guide)}</b><i>Guide</i></span></button>`;
 }
 // sort and filter, kept while the sale is on
@@ -840,7 +874,7 @@ function lotPage(l) {
     <article class="catpg"><header class="cp-top"><span class="cp-lot"><i>Lot</i><b>${l.id}</b></span><span class="cp-con">Consigned by <b>${esc(consignor(l))}</b><br>Barn ${barn}, box ${box} · ${esc(S.sale.name)}</span></header>
     <div class="cp-id">${h ? hpic(h, true) : ""}<div><h3>${esc(n)}</h3><p>${m ? `${[8, 11, 18].includes(m.age) ? "An" : "A"} ${m.age}-year-old broodmare${m.inFoal ? `, in foal to ${bl(m.inFoal.sire)}` : ", not in foal"}` : `A ${esc(COATW[h.colour] || "bay")} ${lotSexW(l)}${l.kind === "hit" ? `, ${h.age} years old` : `, foaled ${yr - h.age}`}`}</p>${l.done ? "" : `<p class="cp-quick"><span>Guide <b>${money(l.guide)}</b></span><button class="btn sm ring" type="button" data-act="ring2" data-l="${l.id}">Into the ring</button></p>`}</div></div>`;
   // the pedigree: sire over dam, as the catalogue sets it out
-  if (h) b += `<table class="ped"><tr><th>Sire</th><td><b>${bl(h.sire)}</b> ${pips(h.ss)}${sire && sire.vary ? ` <span class="hc-vary">Unproven</span>` : ""}<small>${sire && sire.by ? `by ${bl(sire.by)} · ` : ""}${sire ? `stock best at ${R.tripLabel(Math.min(6, sire.opt))}, ${sire.peak === "e" ? "early types" : sire.peak === "l" ? "late developers" : "improving with time"}${sire.own ? "" : ` · fee ${money(sire.fee)}`}` : ""}</small></td></tr>
+  if (h) b += `<table class="ped"><tr><th>Sire</th><td><b>${bl(h.sire)}</b> ${sirePips(h.sire, h.ss)}<small>${sire && sire.by ? `by ${bl(sire.by)} · ` : ""}${sire ? `stock best at ${R.tripLabel(Math.min(6, sire.opt))}, ${sire.peak === "e" ? "early types" : sire.peak === "l" ? "late developers" : "improving with time"}${sire.own ? "" : ` · fee ${money(sire.fee)}`}` : ""}</small></td></tr>
       <tr><th>Dam</th><td><b>${bl(h.dam)}</b> ${pips(h.ds)}<small>${["", "a modest family", "a winning family", "a good family", "a black-type family", "a top-class family"][h.ds]}${(() => { const d = bloodOf(h.dam); return d && d.x.line ? ` · ${esc(d.x.line)} | ${esc(d.x.code)}` : ""; })()}</small></td></tr></table>
     <div class="cp-fam"><i>1st dam</i><p>${family(h.dam, h.ds)}</p></div>`;
   else b += `<table class="ped"><tr><th>Class</th><td>${pips(m.stars)}<small>${m.stars}-star mare · her stock ${R.tripLabel(Math.min(6, m.opt))} · ${R.groundLabel(m.gr).toLowerCase()}${m.line ? ` · ${esc(m.line)} | ${esc(m.code)}` : ""}</small></td></tr></table><div class="cp-fam"><i>Her family</i><p>${family(m.n, m.stars)}</p></div>${bloodFacts({ kind: "m", x: m })}`;
@@ -848,7 +882,8 @@ function lotPage(l) {
   if (l.kind === "breeze") { const bz = C.breezeRank(S, l), best = S.sale.lots.filter((x) => x.secs).reduce((a, x) => Math.min(a, x.secs), 99);
     b += `<div class="cp-key bz"><div><i>The breeze</i><b>${l.secs.toFixed(2)}s</b><small>two furlongs, on the all-weather</small></div><div><i>Of ${bz.of} breezed</i><b>${bz.pos === 1 ? "Fastest" : bz.pos + ordinal(bz.pos)}</b><small>${bz.pos === 1 ? "the quickest time of the sale" : `${bz.off.toFixed(2)}s off ${best.toFixed(2)}s`}</small></div></div>`; }
   if (l.kind === "hit") b += `<div class="cp-key"><div><i>Rating</i><b>${h.or}</b><small>${h.runs} runs · ${h.wins} win${h.wins === 1 ? "" : "s"} · ${h.pl} placed</small></div><div><i>Form</i><b class="fm">${esc(C.formFigs(h, 8)) || "–"}</b><small>latest on the right</small></div></div>`;
-  if (h) b += `<div class="panel pot"><div><i>${l.kind === "hit" ? "Ability" : `What ${he(h)} could become`}</i><b>${pword(h)}</b></div>${abilityBar(h, true, false, !h.runs)}</div>
+  if (h) b += `<div class="panel pot"><div><i>Your trainer's estimate</i><b>${pword(h)}</b></div>${abilityBar(h, true, false, !h.runs, ag)}
+      <p class="fcw">${l.kind === "hit" ? `The bar is your trainer's estimate from ${his(h)} form.` : `The bar is your trainer's estimate of what ${he(h)} could become when fully grown, from the pedigree and the look of ${him(h)}.`} ${ag ? `The gold bracket is ${esc(ag.who)}'s read of the horse ${him(h)}self (${ag.lo}–${ag.hi}): an agent sees what the pedigree can't, so trust it more than the bar${ag.cheap ? ". Here it says the others are bidding on the pedigree: there's value" : ag.dear ? ". Here it says you'd be paying for the pedigree, not the horse" : ""}.` : `A bloodstock agent would read the horse ${him(h)}self, not just the pedigree.`}</p></div>
     ${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if (l.vet) b += `<p class="kvet cp-vet"><b>The vet:</b> ${esc(l.vet)}</p>`;
   const say = h ? (l.kind === "hit" ? l.read : `${WH[l.wh]}${h.looks != null ? " " + looksOf(l) + "." : ""}${l.read ? " " + l.read : ""}`) : "";
@@ -893,7 +928,7 @@ function aucHTML() {
     </div>
     <div class="auc-panel">
       <div class="auc-top"><h2 class="auc-h">Lot ${l.id} · ${esc(n)}</h2><div class="auc-k">TATTERSALLS · ${esc(S.sale.name.toUpperCase())}</div></div>
-      <div class="auc-ped">${h ? `<span><i>S</i><b>${esc(h.sire)}</b> ${starTxt(h.ss)}</span><span><i>D</i><b>${esc(h.dam)}</b> ${starTxt(h.ds)}</span>` : `<span><i>M</i><b>${esc(n)}</b> ${starTxt(l.m.stars)}</span><span>${l.m.inFoal ? `In foal to <b>${esc(l.m.inFoal.sire)}</b>` : "Not in foal"}</span>`}</div>
+      <div class="auc-ped">${h ? `<span><i>S</i><b>${esc(h.sire)}</b> ${sireTxt(h.sire, h.ss)}</span><span><i>D</i><b>${esc(h.dam)}</b> ${starTxt(h.ds)}</span>` : `<span><i>M</i><b>${esc(n)}</b> ${starTxt(l.m.stars)}</span><span>${l.m.inFoal ? `In foal to <b>${esc(l.m.inFoal.sire)}</b>` : "Not in foal"}</span>`}</div>
       <div class="auc-facts"><span>${fact}</span><span>Guide <b>${money(l.guide)}</b></span><span>${A.to ? `You can go to <b>${money(A.to)}</b>` : `<b>${esc(A.why || "No money to bid")}</b>`}</span></div>
       <div class="auc-now" aria-live="polite"><div class="lbl" id="aucLbl">Opening bid</div><div class="big" id="aucBig"></div><div class="who" id="aucWho">No bids yet</div></div>
       <button class="btn auc-bid" type="button" id="aucBid" data-a="bid">Bid</button>
@@ -1511,7 +1546,8 @@ const ACT = {
   retainJock: (d) => { const J = C.jocks(S), was = J.ret, err = act(() => C.retainJockey(S, d.j ? +d.j : null)); toast(err || (J.ret ? `${C.jockOf(S, J.ret).n} is your jockey: first call on all your horses.` : `${C.jockOf(S, was).n} is released.`), !!err); },
   enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); const jk = !err && C.bookedFor(S, h, r);
     // (owner, 24 Nov: "we were not able to choose our jockey when entering a race"): on to who rides, the trainer's booking ready
-    UI.picker = err ? null : { kind: "jock", hid: h.id, rid: r.id, entered: 1 }; drawPicker(); toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${jk ? " " + jk.n + " is booked: keep him or choose another." : ""}`, !!err); },
+    UI.picker = err ? null : { kind: "jock", hid: h.id, rid: r.id, entered: 1 }; drawPicker(); const dv = !err && R.devState(h), lots = dv && dv.cap && dv.runs + Object.keys(h.entries || {}).length > dv.cap;
+    toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${lots ? ` Careful: that's more than the ${dv.cap} runs a season ${he(h)} should have, and it will cost ${him(h)} for good.` : jk ? " " + jk.n + " is booked: keep him or choose another." : ""}`, !!err || lots); },
   talk: (d) => { UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
   instr: (d) => { act(() => C.setInstr(S, +d.h, +d.r, d.k || null)); UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
   withdraw: (d) => { const r = C.RACES[+d.r]; if (C.declared(S, r)) { toast("Declared to run: it's too late to withdraw.", true); return; } if (!confirmTwice(d)) return;

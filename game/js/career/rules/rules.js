@@ -50,6 +50,26 @@ const GAP = { e: { 2: [15, 8], 3: [6, 2], 4: [1, 0], 5: [2, 2], 6: [5, 5], 7: [9
 // more often for longer may not decline as much"). The peak comes from maturity (bred from the sire's stock and the dam);
 // past it, a tough horse loses ground more slowly than a sound one, a delicate one faster.
 const PEAKAGE = { e: 4, n: 5, l: 6 }, AGEING = { tough: 0.6, sound: 1, del: 1.4 };
+// HOW A HORSE DEVELOPS (owner, 26 Nov: "a horse's progression worked out within the game engine, and players able to
+// understand the forecast and meaningfully impact it"). What a horse can run to is its potential less the ground its
+// maturity hasn't made up yet (GAP: a forward type is nearly there at two, a backward one not until four or five). On
+// top of that, how it is handled, at two and three:
+//  - each season it has a sensible number of runs (RUNCAP, by age and maturity). Every run past that costs a pound for
+//    good (h.trim): it has been over-raced;
+//  - a run when it is tired risks an injury, and an injury after a tired run can cost it for good too (settle, below);
+//  - a good season pays: runs made fresh and within its limit, and serious work on the gallops, add up (h.dvs.g). At
+//    the New Year a horse still before its peak, sound all season and not over-raced, comes on a pound or two for good
+//    (4 good runs a pound, 7 two, a serious gallop counting a tenth; up to DEVMAX in all). A backward two-year-old given time (three runs or fewer) comes on a pound for it.
+// the age a horse is at its best by (within a couple of pounds of its potential: GAP): forward 3, normal 4, backward 5
+const BESTAGE = { e: 3, n: 4, l: 5 };
+const RUNCAP = { 2: { e: 7, n: 5, l: 3 }, 3: { e: 10, n: 9, l: 7 } }, DEVMAX = 3, DEVGOOD = [4, 7];
+const runCap = h => (RUNCAP[h.age] || {})[h.mat] || null;           // (the real one: screens show the trainer's guess of it)
+const dvs = h => h.dvs || (h.dvs = { r: 0, g: 0, over: 0, hurt: 0 });
+function devGain(h) {
+  const d = dvs(h); if (h.age >= PEAKAGE[h.mat] || d.over || d.hurt || (h.dv || 0) >= DEVMAX) return 0;
+  const g = d.g >= DEVGOOD[1] ? 2 : d.g >= DEVGOOD[0] ? 1 : 0, patient = h.age === 2 && h.mat === 'l' && d.r <= 3 ? 1 : 0;
+  return Math.min(DEVMAX - (h.dv || 0), Math.max(g, patient));
+}
 const GREEN = [-6, -3, -1, 0];
 const COST = { tough: 34, sound: 46, del: 60 }, SD = { calm: 3.5, even: 4.5, hot: 6.2 };
 const BUYERS = ['Lord Marlowe', 'Ashcombe Stud', 'Glenveagh Racing', 'Mrs J. Tate', 'Kildare Lodge', 'The Castlebar Syndicate', 'Harcourt Bloodstock', 'Mr R. Fenwick'];
@@ -274,7 +294,7 @@ function view(h, r) {
 function options(h, races) { return races.filter(r => eligible(h, r)).map(r => ({ r, v: view(h, r) })).sort((a, b) => b.v.win + b.v.pl * 0.05 - a.v.win - a.v.pl * 0.05); }
 function picks(h, races) { const o = options(h, races); if (!o.length) return {}; const best = o[0]; let rich = null; for (const x of o) if (x.v.win >= 0.06 && (!rich || x.v.ev > rich.v.ev)) rich = x; if (rich && rich.r.id === best.r.id) rich = null; return { best, rich, n: o.length }; }
 // the trainer's own choice for a horse from the races on offer, or null to stay at home
-function autoPick(h, races) { if (h.inj > 0 || h.fresh < 75) return null; const p = picks(h, races); return p.best && (p.best.v.lv >= 2 || p.best.v.pl >= 0.24 || h.or == null) ? p.best.r : null; }
+function autoPick(h, races) { if (h.inj > 0 || h.fresh < 75) return null; { const cap = runCap(h); if (cap && dvs(h).r >= cap) return null; } const p = picks(h, races); return p.best && (p.best.v.lv >= 2 || p.best.v.pl >= 0.24 || h.or == null) ? p.best.r : null; }
 const horse = id => S.horses.find(h => h.id === id);
 
 // ---------------------------------------------------------------- the gallops: work, school or an easy week
@@ -288,7 +308,7 @@ function gallop(h, type) {
     else { const ty = h.prof.s <= h.prof.u ? 's' : 'u'; if (h.prof[ty] >= 2) return null; h.prof[ty]++; text = ty === 's' ? `We schooled ${h.n} round tight turns. ${He(h)} is handling them better.` : `We worked ${h.n} up and down the hill. ${He(h)} is better balanced for it.`; rev.push(['Track', ty === 's' ? 'Better on sharp tracks' : 'Better on undulating tracks']); }
     h.fresh = Math.max(0, h.fresh - 3);
   } else {
-    evid(h, 0.3, h.quirk === 'lazyhome' ? -9 : 0); h.fresh = Math.max(0, h.fresh - 6); h.worked = 1;
+    evid(h, 0.3, h.quirk === 'lazyhome' ? -9 : 0); h.fresh = Math.max(0, h.fresh - 6); h.worked = 1; dvs(h).g += 0.1;
     const s = potStar(k.pe), up = [['mat', ['e', 'n', 'l']], ['build', ['gal', 'agi', 'ver']], ['temp', ['calm', 'even', 'hot']], ['con', ['tough', 'sound', 'del']]];
     let done = false;
     for (const [key, opts] of up) if (k[key] === 0) { h.gs[key] = guess(h, key, opts); k[key] = 1; rev.push([{ mat: 'Maturity', build: 'Build', temp: 'Temperament', con: 'Constitution' }[key], LAB[key][h.gs[key]] + '?']); done = true; break; }
@@ -360,6 +380,7 @@ function settle(h, r, x, run, c, res) {
   const g = res.g, ty = res.ty, hc = r.cap != null, pos = x.pos, n = run.length, m = c.m, k = h.k, rev = [], out = { hid: h.id, pos, n, orOld: h.or };
   const share = [1, 0.38, 0.19, 0.09][pos - 1] || 0, prize = Math.round(r.p * 1000 * share), cl = CLS[r.cls];
   const classic = CLASSICS.includes(r.n), rep = Math.round((classic && pos === 1 ? 180 : cl.rep) * ([1, 0.3, 0.15][pos - 1] || 0));
+  { const d = dvs(h), cap = runCap(h); d.r++; if (cap && d.r > cap) { d.over++; h.trim += 1; out.over = 1; } else if (c.pre >= 75) d.g++; }
   h.runs++; h.sr++; h.earn += prize; cash(prize, 'prize', h); addRep(rep, 'race', h); if (pos === 1) h.wins++; else if (pos <= 3) h.pl++;
   h.form.push(pos > 9 ? 0 : pos); const ss = S.ss; ss.runs++; ss.prize += prize; ss.rep += rep;
   if (pos === 1) { ss.wins++; if (h.age === 2) ss.w2++; ss.best = Math.max(ss.best, cl.rk); if (cl.rk >= 10 && r.cls !== 'HH') ss.pat++; if (r.cls === 'G1') { ss.g1++; h.g1++; } if (classic) ss.classic++; if (cl.rk >= 12) h.grp++;
@@ -373,7 +394,14 @@ function settle(h, r, x, run, c, res) {
   const perf = resultFig(h, x, run, r, hc); h.perfs.push(Math.round(perf));
   const close = pos <= 3 || x.btn <= 3;                 // only a run in the first three, or beaten under 3 lengths, can raise a mark
   if (h.or == null) { if (pos === 1 || h.runs >= 2) { const av = h.perfs.reduce((a, b) => a + b, 0) / h.perfs.length; h.or = Math.round(av - 1); if (pos === 1) h.or = Math.max(h.or, Math.round(perf - 3)); } }
-  else { const d = perf - h.or; let ch = d > 0 ? (close ? Math.min(8, Math.round(d * 0.7)) : 0) : -Math.min(5, Math.round(-d * 0.4)); if (pos === 1) ch = Math.max(ch, hc ? 2 : 0); h.or += ch; }
+  else { const d = perf - h.or; let ch = d > 0 ? (close ? Math.min(8, Math.round(d * 0.7)) : 0) : -Math.min(6, Math.round(-d * 0.5));
+    // (owner, 26 Nov: "1 lb for a 17-length defeat and no wins all season is harsh"): as the real handicapper does, a horse
+    // beaten a long way comes down a few pounds even when it finished among other also-rans (beaten 6 lengths at least 2 lb,
+    // 12 lengths at least 3), and one that keeps being beaten out of the places comes down a pound more each time after
+    // the second such run in a row (up to 2 more); it can never go up for being beaten
+    if (pos > 3) { const bad = x.btn >= 12 ? 3 : x.btn >= 6 ? 2 : x.btn >= 4 ? 1 : 0; let run = 0; for (let i = h.form.length - 1; i >= 0 && (h.form[i] === 0 || h.form[i] > 3); i--) run++;
+      ch = Math.min(ch, -bad) - (bad ? Math.min(2, Math.max(0, run - 2)) : 0); ch = Math.max(ch, -8); }
+    if (pos === 1) ch = Math.max(ch, hc ? 2 : 0); h.or += ch; }
   if (h.or != null) { h.or = clamp(h.or, 30, 140); h.peak = Math.max(h.peak, h.or); }
   out.orNew = h.or; out.prize = prize; out.rep = rep;
   // what the run taught us
@@ -393,7 +421,7 @@ function settle(h, r, x, run, c, res) {
   // wear and tear
   const learn = h.quirk === 'learner' ? 2 : 1; h.craft = Math.min(3, h.craft + learn); const hadProf = h.prof[ty]; h.prof[ty] = Math.min(2, h.prof[ty] + learn);
   h.fresh = Math.max(0, h.fresh - COST[h.con] - (h.quirk === 'needstime' ? 12 : 0) - (g === 0 ? 6 : 0) - (r.f >= 14 ? 4 : 0)); h.last = S.clock;
-  const tired = c.pre < 50; if (rnd() < (tired ? 0.2 : h.con === 'del' ? 0.03 : 0.012)) { h.inj = ri(2, 4) * CFG.tpf; if (tired) h.trim += ri(1, 3); out.inj = h.inj; }
+  const tired = c.pre < 50; if (rnd() < (tired ? 0.2 : h.con === 'del' ? 0.03 : 0.012)) { h.inj = ri(2, 4) * CFG.tpf; if (tired) h.trim += ri(1, 3); out.inj = h.inj; dvs(h).hurt = 1; }
   // the trainer's debrief
   const won = pos === 1, mg = won ? (run[1] ? run[1].btn : 9) : x.btn, why = [['trip', m.trip], ['gr', m.gr], ['tr', m.tr], ['green', m.green], ['fresh', m.fresh], ['pace', m.pace], ['q', c.flags.slow ? -5 : 0], ['temp', m.temp]].sort((a, b) => a[1] - b[1])[0];
   let t;
@@ -406,6 +434,7 @@ function settle(h, r, x, run, c, res) {
   else t = x.btn > 8 ? `No excuses. ${He(h)} wasn't good enough at this level, so we lower our sights.` : `Ran ${his(h)} race. ${He(h)} is about that good in this company.`;
   if (won && m.gr > 0 && g != null && (g <= 1 || g === 4)) t += ` ${He(h)} loved that ground.`;
   if (!out.inj && !won && m.tr < 0 && why[0] !== 'tr' && hadProf < 2 && ty !== 'g') t += ` ${He(h)} will handle the track better next time.`;
+  if (out.over) t += ` That was more racing than a young horse should have in a season. It will have cost ${him(h)} a little for good.`;
   out.say = t; out.rev = rev; out.won = won;
   h.hist.push({ s: S.season, c: S.clock, n: r.n, co: r.co, cls: r.cls, d: r.f, g, pos, of: n, btn: Math.round(mg * 10) / 10, pr: prize });
   if (h.hist.length > 40) h.hist.shift();
@@ -492,6 +521,24 @@ function genSale() {
   for (let i = 0; i < 2; i++) lots.push(saleMare(+wpick(dw)));
   return lots;
 }
+
+// THE FORECAST: what the trainer expects a horse to run to, now and later, from what he knows (his read of its maturity,
+// his estimate of its potential): never the horse's hidden figures. Each point { k, age, p, v, lo, hi }.
+function forecast(h) {
+  const k = h.k, m = k.mat ? h.gs.mat : 'n', unsureM = !k.mat ? 1 : k.mat < 2 ? 0.5 : 0, pk = PEAKAGE[m], ba = BESTAGE[m];
+  const at = (age, p) => { const g = GAP[m][Math.min(9, Math.max(2, age))], a = age > pk ? AGEING[k.con ? h.gs.con : 'sound'] || 1 : 1; return k.pe - h.trim - a * (g[0] + (g[1] - g[0]) * p); };
+  const w = (age) => Math.max(1.5, k.pw * 0.9) + unsureM * Math.abs(GAP.l[Math.min(9, Math.max(2, age))][0] - GAP.e[Math.min(9, Math.max(2, age))][0]) * 0.35;
+  const pts = [], add = (key, age, p) => { if (age < 2 || age > 9) return; const v = at(age, p); pts.push({ k: key, age, p, v: Math.round(v), lo: Math.round(v - w(age)), hi: Math.round(v + w(age)) }); };
+  if (h.age < 2) { add('two', 2, 1); add('three', 3, 1); add('best', Math.max(3, ba), 1); return { pts, mat: m, sureMat: k.mat >= 2, peak: ba }; }
+  const now = S.prog; add('now', h.age, now);
+  if (now < 0.95) add('end', h.age, 1);
+  add('next', h.age + 1, 0.5);
+  if (ba > h.age + 1) add('best', ba, 1);
+  return { pts, mat: m, sureMat: k.mat >= 2, peak: ba };
+}
+// this season's handling, as the screens show it: runs so far, the sensible number by the trainer's read of its
+// maturity, the good runs and work so far toward a good season, and whether it has been over-raced or hurt
+function devState(h) { const d = dvs(h), m = h.k.mat ? h.gs.mat : 'n', cap = (RUNCAP[h.age] || {})[m] || null; return { runs: d.r, cap, good: d.g, over: d.over, hurt: d.hurt, dv: h.dv || 0, max: DEVMAX, young: h.age <= 3, prePeak: h.age < PEAKAGE[m], late2: h.age === 2 && m === 'l' }; }
 const arriving = () => S.young.filter(y => y.due === S.season + 1);
 const boxesFree = () => T().boxes - S.horses.length - arriving().length;
 const nextBid = l => nice(l.price ? l.price * 1.08 + 250 : l.guide * 0.4);
@@ -507,6 +554,9 @@ function bid(l) {
 function pass(l) { if (l.done) return; if (!l.lead || l.lead === 'you') { l.price = nice(Math.max(l.guide * 0.4, l.rmax * (0.8 + rnd() * 0.15))); } l.lead = 'riv'; l.done = 'riv'; }
 // 1 January: everyone a year older, youngsters due come into training, this winter's coverings become foals, a new crop of rivals
 function newYear() {
+  const grew = [];
+  for (const h of S.horses) { const g = devGain(h); if (g) { h.pot += g; h.dv = (h.dv || 0) + g; h.k.pe += g * 0.8; grew.push({ n: h.n, id: h.id, g }); } h.dvs = { r: 0, g: 0, over: 0, hurt: 0 }; }
+  S.grew = grew;
   for (const h of S.horses) { h.age++; h.fresh = 100; h.inj = 0; h.sr = 0; h.worked = 0; h.kv++; }
   const due = S.young.filter(y => y.due === S.season + 1); for (const y of due) { y.age = 2; S.horses.push(y); } S.young = S.young.filter(y => y.due !== S.season + 1);
   for (const m of S.mares) { m.age++; if (m.cover) { const s = sireOf(m.cover); if (s) { const y = foal(s, m, { bred: 1, cost: Math.round(s.fee * 0.4) }); y.due = S.season + 2; y.age = 0; S.young.push(y); m.foals++; } m.cover = null; } }
@@ -518,6 +568,6 @@ const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, C
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
-  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, saleYearling, saleHit, saleMare, arriving, boxesFree, nextBid, bid, pass, newYear };
+  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);

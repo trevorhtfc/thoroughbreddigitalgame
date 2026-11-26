@@ -372,7 +372,7 @@ function firstRead(h, l) {
   out.push(`${k.trip >= 2 ? "A" : "Looks a"} ${R.tripLabel(h.gs.trip)} horse${k.trip >= 2 ? "" : ", I think"}.`);
   if (h.or != null) { const d = R.estAb(h) - h.or; out.push(l && l.gem ? `I think ${he}'s better than ${his(h)} mark of ${h.or}. Lightly raced, and still learning.` : d >= 4 ? `Could be ahead of ${his(h)} mark.` : d <= -4 ? `${He} has to find a bit to win off ${h.or}.` : `Fairly rated on ${h.or}. ${He} should win a race or two at ${his(h)} level.`); }
   else out.push(lo === hi ? `${lo}, I'd say.` : `Somewhere between ${lo.toLowerCase()} and ${hi.toLowerCase()}.`);
-  if (h.age <= 3 && k.mat >= 1) out.push(h.gs.mat === "e" ? `Forward: ${he}'ll be ready to win early.` : h.gs.mat === "l" ? `A big frame to fill. ${He}'ll be better next year.` : `Should keep improving through the season.`);
+  if (h.age <= 3 && k.mat >= 1) out.push(h.gs.mat === "e" ? `Maturity: forward, ready to win early.` : h.gs.mat === "l" ? `Maturity: backward. A big frame to fill: ${he}'ll be better next year.` : `Maturity: normal. Should keep improving through the season.`);
   return out.join(" ");
 }
 // the trainer bidding against you for a lot: the bigger the price, the bigger the yard
@@ -416,7 +416,10 @@ function breezeRank(S, l) {
 function agentRead(S, l) {
   const a = agentOf(S); if (!a || !l.h) return null; const h = l.h;
   const z = h.res / 9.5 + (jhash(h.n, "agent" + S.agent) - 0.5) * 3.4 * a.noise, mean = 47 + 7 * (h.ss || 1) + 6.5 * (h.ds || 1);
-  const est = l.kind === "hit" ? h.pot + (jhash(h.n, "agentH" + S.agent) - 0.5) * 20 * a.noise : mean + z * 9.5, w = Math.round(9.5 * a.noise * 1.2);
+  // (owner, 26 Nov: "the bars are often different to the agent figures"): the bar is your trainer's estimate (from the
+  // pedigree and the look of a horse, or its form); the agent reads the horse itself, closer the better he is. On a horse
+  // in training, whose form already says most of it, he only ever narrows what the trainer sees
+  const hit = l.kind === "hit", est = hit ? h.k.pe + (h.pot - h.k.pe) * 0.6 + (jhash(h.n, "agentH" + S.agent) - 0.5) * 6 * a.noise : mean + z * 9.5, w = hit ? Math.max(2, Math.round(Math.min(h.k.pw, 4 * a.noise))) : Math.round(9.5 * a.noise * 1.2);
   const lo = Math.round(est - w), hi = Math.round(est + w), He = h.sex === "f" ? "She" : "He";
   const worth = R.nice(R.yearlingValue(Object.assign({}, h, { looks: 1 })) * Math.exp((est - mean) / 9)), cheap = worth > l.guide * 1.6, dear = worth < l.guide * 0.6;
   const say = (z > 1.2 ? `${He}'s the real thing.` : z > 0.4 ? `I like ${h.sex === "f" ? "her" : "him"} a lot.` : z > -0.4 ? `Nothing wrong with ${h.sex === "f" ? "her" : "him"}.` : `Not for us.`)
@@ -1683,6 +1686,10 @@ function advance(S) { for (;;) { if (todayRunners(S).length) { goRacing(S); fini
 // 1 January: the rules age every horse and bring on a new crop of rival stars; the hub moves its young stock up a year
 function newYear(S, rep) {
   const before = S.mares.slice(), stars0 = (S.stars || []).slice(); R.newYear(); toStud(S, stars0, rep); firmSires(S, rep); studBook(S);
+  // the season's handling paid off: horses that came on for a good year (rules: devGain)
+  for (const x of S.grew || []) { rep.events.push({ kind: "yard", text: `${x.n} came on for a well-handled season: about ${x.g} lb better for good.` });
+    news(S, "note", `${x.n} has come on`, `A sound season, with the right amount of racing and work, has made ${x.n} about ${x.g} lb better for good. It shows in ${x.n}'s ability bar.`, "stables"); }
+  S.grew = [];
   for (const m of before) if (!S.mares.includes(m)) { rep.events.push({ kind: "stud", text: `${m.n} has been retired from the paddocks at ${m.age}.` }); news(S, "stud", `${m.n} is retired`, `At ${m.age} her breeding days are over. A paddock is free.`, "stud"); }
   for (const y of S.young) { y.age++; y.stage = y.age >= 2 ? "ready" : "yearling"; }
   for (const y of S.young.filter((x) => x.stage === "ready")) if (R.boxesFree() > 0) { moveToYard(S, y.id); rep.events.push({ kind: "yard", text: `${y.n}, now two, has come into the yard from the stud.` }); }

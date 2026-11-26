@@ -1008,3 +1008,30 @@ html.lite .auc-img{animation:none}
 .cp-quick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 0!important}.cp-quick span{font-size:14px;color:var(--tb-muted)}.cp-quick b{color:var(--tb-ink)}.cp-quick .btn.ring{min-height:36px;font-size:14px}
 .cs-t .beta{font-size:13px;vertical-align:.5em}
 .cstart .names-note{margin:16px 0 0;text-align:center;max-width:none}
+
+/* (26 Nov) an unproven sire's stars: a range, the outer ones only possible */
+.pips svg.mb{color:var(--tb-gold);opacity:.75}
+.pips.u + .hc-vary{margin-left:6px}
+/* the agent's read on the trainer's bar */
+.abar .agr{position:absolute;top:-5px;bottom:-5px;border:2px solid var(--tb-gold);border-radius:4px;background:rgba(183,144,66,.12);pointer-events:none}
+.akey .k.ag{background:none;border:2px solid var(--tb-gold);border-radius:2px}
+.cat .ck .cka{color:#2d5770;font-weight:700}
+.panel.pot .fcw{margin:10px 0 0}
+/* how a horse should develop: the trainer's forecast, and what you control */
+.panel.dev{padding:14px}
+.fc{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+@media (min-width:700px){.fc{grid-template-columns:repeat(4,1fr)}}
+.fcp{background:#f3ecd9;border-radius:5px;padding:8px 10px}
+.fcp.now{background:#e3efe2}
+.fcp i{display:block;font-style:normal;font-family:var(--tb-display);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--tb-muted);line-height:1.25}
+.fcp b{display:block;font-weight:800;font-size:24px;line-height:1.15;color:var(--tb-ink);font-variant-numeric:tabular-nums}
+.fcp small{font-size:11.5px;color:var(--tb-muted)}
+.fcw{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:#4d4739}
+.dvl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.dvl li{position:relative;padding:8px 10px 8px 30px;border-radius:5px;background:#f6f1e4;font-size:13.5px;line-height:1.4;color:#5d584c}
+.dvl li::before{content:"•";position:absolute;left:11px;top:7px;font-weight:800;color:var(--tb-muted)}
+.dvl li b{display:block;color:var(--tb-ink);font-size:14px}
+.dvl li.ok{background:#e9f1e8}.dvl li.ok::before{content:"✓";color:var(--tb-green)}
+.dvl li.warn{background:#f6ecd2}.dvl li.warn::before{content:"!";color:#b97a14}
+.dvl li.bad{background:#f4e3de}.dvl li.bad::before{content:"✕";color:var(--c-bad)}
+.hc-vary{white-space:nowrap}
