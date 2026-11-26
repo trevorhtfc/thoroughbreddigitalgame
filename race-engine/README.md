@@ -342,3 +342,16 @@ carries its own `"engine"` entry, like Ascot's (`tools/course/york/to_race_view.
 wide holds all the way round it). In the game's York cards, 2,000 races, winners per 100 F/P/M/H: before 17/23/32/28,
 now 23/24/27/27; even pace 25/23/26/26, slow 41/28/25/17, strong 20/24/27/31, fast 15/22/31/45. Draw thirds
 inside/middle/outside: 44/29/25 → 40/31/27. Still uneven by trip: front-runners over 1m2f at an even pace win few.
+
+## 26 Nov: filing in up a long run to the first bend
+
+Owner, 25 Nov: "we have horses as wide as 6/7 out going round bends.. they've had 5f before that bend on the straight
+so how is this possible?" Ascot's 2m and 2m4f start in the straight and run about 1400 m before the Swilcan bend. With
+20 runners, 1 in 9 were still 4+ wide into it (the widest 4.7 wide on average, 6+ wide 3%). Traced: two horses side by
+side at the same cruising pace never parted, so the outer one never got in, and the tuck-in rule only starts 300 m
+before the bend. Now, where the first bend is `FILE_MIN` (800 m) or more from the start, before the tuck-in window, a
+horse more than `FILE_AT` (2 m) off the rail with one alongside on its inside and none outside drops back gently
+(`FILE_EASE` 2%) to slot in behind; a front-runner, or a prominent horse already ahead of the one inside, pushes on
+(`FILE_PUSH` 1%). Trace code "f". 2m4f, 20 runners, into the Swilcan bend: 4+ wide 11% → 4%, 6+ wide 3% → 1%, widest
+4.7 → 3.8 wide. In the game: Ascot winners per 100 F/P/M/H 20/24/29/27 (unchanged); draw thirds 41/31/27.
+(`CROSS_MAX_S`, giving up pushing to cross after a few seconds, was tried and left off: more sat wide.)

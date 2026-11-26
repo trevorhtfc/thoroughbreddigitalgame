@@ -401,7 +401,7 @@ export function runRace(race, runners, data, options = {}) {
   const xcap = new Float64Array(n), vcap = new Float64Array(n), effort = new Uint8Array(n), vNew = new Float64Array(n), arrive = new Float64Array(n), projected = new Int32Array(n), spare = new Float64Array(n), holdV = new Float64Array(n);
   const order = Array.from({ length: n }, (_, i) => i);
   const events = [], kickedAt = new Float64Array(n).fill(NaN);
-  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), wideS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
+  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), crossS = new Float64Array(n), wideS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
   const ev = { leader: -1, cand: -1, candT: 0, lastSwitch: new Float64Array(n).fill(-99), room: new Float64Array(n), roomFrom: new Float64Array(n).fill(NaN), roomLast: [], spells: [], weak: new Uint8Array(n) };
   const pushFrame = () => keepFrames && frames.push(Array.from({ length: n }, (_, i) => [
     +x[i].toFixed(3), +(z[i] - MID).toFixed(3), +v[i].toFixed(3), effort[i], +atan2(vz[i], Math.max(v[i], 1)).toFixed(4)]));
@@ -572,7 +572,11 @@ export function runRace(race, runners, data, options = {}) {
         const firstBend = realBend && toGo > realBend[1];
         const wideFor = firstBend && P.TUCK_WIDE != null ? P.TUCK_WIDE : P.SETTLE_WIDE;
         const settling = realBend && z[i] > wideFor && alongside && toGo <= (firstBend ? realBend[0] : join) + (P.TUCK_FROM ?? P.SETTLE_FROM) && toGo > home && !kick[i] && x[i] > (firstBend ? Math.max(P.SETTLE_MIN_X, P.TUCK_AFTER ?? 0) : P.SETTLE_MIN_X);
-        const crosses = card[i].ridden <= 1;
+        // (owner, 25 Nov: still 6–7 wide into Ascot's Swilcan bend after the 2m4f's long run up the straight: front-runners
+        // and prominent horses alongside each other all pushing on to cross, none getting there) a jockey pushes on to cross
+        // for CROSS_MAX_S seconds at most; still alongside then, he drops in behind like the rest
+        const crosses = card[i].ridden <= 1 && !(P.CROSS_MAX_S != null && crossS[i] >= P.CROSS_MAX_S);   // (CROSS_MAX_S tried 25 Nov: more sat wide; off)
+        if (settling && crosses) crossS[i] += dt;
         if (settling && why) why[i] += !crosses ? "T" : "t";   // tucking in (easing) / pushing on to cross
         // (24 Nov: only the outermost of a row eases, one at a time: with all of them easing together none got behind the
         // next and they went on easing to the bend, five lengths lost by the wide-drawn ones. TUCK_ONE_AT_A_TIME)
@@ -582,6 +586,18 @@ export function runRace(race, runners, data, options = {}) {
         const easing = settling && !crosses && !(P.TUCK_ONE_AT_A_TIME && outside) && !(P.TUCK_MAX_S != null && easeS[i] >= byPace(P.TUCK_MAX_S));
         if (easing) easeS[i] += dt;
         if (settling && (crosses || easing)) want[i] *= !crosses ? 1 - (firstBend ? P.TUCK_EASE ?? P.EASE : P.AFTER_EASE ?? P.EASE) : 1 + (firstBend ? P.TUCK_PUSH ?? P.PUSH : P.AFTER_PUSH ?? P.PUSH);
+        // filing in up a long run to the first bend (owner, 25 Nov: Ascot's 2m4f runs 1400 m up the straight before its
+        // first bend and the field was still 6–7 wide going into it; two horses side by side at the same cruising pace
+        // never part, so the outer one never gets in): before the tuck-in window, a horse more than FILE_AT m off the rail
+        // with one alongside on its inside, and none on its outside, drops back gently (FILE_EASE) to slot in behind it;
+        // a front-runner, or a prominent horse already ahead of the one inside, pushes on (FILE_PUSH) instead
+        if (P.FILE_EASE && !straight && realBend && D - realBend[0] >= (P.FILE_MIN ?? 0) && toGo > realBend[0] + (P.TUCK_FROM ?? 0) && x[i] > (P.TUCK_AFTER ?? 0) && !kick[i] &&
+            z[i] > Z0 + P.FILE_AT && alongside && !outside) {
+          const goes = card[i].ridden === 0 || (card[i].ridden === 1 && inDx < 0);
+          want[i] *= goes ? 1 + P.FILE_PUSH : 1 - P.FILE_EASE;
+          if (why) why[i] += "f";
+          if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
+        }
         // stuck wide on a bend (owner, 24 Nov, York: his 127-rated front-runner from the widest draw ran the whole of the big
         // bend six wide with horses alongside on its inside, pushing on to cross and never getting there, and lost six
         // lengths in ground): on any real bend (or within WIDE_LOOK m of one), a horse more than WIDE_AT m off the rail with
