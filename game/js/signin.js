@@ -43,8 +43,8 @@
     }
     if (r.status === 0) return "No connection just now. Signing in needs signal, once; the game itself doesn't.";
     if (r.status === 429) return "Too many tries. Wait a quarter of an hour, then try again.";
-    if (r.data.error === "no name") return `There's no stable called ${name}. Check the spelling: it's the name on the leaderboard.`;
-    if (r.data.error === "no password") return `${name} hasn't got a password yet. On the device you play it on, open this box and choose "Add a password".`;
+    if (r.data.error === "no name") return `There's no stable called ${name}. Check the spelling, or make a new account.`;
+    if (r.data.error === "no password") return `${name} hasn't got a password yet. On the device you play it on, choose New account, type ${name} and pick a password.`;
     return "That's the wrong password for " + name + ".";
   }
   async function create(name, password) {
@@ -122,17 +122,18 @@
     css(); close();
     const p = player(), has = !!(p.name && p.ok); mode = mode === "create" ? "create" : "signin";
     BOX = document.createElement("div"); BOX.className = "tbs"; BOX.setAttribute("role", "dialog"); BOX.setAttribute("aria-modal", "true");
-    const head = mode === "signin" ? { t: "Sign in", p: "Your stable's name (as it shows on the leaderboard) and its password. This device then becomes that stable: its name, colours, leaderboard place and careers." }
-      : { t: has ? "Add a password" : "Make an account", p: has ? `Give this device's stable a password, then sign in to it on any phone or computer. To use a different name, type it here.` : "Your stable's name, as it shows on the leaderboard, and a password. Then sign in on any phone or computer, with your careers." };
-    const nm = name0 != null ? name0 : mode === "signin" ? "" : p.name || "";
+    // (owner, 26 Nov: "what is this TEST thing? it should just be a nice and simple sign in"): the box never shows the
+    // device's leaderboard name; it's sign in, or make an account (which, for a device already racing under a name, is
+    // that name given a password if it's typed, or a new name)
+    const head = mode === "signin" ? { t: "Sign in", p: "Your stable's name and password." } : { t: "Make an account", p: "Choose your stable's name and a password. Then sign in on any phone or computer, and your careers come with you." };
+    const nm = name0 != null ? name0 : "";
     BOX.innerHTML = `<form class="tbs-in" novalidate><button class="x" type="button" data-x aria-label="Close">×</button><div class="tbs-k">Your account</div>
-      <div class="tbs-tabs" role="tablist"><button type="button" role="tab" aria-selected="${mode === "signin"}" class="${mode === "signin" ? "on" : ""}" data-mode="signin">Sign in</button><button type="button" role="tab" aria-selected="${mode === "create"}" class="${mode === "create" ? "on" : ""}" data-mode="create">${has ? "Add a password" : "New account"}</button></div>
+      <div class="tbs-tabs" role="tablist"><button type="button" role="tab" aria-selected="${mode === "signin"}" class="${mode === "signin" ? "on" : ""}" data-mode="signin">Sign in</button><button type="button" role="tab" aria-selected="${mode === "create"}" class="${mode === "create" ? "on" : ""}" data-mode="create">New account</button></div>
       <h2>${head.t}</h2><p>${head.p}</p>
       <label for="tbsName">Your stable's name</label><input id="tbsName" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(nm)}">
       <label for="tbsPw">Password${mode === "signin" ? "" : " <span style='text-transform:none;letter-spacing:0'>(8 or more characters)</span>"}</label><input id="tbsPw" type="password" autocapitalize="off" autocorrect="off" autocomplete="${mode === "signin" ? "current-password" : "new-password"}" maxlength="100">
       <p class="err" id="tbsErr" role="alert"></p>
-      <button class="go" type="submit">${mode === "signin" ? "Sign in" : has ? "Set the password" : "Make my account"}</button>
-      ${has ? `<small>This device plays as <b>${esc(p.name)}</b>.${mode === "signin" ? ` Signing in to another stable replaces it on this device; its games stay here.` : ""}</small>` : ""}
+      <button class="go" type="submit">${mode === "signin" ? "Sign in" : "Make my account"}</button>
       <small>You never need to be online to play: the game saves on this device, and copies your careers to your account whenever there's signal.</small></form>`;
     document.body.appendChild(BOX);
     const f = BOX.querySelector("form"), err = BOX.querySelector("#tbsErr");
@@ -150,7 +151,7 @@
   function chip() {
     css(); const s = signed(), p = player();
     return s ? `<button class="tbs-chip" type="button" data-tbsign="out">Signed in · <b>${esc(s.name)}</b> <i>· Sign out</i></button>`
-      : `<button class="tbs-chip" type="button" data-tbsign="in">${p.name && p.ok ? `<b>${esc(p.name)}</b> <i>· sign in, or add a password</i>` : `Sign in <i>· play on any device</i>`}</button>`;
+      : `<button class="tbs-chip" type="button" data-tbsign="in">${p.name && p.ok ? `Sign in <i>· play on any device</i>` : `Sign in <i>· play on any device</i>`}</button>`;
   }
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-tbsign]"); if (!b) return; e.preventDefault();
     if (b.dataset.tbsign === "out") { if (b.dataset.armed) signOut().then(() => toastIt("Signed out. Your games stay on this device.")); else { b.dataset.armed = "1"; b.querySelector("i").textContent = " · tap again to sign out"; } }
