@@ -27,3 +27,13 @@ for name, text in [("index.html", page), ("js/board.js", board), ("js/life.js", 
     assert not left, (name, left[:3])
     (here / name).write_text(text)
     print(name, len(text))
+# (26 Nov: a phone or computer kept the old js/signin.js after a fix went live) every script and stylesheet the front page
+# loads carries ?v=<its own fingerprint>, as career.html's do (tools/build_career.py), so a change is always fetched afresh
+import hashlib
+def versioned(m):
+    f = here / m.group(2)
+    if not f.exists(): return m.group(0)
+    return f'{m.group(1)}{m.group(2)}?v={hashlib.sha1(f.read_bytes()).hexdigest()[:10]}"'
+page = (here / "index.html").read_text()
+page = re.sub(r'((?:src|href)=")((?:js|css)/[^"?]+\.(?:js|css))"', versioned, page)
+(here / "index.html").write_text(page)

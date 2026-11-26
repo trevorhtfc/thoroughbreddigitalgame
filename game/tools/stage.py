@@ -22,7 +22,7 @@ for f in ["index.html", "card.html", "css/components.css", "css/game.css", "js/m
 # every game script published must be loaded by the page, and the other way round (18 Nov: js/entries.js fell out of
 # index.html on 16 Nov and the Jockey Club's entries stopped drawing)
 _page = (game / "index.html").read_text()
-_loaded = set(re.findall(r'<script[^>]+src="(js/[^"]+)"', _page))
+_loaded = set(re.findall(r'<script[^>]+src="(js/[^"?]+)', _page))
 _loaded |= set(re.findall(r's\.src = "(js/[^"]+)"', _page))   # (js/life.js: added by a script, on a phone once the menu has gone)
 _listed = {d.relative_to(out).as_posix() for s_, d in take if d.suffix == ".js" and "/js/" in d.as_posix()}
 for _f in sorted(_listed - _loaded): raise SystemExit(f"index.html doesn't load {_f}")
