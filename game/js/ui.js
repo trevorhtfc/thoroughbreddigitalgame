@@ -480,8 +480,7 @@ function racesDone(instant) {
   $("#dealDeck").classList.add("gone"); $("#dealSkip").hidden = true;
   const n = $("#dealNext"); n.hidden = false; n.innerHTML = `${isSimple() ? "To the National Stud" : "Draft your team"} <span aria-hidden="true">›</span>`;
   const how = $("#dealHow"); if (how) how.hidden = false;
-  // what the races mean, once by itself as the cards land (js/ui-flow.js)
-  if (typeof guideOnce === "function") setTimeout(() => { if (D && D.phase === 2 && !document.getElementById("kp")) guideOnce("races"); }, instant ? 300 : 1100);
+  // ("What the races mean" is on its button beside Next: owner, 26 Nov, "not over infoing them")
 }
 function skipDeal() { clearDeal(); $("#dealBody").querySelectorAll(".dc").forEach(c => { c.getAnimations().forEach(a => a.finish()); turnUp(c, true); }); if (D && D.phase === 1) racesDone(); }
 // jockey rides you haven't booked are booked for you as you leave entries (owner, 14 Nov: "jockey cards need to be
@@ -673,7 +672,7 @@ function menuStage(st) {
   m.dataset.stage = v === "daily" ? "daily" : "doors";
   if (m.dataset.stage === "doors") { let note = "Start a career, or carry on with a saved one";
     try { const x = JSON.parse(localStorage.getItem("tb-career-slots") || "null"), c = x && x.list && (x.list.find((q) => q.id === x.cur) || x.list[0]); if (c) note = `Continue: ${c.stable || "your stable"}, season ${c.yr || 1}${x.list.length > 1 ? ` · ${x.list.length} careers saved` : ""}`; } catch (e) {}
-    const n = $("#doorCareerNote"); if (n) n.textContent = note; const ac = $("#menuAcct"); if (ac && window.TBSIGN) ac.innerHTML = TBSIGN.chip(); }
+    const n = $("#doorCareerNote"); if (n) n.textContent = note; const sh = $("#doorStart"); if (sh) { let played = false; try { played = Object.keys(localStorage).some(k => { if (/^tb-.*-history$|^tb-career-slots$/.test(k)) return !!localStorage.getItem(k); if (!/^tb-game-/.test(k)) return false; const g = JSON.parse(localStorage.getItem(k) || "null"); return !!(g && (g.dealt || g.step > 1)); }); } catch (e) {} sh.hidden = played; } const ac = $("#menuAcct"); if (ac && window.TBSIGN) ac.innerHTML = TBSIGN.chip(); }
   // (js/signin.js loads after this file: the hook is made the first time the cover is drawn)
   if (window.TBSIGN && !menuStage.hooked) { menuStage.hooked = 1; TBSIGN.onChange(() => { if (menuOpen) { menuStage(); paintMenu(true); } }); }
   m.scrollTop = 0;

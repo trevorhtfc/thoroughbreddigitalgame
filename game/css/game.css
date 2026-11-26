@@ -2040,3 +2040,26 @@ details.pn-cant p{margin:3px 0 0;font-size:12px;line-height:1.45}
 .gd-i dt{font-weight:800;font-size:13.5px;color:var(--tb-ink)}
 .gd-i dd{margin:0;font-size:14px;line-height:1.45;color:var(--tb-ink)}
 @media (max-width:520px){ .gd-i{grid-template-columns:1fr;gap:1px} }
+
+/* the guided first game (owner, 26 Nov): a ring round the thing to tap and a bubble beside it, one line at a time */
+#tour{position:fixed;inset:0;z-index:9000;pointer-events:none}
+#tour[hidden]{display:none}
+.tour-ring{position:fixed;border-radius:12px;border:3px solid var(--tb-gold);box-shadow:0 0 0 4px rgba(255,255,255,.55),0 0 0 9999px rgba(10,24,18,.38);pointer-events:none;transition:left .25s,top .25s,width .25s,height .25s;animation:tourPulse 1.6s ease-in-out infinite}
+@keyframes tourPulse{50%{border-color:#f3d98b;box-shadow:0 0 0 7px rgba(255,255,255,.35),0 0 0 9999px rgba(10,24,18,.38)}}
+@media (prefers-reduced-motion:reduce){.tour-ring{animation:none;transition:none}}
+.tour-bub{position:fixed;pointer-events:auto;background:#fffdf7;color:var(--tb-ink);border:2px solid var(--tb-gold);border-radius:14px;padding:12px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.tour-t{margin:0 0 10px;font-size:15.5px;line-height:1.4}
+.tour-b{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tour-b [data-tourskip]{border:0;background:none;color:var(--tb-muted);padding-left:0;text-decoration:underline}
+.tour-b [hidden]{display:none}
+details.gd-more{margin:10px 0 4px}
+details.gd-more summary{cursor:pointer;font-weight:800;color:var(--tb-green);list-style:none}
+details.gd-more summary::-webkit-details-marker{display:none}
+details.gd-more summary::after{content:" ›"}
+details.gd-more[open] summary::after{content:" ˅"}
+
+/* the front page (owner, 26 Nov: "put the daily challenge to the top please so its obvious that people should click on
+   that on first visit"): the Daily Challenge first, in gold, with "Start here" until a game has been played here */
+.door.first{border:2px solid #e8cf8e;background:rgba(9,20,16,.66);box-shadow:0 0 0 4px rgba(232,207,142,.14)}
+.door .start{display:inline-block;margin-left:8px;padding:2px 8px 1px;border-radius:3px;background:#e8cf8e;color:#1f2a20;font-family:Jost,sans-serif;font-style:normal;font-weight:700;font-size:11px;letter-spacing:.12em;vertical-align:1px}
+.door .start[hidden]{display:none}

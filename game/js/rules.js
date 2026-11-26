@@ -720,6 +720,8 @@ function newCard(seed, day) {
   // No starting mares: every mare is bought at the mares sale, choosing one of three
   S.selMare = null;
   save();
+  // a Beginner's first game on this device is a guided one (js/ui-flow.js)
+  if (typeof tourStart === "function") tourStart();
 }
 // Two ways to play (owner, 15 Nov): Simple (breed, buy and race: no team) and Plus (with the owner, trainer and jockey
 // cards). Chosen on the cover and remembered on this phone or computer ("tb-play"); every game keeps the way it was

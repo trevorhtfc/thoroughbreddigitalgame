@@ -376,7 +376,7 @@ function pnGrid() {
 // the planner's key points, the first time it opens in a season (the same pop-up as each step's, js/ui-flow.js)
 function pnPlanTips(force) {
   S.seenTips = S.seenTips || {};
-  if (!force && (S.seenTips.plan || tipsOff())) return;
+  if (!force && (S.seenTips.plan || tipsOff() || (typeof tourActive === "function" && tourActive()))) return;
   S.seenTips.plan = 1; save();
   kpShow(`<div class="kp-k">Your race planner</div><h2 id="kpT">Which horse for which race</h2>
     <ol class="kp-l">

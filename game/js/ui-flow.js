@@ -145,13 +145,14 @@ function sheetHeadline() { const ph = phase(), H = headlineFor(ph); return H && 
 function showHeadline(force) {
   const ph = phase(), H = sheetHeadline(); if (!H) return;
   S.seenTips = S.seenTips || {};
-  if (!force && (S.seenTips[ph] || tipsOff())) return;
+  if (!force && (S.seenTips[ph] || tipsOff() || (typeof tourActive === "function" && tourActive()))) return;
   S.seenTips[ph] = 1; save();
-  // (the stud's first time: its key points, then what the cards mean)
-  if (ph === "breed" && !force && guideOnce("stud", H.pts.filter(p => !/outcross/i.test(p)))) return;
-  const ch = CHAPTERS[ph];
+  // (owner, 26 Nov: "not over infoing them": the key points only; the longer explanations sit behind "Tell me more")
+  const ch = CHAPTERS[ph] || { step: 5 }, G = PHASE_GUIDE[ph];
+  // (each step: its key points, then what's on the screen and how it works; the stud's outcross point is in its guide)
+  const pts = ph === "breed" ? H.pts.filter(p => !/outcross/i.test(p)) : H.pts;
   kpShow(`<div class="kp-k">Step ${ch.step} of 5 · ${esc2(SHEET_TITLE[H.place] || "")}</div><h2 id="kpT">${esc2(H.t)}</h2>
-    <ol class="kp-l">${H.pts.map(p => `<li>${p}</li>`).join("")}</ol>
+    <ol class="kp-l">${pts.map(p => `<li>${p}</li>`).join("")}</ol>${G ? `<details class="gd-more"><summary>Tell me more</summary>${G()}</details>` : ""}
     <div class="kp-b"><button class="tb-btn" type="button" data-kpok="1">Got it <span aria-hidden="true">›</span></button></div>
     <label class="kp-off"><input type="checkbox" data-kpoff="1" ${tipsOff() ? "checked" : ""}><span>Don't pop these up at each step (the <b>i</b> at the top still shows them)</span></label>`);
 }
@@ -200,6 +201,72 @@ function studGuideHTML() {
       ${gdItem("The foal", `Breed a mare and her foal is yours: a 2-year-old for this season, with a rating, a best trip and the going it likes. You see them as it's born.`)}
     </dl>`;
 }
+// The other steps' guides (owner, 26 Nov: "please make sure all the instructions are pop ups and super clear in terms of
+// giving people the information they need particularly in beginner mode"): each step's key points, then what's on the
+// screen and how it works. They come up by themselves the first time at each step (with the key points) and from the
+// "i" at the top of the page at any time.
+const runsLine = () => MEETING.runsPerMeeting ? "a good horse can run in more than one of your races, once at each meeting" : `each horse runs only once at ${W.where}, so you need a different horse for every race`;
+function salesGuideHTML() {
+  const need = RACES.length, have = S.stable.length;
+  return `<h3 class="gd-h">What a lot shows</h3><dl class="gd">
+      ${gdItem("Lot and sex", `Its number in the catalogue, and whether it's a <b>colt</b> or a <b>filly</b>. Some races are for colts or fillies only.`)}
+      ${gdItem("S and M", `Its <b>sire</b> (S, the stallion) and its <b>dam</b> (M, the mare), with their stars, best trips and peak ages: the same as the cards at the stud. Better parents make a better yearling.`)}
+      ${gdItem("The match", `<b>Outcross</b> (different sire lines) breeds best, <b>same line</b> a little worse, <b>same family</b> worst.`)}
+      ${gdItem("Reserve and guide", `The <b>reserve</b> is the lowest it can sell for; the <b>guide</b> is what it should fetch.`)}
+    </dl>
+    <h3 class="gd-h">The Books</h3><dl class="gd">
+      ${BOOKS.map(b => gdItem(b.name, `${b.note}: ${b.n === 1 ? "the lots with the most stars between sire and dam, and the dearest" : b.n === 2 ? "useful pedigrees at middling prices" : "the cheapest lots, the fewest stars"}.`)).join("")}
+    </dl>
+    <h3 class="gd-h">Bidding</h3><dl class="gd">
+      ${gdItem("Into the ring", `Tap <b>Bring into the ring</b> on a lot. Five rival buyers sit round the ring.`)}
+      ${gdItem("Bid", `Tap <b>Bid</b> to offer the next price. Every bid starts the clock again; when it runs out, the last bid wins and the hammer falls.`)}
+      ${gdItem("Bid for me", `Set a limit and the game bids for you, up to it. <b>Leave the ring</b> to let a lot go.`)}
+      ${gdItem("What you get", `You only see the yearling itself (its rating, best trip and going) once it's yours. It joins your string as a 2-year-old.`)}
+    </dl>
+    <h3 class="gd-h">How many horses</h3><dl class="gd">
+      ${gdItem("Your races", `You have <b>${need} race${need === 1 ? "" : "s"}</b> and <b>${have} horse${have === 1 ? "" : "s"}</b> so far. One horse per race, and ${runsLine()}. Your stable holds ${STABLE_CAP}.`)}
+      ${gdItem("Check first", `The <b>race planner</b> shows which races your horses could run and which still need one. This is your last chance to buy: once you leave Tattersalls you can't come back.`)}
+    </dl>`;
+}
+function gallopsGuideHTML() {
+  return `<dl class="gd">
+      ${gdItem("Age", `A horse can only run in races for its age: <b>2YO</b> races for 2-year-olds, <b>3YO</b> for 3-year-olds, <b>4YO+</b> for 4 and older. Every horse starts as a 2-year-old.`)}
+      ${gdItem("Develop", `<b>Develop</b> a horse to 3 or 4 to run in the older races. Its rating and best trip change as it grows up: most get better until their peak age, and some go further or shorter. You only see how once it's done, and it can't be undone.`)}
+      ${gdItem("Peak", `Each horse's card says the age it peaks at. A horse that peaks at 2 is at its best now; one that peaks at 4 keeps improving.`)}
+      ${gdItem("Plan it", `A horse's <b>options</b> show every race it could run at each age, with stars for its chance. Flag the ones you like: they go to your race planner, and you can develop a horse there too.`)}
+      ${teamOn() && trainerCards().length ? gdItem("Your trainer", `His jobs change a horse for good: a step longer or shorter in trip, settling a keen horse, handling another going, or a tune-up for one race.`) : ""}
+    </dl>`;
+}
+function entriesGuideHTML() {
+  return `<dl class="gd">
+      ${gdItem("Enter", `Pick a race, then a horse for it. <b>${W.entryRule}.</b>`)}
+      ${gdItem("Its rating here", `The number by each horse is its rating <b>in that race</b>: its rating, less 5 for each step away from its best trip.`)}
+      ${gdItem("Where it ranks", `"2nd of 14 on ratings" is where that rating puts it in the field. The top-rated horse doesn't always win, but it's the best guide you have.`)}
+      ${gdItem("Stars", `<b>3 stars</b> a strong chance, <b>2</b> a good one, <b>1</b> an outside chance.`)}
+      ${gdItem("The going", `Not known until race week. Then a horse gets up to <b>+5</b> on ground it likes, and down to <b>−10</b> on ground it doesn't.`)}
+      ${gdItem("Fill empty races", `Puts your best free horse into every race still without a runner.`)}
+      ${teamOn() && jockeyCards().length ? gdItem("Your jockeys", `Book them for the races they suit; any rides you leave are booked for you when you go.`) : ""}
+    </dl>`;
+}
+function weekGuideHTML() {
+  return `<dl class="gd">
+      ${gdItem("The going", `Declared for each day, from Heavy to Quick. A horse that likes it runs better; one that doesn't, worse.`)}
+      ${gdItem("Running styles", `<b>Front-runners</b> go to the front, <b>prominent</b> horses sit just behind, <b>midfield</b> in the pack and <b>hold-up</b> horses at the back, saving their run.`)}
+      ${gdItem("The pace", `Lots of front-runners make a fast race, which suits the horses held up. None makes it slow, which suits the ones up front.`)}
+      ${gdItem("Watch or sim", `<b>Watch</b> a race in 3D, or <b>Sim</b> it for the result at once. Both are the very same race.`)}
+      ${gdItem("Changes", `You can change your entries until the first race is run.`)}
+      ${gdItem("Prize money", `Every place in the first few wins prize money. It's your score, and it doesn't come out of your budget.`)}
+    </dl>`;
+}
+function resultGuideHTML() {
+  return `<dl class="gd">
+      ${gdItem("Your score", `The prize money your horses won. What you spent doesn't count against it.`)}
+      ${gdItem("Titles", `It climbs a ladder of titles, from ${TITLES[TITLES.length - 1].name} to <b>${TITLES[0].name}</b>${isFive() ? " (half the old amounts: five races, half the money)" : ""}. Your titles and winners hang in Palace House.`)}
+      ${gdItem("The leaderboard", `Today's card is the same five races for everyone, and your first finish goes on the day's board. A random game goes on the best-ever board.`)}
+      ${gdItem("Again", `Start a new season from the cover any time: a random game as often as you like, and a new daily card at midnight.`)}
+    </dl>`;
+}
+const PHASE_GUIDE = { breed: studGuideHTML, sales: salesGuideHTML, gallops: gallopsGuideHTML, entries: entriesGuideHTML, week: weekGuideHTML, standings: resultGuideHTML };
 function showGuide(which, pts) {
   const races = which === "races";
   kpShow(`<div class="kp-k">${races ? `The Jockey Club · ${W.where}` : "The National Stud"}</div><h2 id="kpT">${races ? "What the races mean" : "Mares, stallions and their cards"}</h2>
@@ -210,7 +277,7 @@ function showGuide(which, pts) {
 // once by itself: after the draw (racesDone), and as the stud first opens
 function guideOnce(which, pts) {
   S.seenTips = S.seenTips || {}; const k = "guide-" + which;
-  if (S.seenTips[k] || tipsOff()) return false;
+  if (S.seenTips[k] || tipsOff() || (typeof tourActive === "function" && tourActive())) return false;
   S.seenTips[k] = 1; save(); showGuide(which, pts); return true;
 }
 function kpShow(html, cls) {
@@ -271,3 +338,148 @@ document.addEventListener("click", e => {
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && document.getElementById("kp")) kpClose(); });
 const canDevAny = () => S.stable.some(canDev);
+
+/* ================= The guided first game ================= */
+// (owner, 26 Nov: "its about being as intuitive as possible and taking people to different points etc.. not over infoing
+// them.. doing little bits automatically as examples .. its about guiding them through not just saying a load of text")
+// A Beginner's first game on this device has a guide: a bubble points at the real thing on the screen, one short line
+// at a time, and waits for the player to do it (or tap Next). For the first mare it picks a stallion for her as an
+// example, so the Breed button is ready; the other mares are the player's own. It can be skipped at any point, and once
+// finished or skipped it doesn't come back (localStorage "tb-tour"). While it runs, the steps' key-point pop-ups stay away.
+const TOUR_KEY = "tb-tour";
+const tourDoneHere = () => { try { return localStorage.getItem(TOUR_KEY) === "done"; } catch (e) { return true; } };
+const tourActive = () => !!(S && S.play === "beginner" && S.tour && S.tour.on && !tourDoneHere());
+// (made on with every new game on this device until it's done or skipped; it only runs while the game is a Beginner one,
+// so a game switched to Plus on the cover has no guide, and one switched back has it again)
+function tourStart() { if (S && !S.dealt && !tourDoneHere()) { S.tour = { on: true, done: {} }; save(); } }
+function tourEnd(skipped) {
+  try { localStorage.setItem(TOUR_KEY, "done"); } catch (e) {}
+  if (S && S.tour) { S.tour.on = false; save(); }
+  tourHide(); if (!skipped) toast("That's the guide done. Good luck with your season!");
+}
+const $q = sel => { const els = [...document.querySelectorAll(sel)]; return els.find(e => e.offsetParent || getComputedStyle(e).position === "fixed") || null; };
+const footBtn = () => { const bs = [...document.querySelectorAll("#go button")].filter(b => b.offsetParent && !b.disabled && !b.classList.contains("ghost")); return bs[bs.length - 1] || null; };
+const onMap = () => !UI.sheet && !(typeof menuOpen !== "undefined" && menuOpen);
+// the stallion the guide picks for the first mare: one she can go to, affordable, from another sire line if there is one,
+// the most stars for the money, and a trip near hers
+function tourStallion(m) {
+  const di = n => DISTANCES.indexOf(String(n || "").trim());
+  const can = STALLIONS.map(x => stallion(x.name)).filter(s => !pairProblem(s, m) && feeFor(s) <= S.budget);
+  if (!can.length) return null;
+  // (no more than a fifth of the money on one foal; if every stallion she can go to costs more, the cheapest of them)
+  const ok = can.filter(s => feeFor(s) <= S.budget * 0.2);
+  if (!ok.length) return can.reduce((a, b) => feeFor(b) < feeFor(a) ? b : a);
+  const score = s => (lineNote(s, m).cls === "out" ? 3 : lineNote(s, m).cls === "in1" ? 1 : 0) + s.shownStars * 1.2 - Math.abs(di(s.optimumDistance) - di(m.optimumDistance)) * 0.6 - feeFor(s) / 400000;
+  return ok.reduce((a, b) => score(b) > score(a) ? b : a);
+}
+const TOUR = [
+  { id: "map-draw", when: () => phase() === "draw" && onMap(), at: () => $q("#cardGo"), wait: () => UI.sheet === "jockey",
+    text: () => `Welcome! First, the Jockey Club has drawn your races. <b>Tap here</b> to see them.` },
+  { id: "draw-cards", when: () => phase() === "draw" && UI.sheet === "jockey" && D && D.phase === 2, at: () => $q("#dealBody .dc"),
+    text: () => `These are your <b>${RACES.length} races</b>. Each card shows how good the race is, its distance (the green mark on the bar), the age it's for and who can run.` },
+  { id: "draw-next", when: () => phase() === "draw" && UI.sheet === "jockey" && D && D.phase === 2, at: () => $q("#dealNext"), wait: () => phase() !== "draw" || !$q("#dealNext"),
+    text: () => `Now you need horses to win them. Tap here to go to the stud.` },
+  { id: "map-stud", when: () => phase() === "breed" && onMap(), at: () => $q("#cardGo"), wait: () => UI.sheet === "stud",
+    text: () => `Your first stop: the National Stud, to breed your foals.` },
+  { id: "stud-mare", when: () => UI.sheet === "stud" && S.hand.length && !S.selMare && !S.foal && !S.usedMares.length && !document.querySelector(".mgrid .mflip-b"), at: () => $q(".mgrid [data-mare]"), wait: () => !!S.selMare,
+    text: () => `These are your mares. <b>Tap one</b> to choose her a stallion.` },
+  { id: "stud-stallion", when: () => UI.sheet === "stud" && S.selMare && !S.foal && !S.usedMares.length,
+    auto: () => { const m = byName(S.selMare), s = m && tourStallion(m); if (s && S.selStallion !== s.name) { S.selStallion = s.name; save(); render(); } },
+    at: () => $q("#breedFoot") || $q("#breedBtn"), wait: () => !!S.foal || S.usedMares.length > 0,
+    text: () => { const s = S.selStallion && stallion(S.selStallion), m = byName(S.selMare); const ln = s && m ? lineNote(s, m) : null;
+      return `For your first foal we've picked <b>${esc2(s ? s.name : "a stallion")}</b>: a good match for ${esc2(m ? m.name : "her")}${ln && ln.cls === "out" ? ", from a different sire line, which breeds best" : ""}, at a fair fee. <b>Tap Breed.</b>`; } },
+  { id: "foal-card", when: () => !!S.foal && !!document.querySelector(".foal.compact"), at: () => $q(".foal .fc-facts") || $q(".foal .cardbox"),
+    text: () => `Your foal! Its <b>rating</b> (the higher the better), its <b>best distance</b> and the <b>going</b> it likes.` },
+  { id: "foal-flag", when: () => !!S.foal && !!document.querySelector(".foal.compact"), at: () => $q("#pnOpts .pn-flag"), wait: () => pnFoalFlags().length > 0,
+    text: () => `These are the races it could run, best chance first. <b>Flag one</b> to plan it for that race.` },
+  { id: "foal-keep", when: () => !!S.foal && !!document.querySelector(".foal.compact"), at: () => { const k = $q("#keep"); return k && k.parentElement && k.parentElement.querySelectorAll("button").length > 1 ? k.parentElement : k; }, wait: () => !S.foal,
+    text: () => $q("[data-keepdev]") ? `Now keep your foal: <b>develop it</b> now for the race you flagged, or <b>decide later</b> and keep it as a 2-year-old.` : `Now <b>save it</b> to your string. You can develop it to an older age later.` },
+  { id: "plan-back", when: () => UI.sheet === "stud" && S.view === "plan" && S.usedMares.length > 0 && S.hand.length > 0 && !S.foal, at: () => $q("#vjob"), wait: () => S.view !== "plan",
+    text: () => `This is your <b>race planner</b>: your races, and the horses that could run them. Tap <b>The Stud</b> to breed your next mare.` },
+  { id: "stud-yours", when: () => UI.sheet === "stud" && S.hand.length && S.usedMares.length > 0 && !S.selMare && !S.foal && S.view !== "plan", at: () => $q(".mgrid [data-mare]"),
+    text: () => `Now breed your other mare${S.hand.length === 1 ? "" : "s"} yourself: tap a mare, pick a stallion, then Breed. Better stars cost more.` },
+  { id: "stud-done", when: () => UI.sheet === "stud" && !S.hand.length && !S.foal && S.step === 1, at: () => $q("#toSale") || $q("#saleYes"), wait: () => S.step !== 1,
+    text: () => `Every mare is covered. When you're ready, <b>on to the sales</b> to buy more horses.` },
+  { id: "map-tatts", when: () => phase() === "sales" && onMap(), at: () => $q("#cardGo"), wait: () => UI.sheet === "tatts",
+    text: () => `Tattersalls: the yearling sales. Tap to go in.` },
+  { id: "tatts-books", when: () => UI.sheet === "tatts" && S.view !== "plan" && !document.getElementById("auc"), at: () => $q(".books"),
+    text: () => `The yearlings are sold in three <b>Books</b>: Book 1 has the best pedigrees and the highest prices.` },
+  { id: "tatts-lot", when: () => UI.sheet === "tatts" && S.view !== "plan" && !document.getElementById("auc"), at: () => $q("[data-auction]:not([disabled])"), wait: () => !!document.getElementById("auc"),
+    text: () => `Each lot shows its sire (S) and dam (M). <b>Tap here</b> to bring one into the ring and bid.` },
+  { id: "auc-bid", when: () => !!document.getElementById("auc"), at: () => $q("#aucBid"),
+    text: () => `<b>Tap Bid</b> to offer the next price. Every bid restarts the clock: the last bid when it runs out wins.` },
+  { id: "tatts-leave", when: () => UI.sheet === "tatts" && !document.getElementById("auc") && S.step === 2 && S.view !== "plan", at: () => $q("#toEnter"), wait: () => S.step !== 2,
+    text: () => `You need a horse for each race (${MEETING.runsPerMeeting ? "a good one can run more than once" : "each runs only once here"}). When you have enough, <b>on to entries</b>.` },
+  { id: "map-entries", when: () => phase() === "entries" && onMap(), at: () => $q("#cardGo"), wait: () => UI.sheet === "jockey",
+    text: () => `Back to the Jockey Club to enter your horses.` },
+  { id: "entries-fill", when: () => phase() === "entries" && UI.sheet === "jockey" && !entered(), at: () => $q("#fill"), wait: () => entered() > 0,
+    text: () => `<b>Tap Fill empty races</b> and we'll put your best horse into each race. You can change any of them.` },
+  { id: "entries-go", when: () => phase() === "entries" && UI.sheet === "jockey" && entered() > 0, at: () => $q("#toRaces"), wait: () => S.step >= 4,
+    text: () => `Each runner shows its rating for its race and where that ranks in the field. Happy? <b>Off to the races.</b>` },
+  { id: "week-run", when: () => phase() === "week" && UI.sheet === "races", at: () => $q("[data-watch]:not([disabled])"), end: true,
+    text: () => `<b>Watch</b> each race in 3D, or <b>Sim</b> it for the result straight away. Good luck!` },
+];
+let tourCur = null, tourRaf = 0, tourPend = null;
+function tourEl() {
+  let el = document.getElementById("tour");
+  if (!el) { el = document.createElement("div"); el.id = "tour"; el.innerHTML = `<div class="tour-ring"></div><div class="tour-bub" role="dialog" aria-live="polite"><p class="tour-t"></p><div class="tour-b"><button class="tb-btn ghost sm" type="button" data-tourskip="1">Skip the guide</button><button class="tb-btn sm" type="button" data-tournext="1">Next <span aria-hidden="true">›</span></button></div></div>`; document.body.appendChild(el); }
+  return el;
+}
+function tourHide() { const el = document.getElementById("tour"); if (el) el.hidden = true; tourCur = null; cancelAnimationFrame(tourRaf); }
+function tourPlace() {
+  const el = document.getElementById("tour"); if (!el || el.hidden || !tourCur) return;
+  const t = tourCur.target, ring = el.querySelector(".tour-ring"), bub = el.querySelector(".tour-bub");
+  const vw = innerWidth, vh = innerHeight, bw = Math.min(330, vw - 24);
+  bub.style.width = bw + "px";
+  if (t && t.isConnected) {
+    const r = t.getBoundingClientRect(), pad = 6;
+    Object.assign(ring.style, { display: "block", left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+    const bh = bub.offsetHeight, below = vh - r.bottom > bh + 20 || r.top < bh + 20;
+    const top = below ? Math.min(vh - bh - 8, r.bottom + 14) : Math.max(8, r.top - bh - 14);
+    const left = Math.max(12, Math.min(vw - bw - 12, r.left + r.width / 2 - bw / 2));
+    Object.assign(bub.style, { left: left + "px", top: top + "px" });
+    bub.classList.toggle("up", !below);
+  } else {
+    ring.style.display = "none";
+    Object.assign(bub.style, { left: (vw - bw) / 2 + "px", top: Math.max(12, vh * 0.38) + "px" });
+  }
+  tourRaf = requestAnimationFrame(tourPlace);
+}
+function tourShow(step) {
+  const el = tourEl(); el.hidden = false;
+  if (step.auto && !S.tour.done["auto:" + step.id]) { S.tour.done["auto:" + step.id] = 1; save(); step.auto(); }
+  const target = step.at ? step.at() : null;
+  tourCur = { step, target };
+  el.querySelector(".tour-t").innerHTML = step.text();
+  el.querySelector("[data-tournext]").hidden = !!step.wait && !step.end;
+  el.querySelector("[data-tournext]").innerHTML = step.end ? "Got it" : `Next <span aria-hidden="true">›</span>`;
+  if (target) { const r = target.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 90) target.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  cancelAnimationFrame(tourRaf); tourPlace();
+}
+function tourDone(step) { S.tour.done[step.id] = 1; save(); tourHide(); if (step.end) tourEnd(false); }
+function tourTick() {
+  if (!tourActive()) { if (tourCur) tourHide(); return; }
+  if (document.getElementById("kp") || document.getElementById("ht") || document.getElementById("cm") || UI.cineOn || (UI.dealing && !(D && D.phase === 2))) { if (tourCur) { document.getElementById("tour").hidden = true; tourCur = null; } return; }
+  if (tourCur) {
+    const st = tourCur.step;
+    if (st.wait && st.wait()) { tourDone(st); return; }
+    if (!st.when()) { tourHide(); return; }
+    const t = st.at ? st.at() : null; if (t !== tourCur.target) tourCur.target = t;
+    return;
+  }
+  const st = TOUR.find(s => !S.tour.done[s.id] && s.when());
+  if (!st) { tourPend = null; return; }
+  // a step waits until the screen has settled (cards dealt, panels slid in): eligible for four ticks in a row
+  if (!tourPend || tourPend.id !== st.id) { tourPend = { id: st.id, n: 0 }; return; }
+  if (++tourPend.n < 4) return;
+  if (st.wait && st.wait()) { S.tour.done[st.id] = 1; save(); return; }
+  if (st.at && !st.at() && !st.auto) return;            // its button isn't on the screen yet
+  tourShow(st);
+}
+setInterval(tourTick, 400);
+addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest("[data-tournext], [data-tourskip]"); if (!t) return;
+  e.stopPropagation();
+  if (t.dataset.tourskip) { tourEnd(true); toast("Guide off. The i at the top of each page still explains it."); return; }
+  if (tourCur) tourDone(tourCur.step);
+}, true);

@@ -219,11 +219,13 @@ function mareDealAnim() {
   const sec = cards[0].closest(".mdeal");
   // (and the key points that are about to pop up, a moment after the stud opens)
   const t0w = Date.now();
-  const held = () => !!document.getElementById("kp") || (Date.now() - t0w < 1500 && typeof sheetHeadline === "function" && !!sheetHeadline() && !(S.seenTips || {})[phase()] && !(typeof tipsOff === "function" && tipsOff()));
+  // (no key points come while the guided first game runs, js/ui-flow.js: nothing to wait for then)
+  const held = () => !!document.getElementById("kp") || (Date.now() - t0w < 1500 && typeof sheetHeadline === "function" && !!sheetHeadline() && !(S.seenTips || {})[phase()] && !(typeof tipsOff === "function" && tipsOff()) && !(typeof tourActive === "function" && tourActive()));
   if (held()) {
     sec.classList.add("waiting");
     const wait = setInterval(() => {
-      if (!sec.isConnected) return clearInterval(wait);
+      // (the stud was painted again meanwhile: deal into the new table rather than leave the cards in their decks)
+      if (!sec.isConnected) { clearInterval(wait); if (document.querySelector(".mdeal .mflip .mflip-b")) { UI.mareAnim = true; mareDealAnim(); } return; }
       if (held()) return;
       clearInterval(wait); sec.classList.remove("waiting"); UI.mareAnim = true; mareDealAnim();
     }, 150);
