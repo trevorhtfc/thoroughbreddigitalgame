@@ -85,7 +85,7 @@ async function cmSave(btn) {
     CM.saving = true; btn.disabled = true; say("");
     const r = await lbRegister(name);
     if (!CM) return; CM.saving = false; btn.disabled = false;
-    if (r === "taken") return say("That name is taken by another stable. Try another.");
+    if (r === "taken") { say("That name belongs to another stable. "); err.insertAdjacentHTML("beforeend", window.TBSIGN ? `<button type="button" class="cm-signin" data-tbsign="in" data-mode="signin" data-name="${String(name).replace(/[&<>"']/g, "")}">If it's yours, sign in to it</button>` : "Try another."); return; }
     if (r === "name") return say("That name can't be used. Try another.");
   }
   closeColours(); render(); if (menuOpen) paintMenu(true);

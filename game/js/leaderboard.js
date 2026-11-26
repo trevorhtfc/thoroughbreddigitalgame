@@ -137,7 +137,7 @@ document.addEventListener("submit", async e => {
   if (bad) { err.textContent = bad; return; }
   err.textContent = "Checking the name…";
   const r = await lbRegister(name);
-  if (r === "taken") { document.getElementById("lbErr").textContent = "That name is taken. Try another."; return; }
+  if (r === "taken") { const e = document.getElementById("lbErr"); e.textContent = "That name belongs to another stable. "; if (window.TBSIGN) e.insertAdjacentHTML("beforeend", `<button type="button" class="cm-signin" data-tbsign="in" data-mode="signin" data-name="${String(name).replace(/[&<>"']/g, "")}">If it's yours, sign in to it</button>`); else e.textContent += "Try another."; return; }
   if (r === "name") { document.getElementById("lbErr").textContent = "That name can't be used. Try another."; return; }
   toast(r === "offline" ? "Saved. Your name will be registered when the leaderboard can be reached." : "Your stable is on the leaderboard");
   LB.data = {}; lbShow(true);

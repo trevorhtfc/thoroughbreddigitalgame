@@ -32,21 +32,29 @@
     write("tb-colours", { v: 1, spec, when: Date.now() }); if (typeof setColours === "function") { try { setColours(spec, false); } catch (e) {} }
   }
 
+  const tidy = (v) => String(v || "").replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/\s+/g, " ").trim();
   async function signIn(name, password) {
+    name = tidy(name); if (!name) return "Type your stable's name.";
+    if (!password) return "Type your password.";
     const r = await api("/login", { name, password });
     if (r.status === 200 && r.data.ok) {
       write(PK, { id: r.data.id, secret: r.data.token, name: r.data.name, ok: true, sent: r.data.colours || "" });
       write(SK, { name: r.data.name, at: Date.now() }); takeColours(r.data.colours); changed(); return "";
     }
-    return r.status === 0 ? "No connection just now. Signing in needs signal, once; the game itself doesn't." : r.status === 429 ? "Too many tries. Wait a quarter of an hour, then try again." : "That name and password don't match.";
+    if (r.status === 0) return "No connection just now. Signing in needs signal, once; the game itself doesn't.";
+    if (r.status === 429) return "Too many tries. Wait a quarter of an hour, then try again.";
+    if (r.data.error === "no name") return `There's no stable called ${name}. Check the spelling: it's the name on the leaderboard.`;
+    if (r.data.error === "no password") return `${name} hasn't got a password yet. On the device you play it on, open this box and choose "Add a password".`;
+    return "That's the wrong password for " + name + ".";
   }
   async function create(name, password) {
-    const bad = nameProblem(name); if (bad) return bad; if (String(password || "").length < 8) return "Use a password of at least 8 characters.";
+    name = tidy(name); const bad = nameProblem(name); if (bad) return bad; if (String(password || "").length < 8) return "Use a password of at least 8 characters.";
     const p = player(), code = window.MY && MY.code ? MY.code : (() => { try { const v = read("tb-colours"); return v && v.spec && window.SilksPaint ? SilksPaint.encode(v.spec) : undefined; } catch (e) { return undefined; } })();
     const r = await api("/signup", { id: p.id, secret: p.secret, name, password, colours: code });
     if (r.status === 200 && r.data.ok) { p.name = r.data.name; p.ok = true; write(PK, p); write(SK, { name: r.data.name, at: Date.now() }); changed(); return ""; }
     if (r.status === 0) return "No connection just now. Making an account needs signal, once; the game itself doesn't.";
-    if (r.data.error === "taken") return "That name belongs to another stable. If it's yours, sign in instead.";
+    // a name that has an account already: with its password, that's you, so sign in
+    if (r.data.error === "taken") { const s2 = await signIn(name, password); return s2 ? `${name} is another stable's name. If it's yours, use Sign in with its password.` : ""; }
     if (r.data.error === "has password") return "This stable has a password already: sign in with it.";
     if (r.data.error === "name") return "That name can't be used. Try another.";
     if (r.data.error === "password") return "Use a password of at least 8 characters.";
@@ -99,34 +107,42 @@
 .tbs .alt{display:block;width:100%;margin-top:10px;border:0;background:none;color:#3d7153;font:inherit;font-weight:800;font-size:14.5px;cursor:pointer;padding:6px}
 .tbs .x{float:right;border:0;background:none;font-size:26px;line-height:1;color:#6c7a72;cursor:pointer;margin:-6px -6px 0 0}
 .tbs small{display:block;margin-top:12px;font-size:12.5px;line-height:1.4;color:#6c7a72}
+.tbs-tabs{display:flex;gap:4px;margin:10px 0 12px;padding:3px;border-radius:9px;background:rgba(0,0,0,.07)}
+.tbs-tabs button{flex:1;min-height:40px;border:0;border-radius:7px;background:none;color:#4a5a52;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.tbs-tabs button.on{background:#fff;color:#1e2a24;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .tbs-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(232,207,142,.55);background:rgba(9,20,16,.5);color:#f6f1e6;border-radius:20px;padding:7px 14px;font:600 13px Nunito,system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(3px)}
 .tbs-chip b{color:#e8cf8e}.tbs-chip i{font-style:normal;opacity:.75}`;
     document.head.appendChild(st);
   }
   function close() { if (BOX) { BOX.remove(); BOX = null; } }
-  function open(mode) {
+  // (owner, 26 Nov: "I can't change the stable's name from TEST"; "entering my stable name and password but it doesn't
+  // work"): the box opened on "Keep TEST safe" with the name fixed, and signing in was a small link. Now it has two tabs,
+  // Sign in first, and the name can always be typed.
+  function open(mode, name0) {
     css(); close();
-    const p = player(), has = !!(p.name && p.ok); mode = mode || (has ? "create" : "signin");
+    const p = player(), has = !!(p.name && p.ok); mode = mode === "create" ? "create" : "signin";
     BOX = document.createElement("div"); BOX.className = "tbs"; BOX.setAttribute("role", "dialog"); BOX.setAttribute("aria-modal", "true");
-    const head = mode === "signin" ? { k: "Your account", t: "Sign in", p: "With your stable's name and password. This device becomes the same player: your name, colours and leaderboard place, and your careers." }
-      : has ? { k: "Your account", t: `Keep ${esc(p.name)} safe`, p: "Give your stable a password, and you can sign in to it on any phone or computer, with your careers." }
-      : { k: "Your account", t: "Make an account", p: "Your stable's name, as it shows on the leaderboard, and a password. Then sign in on any phone or computer, with your careers." };
-    BOX.innerHTML = `<form class="tbs-in" novalidate><button class="x" type="button" data-x aria-label="Close">×</button><div class="tbs-k">${head.k}</div><h2>${head.t}</h2><p>${head.p}</p>
-      <label for="tbsName">Your stable's name</label><input id="tbsName" autocomplete="username" autocapitalize="words" spellcheck="false" maxlength="20" value="${esc(mode === "signin" ? "" : p.name || "")}" ${mode !== "signin" && has ? "readonly" : ""}>
-      <label for="tbsPw">Password${mode === "signin" ? "" : " <span style='text-transform:none;letter-spacing:0'>(8 or more characters)</span>"}</label><input id="tbsPw" type="password" autocomplete="${mode === "signin" ? "current-password" : "new-password"}" maxlength="100">
+    const head = mode === "signin" ? { t: "Sign in", p: "Your stable's name (as it shows on the leaderboard) and its password. This device then becomes that stable: its name, colours, leaderboard place and careers." }
+      : { t: has ? "Add a password" : "Make an account", p: has ? `Give this device's stable a password, then sign in to it on any phone or computer. To use a different name, type it here.` : "Your stable's name, as it shows on the leaderboard, and a password. Then sign in on any phone or computer, with your careers." };
+    const nm = name0 != null ? name0 : mode === "signin" ? "" : p.name || "";
+    BOX.innerHTML = `<form class="tbs-in" novalidate><button class="x" type="button" data-x aria-label="Close">×</button><div class="tbs-k">Your account</div>
+      <div class="tbs-tabs" role="tablist"><button type="button" role="tab" aria-selected="${mode === "signin"}" class="${mode === "signin" ? "on" : ""}" data-mode="signin">Sign in</button><button type="button" role="tab" aria-selected="${mode === "create"}" class="${mode === "create" ? "on" : ""}" data-mode="create">${has ? "Add a password" : "New account"}</button></div>
+      <h2>${head.t}</h2><p>${head.p}</p>
+      <label for="tbsName">Your stable's name</label><input id="tbsName" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(nm)}">
+      <label for="tbsPw">Password${mode === "signin" ? "" : " <span style='text-transform:none;letter-spacing:0'>(8 or more characters)</span>"}</label><input id="tbsPw" type="password" autocapitalize="off" autocorrect="off" autocomplete="${mode === "signin" ? "current-password" : "new-password"}" maxlength="100">
       <p class="err" id="tbsErr" role="alert"></p>
       <button class="go" type="submit">${mode === "signin" ? "Sign in" : has ? "Set the password" : "Make my account"}</button>
-      <button class="alt" type="button" data-mode="${mode === "signin" ? "create" : "signin"}">${mode === "signin" ? (has ? `Or give ${esc(p.name)} a password` : "New here? Make an account") : "I have an account: sign in"}</button>
-      <small>You never need to be online to play: the game saves on this device, and copies your careers to your account whenever there's signal.${mode === "signin" && has ? ` Signing in to another stable replaces ${esc(p.name)} on this device; its games stay here.` : ""}</small></form>`;
+      ${has ? `<small>This device plays as <b>${esc(p.name)}</b>.${mode === "signin" ? ` Signing in to another stable replaces it on this device; its games stay here.` : ""}</small>` : ""}
+      <small>You never need to be online to play: the game saves on this device, and copies your careers to your account whenever there's signal.</small></form>`;
     document.body.appendChild(BOX);
     const f = BOX.querySelector("form"), err = BOX.querySelector("#tbsErr");
-    BOX.addEventListener("click", (e) => { if (e.target === BOX || e.target.closest("[data-x]")) close(); const m = e.target.closest("[data-mode]"); if (m) open(m.dataset.mode); });
+    BOX.addEventListener("click", (e) => { if (e.target === BOX || e.target.closest("[data-x]")) close(); const m = e.target.closest("[data-mode]"); if (m && m.dataset.mode !== mode) open(m.dataset.mode, f.querySelector("#tbsName").value); });
     f.addEventListener("submit", async (e) => {
       e.preventDefault(); const go = f.querySelector(".go"), name = f.querySelector("#tbsName").value, pw = f.querySelector("#tbsPw").value;
       go.disabled = true; err.textContent = ""; const bad = mode === "signin" ? await signIn(name, pw) : await create(name, pw); go.disabled = false;
-      if (bad) { err.textContent = bad; return; } close(); toastIt(mode === "signin" ? `Signed in: ${signed().name}` : `${signed().name} has a password now. Sign in with it on any device.`);
+      if (bad) { err.textContent = bad; return; } close(); toastIt(mode === "signin" || signed().name.toLowerCase() !== tidy(name).toLowerCase() ? `Signed in: ${signed().name}` : `${signed().name} has a password now. Sign in with it on any device.`);
     });
-    setTimeout(() => { const i = BOX && BOX.querySelector(mode !== "signin" && has ? "#tbsPw" : "#tbsName"); if (i) i.focus(); }, 30);
+    setTimeout(() => { const i = BOX && BOX.querySelector(nm ? "#tbsPw" : "#tbsName"); if (i) i.focus(); }, 30);
   }
   function toastIt(t) { if (typeof toast === "function") { try { toast(t); return; } catch (e) {} } const el = document.getElementById("toast"); if (el) { el.textContent = t; el.className = "tb-toast show"; setTimeout(() => (el.className = "tb-toast"), 2600); } }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && BOX) close(); });
@@ -134,10 +150,10 @@
   function chip() {
     css(); const s = signed(), p = player();
     return s ? `<button class="tbs-chip" type="button" data-tbsign="out">Signed in · <b>${esc(s.name)}</b> <i>· Sign out</i></button>`
-      : `<button class="tbs-chip" type="button" data-tbsign="in">${p.name && p.ok ? `<b>${esc(p.name)}</b> <i>· add a password to play on any device</i>` : `Sign in <i>· play on any device</i>`}</button>`;
+      : `<button class="tbs-chip" type="button" data-tbsign="in">${p.name && p.ok ? `<b>${esc(p.name)}</b> <i>· sign in, or add a password</i>` : `Sign in <i>· play on any device</i>`}</button>`;
   }
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-tbsign]"); if (!b) return; e.preventDefault();
     if (b.dataset.tbsign === "out") { if (b.dataset.armed) signOut().then(() => toastIt("Signed out. Your games stay on this device.")); else { b.dataset.armed = "1"; b.querySelector("i").textContent = " · tap again to sign out"; } }
-    else open(); });
+    else open(b.dataset.mode || "signin", b.dataset.name); });
   window.TBSIGN = { player, signed, open, close, chip, signOut, onChange: (f) => listeners.push(f), cloudList, cloudPut, cloudGet, cloudDel, api };
 })();

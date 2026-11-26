@@ -2063,3 +2063,6 @@ details.gd-more[open] summary::after{content:" ˅"}
 .door.first{border:2px solid #e8cf8e;background:rgba(9,20,16,.66);box-shadow:0 0 0 4px rgba(232,207,142,.14)}
 .door .start{display:inline-block;margin-left:8px;padding:2px 8px 1px;border-radius:3px;background:#e8cf8e;color:#1f2a20;font-family:Jost,sans-serif;font-style:normal;font-weight:700;font-size:11px;letter-spacing:.12em;vertical-align:1px}
 .door .start[hidden]{display:none}
+
+/* (26 Nov) a taken name: the way to sign in to it */
+.cm-signin{border:0;background:none;padding:0;color:#3d7153;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}

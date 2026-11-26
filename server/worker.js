@@ -36,7 +36,8 @@ async function sha(text) { const b = await crypto.subtle.digest("SHA-256", new T
 const RUDE = ["fuck", "shit", "cunt", "nigg", "fagg", "wank", "twat", "bitch", "rapist", "nazi", "hitler", "paedo", "whore", "slut"];
 const plain = (k) => k.replace(/1/g, "i").replace(/0/g, "o").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t");
 function cleanName(v) {
-  const name = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+  // (26 Nov) a phone's keyboard can type a curly apostrophe or dash: they count as the plain ones
+  const name = String(v == null ? "" : v).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/\s+/g, " ").trim();
   if (name.length < 3 || name.length > 20 || !/^[A-Za-z0-9 '&.\-]+$/.test(name) || !/[A-Za-z]/.test(name)) return null;
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (key.length < 3 || RUDE.some((w) => key.includes(w) || plain(key).includes(w))) return null;
@@ -89,7 +90,9 @@ async function postLogin(env, b) {
   const nm = cleanName(b.name); if (!nm || !pwOk(b.password)) return bad("wrong", 401);
   await ready(env); const DB = env.DB, now = Date.now();
   const p = await DB.prepare("SELECT p.id, p.name, p.colours, a.pw_hash, a.salt, a.fails, a.locked FROM players p JOIN accounts a ON a.player = p.id WHERE p.name_key = ?").bind(nm.key).first();
-  if (!p) return bad("wrong", 401);
+  // (owner, 26 Nov: "I am entering my stable name and password but it doesn't work") say which: no stable of that
+  // name, a stable with no password yet, or the wrong password (names are public on the leaderboard anyway)
+  if (!p) { const q = await DB.prepare("SELECT id FROM players WHERE name_key = ?").bind(nm.key).first(); return bad(q ? "no password" : "no name", 401); }
   if (p.locked > now) return bad("locked", 429);
   if ((await pwHash(b.password, p.salt)) !== p.pw_hash) {
     const f = p.fails + 1; await DB.prepare("UPDATE accounts SET fails = ?, locked = ? WHERE player = ?").bind(f >= 8 ? 0 : f, f >= 8 ? now + 15 * 60000 : 0, p.id).run();
