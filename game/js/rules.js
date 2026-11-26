@@ -665,12 +665,39 @@ function paceFor(i) {
   return { pace: ENGINE.expectedPace(ENGINE.data.settings, styles), front: styles.filter(x => x === "front").length, n: styles.length };
 }
 const REPORT_KINDS = new Set(["missed", "led", "short", "switched", "kicked", "weakening"]);
+// How your horse's race went, for the race report (owner, 26 Nov: "I think that report would be good"): how it was
+// ridden and why, where it was at halfway and two furlongs out, the ground it lost running wide, the lengths it lost in
+// traffic, how much it had left for the run for home, and how the winner came, so a result can be read without a replay.
+function myRun(out, me) {
+  const R = out.result, P = R.placed, n = P.length, h = out.field[me.runner] || {}, name = h.name || "Your horse";
+  const SN = (s) => (STYLE_NAME[s] || s || "").toLowerCase(), lines = [];
+  const pace = R.pace || {}, hot = pace.expected === "strong" || pace.expected === "fast", cool = pace.expected === "slow";
+  const IX = ["front", "prominent", "midfield", "holdup"], back = IX.indexOf(me.ridden) > IX.indexOf(me.style);
+  if (me.ridden && me.ridden !== me.style) lines.push(`Ridden ${me.ridden === "holdup" ? "as a hold-up horse" : me.ridden === "front" ? "from the front" : me.ridden === "prominent" ? "prominently" : "in midfield"} (usually ${SN(me.style)})` +
+    (me.tookPull ? `: the card promised a ${pace.expected} pace, so from a wide draw the jockey took a pull and sat in behind.` : back && hot ? `: the card promised a ${pace.expected} pace, so the jockey rode ${name} further back.` : !back && cool ? `: the card promised a slow pace, so the jockey rode ${name} closer to it.` : ".") + ` Drawn ${me.draw} of ${n}.`);
+  else lines.push(`Ridden as usual: ${me.style === "holdup" ? "held up" : me.style === "front" ? "from the front" : me.style === "prominent" ? "prominently" : "in midfield"}. Drawn ${me.draw} of ${n}.`);
+  const at = (a, label) => a ? `${label} ${ord(a.place)}${a.place > 1 ? `, ${lengthsText(a.behind)} off the lead` : ""}` : "";
+  const pos = [at(me.atHalf, "Halfway:"), at(me.at2f, "two furlongs out:")].filter(Boolean).join(" · ");
+  if (pos) lines.push(pos.charAt(0).toUpperCase() + pos.slice(1) + ".");
+  const wides = P.map(p => p.wideLengths || 0), least = Math.min(...wides), extra = (me.wideLengths || 0) - least;
+  if (extra >= 1) lines.push(`Ran wide round the bends: about ${lengthsText(extra)} more ground than the horse that saved most.`);
+  if ((me.lostLengths || 0) >= 0.75) lines.push(`Short of room: lost about ${me.lostLengths > 6 ? "6 lengths or more" : lengthsText(me.lostLengths)} in traffic` + (me.switches ? `, switched ${me.switches === 1 ? "once" : me.switches + " times"}.` : ", and never got a clear run."));
+  const ks = P.map(p => p.energyAtKick).filter(x => x != null).sort((a, b) => a - b), mid = ks[ks.length >> 1];
+  if (me.energyAtKick != null && mid != null) {
+    if (me.energyAtKick < mid - 0.12) lines.push(`Had less left than most when the run for home began${h.temper === "keen" || h.temperament === "keen" ? " (keen, and fighting the jockey)" : hot ? " (the pace took its toll)" : ""}.`);
+    else if (me.energyAtKick > mid + 0.12 && me.place > 1) lines.push(`Still had plenty left when the run for home began.`);
+  }
+  const w = P[0];
+  if (w && w.runner !== me.runner) { const wn = (out.field[w.runner] || {}).name || "The winner";
+    lines.push(`${wn} won ${w.ridden === "holdup" ? "from off the pace (held up)" : w.ridden === "midfield" ? "from midfield" : w.ridden === "prominent" ? "racing prominently" : "from the front"}` + (w.at2f ? `, ${ord(w.at2f.place)} two furlongs out.` : ".")); }
+  return lines;
+}
 function record(i, out) {
   const race = RACES[i], myId = S.entries[race.id], order = out.order, pos = myId ? order.indexOf(myId) + 1 : 0, R = out.result;
   const win = R.placed[0], me = pos ? R.placed[pos - 1] : null;
   S.results[race.id] = { pos, runners: order.length, prize: pos >= 1 && pos <= 4 ? race.prizes[pos - 1] : 0, winner: out.field[win.runner].name,
     time: R.winningTime, by: R.placed[1] ? R.placed[1].margin : 0, beaten: me ? me.behind : 0, pace: R.pace.run,
-    report: R.events.filter(e => REPORT_KINDS.has(e.kind)).map(e => e.text).slice(0, 12) };
+    report: R.events.filter(e => REPORT_KINDS.has(e.kind)).map(e => e.text).slice(0, 12), mine: me ? myRun(out, me) : null };
   save();
 }
 async function simAndRecord(i) { if (S.results[RACES[i].id]) return; const out = await simRace(i); if (!S.results[RACES[i].id]) record(i, out); }

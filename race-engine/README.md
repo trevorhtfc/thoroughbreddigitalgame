@@ -355,3 +355,23 @@ horse more than `FILE_AT` (2 m) off the rail with one alongside on its inside an
 (`FILE_PUSH` 1%). Trace code "f". 2m4f, 20 runners, into the Swilcan bend: 4+ wide 11% → 4%, 6+ wide 3% → 1%, widest
 4.7 → 3.8 wide. In the game: Ascot winners per 100 F/P/M/H 20/24/29/27 (unchanged); draw thirds 41/31/27.
 (`CROSS_MAX_S`, giving up pushing to cross after a few seconds, was tried and left off: more sat wide.)
+
+## 26 Nov: shut in for furlongs, and the race report
+
+Owner (career, Yarmouth): "He was short of room a furlong out and lost about 26 lengths" (beaten 19½). Over 3,750
+races 2.6% of runners lost 8+ lengths in traffic, the worst 33. In 7 of 10 such runs the horse was boxed both sides
+behind a row of tiring horses holding their lines to the post, with a horse alongside it boxed too, so both took a
+pull together and never parted. Now (`_26nov_traffic`): held up `GO_ROUND_AFTER` (1.5 s) in the run for home, a
+jockey makes for the nearer end of the horses in front and goes round them (one side, kept), dropping back
+`GO_ROUND_EASE` (6%) to get round the one alongside; only a horse with one beside it level or ahead takes the boxed-in
+pull (`PULL_IF_AHEAD`); a lane is worth switching into if it is `RUNWAY_GAIN` (0.3 m/s) quicker than the horse he is
+stuck behind; the held-up count fades (`BLOCK_FADE`) instead of restarting. 8+ lengths lost: 2.6% → 0.7% of
+runners; average 1.0 → 0.6 L; zig-zagging (3+ sideways changes, last 1000 m) Ascot 2.9% → 2.6%, most 6. In the game,
+winners per 100 F/P/M/H: Ascot 20/24/27/28, Newmarket 20/26/25/29, York 24/25/26/25. Trace code G going round, p
+dropping back to get round. "Short of room" events now carry where they started (toGo).
+
+Results carry `atHalf` / `at2f` (place, lengths off the lead) for every runner. The Royal Ascot / Newmarket / Tour
+results card's race report now opens with "How your horse's race went" (game/js/rules.js `myRun`): how it was ridden
+and why (the card's pace, a pull from a wide draw), the draw, where it was at halfway and 2f out, ground lost wide,
+lengths lost in traffic, energy left for the run for home against the field, how the winner came. The career
+trainer's line says "lost a lot of ground there" past 5 lengths rather than a big figure.

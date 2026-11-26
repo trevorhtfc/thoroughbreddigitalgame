@@ -1187,6 +1187,8 @@ body.modal-open{overflow:hidden}
 .rep{border-top:1px solid var(--tb-line);padding:6px 14px 10px;font-size:13.5px}
 .rep summary{cursor:pointer;color:var(--tb-green);font-weight:700}
 .rep ul{margin:6px 0 0;padding-left:18px;color:var(--tb-ink);line-height:1.5}
+.rep .rep-h{margin:8px 0 0;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--tb-muted,#6b6b6b)}
+.rep .rep-mine li{margin-bottom:2px}
 .watch iframe{background:#16302a}
 .watch .x{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;right:calc(12px + env(safe-area-inset-right,0px))}
 @media (max-width:600px){ .watch .x{padding:6px 10px;font-size:13px} }

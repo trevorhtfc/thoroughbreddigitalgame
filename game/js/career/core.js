@@ -1423,7 +1423,10 @@ function eventWords(h, evs) {
   const He = h.sex === "f" ? "She" : "He", out = [];
   for (const e of evs || []) {
     if (e.kind === "missed the break") out.push(`${He} missed the break.`);
-    if (e.kind === "short of room" && e.lengths >= 1) out.push(`${He} was short of room ${e.toGo >= 201 ? Math.round(e.toGo / 201.168) + "f" : "a furlong"} out and lost about ${Math.round(e.lengths)} length${Math.round(e.lengths) === 1 ? "" : "s"}.`);
+    // (owner, 26 Nov: "lost about 26 lengths", beaten 19½: the engine's figure is what he might have done with a clear run,
+    // not a measured margin; past a few lengths it's said in words)
+    if (e.kind === "short of room" && e.lengths >= 1) { const L = Math.round(e.lengths), at = e.toGo == null || e.toGo < 150 ? "late on" : e.toGo < 302 ? "a furlong out" : `${Math.round(e.toGo / 201.168)}f out`;
+      out.push(`${He} was short of room ${at} and ${L <= 1 ? "lost a length or so" : L <= 5 ? `lost about ${L} lengths` : "lost a lot of ground there"}.`); }
   }
   return out.join(" ");
 }

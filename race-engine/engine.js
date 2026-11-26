@@ -238,6 +238,7 @@ export function raceDayRating(P, runner, race) {
 // ---------------------------------------------------------------------------------------------- the race
 export function runRace(race, runners, data, options = {}) {
   const keepFrames = options.timeline !== false;
+  const F_M = 201.168, snaps = { half: [], two: [] };
   const TR = options.trace ? [] : null, why = options.trace ? new Array(runners.length).fill("") : null;   // checking aid: why each horse is going the speed it is                 // { timeline: false } for bulk checks: the result only
   // a course can carry its own engine figures (its 'engine' entry, owner 22 Nov: Ascot's short home straight), over the settings
   const P = Object.assign(flatSettings(data.settings), data.course.engine || {});
@@ -309,7 +310,8 @@ export function runRace(race, runners, data, options = {}) {
   }
   // the jockeys read the likely pace from the racecard and, if the horse allows, ride it to suit
   const expected = paceLevel(P, card.filter((c) => c.style === 0).length / n, card.filter((c) => c.style <= 1).length / n);
-  const drawPull = makeRandom(String(race.seed ?? 1) + ":draw");   // its own dice, so no other figure in the race moves
+  const drawPull = makeRandom(String(race.seed ?? 1) + ":draw");
+  for (const c of card) c.driftSide = drawPull.chance(0.5) ? 1 : -1;   // which way a tired horse wanders on the straight   // its own dice, so no other figure in the race moves
   for (const c of card) {
     let shift = 0;
     const wantShift = expected === 0 ? -1 : expected >= 3 ? 1 : expected === 2 ? (rnd.chance(0.5) ? 1 : 0) : 0;
@@ -401,8 +403,8 @@ export function runRace(race, runners, data, options = {}) {
   const xcap = new Float64Array(n), vcap = new Float64Array(n), effort = new Uint8Array(n), vNew = new Float64Array(n), arrive = new Float64Array(n), projected = new Int32Array(n), spare = new Float64Array(n), holdV = new Float64Array(n);
   const order = Array.from({ length: n }, (_, i) => i);
   const events = [], kickedAt = new Float64Array(n).fill(NaN);
-  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), crossS = new Float64Array(n), wideS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
-  const ev = { leader: -1, cand: -1, candT: 0, lastSwitch: new Float64Array(n).fill(-99), room: new Float64Array(n), roomFrom: new Float64Array(n).fill(NaN), roomLast: [], spells: [], weak: new Uint8Array(n) };
+  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), goDir = new Int8Array(n), crossS = new Float64Array(n), wideS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
+  const ev = { leader: -1, cand: -1, candT: 0, lastSwitch: new Float64Array(n).fill(-99), room: new Float64Array(n), roomFrom: new Float64Array(n).fill(NaN), roomTo: new Float64Array(n), roomLast: [], spells: [], weak: new Uint8Array(n) };
   const pushFrame = () => keepFrames && frames.push(Array.from({ length: n }, (_, i) => [
     +x[i].toFixed(3), +(z[i] - MID).toFixed(3), +v[i].toFixed(3), effort[i], +atan2(vz[i], Math.max(v[i], 1)).toFixed(4)]));
   pushFrame();
@@ -413,7 +415,7 @@ export function runRace(race, runners, data, options = {}) {
     if (Number.isNaN(ev.roomFrom[i])) return;
     const last = ev.roomLast[i];
     if (last && ev.roomFrom[i] - last.until <= EV.ROOM_MERGE_S) { last.lost += ev.room[i]; last.until = t; }   // one spell, held up again
-    else ev.spells.push(ev.roomLast[i] = { t: ev.roomFrom[i], until: t, lost: ev.room[i], runner: i });
+    else ev.spells.push(ev.roomLast[i] = { t: ev.roomFrom[i], until: t, lost: ev.room[i], runner: i, toGo: ev.roomTo[i] });
     ev.roomFrom[i] = NaN; ev.room[i] = 0;
   };
   while (t < tLimit) {
@@ -448,8 +450,12 @@ export function runRace(race, runners, data, options = {}) {
     for (let i = 0; i < n; i++) {
       if (!live[i]) continue;
       const toGo = D - x[i];
-      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = 0;
+      let zWallIn = Infinity, aheadOut = false, aheadIn = false, vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = 0;
       const zo = z[i] + P.LANE_STEP, zi = z[i] - P.LANE_STEP;
+      // (owner, 26 Nov: "short of room a furlong out and lost about 26 lengths"; in 7 of 10 such runs the horse was boxed
+      // both sides behind tiring horses for the rest of the race) shut in that long, a jockey squeezes out in front of a
+      // horse half a length up on him rather than waiting to be a length clear: SQUEEZE_GAP m behind instead of GAP_BEHIND
+      const gapB = P.SQUEEZE_GAP != null && kick[i] && P.DESPERATE_AFTER != null && blockRun[i] >= P.DESPERATE_AFTER + P.DESPERATE_OVER ? P.SQUEEZE_GAP : P.GAP_BEHIND;
       for (let j = 0; j < n; j++) {
         if (j === i || !live[j]) continue;
         const dx = x[j] - x[i], dz = z[j] - z[i], adz = Math.abs(dz), adx = Math.abs(dx);
@@ -457,13 +463,15 @@ export function runRace(race, runners, data, options = {}) {
         // easing up behind a slower one before reaching it (owner, 15 Nov: horses seemed to get physically stuck on
         // others): from TRACK_GAP metres off its quarters, closing no faster than CLOSE_RATE m/s a metre of gap
         if (P.TRACK_GAP && dx >= BL && dx < BL + P.TRACK_GAP && adz < BW) { const cap = v[j] + P.CLOSE_RATE * (dx - BL); if (cap < vf) vf = cap; }
-        if (dx > -P.GAP_BEHIND && dx < P.GAP_AHEAD) { if (Math.abs(z[j] - zo) < BW) occOut = true; if (Math.abs(z[j] - zi) < BW) occIn = true; }
+        if (dx > -gapB && dx < P.GAP_AHEAD) { if (Math.abs(z[j] - zo) < BW) occOut = true; if (Math.abs(z[j] - zi) < BW) occIn = true;
+          if (dx > 0 || (dx === 0 && j > i)) { if (Math.abs(z[j] - zo) < BW) aheadOut = true; if (Math.abs(z[j] - zi) < BW) aheadIn = true; } }
         // the room a switch would lead to: the slowest horse within RUNWAY metres ahead in each neighbouring lane
         if (P.RUNWAY && dx > 0 && dx < P.RUNWAY) { if (Math.abs(z[j] - zo) < BW && v[j] < vRunOut) vRunOut = v[j]; if (Math.abs(z[j] - zi) < BW && v[j] < vRunIn) vRunIn = v[j]; }
         if (adx < BL && dz < 0 && dz > -P.ALONGSIDE_W && dx > inDx) inDx = dx;   // how far ahead of us the horse on our inside is
         if (dx > 0 && dx < P.SEE_AHEAD && adz < BW) { trouble = true; if (v[j] < vSee) vSee = v[j]; }
         if (adx < P.SEE_AHEAD) { if (dz > 0 && dz < 4) crowdOut++; else if (dz < 0 && dz > -4) crowdIn++; }
         if (P.SWING_FROM && dx > 0 && dx < P.SWING_LOOK && dz > -BW && z[j] > zWall) zWall = z[j];
+        if (P.GO_ROUND_AFTER != null && dx > 0 && dx < P.SWING_LOOK && dz < BW && z[j] < zWallIn) zWallIn = z[j];
         if (adx < BL && adz < P.REPEL_W) rep += -sign(dz + 1e-6) * (P.REPEL_W - adz) * P.REPEL_GAIN;
         if (dx > 0 && dx < P.FAN_LOOK && adz < P.FAN_LANE_W) inlane = true;
         if (adx < BL && dz > 0 && dz < SW) sideOut = true;
@@ -477,7 +485,7 @@ export function runRace(race, runners, data, options = {}) {
       vfront[i] = vf;
       blocked[i] = Number.isFinite(vf) && want[i] > vf + P.BLOCK_MARGIN && x[i] > P.BLOCK_FROM ? 1 : 0;
       freeWant[i] = want[i];
-      if (blocked[i]) { want[i] = Math.min(want[i], vf); blockedT[i] += dt; blockRun[i] += dt; } else blockRun[i] = 0;
+      if (blocked[i]) { want[i] = Math.min(want[i], vf); blockedT[i] += dt; blockRun[i] += dt; } else blockRun[i] = P.BLOCK_FADE ? Math.max(0, blockRun[i] - P.BLOCK_FADE * dt) : 0;   // (BLOCK_FADE, 26 Nov: held up on and off behind a horse going his speed, the count kept starting again)
       // looking for a gap: the lane a horse-width to each side must be clear from a little behind to a length or so ahead
       const cOut = !occOut && zo > Z0 && zo < Z1, cIn = !occIn && zi > Z0 && zi < Z1;
       // a horse looks for a way round only when it is held up, or in the run for home when the one ahead in its lane is
@@ -494,6 +502,12 @@ export function runRace(race, runners, data, options = {}) {
       const desperate = kick[i] && P.DESPERATE_AFTER != null ? clip((blockRun[i] - P.DESPERATE_AFTER) / P.DESPERATE_OVER, 0, 1) : 0;
       const tire = 1 / (1 + (P.SWITCH_TIRE || 0) * nSw[i] * (1 - desperate));
       const rest = desperate > 0.5 ? Math.min(1, P.SWITCH_REST || 0) : P.SWITCH_REST || 0;   // (still a second between switches)
+      // (owner, 26 Nov: "short of room a furlong out and lost about 26 lengths": with room either side but a slower horse
+      // somewhere ahead in both lanes, he never switched and, not boxed, never took a pull either; sat behind a tiring
+      // horse to the line) a lane is worth it if it is clear to what he wants, or if it is going RUNWAY_GAIN m/s
+      // quicker than the horse he is stuck behind; and once desperate, any open lane will do
+      const runOk = (vRun) => !kick[i] || !P.RUNWAY || desperate >= 0.5 || vRun >= Math.min(freeWant[i] - P.SLOW_AHEAD, (blocked[i] ? vfront[i] : Infinity) + (P.RUNWAY_GAIN ?? Infinity));
+      const roomOut = cOut && runOk(vRunOut), roomIn = cIn && runOk(vRunIn);
       if (seek && switchT[i] <= -rest && rnd.next() < (kick[i] ? card[i].skill * P.KICK_LOOK * (1 + (P.DESPERATE_LOOK ?? 2) * desperate) : card[i].skill) * classk * (1 + card[i].reader) * tire) {
         // which way: the way it went last time; else, on the straight course, the side with fewer horses near it (round
         // the bends, out); back the other way only now and then (SIDE_CHANGE), and only when its own side is shut
@@ -504,9 +518,9 @@ export function runRace(race, runners, data, options = {}) {
         // (owner, 24 Nov: "my horse trying to make a run goes left right left right left right stuck on a horse's tail"):
         // in the run for home a jockey only switches into a lane with room in it, nothing slower than he wants within RUNWAY
         // metres ahead, not just a gap alongside; and he goes back the other way at most MAX_SIDE_CHANGES times
-        const roomOut = cOut && (!kick[i] || !P.RUNWAY || vRunOut >= freeWant[i] - P.SLOW_AHEAD), roomIn = cIn && (!kick[i] || !P.RUNWAY || vRunIn >= freeWant[i] - P.SLOW_AHEAD);
         let dirn = pref > 0 ? (roomOut ? 1 : roomIn ? -1 : 0) : (roomIn ? -1 : roomOut ? 1 : 0);
         if (dirn !== 0 && nSw[i] && dirn !== switchDir[i] && (nRev[i] >= (P.MAX_SIDE_CHANGES ?? 2) || (P.SIDE_CHANGE != null && desperate < 0.5 && rnd.next() >= P.SIDE_CHANGE))) dirn = 0;
+        if (dirn !== 0 && goDir[i] && dirn !== goDir[i]) dirn = 0;   // going round one way: no switching back the other
         if (dirn !== 0) { if (nSw[i] && dirn !== switchDir[i]) nRev[i]++; nSw[i]++; switchDir[i] = dirn; switchT[i] = P.SWITCH_TIME; started = true; lineT[i] = t + (P.HOLD_LINE_S || 0); }
       }
       if (!started) switchT[i] -= dt;
@@ -515,6 +529,7 @@ export function runRace(race, runners, data, options = {}) {
         events.push({ t, toGo, kind: "switched", runner: i, side: switchDir[i] > 0 ? "out" : "in" });
       }
       // ---- steering
+      let goEase = false;
       let tz;
       if (straight) tz = groupInfo[card[i].group].centre;
       else {
@@ -525,7 +540,7 @@ export function runRace(race, runners, data, options = {}) {
       }
       // after a switch a horse holds its new line for a while, and in the run for home it keeps it (owner, 15 Nov: the
       // steering pulled horses straight back in behind the one they'd just gone round)
-      if (P.HOLD_LINE_S && (t < lineT[i] || (kick[i] && nSw[i] && !(rank[i] < P.LEADERS_ON_RAIL && !straight)))) tz = z[i];
+      if (P.HOLD_LINE_S && (t < lineT[i] || (kick[i] && (nSw[i] || goDir[i]) && !(rank[i] < P.LEADERS_ON_RAIL && !straight)))) tz = z[i];
       else if (P.HOLD_LINE_S && straight && kick[i]) tz = z[i] + (tz - z[i]) * 0.2;
       // and, once it has had to switch, never steers back into a lane that's taken (it would only be held up against the horse there)
       if (P.HOLD_LINE_S && nSw[i] && ((tz < z[i] - 0.05 && !cIn) || (tz > z[i] + 0.05 && !cOut))) tz = z[i];
@@ -545,15 +560,31 @@ export function runRace(race, runners, data, options = {}) {
         tz = Math.max(tz, Math.min(zWall + P.LANE_STEP, Z1));
       // from the off to the end of the first bend a jockey drawn wide angles in more firmly, to find a place on the
       // rail or tucked in behind before the turn (owner, 21 Nov: horses ran 5 or 6 wide round the early bends)
+      // going round the lot (owner, 26 Nov: shut in behind a row of tiring horses for the last three furlongs, 20+ lengths
+      // lost: no single lane beside him was any better, so he never moved): held up GO_ROUND_AFTER s in the run for home,
+      // a jockey makes for the nearer end of the horses in front of him and goes round them, taking a pull to get out
+      if (P.GO_ROUND_AFTER != null && kick[i] && blocked[i] && blockRun[i] >= P.GO_ROUND_AFTER) {
+        const tOut = Number.isFinite(zWall) && zWall + P.LANE_STEP < Z1 ? zWall + P.LANE_STEP : null, tIn = Number.isFinite(zWallIn) && zWallIn - P.LANE_STEP > Z0 ? zWallIn - P.LANE_STEP : null;
+        // the side is picked once (the way he last switched, else the nearer end) and kept: no going one way then the other
+        if (!goDir[i]) goDir[i] = nSw[i] ? switchDir[i] : tOut == null ? -1 : tIn == null ? 1 : (tOut - z[i] <= z[i] - tIn ? 1 : -1);
+        if (!nSw[i]) switchDir[i] = goDir[i];   // (and fans, after, only that way)
+        if ((goDir[i] > 0 ? tOut : tIn) == null && (goDir[i] > 0 ? tIn : tOut) != null) goDir[i] = -goDir[i];   // no way round that side (the rail): the other
+        const go = goDir[i] > 0 ? tOut : tIn;
+        if (go != null) { tz = go; if (why) why[i] += "G"; if ((go > z[i] && sideOut) || (go < z[i] && sideIn)) goEase = true; }
+      }
       const steerMax = !straight && P.EARLY_STEER_MAX && realBend && toGo > realBend[1] ? P.EARLY_STEER_MAX : P.STEER_MAX;
       let az = clip((tz - z[i]) * P.STEER_GAIN, -steerMax, steerMax);
       const fanSide = straight ? (z[i] >= tz ? 1 : -1) : 1;
       const clearFan = fanSide > 0 ? cOut : cIn;
       // (24 Nov: the zig-zag. A horse switched in round the one in front, found another tail there and fanned straight back
       // out again, then switched in again, left right left right. Once it has switched it fans only the way it switched.)
-      const fanOk = !(P.FAN_KEEP_SIDE && nSw[i] && fanSide !== switchDir[i]);
+      const fanOk = !(P.FAN_KEEP_SIDE && (nSw[i] || goDir[i]) && fanSide !== switchDir[i]);
       if (inlane && clearFan && fanOk && toGo < P.FAN_FROM && rank[i] >= 1 && (!straight || P.FAN_STRAIGHT > 0)) az = fanSide * P.FAN_RATE;
-      const vzt = switchT[i] > 0 ? switchDir[i] * P.SWITCH_SPEED : az + rep;
+      // a tired horse wanders off its line (owner, 26 Nov: horses shut in behind a row of tiring ones lost 20+ lengths:
+      // the tired row held its lines to the post, so no gap ever opened): out of energy in the run for home, a horse
+      // drifts DRIFT_TIRED m/s, away from the rail round the bends, to its own side on the straight
+      const drift = P.DRIFT_TIRED && kick[i] && E[i] <= 0 && switchT[i] <= 0 ? (straight ? card[i].driftSide : 1) * P.DRIFT_TIRED : 0;
+      const vzt = switchT[i] > 0 ? switchDir[i] * P.SWITCH_SPEED : az + rep + drift;
       const free = clip((x[i] - P.FREE_FROM) / P.FREE_OVER, 0, 1);
       let nvz = clip(vz[i] + (vzt - vz[i]) * P.VZ_BLEND, -P.VZ_MAX * free, P.VZ_MAX * free);
       if (sideOut && nvz > 0) nvz = 0;
@@ -616,7 +647,11 @@ export function runRace(race, runners, data, options = {}) {
       if (switchT[i] > 0 && kick[i]) want[i] *= 1 - P.SWITCH_COST * (1 - 0.5 * card[i].reader);
       // boxed in (shut in, with no room either side) for BOX_EASE_AFTER s in the run for home: the jockey takes a pull,
       // dropping back off the horse alongside so he can switch round it (a length lost, not ten)
-      if (P.BOX_EASE && kick[i] && blocked[i] && !cOut && !cIn && blockRun[i] > P.BOX_EASE_AFTER && switchT[i] <= 0) { want[i] *= 1 - P.BOX_EASE; if (why) why[i] += "P"; }
+      // (26 Nov: two horses boxed side by side both took a pull together and never parted; now only one with a horse in a
+      // lane beside it that is level or ahead takes the pull: dropping back gets it out behind that one)
+      if (goEase && P.GO_ROUND_EASE) { want[i] *= 1 - P.GO_ROUND_EASE; if (why) why[i] += "p"; }   // dropping back to get round the one alongside
+      else if (P.BOX_EASE && kick[i] && blocked[i] && !(P.RUNWAY ? roomOut || roomIn : cOut || cIn) && blockRun[i] > P.BOX_EASE_AFTER && switchT[i] <= 0 &&
+          (!P.PULL_IF_AHEAD || (occOut && aheadOut) || (occIn && aheadIn))) { want[i] *= 1 - P.BOX_EASE; if (why) why[i] += "P"; }
       if (why) { if (blocked[i]) why[i] += "B"; if (switchT[i] > 0) why[i] += "S"; if (kick[i]) why[i] += "K"; if (E[i] <= 0) why[i] += "E"; if (x[i] < P.EARLY) why[i] += "e"; }
       // ---- speed and energy
       const acc = v[i] < P.ACC_START_BELOW ? P.ACC_START : P.ACC * clip(1 + P.CLASS_ACC * (R[i] - (P.CLASS_PACE ? fieldRef : P.RATING_REF)), P.ACC_CLASS[0], P.ACC_CLASS[1]);
@@ -663,7 +698,7 @@ export function runRace(race, runners, data, options = {}) {
       if (kick[i] && since[i] < P.LOST_RECOVER_S) {
         const l = Math.max(freeWant[i] - v[i], 0) * dt;
         lost[i] += l;
-        if (held[i] && Number.isNaN(ev.roomFrom[i])) ev.roomFrom[i] = t;     // a spell short of room starts
+        if (held[i] && Number.isNaN(ev.roomFrom[i])) { ev.roomFrom[i] = t; ev.roomTo[i] = D - x[i]; }     // a spell short of room starts
         if (!Number.isNaN(ev.roomFrom[i])) ev.room[i] += l;
       } else closeRoom(i);
 
@@ -682,6 +717,9 @@ export function runRace(race, runners, data, options = {}) {
     // ---- effort for the race view (what the jockey is doing), and the events
     order.sort((a, b) => x[b] - x[a] || a - b);
     const leadX = x[order[0]];
+    // where each horse was at halfway and 2 furlongs out (place, lengths behind the leader), for the race report
+    for (const [cp, at] of [[snaps.half, D / 2], [snaps.two, D - 2 * F_M]]) if (!cp.length && leadX >= at && at > 0)
+      order.forEach((r, k) => (cp[r] = { place: k + 1, behind: +((leadX - x[r]) / P.LENGTH).toFixed(1) }));
     // What the jockey can feel: how much his horse has left (the share of its top speed, over comfort, that its
     // energy will hold to the line), against the rest of the field; and where it would finish from here if every
     // horse kept going as it can. A tiring horse is ridden; one that is going nowhere is ridden; one that is
@@ -754,12 +792,12 @@ export function runRace(race, runners, data, options = {}) {
       behind: +lenAt(i).toFixed(2),                                                    // lengths behind the winner
       style: H.STYLES[c.style], ridden: H.STYLES[c.ridden], group: c.group,
       dayRating: c.dayRating, form: +c.form.toFixed(2), lostLengths: +(lost[i] / P.LENGTH).toFixed(2),
-      switches: nSw[i], sideChanges: nRev[i], tookPull: !!card[i].pulled, heldSeconds: +heldS[i].toFixed(1), wideLengths: +(wideM[i] / P.BODY_L).toFixed(2), bumpedSeconds: +bumpS[i].toFixed(1),
+      switches: nSw[i], sideChanges: nRev[i], tookPull: !!card[i].pulled, atHalf: snaps.half[i] || null, at2f: snaps.two[i] || null, heldSeconds: +heldS[i].toFixed(1), wideLengths: +(wideM[i] / P.BODY_L).toFixed(2), bumpedSeconds: +bumpS[i].toFixed(1),
       energyAtKick: +kickE[i].toFixed(3), energyLeft: +finE[i].toFixed(3),
     };
   });
   // the events, in order, with the kicks that mattered and only the weakening that cost places
-  for (const sp of ev.spells) if (lenNow(sp.lost) >= EV.ROOM_MIN_LENGTHS) events.push({ t: sp.t, toGo: null, kind: "short of room", runner: sp.runner, lengths: +lenNow(sp.lost).toFixed(2) });
+  for (const sp of ev.spells) if (lenNow(sp.lost) >= EV.ROOM_MIN_LENGTHS) events.push({ t: sp.t, toGo: Math.round(sp.toGo), kind: "short of room", runner: sp.runner, lengths: +lenNow(sp.lost).toFixed(2) });
   const placeOf = new Map(placed.map((p) => [p.runner, p.place]));
   for (const c of card) if (c.missed) events.push({ t: 0, toGo: D, kind: "missed the break", runner: c.i });
   const firstKick = card.map((c) => c.i).filter((i) => !Number.isNaN(kickedAt[i])).sort((a, b) => kickedAt[a] - kickedAt[b])[0];
