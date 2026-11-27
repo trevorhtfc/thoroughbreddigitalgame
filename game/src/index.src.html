@@ -97,6 +97,13 @@
 
 <div class="tb-toast" id="toast" role="status"></div>
 
+<!-- the trailer (owner, 27 Nov): over the cover on a first visit, and from "Watch the trailer" on the front page (js/trailer.js) -->
+<div class="trailer" id="trailer" hidden role="dialog" aria-label="Thoroughbred trailer">
+  <video id="trailerVid" playsinline preload="none" poster="img/trailer.jpg" data-src="video/trailer.mp4"></video>
+  <button class="trailer-play" id="trailerPlay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Watch the trailer<small>2 minutes · sound on</small></span></button>
+  <button class="trailer-skip" id="trailerSkip" type="button">Skip</button>
+</div>
+
 <!-- the cover -->
 <div class="menu" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="menuTitle">
   <video class="menu-vid" id="menuVid" autoplay muted loop playsinline preload="auto" poster="img/cover.jpg" aria-hidden="true"><source src="video/cover.mp4" type="video/mp4"></video>
@@ -110,6 +117,7 @@
       <h1 class="menu-t md-t"><span>Thoroughbred</span></h1>
       <button class="door first" id="doorDaily" type="button"><i>Daily Challenge <em class="start" id="doorStart">Start here</em></i><b>Five races, one season</b><span>Beginner or Plus, pick your course, and see where you finish on today's leaderboard.</span><small>A new card every day · or a random game any time</small></button>
       <a class="door" href="career.html" id="doorCareer"><i>Career <em class="beta">Beta</em></i><b>Build a racing empire</b><span>Buy, breed and race your own string from Newmarket, season after season: the Classics, Royal Ascot and beyond.</span><small id="doorCareerNote">Start a career, or carry on with a saved one</small></a>
+      <button class="menu-trailer" id="menuTrailer" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Watch the trailer <span>· 2 minutes</span></button>
       <!-- (owner, 25 Nov) the real names: a free game, and a way to ask for a name to be taken out -->
       <p class="names-note">Thoroughbred is a free game made for fun: we make no money from it. Some stallions and mares carry the names of real horses. If you would like a name removed, email us at <a href="mailto:Thoroughbredracinggame@gmail.com">Thoroughbredracinggame@gmail.com</a>.</p>
     </section>
@@ -174,6 +182,7 @@
 <script src="js/ui-parts.js"></script>
 <script src="js/ui-team.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/trailer.js"></script>
 <script src="js/ui-flow.js"></script><!-- horse rows, your team from anywhere, each step's key points (owner, 15 Nov) -->
 <script src="js/plan.js"></script><!-- the new race planner and every horse's options (owner, 15 Nov); ?planner=old brings back the old -->
 <script src="js/entries.js"></script><!-- develop, train and enter as one step, race by race (owner, 15 Nov evening; dropped by mistake on 16 Nov, back 18 Nov) -->

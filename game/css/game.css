@@ -2079,3 +2079,21 @@ details.gd-more[open] summary::after{content:" ˅"}
 .menu-instr .mi-b button[aria-pressed="true"]{background:#e8cf8e;color:#1f2a20}
 .tour-b .tour-off[hidden]{display:none}
 .tour-b:has(.tour-off[hidden]){justify-content:flex-end}
+/* the trailer (owner, 27 Nov): full screen over the cover, the film kept whole (upright, letterboxed on a computer) */
+.trailer{position:fixed;inset:0;z-index:95;background:#07090a;display:grid;place-items:center;animation:cineIn .45s ease both}
+.trailer[hidden]{display:none}
+.trailer.going{animation:cineOut .65s ease both;pointer-events:none}
+.trailer video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#07090a}
+.trailer-play{position:relative;z-index:1;display:flex;align-items:center;gap:14px;margin-top:38vh;border:1px solid rgba(207,169,85,.7);background:rgba(10,20,16,.55);color:#f6f1e6;border-radius:999px;padding:12px 22px 12px 14px;font:600 16px/1.2 Jost,sans-serif;letter-spacing:.04em;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);cursor:pointer}
+.trailer-play svg{width:34px;height:34px;padding:7px;border-radius:50%;background:#cfa955;fill:#13231c;flex:none}
+.trailer-play span{display:flex;flex-direction:column;text-align:left}
+.trailer-play small{font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(246,241,230,.7);margin-top:3px}
+.trailer-play:hover{background:rgba(207,169,85,.18)}
+.trailer.playing .trailer-play{display:none}
+.trailer-skip{position:absolute;z-index:2;right:max(16px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));border:1px solid rgba(246,241,230,.5);background:rgba(10,20,16,.45);color:#f6f1e6;border-radius:var(--tb-radius);padding:8px 16px;font-weight:700;font-size:14px;cursor:pointer}
+.trailer-skip:hover{background:rgba(246,241,230,.14)}
+body.trailer-up{overflow:hidden}
+/* "Watch the trailer" on the front page */
+.menu-trailer{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin:2px 0 0;border:0;background:none;padding:0 0 2px;font-family:Jost,sans-serif;font-size:12px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,241,230,.85);border-bottom:1px solid rgba(207,169,85,.55);cursor:pointer}
+.menu-trailer svg{width:14px;height:14px;fill:#cfa955}
+.menu-trailer span{color:rgba(246,241,230,.6);letter-spacing:.08em}
