@@ -2035,7 +2035,7 @@ details.pn-cant p{margin:3px 0 0;font-size:12px;line-height:1.45}
 .gd-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 12px;pointer-events:none;max-width:460px}
 .gd-cards .hc{width:100%;cursor:default}
 .gd-h{margin:14px 0 6px;font-family:var(--tb-display);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--tb-gold)}
-.gd{margin:0;display:grid;gap:8px}
+dl.gdl{margin:0;display:grid;gap:8px}
 .gd-i{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:baseline}
 .gd-i dt{font-weight:800;font-size:13.5px;color:var(--tb-ink)}
 .gd-i dd{margin:0;font-size:14px;line-height:1.45;color:var(--tb-ink)}
@@ -2050,8 +2050,9 @@ details.pn-cant p{margin:3px 0 0;font-size:12px;line-height:1.45}
 .tour-bub{position:fixed;pointer-events:auto;background:#fffdf7;color:var(--tb-ink);border:2px solid var(--tb-gold);border-radius:14px;padding:12px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .tour-t{margin:0 0 10px;font-size:15.5px;line-height:1.4}
 .tour-b{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.tour-b [data-tourskip]{border:0;background:none;color:var(--tb-muted);padding-left:0;text-decoration:underline}
-.tour-b [hidden]{display:none}
+.tour-b .tour-off{border:0;background:none;color:var(--tb-muted);padding:0;font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.tour-r{display:flex;align-items:center;gap:8px}
+.tour-r small{color:var(--tb-muted);font-size:12px;white-space:nowrap}
 details.gd-more{margin:10px 0 4px}
 details.gd-more summary{cursor:pointer;font-weight:800;color:var(--tb-green);list-style:none}
 details.gd-more summary::-webkit-details-marker{display:none}
@@ -2066,3 +2067,15 @@ details.gd-more[open] summary::after{content:" ˅"}
 
 /* (26 Nov) a taken name: the way to sign in to it */
 .cm-signin{border:0;background:none;padding:0;color:#3d7153;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+
+/* instructions on or off (owner, 27 Nov): Help at the top of the game, and a switch on the Daily Challenge page */
+.snd.instr b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font-size:12px;line-height:1;font-weight:800}
+.snd.instr[aria-pressed="false"]{opacity:.75}
+.menu-instr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;padding:10px 12px;border:1px solid rgba(232,207,142,.45);border-radius:10px;background:rgba(9,20,16,.45);color:#f6f1e6;max-width:520px}
+.menu-instr .mi-l{display:grid;font-weight:700;letter-spacing:.06em}
+.menu-instr .mi-l small{font-weight:500;letter-spacing:0;font-size:12.5px;color:rgba(246,241,230,.8)}
+.menu-instr .mi-b{display:flex;border:1px solid rgba(232,207,142,.6);border-radius:8px;overflow:hidden;flex:none}
+.menu-instr .mi-b button{border:0;background:transparent;color:#f6f1e6;font:inherit;font-weight:700;padding:7px 14px;cursor:pointer}
+.menu-instr .mi-b button[aria-pressed="true"]{background:#e8cf8e;color:#1f2a20}
+.tour-b .tour-off[hidden]{display:none}
+.tour-b:has(.tour-off[hidden]){justify-content:flex-end}

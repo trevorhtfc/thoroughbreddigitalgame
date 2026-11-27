@@ -22,6 +22,7 @@
   </button>
   <nav class="steps" id="steps" aria-label="Your season"></nav>
   <div class="stats" id="tally" aria-live="polite"></div>
+  <button class="snd instr" id="instrBtn" type="button" aria-pressed="true" title="Instructions on or off"><b aria-hidden="true">?</b><span>Help on</span></button>
   <button class="snd" id="snd" type="button" aria-pressed="false"><svg id="sndIcon" viewBox="0 0 512 512" aria-hidden="true">%%ICON:speaker-off%%</svg><span>Sound</span></button>
 </header>
 
@@ -117,6 +118,8 @@
       <div class="menu-step">The Daily Challenge · 1 · How do you want to play?</div>
       <!-- two ways to play (owner, 22 Nov: five races for everyone, Simple gone): Beginner leaves the team out; Plus has the owner, trainer and jockey cards -->
       <div class="menu-season menu-play" role="group" aria-label="How to play"><button data-play="beginner">Beginner<small>5 races, no team</small></button><button data-play="plus">Plus<small>5 races, with your team</small></button></div>
+      <!-- instructions on or off (owner, 27 Nov): js/ui-flow.js paintInstr -->
+      <div class="menu-instr" id="menuInstr"></div>
       <p class="menu-playnote" id="menuPlayNote" hidden></p>
       <div class="menu-step">2 · Pick your course</div>
       <!-- the seasons (owner, 10 Nov): each has its own saved game, history, titles and (later) leaderboard -->
