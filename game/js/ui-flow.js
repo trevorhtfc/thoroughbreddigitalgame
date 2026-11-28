@@ -345,7 +345,8 @@ const canDevAny = () => S.stable.some(canDev);
 // have everything explained in bitesize chunks")
 // Instructions are on or off for this device ("tb-instr"; the switch is on the Daily Challenge page, at the top of the
 // game and on every bubble). On, a Beginner game is explained as it goes: one bubble at a time pointing at the thing it's
-// about, each with Next. Where a bubble asks for a tap, Next does it for you (the first time, as an example), except
+// about, each with Next. Where a bubble asks for a tap, Next does it for you (the first time, as an example; never a
+// choice that's yours, such as which stallion), except
 // where it can't be undone (leaving the stud or the sales, going to the races): there Next only moves on. On, a Plus game
 // has each step's short key points. Off, nothing pops up (the "i" at the top of a page still explains it).
 const INSTR_KEY = "tb-instr";
@@ -377,17 +378,6 @@ const salesOpen = () => UI.sheet === "tatts" && S.view !== "plan" && !document.g
 const firstLot = () => $q(".lots .lot");
 const auc = () => !!document.getElementById("auc");
 const click = el => { if (el) el.click(); };
-// the stallion picked for the first mare, as an example: one she can go to, no more than a fifth of the money, from
-// another sire line if there is one, the most stars for the money, and a trip near hers
-function tourStallion(m) {
-  const di = n => DISTANCES.indexOf(String(n || "").trim());
-  const can = STALLIONS.map(x => stallion(x.name)).filter(s => !pairProblem(s, m) && feeFor(s) <= S.budget);
-  if (!can.length) return null;
-  const ok = can.filter(s => feeFor(s) <= S.budget * 0.2);
-  if (!ok.length) return can.reduce((a, b) => feeFor(b) < feeFor(a) ? b : a);
-  const score = s => (lineNote(s, m).cls === "out" ? 3 : lineNote(s, m).cls === "in1" ? 1 : 0) + s.shownStars * 1.2 - Math.abs(di(s.optimumDistance) - di(m.optimumDistance)) * 0.6 - feeFor(s) / 400000;
-  return ok.reduce((a, b) => score(b) > score(a) ? b : a);
-}
 // each step: when it applies, what it points at, what it says; wait: done by itself once that's true (you did it);
 // act: what Next does for you
 const TOUR = [
@@ -410,22 +400,27 @@ const TOUR = [
   { id: "s-trip", when: () => studOpen() && S.hand.length && !S.selMare && !S.usedMares.length, at: () => $in(firstMare(), ".hc-trip"), text: () => `Her <b>best distance</b>, and the range she can run. Her foals will take after her.` },
   { id: "s-peak", when: () => studOpen() && S.hand.length && !S.selMare && !S.usedMares.length, at: () => $in(firstMare(), ".hc-pk"), text: () => `<b>Peaks</b>: the age her foals are usually at their best.` },
   { id: "s-tap", when: () => studOpen() && S.hand.length && !S.selMare && !S.usedMares.length, at: firstMare, wait: () => !!S.selMare, act: () => click(firstMare()),
-    text: () => `<b>Tap a mare</b> to choose her a stallion. Next picks this one.` },
-  { id: "s-pick", when: () => UI.sheet === "stud" && S.selMare && !S.foal && !S.usedMares.length,
-    auto: () => { const m = byName(S.selMare), st = m && tourStallion(m); if (st && S.selStallion !== st.name) { S.selStallion = st.name; save(); render(); } },
-    at: () => $q("[data-stallion].on") || $q("#breedFoot"),
-    text: () => { const st = S.selStallion && stallion(S.selStallion), m = byName(S.selMare), ln = st && m ? lineNote(st, m) : null;
-      return `For your first foal we've picked <b>${esc2(st ? st.name : "a stallion")}</b> for ${esc2(m ? m.name : "her")}: a stallion she's allowed${ln && ln.cls === "out" ? ", from a different sire line, which breeds best" : ""}.`; } },
-  { id: "s-fee", when: () => UI.sheet === "stud" && S.selMare && S.selStallion && !S.foal && !S.usedMares.length, at: () => $in($q("[data-stallion].on"), ".hc-fee"),
-    text: () => `His <b>fee</b>: what it costs to send her to him. It comes out of your budget.` },
+    text: () => `<b>Tap a mare</b> to choose her a stallion. (Next taps this one for you.)` },
+  // (owner, 28 Nov: "I wouldn't sort of push people towards a specific match, just offer the process": the guide shows
+  // how to choose a stallion, and the player chooses)
+  { id: "s-stallions", when: () => UI.sheet === "stud" && S.selMare && !S.selStallion && !S.foal && !S.usedMares.length, at: () => $q(".filters") || $q("[data-stallion]"),
+    text: () => `Now choose her a <b>stallion</b>. Filter them by distance here: a foal's best distance comes from both parents.` },
+  { id: "s-allowed", when: () => UI.sheet === "stud" && S.selMare && !S.selStallion && !S.foal && !S.usedMares.length, at: () => $q("[data-stallion]:not([disabled])"),
+    text: () => `She can go to any stallion that isn't greyed out: a mare can be at most one star above him. Better stars cost more.` },
+  { id: "s-match", when: () => UI.sheet === "stud" && S.selMare && !S.selStallion && !S.foal && !S.usedMares.length, at: () => $in($q("[data-stallion]:not([disabled])"), ".ln"),
+    text: () => `Each one says how well he matches her: an <b>outcross</b> (a different sire line) breeds best, the <b>same line</b> or <b>same family</b> worse.` },
+  { id: "s-fee", when: () => UI.sheet === "stud" && S.selMare && !S.selStallion && !S.foal && !S.usedMares.length, at: () => $in($q("[data-stallion]:not([disabled])"), ".hc-fee"),
+    text: () => `His <b>fee</b> comes out of your budget. Keep some back for the sales.` },
+  { id: "s-choose", when: () => UI.sheet === "stud" && S.selMare && !S.selStallion && !S.foal && !S.usedMares.length, at: () => $q("[data-stallion]:not([disabled])"), wait: () => !!S.selStallion,
+    text: () => `<b>Tap the stallion you want</b> for her.` },
   { id: "s-breed", when: () => UI.sheet === "stud" && S.selMare && S.selStallion && !S.foal && !S.usedMares.length, at: () => $q("#breedFoot") || $q("#breedBtn"), wait: () => !!S.foal || S.usedMares.length > 0, act: () => click($q("#breedFoot") || $q("#breedBtn")),
-    text: () => `Now <b>Breed</b>.` },
+    text: () => `Happy with him? <b>Breed</b>. (Tap another stallion to change your mind.)` },
   // ----- the foal
   { id: "f-facts", when: foalUp, at: () => $q(".foal .fc-facts") || $q(".foal .cardbox"), text: () => `Your foal! Its <b>rating</b> (the higher the better), its best distance and the going it likes.` },
   { id: "f-card", when: foalUp, at: () => $q(".foal .cardbox"), text: () => `The bars on its card are its rating at each distance: the tallest is where it's best.` },
   { id: "f-opts", when: () => foalUp() && !!$q("#pnOpts .pn-row"), at: () => $q("#pnOpts .pn-row"), text: () => `The races it could run, at each age, best first. The <b>stars</b> show its chance.` },
-  { id: "f-flag", when: () => foalUp() && !!$q("#pnOpts .pn-flag"), at: () => $q("#pnOpts .pn-flag"), wait: () => pnFoalFlags().length > 0, act: () => click($q("#pnOpts .pn-flag")),
-    text: () => `<b>Flag</b> a race to plan your foal for it.` },
+  { id: "f-flag", when: () => foalUp() && !!$q("#pnOpts .pn-flag"), at: () => $q("#pnOpts .pn-flag"), wait: () => pnFoalFlags().length > 0,
+    text: () => `<b>Flag</b> any race you'd like to plan your foal for. The choice is yours; you can change it later.` },
   { id: "f-keep", when: foalUp, at: () => { const k = $q("#keep"); return k && k.parentElement && k.parentElement.querySelectorAll("button").length > 1 ? k.parentElement : k; }, wait: () => !S.foal, act: () => click($q("#keep")),
     text: () => $q("[data-keepdev]") ? `<b>Keep your foal</b>: develop it now for its best race, or decide later. Next keeps it for now.` : `<b>Save your foal</b> to your string.` },
   { id: "p-back", when: () => UI.sheet === "stud" && S.view === "plan" && S.usedMares.length > 0 && S.hand.length > 0 && !S.foal, at: () => $q("#vjob"), wait: () => S.view !== "plan", act: () => click($q("#vjob")),

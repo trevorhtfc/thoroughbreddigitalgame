@@ -1310,3 +1310,7 @@ Owner: "Still not sure the instructions are as ui friendly as id hoped for.. it 
 - **Next** does the tap for you where a bubble asks for one (the first time, as an example: open the Jockey Club, tap a mare, Breed, flag a race, keep the foal, bring a lot into the ring, fill the races), except where it can't be undone (leaving the stud or the sales, going to the races): there Next only moves on and the bubble says what to tap.
 - **Plus, on**: each step's short key points (with Tell me more). **Off**: nothing pops up; the **i** on each page still explains it.
 - Fixed on the way: the guide's `.gd` style had been laying out the race week's going days (`.gd` there too); the guide's lists are now `dl.gdl`.
+
+## The guide shows how to choose, not what to choose (28 Nov 2026)
+
+Owner: "For the guide I wouldn't sort of push people towards a specific match, just offer the process". The guide no longer picks a stallion for the first mare. Its stud bubbles now go: choose her a stallion (the distance filters), which ones she can go to (greyed out ones she can't; better stars cost more), how well each matches her (outcross best, same line or same family worse), his fee (keep some back for the sales), tap the one you want (Next only moves on; the choice is the player's), then Breed. Flagging a race for the foal is also left to the player (Next doesn't flag one).
