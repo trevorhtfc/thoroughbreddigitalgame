@@ -397,7 +397,10 @@ function settle(h, r, x, run, c, res) {
   const perf = resultFig(h, x, run, r, hc); h.perfs.push(Math.round(perf));
   const close = pos <= 3 || x.btn <= 3;                 // only a run in the first three, or beaten under 3 lengths, can raise a mark
   if (h.or == null) { if (pos === 1 || h.runs >= 2) { const av = h.perfs.reduce((a, b) => a + b, 0) / h.perfs.length; h.or = Math.round(av - 1); if (pos === 1) h.or = Math.max(h.or, Math.round(perf - 3)); } }
-  else { const d = perf - h.or; let ch = d > 0 ? (close ? Math.min(8, Math.round(d * 0.7)) : 0) : -Math.min(6, Math.round(-d * 0.5));
+  // rises (owner, 29 Nov: "big hikes for coming 3rd ... a consistent rule"): 0.6 of what the run says, and never more than
+  // a finishing position earns: a winner up to 10 lb, 2nd up to 5, 3rd 3, 4th 2, 5th 1 (and those only when beaten under 3
+  // lengths), nothing for 6th or worse. The reading itself comes from the rivals' marks, so a run in a better race counts more
+  else { const d = perf - h.or, RISE = [0, 10, 5, 3, 2, 1]; let ch = d > 0 ? (close || pos <= 3 ? Math.min(RISE[pos] || 0, Math.round(d * 0.6)) : 0) : -Math.min(6, Math.round(-d * 0.5));
     // (owner, 26 Nov: "1 lb for a 17-length defeat and no wins all season is harsh"): as the real handicapper does, a horse
     // beaten a long way comes down a few pounds even when it finished among other also-rans (beaten 6 lengths at least 2 lb,
     // 12 lengths at least 3), and one that keeps being beaten out of the places comes down a pound more each time after

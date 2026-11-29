@@ -318,7 +318,7 @@ const SALES = {
     blurb: "The pick of the spring's two-year-olds: forward, ready to run, and each breezed two furlongs against the clock." },
   6: { name: "The Guineas Breeze-Up Sale", lots: [["breeze", 18]], q: { f: { 10000: 40, 30000: 45, 75000: 15 }, d: { 1: 20, 2: 35, 3: 35, 4: 10 }, mat: { e: 50, n: 50 } },
     blurb: "More two-year-olds ready to run, at kinder prices. Each has breezed two furlongs against the clock." },
-  16: { name: "The July Sale", lots: [["hit", 22]], q: { pot: [[58, 68, 25], [68, 78, 30], [78, 88, 25], [88, 98, 15], [98, 108, 5]], age: { 2: 30, 3: 45, 4: 25 } },
+  16: { name: "The July Sale", lots: [["hit", 22]], q: { pot: [[62, 72, 15], [72, 82, 30], [82, 92, 30], [92, 102, 18], [102, 112, 7]], age: { 2: 20, 3: 45, 4: 35 } },   // (owner, 29 Nov: "all really low rated ... a bit pointless": was 58 to 108, mostly in the 60s)
     blurb: "Horses in training: instant runners with form in the book, from handicappers to a few with black type in them." },
   29: { name: "October Yearling Sale, Book 1", lots: [["yearling", 32, 1]], q: { f: { 75000: 25, 125000: 35, 200000: 40 }, d: { 3: 25, 4: 40, 5: 35 } },
     blurb: "The best-bred yearlings of the year, by the leading sires out of black-type families. They race next season." },
@@ -326,7 +326,7 @@ const SALES = {
     blurb: "Well-bred yearlings at more reachable prices." },
   31: { name: "October Yearling Sale, Books 3 and 4", lots: [["yearling", 28, 3]], q: { f: { 10000: 60, 30000: 40 }, d: { 1: 40, 2: 40, 3: 20 } },
     blurb: "The bargain books: cheap yearlings, and now and then a good one." },
-  32: { name: "The Autumn Horses in Training Sale", lots: [["hit", 26]], q: { pot: [[50, 60, 20], [60, 70, 25], [70, 80, 25], [80, 90, 18], [90, 100, 9], [100, 110, 3]], age: { 2: 35, 3: 35, 4: 20, 5: 10 } },
+  32: { name: "The Autumn Horses in Training Sale", lots: [["hit", 26]], q: { pot: [[58, 68, 12], [68, 78, 25], [78, 88, 30], [88, 98, 22], [98, 108, 9], [108, 116, 2]], age: { 2: 30, 3: 35, 4: 25, 5: 10 } },
     blurb: "The big clear-out: horses of every age and rating." },
   33: { name: "The December Foal Sale", lots: [["foal", 22]], q: { f: { 10000: 30, 30000: 35, 75000: 25, 125000: 8, 200000: 2 }, d: { 1: 15, 2: 30, 3: 30, 4: 20, 5: 5 } },
     blurb: "This year's foals: the cheapest way into a well-bred racehorse, two years from the track." },
