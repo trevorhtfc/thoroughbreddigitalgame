@@ -1040,3 +1040,10 @@ html.lite .auc-img{animation:none}
 .panel.studway>div{flex:1 1 220px;min-width:0}
 .panel.studway b{display:block;font-size:15.5px;color:var(--tb-ink)}
 .panel.studway span{display:block;font-size:13.5px;line-height:1.4;color:var(--tb-muted);margin-top:2px}
+
+/* (29 Nov) the way back to the main menu, at the left of the bar */
+.cmenu{flex:none;display:flex;align-items:center;gap:6px;height:36px;margin-right:4px;padding:0 10px;border:1px solid rgba(242,238,231,.3);border-radius:var(--tb-radius);background:rgba(20,40,34,.28);color:var(--tb-on-dark);font-family:var(--tb-display);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.cmenu:hover{background:rgba(242,238,231,.14)}
+.cmenu svg{width:17px;height:17px;fill:currentColor}
+@media (max-width:480px){.cmenu{padding:0 8px}.cmenu span{display:none}}
+@media (max-width:1400px){.career .brand-t{display:none}}

@@ -18,6 +18,8 @@
      Built by game/tools/build_career.py from src/career.src.html; the screens are js/career/ui.js, the rules js/career/core.js. -->
 
 <header class="bar" id="bar">
+  <!-- (owner, 29 Nov: "a way from the long game to the main menu"): saves, copies the career to the account, then the front page -->
+  <button class="cmenu" data-act="toMenu" type="button" aria-label="Main menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg><span>Menu</span></button>
   <button class="brand" data-act="colours" type="button" aria-label="Your stable's name and colours">
     <span class="mark" aria-hidden="true"></span><img class="bsilk" id="brandSilk" alt="" hidden><span class="brand-t"><b>THOROUGHBRED</b><i id="brandWhere">Newmarket</i></span>
   </button>

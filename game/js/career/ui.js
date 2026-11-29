@@ -1377,7 +1377,7 @@ SCREEN.more = () => {
       <li><b>Trip, ground and track.</b> The wrong one costs lengths. You find out by trying.</li></ul></div>
     <div class="sec"><h2>About this prototype</h2></div>
     <div class="panel"><p style="margin:0;font-size:14px;line-height:1.5">The full game, being built. The game is saved in this browser.</p></div>
-    <div class="rows" style="margin-top:12px"><button class="btn line" type="button" data-act="colours">Your name and colours</button><button class="btn line" type="button" data-act="sound">Sound: ${B.Sound.on ? "on" : "off"}</button><button class="btn" type="button" data-act="toStart">Main menu · your careers</button></div>`;
+    <div class="rows" style="margin-top:12px"><button class="btn line" type="button" data-act="colours">Your name and colours</button><button class="btn line" type="button" data-act="sound">Sound: ${B.Sound.on ? "on" : "off"}</button><button class="btn" type="button" data-act="toMenu">Main menu</button><button class="btn line" type="button" data-act="toStart">Your careers</button></div>`;
 };
 SCREEN.news = () => (S.news.length ? S.news.map((n) => `<button class="post ${n.read ? "read" : ""}" type="button" ${n.go ? `data-act="open" data-sheet="${n.go}"` : ""}><span class="u"></span><span class="t"><b>${esc(n.title)}</b><span>${esc(n.body)}</span><i>${weekName(n.w)}${n.s !== S.yr ? ", season " + n.s : ""}</i></span></button>`).join("") : `<div class="empty">Nothing in the post.</div>`);
 
@@ -1533,6 +1533,8 @@ const ACT = {
   planGo: (d) => { const h = C.horse(S, +d.h), err = act(() => C.followPlan(S, +d.h, d.k)); UI.planK = null; render(); toast(err || `${h.n} is on ${d.k === "plan" ? "the trainer's plan" : d.k === "high" ? "the Aim high plan" : "the Keep busy plan"}. Entries go in three weeks before each race.`, !!err); },
   planDrop: (d) => { const h = C.horse(S, +d.h); act(() => C.dropPlan(S, +d.h)); UI.planK = null; render(); toast(`${h.n} is off the plan. Entries already made stay.`); },
   askNew: () => ACT.toStart(),
+  // the front page (Career or Daily Challenge): the career is saved here first, and copied to the account if signed in
+  toMenu: async () => { save(); try { sessionStorage.removeItem("tb-career-live"); } catch (e) {} try { await Promise.race([cloudNow(), new Promise((r) => setTimeout(r, 2500))]); } catch (e) {} location.href = "index.html?home"; },
   toStart: () => { save(); cloudNow(); try { sessionStorage.removeItem("tb-career-live"); } catch (e) {} UI.picker = null; UI.sheet = null; render(); drawStart(); },
   startGo: async (d) => { const e = (START.cloud || []).find((c) => c.slot === d.id);
     if (e && (d.remote || d.newer)) { toast("Bringing it down from your account…"); const obj = SIGN && (await SIGN.cloudGet(d.id));
