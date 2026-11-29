@@ -304,7 +304,7 @@ const horse = id => S.horses.find(h => h.id === id);
 // type: 'work' (learn about the horse), 'school' (teach it) or 'easy' (freshen it). Returns { text, rev } or null if there was nothing to do. The host counts the gallops.
 function gallop(h, type) {
   if (h.inj > 0) return null; const k = h.k; let text = '', rev = [];
-  if (type === 'easy') { if (h.fresh >= 100) return null; h.fresh = Math.min(100, h.fresh + 30); text = `An easy fortnight for ${h.n}. ${He(h)} has freshened up nicely.`; }
+  if (type === 'easy') { if (h.fresh >= 100) return null; h.fresh = Math.min(100, h.fresh + EASY_REC); text = `An easy fortnight for ${h.n}. ${He(h)} has freshened up nicely.`; }
   else if (type === 'school') {
     if (h.quirk === 'slowstart' && k.quirk === 2) { h.quirk = null; h.cured = 1; text = `Hours in the stalls with ${h.n}. ${He(h)} is jumping out smartly now.`; rev.push(['Quirk', 'Slow starts cured']); }
     else if (h.craft < 3) { h.craft++; text = h.craft >= 3 ? `${h.n} knows ${his(h)} job now. A proper professional.` : `${h.n} is learning. ${He(h)} worked upsides and didn't flinch.`; rev.push(['Racecraft', h.craft >= 3 ? 'Professional' : 'Improving']); }
@@ -448,7 +448,12 @@ function settle(h, r, x, run, c, res) {
   return out;
 }
 // a turn goes by: freshness comes back (30 a fortnight) and injuries heal
-function rest() { for (const h of S.horses) { h.fresh = Math.min(100, h.fresh + 30 / CFG.tpf); if (h.inj > 0) h.inj--; } }
+// (owner, 29 Nov: "freshness should be based on constitution: all mine seem to require the same pattern of racing"): a
+// tough horse gets over a race in a week, a sound one in a fortnight, a delicate one in three (REC a week; an easy week
+// on the gallops adds EASY_REC). The easy week used to add 30, which put every horse back in a week whatever it was.
+const REC = { tough: 18, sound: 12, del: 9 }, EASY_REC = 8;
+const recOf = h => REC[h.con] || 12;
+function rest() { for (const h of S.horses) { h.fresh = Math.min(100, h.fresh + recOf(h) * 2 / CFG.tpf); if (h.inj > 0) h.inj--; } }
 
 // ---------------------------------------------------------------- selling, retiring, the stud, the sales
 // what a horse would fetch (owner, 29 Nov: "a horse that won its first 2 races in maidens was only worth £30k: the value
@@ -580,6 +585,6 @@ const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, C
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
-  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, arriving, boxesFree, nextBid, bid, pass, newYear };
+  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);
