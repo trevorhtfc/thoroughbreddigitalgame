@@ -634,10 +634,15 @@ function takeLot(S, l, p) {
   noted({ cat: "Horses bought", text: `${lotName(l)}${l.m ? ", a broodmare" : l.h.age ? `, ${l.h.age}yo ${SEXN[l.h.sex]} by ${l.h.sire}` : `, a foal by ${l.h.sire}`} (${S.sale.name})`, hid: l.h ? l.h.id : 0 }, () => R.cash(-p, "purchase"));
   l.done = "you"; l.price = p;
   if (l.m) { S.mares.push(l.m); return "won"; }
-  const h = l.h; h.cost = p; extras(S, h, { fromSale: l.kind !== "hit" }); pastRuns(S, h);
+  // (owner, 29 Nov: "I bought a yearling the agent had at about 90-103, and in my yard the trainer only rates it up to
+  // about 80"): the agent's read came with the horse in name only. Now your trainer takes it on: his estimate of what the
+  // horse could become moves to the agent's, and is as sure as the agent was, and the horse's page keeps the agent's read
+  // until it has run
+  const rd = agentRead(S, l), h = l.h; h.cost = p; extras(S, h, { fromSale: l.kind !== "hit" }); pastRuns(S, h);
+  if (rd) { const mid = (rd.lo + rd.hi) / 2; h.k.pe += (mid - h.k.pe) * 0.85; h.k.pw = Math.max(3, Math.min(h.k.pw, (rd.hi - rd.lo) / 2 + 1)); h.agentRd = { lo: rd.lo, hi: rd.hi, who: rd.who }; }
   if (toStud) { h.stage = l.kind; S.young.push(h); } else S.horses.push(h);
   if (l.read) h.read = l.read;
-  const a = agentOf(S); if (a) { R.evid(h, a.learn); pay(S, "Sales", `${a.n}'s commission on ${h.n} (${Math.round(a.com * 100)}%)`, -Math.round(p * a.com)); }
+  const a = agentOf(S); if (a) { if (!rd) R.evid(h, a.learn); pay(S, "Sales", `${a.n}'s commission on ${h.n} (${Math.round(a.com * 100)}%)`, -Math.round(p * a.com)); }
   return "won";
 }
 // a whole auction at once, for a buyer who bids up to a limit (the robots' careers; the same rules as the live ring)
