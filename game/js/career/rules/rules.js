@@ -533,16 +533,39 @@ function saleHit(pot, age, fw, dmax) {
   const guide = valueOf(Object.assign({}, h, { age: age + 1 }));
   return { ty: 't', h, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null };
 }
-function saleMare(st) {
-  const m0 = pick(D.mares.filter(m => m.stars === st)), guide = nice([0, 6, 15, 35, 80, 160][st] * 1000 * (0.85 + rnd() * 0.3));
-  return { ty: 'm', m: { id: S.nid++, n: m0.n, stars: m0.stars, opt: m0.opt, peak: m0.peak, gr: m0.gr, line: m0.line, code: m0.code, blocked: m0.blocked || [], age: ri(4, 8), cover: null, foals: 0 }, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null };
+// BROODMARE VALUES (owner, 29 Nov: "a 5-star mare would very seldom be available and would cost millions"): what a mare
+// makes, by her stars, as at Tattersalls in December: a modest mare a few thousand, a black-type mare six figures, a
+// top-class mare (a Group 1 winner or the dam of one) a million and a half. Younger mares make more; past fifteen little.
+// In foal, the cover is worth a good part of the stallion's fee on top.
+const MAREV = [0, 6000, 20000, 65000, 250000, 1500000];
+function mareValue(m) {
+  const a = m.age || 8, af = a <= 9 ? 1 : a <= 12 ? 0.8 : a <= 15 ? 0.5 : 0.25, s = m.inFoal && sireOf(m.inFoal.sire);
+  return nice(MAREV[clamp(m.stars, 1, 5)] * af * (m.inFoal ? 1.1 : 1) + (m.inFoal && s ? s.fee * 0.45 : 0));
+}
+// A mare out of training, new to the stud book (owner, 29 Nov: "can the mares sales include new created mares, not just the
+// old lot"): her own sire from the book, her racing to match her stars, and her stock's trip, maturity and ground from
+// her sire's side. Her name is kept only if she is bought.
+function newMare(st) {
+  const L = D.stallions.filter(x => Math.abs(x.stars - st) <= 1), sire = pick(L.length ? L : D.stallions);
+  const opt = clamp(sire.opt + ri(-1, 1), 0, 6), peak = opt >= 5 ? wpick({ n: 1, l: 2 }) : opt <= 1 ? wpick({ e: 2, n: 1 }) : pick(['e', 'n', 'l']);
+  const gr = sire.gr && rnd() < 0.6 ? sire.gr.slice() : randGround(), band = [[55, 70], [66, 80], [76, 92], [88, 104], [100, 116]][st - 1];
+  const raced = !(st <= 2 && rnd() < 0.25), or = raced ? ri(band[0], band[1]) : null, wins = !raced ? 0 : st <= 1 && rnd() < 0.4 ? 0 : ri(1, st + 1);
+  return { n: name(), stars: st, opt, peak, gr, line: sire.line || '', code: sire.code || '', blocked: [], by: sire.n, peakOR: or, wins, made: 1 };
+}
+// a lot in a mares sale: mostly mares new to the book (fresh), otherwise one of the book's own
+function saleMare(st, fresh) {
+  const pool = D.mares.filter(m => m.stars === st), m0 = fresh || !pool.length ? newMare(st) : pick(pool);
+  const m = Object.assign({}, m0, { id: S.nid++, blocked: m0.blocked || [], age: m0.made ? (rnd() < 0.55 ? ri(4, 6) : ri(7, 13)) : ri(4, 10), cover: null, foals: 0 });
+  delete m.fee; delete m.fresh; delete m.age0;
+  const guide = nice(mareValue(m) * (0.85 + rnd() * 0.3));
+  return { ty: 'm', m, guide, rmax: guide * Math.exp(gauss() * 0.22), by: pick(BUYERS), price: 0, lead: null, done: null };
 }
 function genSale() {
   const t = tier(), [fw, dw] = SALEW[t], lots = [];
   for (let i = 0; i < 8; i++) lots.push(saleYearling(fw, dw));
   lots.sort((a, b) => a.guide - b.guide);
   for (let i = 0; i < 2; i++) { const age = ri(2, 4); lots.push(saleHit(60 + t * 5 + ri(0, 14), age, { 10000: 1, 30000: 1, 75000: 1 })); }
-  for (let i = 0; i < 2; i++) lots.push(saleMare(+wpick(dw)));
+  for (let i = 0; i < 2; i++) lots.push(saleMare(Math.min(4, +wpick(dw)), rnd() < 0.7));
   return lots;
 }
 
@@ -592,6 +615,6 @@ const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, C
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
-  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, arriving, boxesFree, nextBid, bid, pass, newYear };
+  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);

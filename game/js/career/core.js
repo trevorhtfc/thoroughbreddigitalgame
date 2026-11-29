@@ -330,7 +330,7 @@ const SALES = {
     blurb: "The big clear-out: horses of every age and rating." },
   33: { name: "The December Foal Sale", lots: [["foal", 22]], q: { f: { 10000: 30, 30000: 35, 75000: 25, 125000: 8, 200000: 2 }, d: { 1: 15, 2: 30, 3: 30, 4: 20, 5: 5 } },
     blurb: "This year's foals: the cheapest way into a well-bred racehorse, two years from the track." },
-  34: { name: "The December Mares Sale", lots: [["mare", 18]], q: { st: { 1: 15, 2: 25, 3: 30, 4: 20, 5: 10 }, inFoal: 0.5 },
+  34: { name: "The December Mares Sale", lots: [["mare", 22]], q: { st: { 1: 28, 2: 36, 3: 24, 4: 12 }, top: 0.3, fresh: 0.75, inFoal: 0.5 },
     blurb: "Broodmares, many in foal: the stud's shopping week." } };
 // the catalogue's order: as at Tattersalls, by the dam's name (a mare by her own)
 const damOf = (l) => (l.m ? l.m.n : l.h.dam);
@@ -473,13 +473,13 @@ function saleCandidates(S, w) {
   use(S); const out = [], add = (kind, x, mare, what, est) => { const L = salesFor(S, kind, x.id); if (L.some((l) => l.week === w)) out.push({ kind, id: x.id, mare: !!mare, n: x.n, what, est: R.nice(est), entered: consignedFor(S, kind, x.id) === w }); };
   for (const h of S.horses) add("h", h, false, `${h.age}yo ${SEXN[h.sex]}${h.or != null ? ", rated " + h.or : ", unraced"}`, R.valueOf(h));
   for (const y of S.young) { const k = lotKind(S, y.id); add(k, y, false, `${y.stage === "foal" ? "Foal" : y.stage === "yearling" ? "Yearling" : "Two-year-old"} ${y.sex === "f" ? "filly" : "colt"} by ${y.sire}`, R.yearlingValue(y) * (k === "f" ? 0.6 : 1)); }
-  for (const m of S.mares) add("m", m, true, `Broodmare, ${m.age}yo, ${m.stars}★${m.inFoal ? `, in foal to ${m.inFoal.sire}` : ""}`, [0, 6, 15, 35, 80, 160][m.stars] * 1000 * (m.inFoal ? 1.3 : 1));
+  for (const m of S.mares) add("m", m, true, `Broodmare, ${m.age}yo, ${m.stars}★${m.inFoal ? `, in foal to ${m.inFoal.sire}` : ""}`, R.mareValue(m));
   return out;
 }
 function sellAtSale(S, kind, id) {
   use(S); const t = R.tier(), prem = 1 + 0.07 * (t - 1); let x, base, home = false;
   if (kind === "h") { x = horse(S, id); if (!x) return null; base = R.valueOf(x); }
-  else if (kind === "m") { x = S.mares.find((m) => m.id === id); if (!x) return null; base = [0, 6, 15, 35, 80, 160][x.stars] * 1000 * (x.inFoal ? 1.3 : 1); }
+  else if (kind === "m") { x = S.mares.find((m) => m.id === id); if (!x) return null; base = R.mareValue(x); }
   else { x = S.young.find((y) => y.id === id); if (!x) return null; base = R.yearlingValue(x) * (kind === "f" ? 0.6 : 1); home = !!x.bred; }
   const est = R.nice(base * (home ? prem : 1)), price = R.nice(est * Math.exp(R.gauss() * 0.22)), by = bidderFor(S, { guide: price, h: { n: x.n } });
   if (price < est * 0.7) { pay(S, "Sales", `${x.n} bought back in at ${money(price)} (${S.sale.name})`, -Math.round(est * 0.02)); return { out: "bought in", price, est, x }; }
@@ -488,6 +488,24 @@ function sellAtSale(S, kind, id) {
   else if (kind === "m") S.mares = S.mares.filter((m) => m !== x); else S.young = S.young.filter((y) => y !== x);
   delete S.used[x.n];
   return { out: "sold", price, est, x, by, home };
+}
+// A MARE SOLD OR GIVEN AWAY TODAY (owner, 29 Nov: "an urgent retiring / quick sell of mares: it's not good to have to
+// wait a year to sell them, and they might not even sell"): a bloodstock agent finds a private buyer this week, at about
+// 70% of what she'd make in the ring, paid at once; or she goes as a riding mare or a companion, for nothing, and the
+// paddock is free today.
+const mareQuick = (S, m) => R.nice(R.mareValue(m) * 0.7);
+function sellMareNow(S, id) {
+  use(S); const m = S.mares.find((x) => x.id === id); if (!m) throw new Error("No such mare"); const v = mareQuick(S, m), by = bidderFor(S, { guide: v, h: { n: m.n } });
+  unconsign(S, "m", id); S.mares = S.mares.filter((x) => x !== m);
+  noted({ cat: "Horses sold", text: `${m.n} sold privately to ${by}`, hid: 0 }, () => R.cash(v, "sale"));
+  news(S, "sale", `${m.n} sold privately`, `A private sale through a bloodstock agent: ${money(v)} from ${by}${m.inFoal ? `, with her foal by ${m.inFoal.sire}` : ""}.`, "tatts");
+  return { price: v, by };
+}
+function giveMare(S, id) {
+  use(S); const m = S.mares.find((x) => x.id === id); if (!m) throw new Error("No such mare");
+  unconsign(S, "m", id); S.mares = S.mares.filter((x) => x !== m);
+  news(S, "stud", `${m.n} leaves the stud`, `She goes to a good home${m.age >= 16 ? " to see out her days in a quiet paddock" : " as a riding mare"}. Her paddock is free.`, "stud");
+  return true;
 }
 // Entering ahead (owner, 24 Nov: "from each horse you should be able to enter them into sales from their horse card"):
 // a horse, a youngster or a mare is entered for a coming sale of its kind this season, and goes through the ring when that
@@ -520,7 +538,7 @@ function ringConsigned(S) {
     else news(S, "sale", `${r.x.n} bought back in`, `At ${S.sale.name} the bidding stopped at ${money(r.price)}, short of the ${money(Math.round(r.est * 0.7))} needed. ${r.x.n} comes home.`, "tatts"); }
 }
 // names of lots nobody of yours bought go back in the hat
-const freeNames = (S, lots) => { for (const l of lots) if (l.h && l.done !== "you") delete S.used[l.h.n]; };
+const freeNames = (S, lots) => { for (const l of lots) if (l.done !== "you") { if (l.h) delete S.used[l.h.n]; else if (l.m && l.m.made) delete S.used[l.m.n]; } };
 // a sale's catalogue: its lots, of its own kind and standard (SALES above)
 function makeSale(S, def) {
   use(S); const lots = [], spare = [], q = def.q || {}, taken = new Set(S.mares.map((m) => m.n)), seen = new Set();
@@ -529,10 +547,17 @@ function makeSale(S, def) {
     const got = [];
     for (let k = 0; got.length < n && k < n * 4; k++) {
       let l;
-      if (kind === "mare") { l = R.saleMare(wp(q.st)); if (taken.has(l.m.n)) continue; taken.add(l.m.n);
-        const m = l.m; m.inFoal = null;
-        if (rnd(S) < q.inFoal) { const ok = R.D.stallions.filter((x) => R.lotMatch(x, m) && !R.pairProblem(x, m) && x.fee <= [0, 30000, 75000, 125000, 200000, 200000][m.stars]);
-          if (ok.length) { const st = pick(S, ok); m.inFoal = { sire: st.n, due: S.yr + 1 }; l.guide = R.nice(l.guide * 1.15 + st.fee * 0.5); l.rmax = l.guide * Math.exp(R.gauss() * 0.22); } } }
+      // (owner, 29 Nov: a top-class mare "would very seldom be available and would cost millions") most mares are new to
+      // the book, and a five-star mare is in about one December sale in three, the sale's headline lot
+      if (kind === "mare") { const top = got.length === 0 && rnd(S) < (q.top || 0); l = R.saleMare(top ? 5 : Math.min(4, wp(q.st)), rnd(S) < (q.fresh || 0));
+        if (taken.has(l.m.n)) { if (l.m.made) delete S.used[l.m.n]; continue; } taken.add(l.m.n);
+        const m = l.m, r0 = l.guide / R.mareValue(m); m.inFoal = null; if (top) l.top = 1;
+        // a new mare's sire was at stud when she was conceived (a daughter of a young sire is young herself)
+        if (m.made) { const sAge = (x) => studAge(S, x, "s"); let sr = R.sireOf(m.by);
+          if (sr && sAge(sr) - 4 < m.age) { const alt = R.D.stallions.filter((x) => Math.abs(x.stars - m.stars) <= 1 && sAge(x) - 4 >= m.age);
+            if (alt.length) { sr = pick(S, alt); m.by = sr.n; m.line = sr.line || ""; m.code = sr.code || ""; } else m.age = Math.max(4, sAge(sr) - 4); } }
+        if (rnd(S) < q.inFoal) { const ok = R.D.stallions.filter((x) => x.n !== m.by && R.lotMatch(x, m) && !R.pairProblem(x, m) && x.fee <= [0, 30000, 75000, 125000, 200000, 200000][m.stars]);
+          if (ok.length) { const st = pick(S, ok); m.inFoal = { sire: st.n, due: S.yr + 1 }; l.guide = R.nice(R.mareValue(m) * r0); l.rmax = l.guide * Math.exp(R.gauss() * 0.22); } } }
       else if (kind === "hit") { const band = (() => { let t = 0; for (const x of q.pot) t += x[2]; let u = rnd(S) * t; for (const x of q.pot) { u -= x[2]; if (u <= 0) return x; } return q.pot[0]; })();
         const pot = Math.round(band[0] + rnd(S) * (band[1] - band[0])), age = wp(q.age);
         l = R.saleHit(pot, age, pot >= 88 ? { 75000: 1, 125000: 1 } : pot >= 72 ? { 30000: 1, 75000: 1 } : { 10000: 1, 30000: 1 }, pot >= 88 ? 5 : pot >= 72 ? 4 : 3);
@@ -575,7 +600,7 @@ function ringSeats(S, l) {
     return { i, n: t.n, sh: t.n.split(" ").slice(-1)[0], c: RING_C[i], seat: RING_SEATS[i], ceil: !keen ? 0 : i === 0 ? l.rmax : l.rmax * (0.5 + 0.42 * jhash(key, t.n + "c")) }; });
 }
 // the auctioneer's steps (smaller at a cheap lot, as in the real ring), and where he starts (about half the guide)
-const ringInc = (p) => (p < 5000 ? 250 : p < 10000 ? 500 : p < 30000 ? 1000 : p < 60000 ? 2000 : p < 120000 ? 5000 : p < 300000 ? 10000 : 25000);
+const ringInc = (p) => (p < 5000 ? 250 : p < 10000 ? 500 : p < 30000 ? 1000 : p < 60000 ? 2000 : p < 120000 ? 5000 : p < 300000 ? 10000 : p < 1000000 ? 25000 : 50000);
 const ringOpen = (l) => Math.max(1000, R.nice(l.guide * 0.5));
 const ringNext = (l, price) => (price == null ? ringOpen(l) : price + ringInc(price));
 // how far you can go on this lot (money and room), and why not if you can't bid at all
@@ -1698,7 +1723,7 @@ function endWeek(S) {
   while (S.cash < -25000) {
     const y = S.young[0], m = !y && S.mares.slice().sort((a, b) => a.stars - b.stars)[0], h = !y && !m && S.horses.slice().sort((a, b) => R.valueOf(a) - R.valueOf(b))[0];
     if (y || h) { const x = y || h, v = sell(S, x.id); rep.events.push({ kind: "bank", text: `The bank has sold ${x.n} for ${money(v)} to cover the overdraft.` }); news(S, "bank", `The bank has sold ${x.n}`, `More than £25,000 overdrawn: ${money(v)} raised.`, "palace"); }
-    else if (m) { const v = R.nice([0, 6, 15, 35, 80, 160][m.stars] * 600); S.mares.splice(S.mares.indexOf(m), 1); pay(S, "Horses sold", `${m.n} sold by the bank`, v);
+    else if (m) { const v = R.nice(R.mareValue(m) * 0.6); S.mares.splice(S.mares.indexOf(m), 1); pay(S, "Horses sold", `${m.n} sold by the bank`, v);
       rep.events.push({ kind: "bank", text: `The bank has sold the mare ${m.n} for ${money(v)} to cover the overdraft.` }); news(S, "bank", `The bank has sold ${m.n}`, `More than £25,000 overdrawn: ${money(v)} raised.`, "palace"); }
     else { pay(S, "A new backer", "A new backer clears the overdraft and puts in £20,000", 20000 - S.cash); rep.events.push({ kind: "bank", text: "With nothing left to sell, a new backer has cleared the overdraft and put in £20,000. Start again at Tattersalls." });
       news(S, "bank", "A new backer", "The overdraft is cleared and there is £20,000 in the bank. The sales are the place to start again.", "tatts"); }
@@ -1775,7 +1800,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, jhash, twoPlan, saleCandidates, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, makeSale, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
