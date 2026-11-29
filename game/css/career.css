@@ -1047,3 +1047,4 @@ html.lite .auc-img{animation:none}
 .cmenu svg{width:17px;height:17px;fill:currentColor}
 @media (max-width:480px){.cmenu{padding:0 8px}.cmenu span{display:none}}
 @media (max-width:1400px){.career .brand-t{display:none}}
+.rplan{margin:0;padding:0 14px 12px 68px;font-size:13.5px;font-weight:700;color:var(--tb-green)}

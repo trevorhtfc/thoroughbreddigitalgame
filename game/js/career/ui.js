@@ -805,7 +805,7 @@ SCREEN.warren = () => {
     <div class="rows">${rows.map((x) => { const h = C.horse(S, x.hid);
       return `<div class="hcard"><button class="top" type="button" data-act="openHorse" data-h="${h.id}">${coat(h)}<span class="id"><b>${esc(h.n)}${dslH(h)}</b><i>${who(h)}</i></span>${rated(h)}</button>
         <div class="kfacts"><span class="tk${x.kind === "box" ? " kwarn" : ""}">${esc(x.health)}</span><span class="tk${x.ok || x.kind === "box" ? "" : " kwarn"}">${esc(x.fit)}</span><span class="tk">${WORK[x.kind]}</span></div>
-        ${x.text ? `<p class="say">“${esc(x.text)}”</p>` : ""}${x.rev.length ? revs(x.rev) : ""}</div>`; }).join("") || `<div class="empty">No horses in training.</div>`}</div>
+        ${x.text ? `<p class="say">“${esc(x.text)}”</p>` : ""}${x.rev.length ? revs(x.rev) : ""}${x.plan ? `<p class="rplan">${esc(x.plan)}</p>` : ""}</div>`; }).join("") || `<div class="empty">No horses in training.</div>`}</div>
     ${tip("train", "How training works", `Each week every horse gets what it needs: a serious gallop once a fortnight to find out more about it, schooling in between for the green ones, and an easy week for a tired one. Racing teaches most of all. The next report comes in at the end of this ${C.isWinter(S.week) ? "month" : "week"}.`)}`;
 };
 

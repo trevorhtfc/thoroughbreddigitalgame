@@ -1560,12 +1560,22 @@ function autoTrain(S) {
     else if (S.wn - (h.lw || -9) >= (fac(S).aw ? 1 : 2)) row.kind = "work";
     else if (h.craft < 3 || (h.quirk === "slowstart" && h.k.quirk === 2)) row.kind = "school";
     if (row.kind === "work" || row.kind === "school" || row.kind === "easy") {
-      const g = R.gallop(h, row.kind);
-      if (g) { row.text = g.text.replace("An easy fortnight", "An easy week"); row.rev = g.rev; if (row.kind === "work") h.lw = S.wn; }
+      const pe0 = h.k.pe, pw0 = h.k.pw, g = R.gallop(h, row.kind);
+      if (g) { row.text = g.text.replace("An easy fortnight", "An easy week"); row.rev = g.rev; if (row.kind === "work") h.lw = S.wn;
+        // (owner, 29 Nov: "the training reports tell us very little, usually random words not related to the horses"): what
+        // the work showed about this horse, in figures the trainer stands by
+        if (row.kind === "work") { const lo = Math.round(h.k.pe - h.k.pw * 0.6), hi = Math.round(h.k.pe + h.k.pw * 0.6), d = h.k.pe - pe0;
+          row.text += ` ${d >= 2 ? "Better than I thought" : d <= -2 ? "Not quite what I'd hoped" : "About what I expected"}: I'd put ${h.sex === "f" ? "her" : "him"} at ${lo}–${hi} in time${pw0 - h.k.pw >= 1 ? ", and I'm surer of it now" : ""}.`; } }
       else row.kind = "quiet";
     }
     // practice stalls: the green ones are schooled as well, every week they're in the yard
     if (fac(S).stalls && !["ran", "box", "school"].includes(row.kind) && (h.craft < 3 || (h.quirk === "slowstart" && h.k.quirk === 2))) { const g = R.gallop(h, "school"); if (g) { row.text = (row.text ? row.text + " " : "") + g.text; row.rev = row.rev.concat(g.rev); } }
+    const He = h.sex === "f" ? "She" : "He", last = h.hist && h.hist[h.hist.length - 1];
+    if (row.kind === "ran" && last) row.text = row.text || `${last.pos === 1 ? "Won" : last.pos <= 3 ? `Ran a good race to finish ${last.pos}${["", "st", "nd", "rd"][last.pos]}` : `Finished ${last.pos}${last.pos <= 3 ? "" : "th"} of ${last.of}`} in the ${last.n}. ${He} came out of it ${h.fresh >= 60 ? "well" : "tired, as you'd expect"}.`;
+    if (row.kind === "quiet" && !row.text) row.text = h.fresh >= 75 ? `Steady canters to keep ${h.sex === "f" ? "her" : "him"} ticking over: fit and ready to run.` : `Steady canters while ${h.sex === "f" ? "she" : "he"} gets over ${h.sex === "f" ? "her" : "his"} last run.`;
+    // and what next: the race ahead, or when he could run
+    const nx = nextEntry(S, h);
+    row.plan = h.inj > 0 ? "" : nx ? `Next: ${nx.name}, ${nx.m.course}, ${fmtDay(nx.m.date, S.yr)}.` : h.fresh >= 75 ? "No race entered: ready to run now." : "";
     out.push(row);
   }
   return out;
