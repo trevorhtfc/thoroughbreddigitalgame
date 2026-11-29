@@ -476,7 +476,14 @@ function valueOf(h) {
   return Math.max(1500, nice(v));
 }
 const studStars = h => h.peak >= 126 ? 5 : h.peak >= 120 ? 4 : h.peak >= 113 ? 3 : h.peak >= 106 ? 2 : 1;
-const mareStars = h => Math.max(1, orStars(h.peak || 60), Math.round((h.ss + h.ds) / 2) - 1);
+// A MARE'S STARS (owner, 29 Nov: "mare ratings when sent to the breeding shed should be based on their peak ability"): on
+// her best rating, the same scale as the sales' mares and the rivals' fillies: under 80 one star, 80 two, 93 three (black
+// type), 105 four (Group class), 115 five (Group 1 class). Her pedigree no longer lifts it. A filly who ran fewer than
+// three times never showed her best: for her it is the better of her rating and your trainer's estimate of what she'd
+// have reached.
+const MSTAR = [80, 93, 105, 115], starsAt = v => 1 + MSTAR.filter(x => v >= x).length;
+const mPeak = h => Math.round((h.runs || 0) >= 3 ? (h.peak || h.or || 60) : Math.max(h.peak || 0, h.k && h.k.pe || 60));
+const mareStars = h => starsAt(mPeak(h));
 const canStud = h => h.sex === 'f' ? true : h.sex === 'c' && h.grp > 0;
 const studFee = h => nice(valueOf(Object.assign({}, h, { age: 3 })) * 0.5);
 function fame(h, how) { if (h.wins >= 4 || h.peak >= 95 || h.big.length) S.hof.push({ n: h.n, peak: h.peak, wins: h.wins, runs: h.runs, earn: h.earn, big: h.big.slice(0, 8), how, s: S.season }); }
@@ -548,7 +555,7 @@ function mareValue(m) {
 function newMare(st) {
   const L = D.stallions.filter(x => Math.abs(x.stars - st) <= 1), sire = pick(L.length ? L : D.stallions);
   const opt = clamp(sire.opt + ri(-1, 1), 0, 6), peak = opt >= 5 ? wpick({ n: 1, l: 2 }) : opt <= 1 ? wpick({ e: 2, n: 1 }) : pick(['e', 'n', 'l']);
-  const gr = sire.gr && rnd() < 0.6 ? sire.gr.slice() : randGround(), band = [[55, 70], [66, 80], [76, 92], [88, 104], [100, 116]][st - 1];
+  const gr = sire.gr && rnd() < 0.6 ? sire.gr.slice() : randGround(), band = [[62, 79], [80, 92], [93, 104], [105, 114], [115, 124]][st - 1];
   const raced = !(st <= 2 && rnd() < 0.25), or = raced ? ri(band[0], band[1]) : null, wins = !raced ? 0 : st <= 1 && rnd() < 0.4 ? 0 : ri(1, st + 1);
   return { n: name(), stars: st, opt, peak, gr, line: sire.line || '', code: sire.code || '', blocked: [], by: sire.n, peakOR: or, wins, made: 1 };
 }
@@ -615,6 +622,6 @@ const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, C
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
-  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
+  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, starsAt, mPeak, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);

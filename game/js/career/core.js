@@ -181,7 +181,7 @@ function toStud(S, before, rep) {
     const st = { line: sire.line, code: sire.code, blocked: [], n, stars, opt: Math.floor(rnd(S) * 6), peak: "n", gr: [1, 3], fee: SFEE[stars], fresh: S.season, age0: 5, by: sire.n, peakOR: Math.round(r) };
     S.newSires.push(st); made.push(st); }
   const fillies = gone.filter((x) => x.sex === "f").sort((a, b) => rate(b) - rate(a)).slice(0, 3);
-  for (const x of fillies) { const r = rate(x), stars = r >= 126 ? 5 : r >= 118 ? 4 : r >= 110 ? 3 : 2, sire = sireFor(stars);
+  for (const x of fillies) { const r = rate(x), stars = R.starsAt(r), sire = sireFor(stars);
     (S.newMares = S.newMares || []).push({ line: sire.line, code: sire.code, blocked: [], n: x.n, stars, opt: Math.min(6, x.t), peak: "n", gr: x.g, fee: 0, by: sire.n, peakOR: Math.round(r), fresh: S.season, age0: x.ag + 1 }); }
   if (made.length) news(S, "stud", made.length === 1 ? `New at stud: ${made[0].n}` : `${made.length} new stallions at stud`, made.map((st) => `${st.n} (by ${st.by}), rated ${st.peakOR}: ${"★".repeat(st.stars)} at ${money(st.fee)}`).join(". ") + ". Unproven sires: until their first crop has run, each could prove a star better or worse.", "stud");
   if (fillies.length) rep.events.push({ kind: "stud", text: `${fillies.length} of the best fillies have retired to the paddocks: their foals will be in the sales.` });

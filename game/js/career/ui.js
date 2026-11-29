@@ -720,7 +720,7 @@ function saleBtn(id, mare, sm) {
 // stud's Mares page lists the yard's candidates. With every paddock taken it says how to make room.
 function studWay(h) {
   if (h.sex === "f" && h.age >= 3) { const free = C.paddocksFree(S), pads = T().pad;
-    return `<div class="panel studway"><div><b>Retire ${esc(h.n)} to your stud</b><span>She becomes one of your broodmares, as a ${R.mareStars(h)}-star mare, and you can cover her this spring.${free > 0 ? ` ${free} of your ${pads} paddock${pads === 1 ? "" : "s"} free.` : ` All ${pads} paddocks are taken: sell a mare at the stud, or build more paddocks (Facilities, ${money(C.FAC.paddock.cost)}).`}</span></div>
+    return `<div class="panel studway"><div><b>Retire ${esc(h.n)} to your stud</b><span>She becomes one of your broodmares, as a ${R.mareStars(h)}-star mare on her peak ability (${(h.runs || 0) >= 3 ? `her best rating, ${R.mPeak(h)}` : `about ${R.mPeak(h)}, your trainer's estimate of her best`}; 80 makes two stars, 93 three, 105 four, 115 five), and you can cover her this spring.${free > 0 ? ` ${free} of your ${pads} paddock${pads === 1 ? "" : "s"} free.` : ` All ${pads} paddocks are taken: sell a mare at the stud, or build more paddocks (Facilities, ${money(C.FAC.paddock.cost)}).`}</span></div>
       <button class="btn" type="button" data-act="retire" data-h="${h.id}" ${free > 0 ? "" : "disabled"}>${free > 0 ? "Retire to the stud" : "No paddock free"}</button></div>`; }
   if (h.sex === "c" && R.canStud(h)) return `<div class="panel studway"><div><b>Retire ${esc(h.n)} to stand at stud</b><span>He covers your own mares free and earns from outside breeders. You get ${money(R.studFee(h))} now.</span></div><button class="btn" type="button" data-act="retire" data-h="${h.id}">Retire to stud</button></div>`;
   return "";
@@ -833,7 +833,7 @@ function consignor(l) { const n = C.lotName(l), r = C.jhash(n, "cons");
 // (the same every time for the same mare)
 function family(damN, st, m) {
   const r = (k) => C.jhash(damN, "fam" + k), N = (k) => { const A = R.D.NA || ["Silver"], B2 = R.D.NB || ["Arrow"]; return A[Math.floor(r(k + "a") * A.length)] + " " + B2[Math.floor(r(k + "b") * B2.length)]; };
-  const own = [[55, 70], [66, 80], [76, 92], [88, 104], [98, 114]][st - 1] || [60, 75], or = Math.round(own[0] + r(1) * (own[1] - own[0])), wins = st <= 1 && r(2) < 0.4 ? 0 : 1 + Math.floor(r(3) * (st + 1));
+  const own = [[62, 79], [80, 92], [93, 104], [105, 114], [115, 124]][st - 1] || [62, 79], or = Math.round(own[0] + r(1) * (own[1] - own[0])), wins = st <= 1 && r(2) < 0.4 ? 0 : 1 + Math.floor(r(3) * (st + 1));
   const bt = st >= 5 ? "Group" : st >= 4 ? "Listed" : "";
   // a mare new to the book (m.made) has her own racing, and one just out of training has had no foals yet
   if (m && m.made) {
