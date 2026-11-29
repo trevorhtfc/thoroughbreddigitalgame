@@ -451,9 +451,15 @@ function settle(h, r, x, run, c, res) {
 function rest() { for (const h of S.horses) { h.fresh = Math.min(100, h.fresh + 30 / CFG.tpf); if (h.inj > 0) h.inj--; } }
 
 // ---------------------------------------------------------------- selling, retiring, the stud, the sales
+// what a horse would fetch (owner, 29 Nov: "a horse that won its first 2 races in maidens was only worth £30k: the value
+// should be based on pedigree and actual performance on the track and a little on reputation"): its form (its mark, more
+// for a young one with its best to come, and a little for each win), plus what its pedigree is worth while it is young
+// (all of it at two, less each year after), and a little more from a yard with a name
 function valueOf(h) {
   const af = { 1: 1, 2: 1.3, 3: 1, 4: 0.7, 5: 0.45, 6: 0.3, 7: 0.2 }[Math.min(7, h.age)];
-  let v = h.or != null ? 2000 * Math.exp((Math.max(h.or, h.peak - 6) - 50) / 11) * af : Math.max(h.cost * (h.runs ? 0.55 : 0.8), 3500);
+  const sire = sireOf(h.sire), ped = sire ? guideOf(sire, Math.max(1, Math.min(5, h.ds || 1)), h.looks) * 0.8 : 0, pf = ({ 1: 1, 2: 0.6, 3: 0.4, 4: 0.2 }[Math.min(4, h.age)] || 0.1) * (h.runs >= 6 ? 0.3 : h.runs >= 3 ? 0.6 : 1) + (h.sex === 'f' && h.ds >= 3 ? 0.15 : 0);   // (an exposed horse's form says more than its pedigree; a well-bred filly keeps a mare's worth)
+  const rep = 1 + 0.05 * (tier() - 1), winsK = 1 + 0.1 * Math.min(3, h.wins || 0);
+  let v = h.or != null ? (2000 * Math.exp((Math.max(h.or, h.peak - 6) - 50) / 11) * af * winsK + ped * pf) * rep : Math.max(h.cost * (h.runs ? 0.55 : 0.8), 3500, ped * pf * 0.8);
   if (h.sex === 'f' && h.or >= 88) v *= 1.3; if (h.inj > 0) v *= 0.7;
   return Math.max(1500, nice(v));
 }
