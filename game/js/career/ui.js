@@ -717,6 +717,17 @@ function saleBtn(id, mare, sm) {
   if (!w && !L.length) return "";
   return `<button class="btn ${sm ? "sm " : ""}line" type="button" data-act="askSale" data-id="${id}" data-m="${mare ? 1 : ""}">${w ? `Entered for ${esc(C.SALES[w].name)}` : "Enter for a sale"}</button>`;
 }
+
+// (owner, 29 Nov: "I can't see how to retire a horse to your own breeding operation"): the way to the stud was only on
+// the Record tab. Now a filly or mare of three or more, or a colt good enough to stand, has it on her Profile tab, and the
+// stud's Mares page lists the yard's candidates. With every paddock taken it says how to make room.
+function studWay(h) {
+  if (h.sex === "f" && h.age >= 3) { const free = C.paddocksFree(S), pads = T().pad;
+    return `<div class="panel studway"><div><b>Retire ${esc(h.n)} to your stud</b><span>She becomes one of your broodmares, as a ${R.mareStars(h)}-star mare, and you can cover her this spring.${free > 0 ? ` ${free} of your ${pads} paddock${pads === 1 ? "" : "s"} free.` : ` All ${pads} paddocks are taken: sell a mare at the stud, or build more paddocks (Facilities, ${money(C.FAC.paddock.cost)}).`}</span></div>
+      <button class="btn" type="button" data-act="retire" data-h="${h.id}" ${free > 0 ? "" : "disabled"}>${free > 0 ? "Retire to the stud" : "No paddock free"}</button></div>`; }
+  if (h.sex === "c" && R.canStud(h)) return `<div class="panel studway"><div><b>Retire ${esc(h.n)} to stand at stud</b><span>He covers your own mares free and earns from outside breeders. You get ${money(R.studFee(h))} now.</span></div><button class="btn" type="button" data-act="retire" data-h="${h.id}">Retire to stud</button></div>`;
+  return "";
+}
 function horseView(h, kind, lot) {
   const mine = kind === "mine", stage = h.age < 2 ? (h.age === 1 ? "Yearling" : "Foal") + " " + (h.sex === "f" ? "filly" : "colt") : `${h.age}yo ${C.sexWord(h)}`;
   let b = `<button class="back" type="button" data-act="horse" data-h="">${BACK}${mine ? "All your horses" : kind === "lot" ? "Back to the sale" : "Back to the stud"}</button>
@@ -729,6 +740,7 @@ function horseView(h, kind, lot) {
     <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}${h.age < 2 ? tip("potY", "What this shows", `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.`, "x") : tip("potH", "How the bar works", `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up. The black line is the official rating.`, "x")}</div>
     ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if ((!tab || tab === "profile") && kind !== "lot") b += devPanel(h);
+  if (mine && (!tab || tab === "profile")) b += studWay(h);
   if (h.big.length && (!tab || tab === "profile" || tab === "record")) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;
   if (tab === "plan") b += planSection(h);
   if (tab === "races") { const opts = optGroups(h, [4, 2, 2]); b += `<div class="sec"><h2>Races to suit</h2><span>this week and the next two</span></div>${opts || `<div class="empty">${h.inj > 0 ? "Nothing until " + he(h) + " is sound again." : "Nothing suitable in the next three weeks. Look further ahead in the calendar."}</div>`}`; }
@@ -1072,6 +1084,9 @@ SCREEN.stud = (tab) => {
   return `${pipe}
     ${tip("breed", "How breeding works", "Breeding is the cheap way to a star, and the slow one: cover a mare this spring, the foal arrives next spring, and it races as a two-year-old the year after. The foal takes after both parents in class, trip, ground and build.", "lede")}
     <div class="rows">${S.mares.map(mare).join("") || `<div class="empty">No mares. Retire a filly to stud, or buy a mare at the December Mares Sale.</div>`}</div>
+    ${(() => { const can = S.horses.filter((h) => h.sex === "f" && h.age >= 3); if (!can.length) return ""; const free = C.paddocksFree(S);
+      return `<div class="sec"><h2>From your yard</h2><span>fillies and mares in training who could join the stud${free > 0 ? ` · ${free} paddock${free === 1 ? "" : "s"} free` : " · no paddock free"}</span></div>
+      <div class="panel"><table class="kv">${can.map((h) => `<tr><td><b>${esc(h.n)}</b><i>${h.age}yo · ${h.or != null ? "rated " + h.or + " · " : ""}would be a ${R.mareStars(h)}-star mare</i></td><td><button class="btn sm" type="button" data-act="retire" data-h="${h.id}" ${free > 0 ? "" : "disabled"}>Retire to the stud</button></td></tr>`).join("")}</table>${free > 0 ? "" : `<p class="knote" style="margin:10px 0 0">All your paddocks are taken. Sell a mare above, or build more paddocks (Facilities, ${money(C.FAC.paddock.cost)}).</p>`}</div>`; })()}
     ${st.length ? `<div class="sec"><h2>Your stallions</h2></div><div class="panel"><table class="kv">${st.map((s) => `<tr><td><b>${bl(s.n)}</b><i>${starTxt(s.stars)} · ${R.tripLabel(s.opt)} · free to your mares</i></td><td></td></tr>`).join("")}</table></div>` : ""}`;
 };
 
@@ -1557,7 +1572,7 @@ const ACT = {
   catSort: (d) => { (UI.cat = UI.cat || { s: "lot", f: "all" }).s = d.k; render(); },
   catFilt: (d) => { (UI.cat = UI.cat || { s: "lot", f: "all" }).f = d.k; render(); },
   sell: (d) => { UI.picker = null; UI.horse = null; const v = act(() => C.sell(S, +d.h)); toast(`Sold for ${money(v)}.`); },
-  retire: (d) => { const h = C.horse(S, +d.h), ok = act(() => C.retire(S, +d.h)); if (!ok) { toast("That can't be done just now.", true); return; } UI.horse = null; toast(`${h.n} has gone to stud.`); open("stud"); },
+  retire: (d) => { const h = C.horse(S, +d.h); if (!h) return; if (!confirmTwice(d)) { toast(`Tap again to retire ${h.n} to the stud. ${He(h)} can't race again after this.`); return; } const ok = act(() => C.retire(S, +d.h)); if (!ok) { toast("That can't be done just now.", true); return; } UI.horse = null; toast(`${h.n} has gone to stud.`); open("stud"); },
   toYard: (d) => { const ok = act(() => C.moveToYard(S, +d.h)); UI.horse = null; render(); toast(ok ? "Into the yard." : "No box free.", !ok); },
   cover: (d) => { const err = act(() => C.cover(S, +d.m, d.s)); UI.picker = null; drawPicker(); toast(err || `Covered by ${d.s}. The foal is due next spring.`, !!err); },
   // the gold button: with runners today it goes to race day (every race is settled and saved first); otherwise the next day
