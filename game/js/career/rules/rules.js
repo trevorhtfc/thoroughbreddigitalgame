@@ -134,7 +134,10 @@ function foal(sire, dam, o = {}) {
   const trip = o.trip != null ? o.trip : clamp(Math.round((sire.opt + dam.opt) / 2 + gauss() * 0.9 - 0.5), 0, 6);
   const lean = (a, b) => { const x = rnd(); return x < 0.4 ? a : x < 0.7 ? b : null; };
   const pk = lean(sire.peak, dam.peak), matW = { e: { e: 55, n: 35, l: 10 }, n: { e: 25, n: 50, l: 25 }, l: { e: 10, n: 35, l: 55 } };
-  const mat = o.mat || wpick(matW[pk || 'n']);
+  // (owner, 29 Nov, of a forward filly bred for 1m2f-1m4f: "a horse whose profile makes zero sense") stayers are seldom
+  // early types and sprinters seldom backward: the trip it is bred for leans its maturity (new foals only)
+  const tw = trip >= 5 ? { e: 0.35, n: 1, l: 1.6 } : trip >= 4 ? { e: 0.6, n: 1, l: 1.3 } : trip <= 1 ? { e: 1.4, n: 1, l: 0.6 } : { e: 1, n: 1, l: 1 };
+  const mw = matW[pk || 'n'], mat = o.mat || wpick({ e: mw.e * tw.e, n: mw.n * tw.n, l: mw.l * tw.l });
   const gsrc = lean(sire.gr, dam.gr); let gr = randGround();
   if (gsrc) { const w = Math.min(3, gsrc[1] - gsrc[0] + 1), lo = clamp(gsrc[0] + (rnd() < 0.25 ? ri(-1, 1) : 0), 0, 5 - w); gr = [lo, lo + w - 1]; }
   const build = o.build || (dam.build && rnd() < 0.45 ? dam.build : wpick(trip >= 4 ? { gal: 45, agi: 20, ver: 35 } : trip <= 1 ? { gal: 25, agi: 40, ver: 35 } : { gal: 35, agi: 30, ver: 35 }));

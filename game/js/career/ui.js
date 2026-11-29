@@ -258,17 +258,11 @@ function toast(text, bad) { const t = $("toast"); t.textContent = text; t.classN
 // language that doesn't muddle the horse's traits"): one trait to a sentence, each named, so maturity (when a horse is
 // ready, and when it is at its best) is never confused with trip (how far it wants to race)
 function unracedNote(h) {
-  const k = h.k, g = h.gs, H = He(h), hm = him(h), two = h.age === 2, out = [];
-  const mat = k.mat ? g.mat : null, trip = k.trip ? g.trip : h.trip, guess = k.mat && k.mat < 2 ? " (my first impression)" : "";
-  if (mat === "l") out.push(two ? `Maturity: backward${guess}. ${H} needs time to strengthen: a run or two in the autumn at most, and ${he(h)}'ll be at ${his(h)} best at five.` : `Maturity: backward${guess}. Still filling out: ${he(h)}'ll keep improving into ${his(h)} four-year-old year.`);
-  else if (mat === "e") out.push(two ? `Maturity: forward${guess}. ${H}'ll be ready to race this spring, and at ${his(h)} best at three.` : `Maturity: forward${guess}. ${H}'s about the finished article now.`);
-  else if (mat === "n") out.push(two ? `Maturity: normal${guess}. ${H}'ll be ready to race from the summer, and at ${his(h)} best at four.` : `Maturity: normal${guess}. ${H} should keep improving this year.`);
-  else out.push(`Maturity: not known yet. A serious gallop will give me a first idea.`);
-  const sure = k.trip >= 2 ? "best over" : "bred for";
-  if (two && trip >= 4) out.push(`Trip: ${sure} ${R.tripLabel(trip)}. That's a long way for a two-year-old, so ${he(h)}'ll start over seven furlongs or a mile and step up.`);
-  else if (two && trip <= 1) out.push(`Trip: ${sure} ${R.tripLabel(trip)}. Bred to be quick: five or six furlongs to start.`);
-  else out.push(`Trip: ${sure} ${R.tripLabel(trip)}.`);
-  return out.join(" ");
+  const k = h.k, g = h.gs, H = He(h), mat = k.mat ? g.mat : null, guess = k.mat && k.mat < 2 ? " (my first impression)" : "";
+  if (h.age <= 2) return C.twoPlan(h).replace("(a first impression)", "(my first impression)");
+  const trip = k.trip ? g.trip : h.trip, sure = k.trip >= 2 ? "best over" : "bred for";
+  const m = mat === "l" ? `Maturity: backward${guess}. Still filling out: ${he(h)}'ll keep improving until ${his(h)} best at five.` : mat === "e" ? `Maturity: forward${guess}. ${H}'s about the finished article now.` : mat === "n" ? `Maturity: normal${guess}. ${H} should keep improving this year, and be at ${his(h)} best at four.` : `Maturity: not known yet.`;
+  return `${m} Trip: ${sure} ${R.tripLabel(trip)}.`;
 }
 function note(h) {
   if (h.inj > 0) return `On the easy list. Back in ${h.inj} week${h.inj > 1 ? "s" : ""}.`;
@@ -738,7 +732,7 @@ function horseView(h, kind, lot) {
   if (!tab || tab === "profile") b += `
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
     <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${starsHtml(h, true)}${h.age < 2 ? tip("potY", "What this shows", `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.`, "x") : tip("potH", "How the bar works", `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up. The black line is the official rating.`, "x")}</div>
-    ${h.read && mine && h.runs < 3 ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
+    ${h.read && mine && h.runs < 3 && !(h.runs === 0 && h.age <= 2) ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
   if ((!tab || tab === "profile") && kind !== "lot") b += devPanel(h);
   if (mine && (!tab || tab === "profile")) b += studWay(h);
   if (h.big.length && (!tab || tab === "profile" || tab === "record")) b += `<div class="sec"><h2>Big wins</h2></div><div class="panel">${h.big.map(esc).join(", ")}</div>`;

@@ -372,7 +372,30 @@ function firstRead(h, l) {
   out.push(`${k.trip >= 2 ? "A" : "Looks a"} ${R.tripLabel(h.gs.trip)} horse${k.trip >= 2 ? "" : ", I think"}.`);
   if (h.or != null) { const d = R.estAb(h) - h.or; out.push(l && l.gem ? `I think ${he}'s better than ${his(h)} mark of ${h.or}. Lightly raced, and still learning.` : d >= 4 ? `Could be ahead of ${his(h)} mark.` : d <= -4 ? `${He} has to find a bit to win off ${h.or}.` : `Fairly rated on ${h.or}. ${He} should win a race or two at ${his(h)} level.`); }
   else out.push(lo === hi ? `${lo}, I'd say.` : `Somewhere between ${lo.toLowerCase()} and ${hi.toLowerCase()}.`);
-  if (h.age <= 3 && k.mat >= 1) out.push(h.gs.mat === "e" ? `Maturity: forward, ready to win early.` : h.gs.mat === "l" ? `Maturity: backward. A big frame to fill: ${he}'ll be better next year.` : `Maturity: normal. Should keep improving through the season.`);
+  if (h.age <= 2 && k.mat >= 1) { out.shift(); out.push(twoPlan(h)); }
+  else if (h.age === 3 && k.mat >= 1) out.push(h.gs.mat === "e" ? `Maturity: forward, near ${his(h)} best now.` : h.gs.mat === "l" ? `Maturity: backward. A big frame to fill: ${he}'ll be better next year.` : `Maturity: normal. Should keep improving through the season.`);
+  return out.join(" ");
+}
+// A two-year-old's first season, as one plan (owner, 29 Nov: a profile that "makes zero sense": "forward, ready this
+// spring" beside "bred for 1m2f-1m4f, start over seven furlongs or a mile"). It is ready when both its body and the
+// races allow: its maturity says when it is strong enough (forward April, normal July, backward September), and its trip
+// when there are two-year-old races far enough (five furlongs from March, six from May, seven from June, a mile from
+// August). The later of the two is when it runs. From the trainer's read of both, never the hidden figures.
+const MAT_FROM = { e: [4, "April"], n: [7, "July"], l: [9, "September"] };
+const TRIP_FROM = [[3, "March", "five furlongs"], [5, "May", "six furlongs"], [6, "June", "seven furlongs"], [6, "June", "seven furlongs or a mile"]];
+const BEST_AT = { e: "three", n: "four", l: "five" };
+function twoPlan(h) {
+  const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), his = h.sex === "f" ? "her" : "his", k = h.k || {}, g = h.gs || {};
+  const mat = k.mat ? g.mat : null, trip = g.trip != null ? g.trip : h.trip, guess = k.mat && k.mat < 2 ? " (a first impression)" : "", bred = k.trip >= 2 ? "best over" : "bred for";
+  const T = TRIP_FROM[Math.min(3, Math.max(0, trip))], out = [];
+  out.push(mat ? `Maturity: ${{ e: "forward", n: "normal", l: "backward" }[mat]}${guess}, so ${he} should be at ${his} best at ${BEST_AT[mat]}.` : `Maturity: not known yet.`);
+  out.push(`Trip: ${bred} ${R.tripLabel(trip)}.`);
+  if (!mat) { out.push(`${He}'ll start over ${T[2]}${trip >= 3 ? ", the furthest two-year-olds race," : ""} once ${he}'s strong enough.`); return out.join(" "); }
+  const M = MAT_FROM[mat], from = M[0] >= T[0] ? M : T, held = T[0] > M[0];
+  if (mat === "l") out.push(`${He} needs time to strengthen: a run or two over ${T[2]} in the autumn at most this year.`);
+  else if (held) out.push(`${He}'s strong enough early, but two-year-olds don't race that far, so ${his} first run will be over ${T[2]} from about ${T[1]}.`);
+  else out.push(`${He}'ll be ready to start over ${T[2]} from about ${from[1]}.`);
+  if (trip >= 3) out.push(`${He}'ll step up in trip as ${he} gets older.`);
   return out.join(" ");
 }
 // the trainer bidding against you for a lot: the bigger the price, the bigger the yard
@@ -1732,7 +1755,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, jhash, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, jhash, twoPlan, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
