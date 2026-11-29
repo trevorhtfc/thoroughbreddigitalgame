@@ -467,6 +467,15 @@ function sellable(S) {
 }
 // Into the ring: the rival trainers bid on the pedigree, the look of it and its form; a homebred from a yard with a
 // name fetches more (reputation lifts yearling prices). Below 70% of its value it's bought back in (a small fee).
+// (owner, 29 Nov: "it should be prompted before each sale whether we want to enter our horses, with a rough value"):
+// everything of yours that a coming sale takes, with what it should fetch there, and whether it's entered
+function saleCandidates(S, w) {
+  use(S); const out = [], add = (kind, x, mare, what, est) => { const L = salesFor(S, kind, x.id); if (L.some((l) => l.week === w)) out.push({ kind, id: x.id, mare: !!mare, n: x.n, what, est: R.nice(est), entered: consignedFor(S, kind, x.id) === w }); };
+  for (const h of S.horses) add("h", h, false, `${h.age}yo ${SEXN[h.sex]}${h.or != null ? ", rated " + h.or : ", unraced"}`, R.valueOf(h));
+  for (const y of S.young) { const k = lotKind(S, y.id); add(k, y, false, `${y.stage === "foal" ? "Foal" : y.stage === "yearling" ? "Yearling" : "Two-year-old"} ${y.sex === "f" ? "filly" : "colt"} by ${y.sire}`, R.yearlingValue(y) * (k === "f" ? 0.6 : 1)); }
+  for (const m of S.mares) add("m", m, true, `Broodmare, ${m.age}yo, ${m.stars}★${m.inFoal ? `, in foal to ${m.inFoal.sire}` : ""}`, [0, 6, 15, 35, 80, 160][m.stars] * 1000 * (m.inFoal ? 1.3 : 1));
+  return out;
+}
 function sellAtSale(S, kind, id) {
   use(S); const t = R.tier(), prem = 1 + 0.07 * (t - 1); let x, base, home = false;
   if (kind === "h") { x = horse(S, id); if (!x) return null; base = R.valueOf(x); }
@@ -1660,6 +1669,7 @@ function todos(S) {
   const idle = S.horses.filter((h) => !h.inj && h.fresh >= 75 && !onPlan(S, h) && !nextEntry(S, h) && options(S, h, 0).some((o) => o.v.lv >= 2 || h.or == null));
   if (idle.length) t.push({ k: "enter", go: "stables", n: idle.length, text: idle.length === 1 ? `Find a race for ${idle[0].n}` : `${idle.length} horses are ready to run`, sub: "Fresh, with races to suit this week." });
   if (S.sale) { const left = S.sale.lots.filter((l) => !l.done).length; if (left && !S.saleSeen) t.push({ k: "sale", go: "tatts", n: left, text: S.sale.name, sub: `${left} lots at Tattersalls this week.` }); }
+  { const w = S.week + 1, def = SALES[w]; if (def && !(S.salePrompt || {})[w + "/" + S.yr]) { const L = saleCandidates(S, w); if (L.length) t.push({ k: "sale", act: "salePrompt", n: L.length, text: `Enter any for ${def.name}?`, sub: `Next week at Tattersalls. ${L.length} of yours could go, with a rough value for each.` }); } }
   if (S.report && !S.report.read) { const nn = S.report.rows.filter((x) => x.rev.length || x.kind === "work" || x.kind === "box").length;
     t.push({ k: "report", go: "warren", n: 1, text: "The training report is in", sub: `From your assistant trainer${nn ? `: ${nn} thing${nn > 1 ? "s" : ""} worth a look` : ""}. Health, fitness and the week's work.` }); }
   for (const p of routePrompts(S).slice(0, 4)) t.push({ k: "route", go: "stables", hid: p.h.id, n: 1, text: p.text, sub: p.sub });
@@ -1765,7 +1775,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, jhash, twoPlan, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, jhash, twoPlan, saleCandidates, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

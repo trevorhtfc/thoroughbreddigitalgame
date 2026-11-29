@@ -382,7 +382,7 @@ function drawDock() {
     if (today.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>Race day: ${today.length} runner${today.length > 1 ? "s" : ""} today</b><span>${today.map((x) => esc(x.h.n) + " at " + x.r.m.course + ", " + x.r.time).join(" · ")}</span></span>${ARR}</button></li>`);
     else if (run.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>${run.length} runner${run.length > 1 ? "s" : ""} this week</b><span>${run.map((x) => esc(x.h.n) + " · " + day(x.r.m.date) + " at " + x.r.m.course).join(" · ")}</span></span>${ARR}</button></li>`);
     const sr = saleRow(); if (sr) rows.unshift(sr);
-    for (const t of b.td.filter((t) => t.k !== "enter" && t.k !== "sale")) rows.push(`<li><button type="button" ${t.hid ? `data-act="openHorse" data-h="${t.hid}"` : `data-act="open" data-sheet="${t.go}"`}${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
+    for (const t of b.td.filter((t) => t.k !== "enter" && (t.k !== "sale" || t.act))) rows.push(`<li><button type="button" ${t.act ? `data-act="${t.act}"` : t.hid ? `data-act="openHorse" data-h="${t.hid}"` : `data-act="open" data-sheet="${t.go}"`}${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
     if (b.unread) rows.push(`<li><button type="button" data-act="open" data-sheet="news"><span class="ic quiet">${ico("scroll-unfurled")}</span><span class="tx"><b>${b.unread} new in the post</b><span>${esc(S.news.find((x) => !x.read).title)}</span></span>${ARR}</button></li>`);
     if (!rows.length) rows.push(`<li><button type="button" data-act="open" data-sheet="jockey"><span class="ic quiet">${ico("calendar")}</span><span class="tx"><b>Nothing needs doing</b><span>Look ahead in the calendar, or move on.</span></span>${ARR}</button></li>`);
   }
@@ -1458,6 +1458,15 @@ function drawPicker() {
       : `<button class="kopt${w === l.week ? " on" : ""}" type="button" data-act="consign" data-k="${k}" data-id="${p.id}" data-w="${l.week}"><span class="t"><b>${esc(l.name)}</b><i>${esc(C.fmtSpan(l.week, S.yr))}</i></span><span class="r">${w === l.week ? "Entered" : ""}</span></button>`).join("")
       : `<div class="empty">No sale for ${p.mare ? "a mare" : "this horse"} left this season.</div>`)
       + `<div class="rows" style="margin-top:12px">${w ? `<button class="btn line" type="button" data-act="unconsign" data-k="${k}" data-id="${p.id}">Take out of ${esc(C.SALES[w].name)}</button>` : ""}<button class="btn" type="button" data-act="unpick">Done</button></div>`;
+  } else if (p.kind === "salePrompt") {
+    // the week before a sale: what of yours it takes, a rough value for each, and one tap to enter or take out
+    const w = S.week + 1, def = C.SALES[w], L = def ? C.saleCandidates(S, w) : [];
+    if (!def) { UI.picker = null; return drawPicker(); }
+    head = `<i>Next week at Tattersalls</i><b>${esc(def.name)}</b><span>Enter any of yours and they go through the ring when the sale opens. The values are rough: the rival trainers bid on pedigree, looks and form, and below 70% of it a horse is bought back in.</span>`;
+    body = (L.length ? L.map((x) => `<div class="kopt${x.entered ? " on" : ""}" style="cursor:default"><span class="t"><b>${esc(x.n)}</b><i>${esc(x.what)} · about ${money(x.est)}</i></span><span class="r">${x.entered
+        ? `<button class="btn sm line" type="button" data-act="unconsign" data-k="${x.kind}" data-id="${x.id}">Take out</button>`
+        : `<button class="btn sm" type="button" data-act="consign" data-k="${x.kind}" data-id="${x.id}" data-w="${w}">Enter</button>`}</span></div>`).join("") : `<div class="empty">Nothing of yours for this sale.</div>`)
+      + `<div class="rows" style="margin-top:12px"><button class="btn" type="button" data-act="salePromptDone">Done</button></div>`;
   } else if (p.kind === "sell") {
     const h = C.horse(S, p.hid) || S.young.find((x) => x.id === p.hid), v = h.stage ? C.youngValue(S, h) : C.valueOf(S, h);
     head = `<i>Sell</i><b>${esc(h.n)}</b><span>${h.stage ? "From the stud" : who(h)}</span>`;
@@ -1546,6 +1555,8 @@ const ACT = {
   unpick: () => { UI.picker = null; drawPicker(); },
   tipShow: (d) => { UI.tipOpen = Object.assign({}, UI.tipOpen, { [d.k]: 1 }); render(); },
   tipHide: (d) => { TIPS[d.k] = 1; try { localStorage.setItem("tb-career-tips", JSON.stringify(TIPS)); } catch (e) {} if (UI.tipOpen) delete UI.tipOpen[d.k]; render(); },
+  salePrompt: () => { UI.picker = { kind: "salePrompt" }; drawPicker(); },
+  salePromptDone: () => { const k = (S.week + 1) + "/" + S.yr; S.salePrompt = Object.assign({}, S.salePrompt, { [k]: 1 }); UI.picker = null; save(); drawPicker(); render(); },
   askSale: (d) => { UI.picker = { kind: "sale", id: +d.id, mare: !!d.m }; drawPicker(); },
   consign: (d) => { act(() => C.consign(S, d.k, +d.id, +d.w)); toast(`Entered for ${C.SALES[+d.w].name}.`); drawPicker(); render(); },
   unconsign: (d) => { act(() => C.unconsign(S, d.k, +d.id)); toast("Taken out of the sale."); drawPicker(); render(); },
