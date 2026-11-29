@@ -844,7 +844,8 @@ html.lite #life{display:none}   /* (the 3D life is never loaded on a phone: its 
 html.lite body.starting #view{visibility:hidden}
 
 /* days since the last run, after a horse's name (as on a racecard) */
-.dsl{display:inline-block;white-space:nowrap;margin-left:5px;padding:0 5px;border:1px solid currentColor;border-radius:3px;font-family:var(--tb-body,inherit);font-size:.62em;font-weight:700;line-height:1.45;letter-spacing:0;vertical-align:.32em;opacity:.7}
+/* (29 Nov: "the days since last run badge is massive: make it a much neater thing") a small fixed size, whatever the name's */
+.dsl{display:inline-block;white-space:nowrap;margin-left:6px;padding:1px 5px;border:1px solid currentColor;border-radius:3px;font-family:var(--tb-body,inherit);font-size:10.5px;font-weight:700;line-height:1.3;letter-spacing:0;vertical-align:middle;opacity:.6;font-style:normal}
 
 /* the sale on now / coming, at the top of the dock, in gold; sale weeks in the calendar */
 .todo li.salerow > button{background:linear-gradient(90deg,rgba(201,162,74,.22),rgba(201,162,74,.06));border-left:3px solid var(--tb-gold)}
@@ -1048,3 +1049,5 @@ html.lite .auc-img{animation:none}
 @media (max-width:480px){.cmenu{padding:0 8px}.cmenu span{display:none}}
 @media (max-width:1400px){.career .brand-t{display:none}}
 .rplan{margin:0;padding:0 14px 12px 68px;font-size:13.5px;font-weight:700;color:var(--tb-green)}
+/* (29 Nov: "the button for training report is huge on iPad") small buttons in a row, not full-width bars */
+.brow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}

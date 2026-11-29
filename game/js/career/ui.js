@@ -591,7 +591,7 @@ SCREEN.stables = () => {
     <div class="rows">${Object.entries(C.FAC).map(([k, f]) => { const have = C.fac(S)[k] || 0, done = have >= f.max;
       return `<div class="hcard fac${have ? " have" : ""}"><div class="plan${have ? " run" : ""}"><div class="p"><b>${esc(f.n)}${f.max > 1 && have ? ` · ${have} of ${f.max}` : have ? " ✓" : ""}</b>${esc(f.what)}<i class="facc">${done ? `Upkeep ${money(f.up)} a month` : `${money(f.cost)}, then ${money(f.up)} a month`}</i></div>${done ? "" : `<button class="btn sm" type="button" data-act="buyFac" data-k="${k}" ${S.cash >= f.cost ? "" : "disabled"}>Buy</button>`}</div></div>`; }).join("")}</div>
     <div class="sec"><h2>More</h2></div>
-    <div class="rows"><button class="btn line" type="button" data-act="open" data-sheet="warren">Training reports${S.report && !S.report.read ? " · new" : ""}</button><button class="btn line" type="button" data-act="open" data-sheet="tatts">Buy or sell at Tattersalls</button></div>`;
+    <div class="brow"><button class="btn sm line" type="button" data-act="open" data-sheet="warren">Training reports${S.report && !S.report.read ? " · new" : ""}</button><button class="btn sm line" type="button" data-act="open" data-sheet="tatts">Buy or sell at Tattersalls</button></div>`;
 };
 // The horse sheet: nine tiles that fill in as gallops and races teach you, and a plain sentence for each.
 const CRAFT = ["Green", "Learning", "Nearly there", "Professional"];
@@ -1344,7 +1344,7 @@ SCREEN.report = () => {
     ${rv ? `<div class="banner"><i>Season ${rv.season} is over</i><b>${rv.wins} winner${rv.wins === 1 ? "" : "s"} from ${rv.runs} runs</b><span>${money(rv.prize)} in prize money · in ${money(rv.in)}, out ${money(rv.out)} · ${rv.goals.filter((g) => g.done).length} of ${rv.goals.length} goals met</span></div>` : ""}
     <div class="sec"><h2>${!n ? "A quiet " + (C.isWinter(Rp.week) ? "month" : "week") : wins ? (wins === 1 ? "A winner" : wins + " winners") : Rp.results.some((r) => r.pos <= 3) ? "In the frame" : "No luck this time"}</h2>${n ? `<span>${n} runner${n > 1 ? "s" : ""}</span>` : ""}</div>
     ${res ? `<div class="rows">${res}</div>` : `<div class="empty">The horses stayed at home and freshened up.</div>`}
-    ${Rp.training ? `<div class="sec"><h2>On the gallops</h2></div><div class="rows"><button class="btn line" type="button" data-act="open" data-sheet="warren">The assistant trainer's report is in at Warren Hill${ARR}</button></div>` : ""}
+    ${Rp.training ? `<div class="sec"><h2>On the gallops</h2></div><div class="brow"><button class="btn sm line" type="button" data-act="open" data-sheet="warren">The assistant trainer's report${ARR}</button></div>` : ""}
     ${Rp.events.length ? `<div class="sec"><h2>From the yard and the stud</h2></div><div class="panel"><table class="kv">${Rp.events.map((e) => `<tr><td>${esc(e.text)}</td><td></td></tr>`).join("")}</table></div>` : ""}
     <div class="sec"><h2>The money</h2></div>
     <div class="panel"><table class="kv"><tr><td>Prize money</td><td class="kpos">${prize ? "+" + money(prize) : "–"}</td></tr>${claimed ? `<tr><td>Horses sold out of their races</td><td class="kpos">+${money(claimed)}</td></tr>` : ""}
