@@ -847,7 +847,7 @@ function planFor(S, h, kind) {
   for (let w = S.week; w <= endW && K; w++) for (const r of weekRaces(w)) {
     const isT = tset.has(r.id), fixed = mine.has(r.id) || isT; if (!fixed && (taken.has(r.id) || dayNo(r.m.date) < start)) continue;
     if (!fixed && (barredPlan(S, h, r) || isClaim(r))) continue;
-    const tf = R.tripOff(trip, r.f); if (!fixed && tf > (tripSure ? 0.55 : 1.05)) continue;
+    const tf = R.tripOff(R.tripAt(trip, h.age, J.progOf(r.m.week)), r.f); if (!fixed && tf > (tripSure ? 0.55 : 1.05)) continue;
     const P = planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r), mo = +r.m.date.slice(5, 7);
     if (!fixed && hc && Math.round(P) > r.top + 2) continue;
     // a handicap: an improver has the edge on its mark; below the band it is out of the handicap, carrying lb it can't
@@ -997,7 +997,7 @@ function makeRoute(S, h, t) {
 function handicapRoute(S, h) {
   const trip = h.gs ? h.gs.trip : h.trip, start = Math.max(planStart(S, h), h.age === 2 ? dayNo(`${S.day.slice(0, 4)}-08-01`) : 0), opts = [];
   for (let w = S.week; w <= 33; w++) for (const r of weekRaces(w)) {
-    if (!hcapLike(r) || isClaim(r) || barredPlan(S, h, r) || dayNo(r.m.date) < start || R.tripOff(trip, r.f) > (h.k.trip >= 2 ? 0.55 : 1.05)) continue;
+    if (!hcapLike(r) || isClaim(r) || barredPlan(S, h, r) || dayNo(r.m.date) < start || R.tripOff(R.tripAt(trip, h.age, J.progOf(r.m.week)), r.f) > (h.k.trip >= 2 ? 0.55 : 1.05)) continue;
     const P = planRating(S, h, w); if (Math.round(P) > r.top + 2) continue; const e = stageEdge(S, h, r, S.yr); if (e < -1) continue; opts.push({ r, e });
   }
   opts.sort((a, b) => b.r.prize - a.r.prize || b.e - a.e); const pick = [];
@@ -1088,7 +1088,7 @@ function targetOptions(S, h, future) {
   for (let w = future ? 1 : S.week; w <= NW; w++) for (const r of weekRaces(w)) {
     const bigOne = (r.big || r.prize >= 25000 || /^(Group|Listed)/.test(r.type)) && !/^(Maiden|Novice)/.test(r.type);
     if (!(bigOne || (!future && r.prize >= 12000)) || isClaim(r) || (future ? barredPlan(Object.assign({}, S, { day: null }), hx, r) : barredPlan(S, h, r) || dayNo(r.m.date) < start)) continue;
-    if (R.tripOff(trip, r.f) > (h.k.trip >= 2 ? 0.55 : 1.05)) continue;
+    if (R.tripOff(R.tripAt(trip, hx.age, J.progOf(r.m.week)), r.f) > (h.k.trip >= 2 ? 0.55 : 1.05)) continue;
     const P = future ? futureRating(S, h, w) : planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r);
     if (hc && Math.round(P) > r.top + 2) continue;
     const edge = hc ? 1 - 1.2 * Math.max(0, lo - P) : P - (lo + 0.6 * (hi - lo));
@@ -1376,7 +1376,7 @@ function preRace(S, h, r) {
   else out.push(`We'll find out today how ${he} likes to race.`);
   if (k.temp && h.gs.temp === "hot") out.push(`${He}'s keen: I'll need to get ${him} settled early.`); else if (k.temp && h.gs.temp === "calm") out.push(`${He}'s straightforward: does everything you ask.`);
   if (h.k.quirk === 2 && h.quirk === "slowstart") out.push(`${He} can be slow out of the stalls, so don't expect ${him} to lead.`);
-  const tOff = R.tripOff(k.trip ? h.gs.trip : h.trip, r.f); if (tOff >= 1) out.push(R.fIdx ? `The trip's ${R.fIdx(r.f) < (k.trip ? h.gs.trip : h.trip) ? "on the short side" : "a bit far"} for ${him}.` : "");
+  const tNow = R.tripAt(k.trip ? h.gs.trip : h.trip, h.age, S.eng ? S.eng.prog : S.prog), tOff = R.tripOff(tNow, r.f); if (tOff >= 1) out.push(R.fIdx ? `The trip's ${R.fIdx(r.f) < tNow ? "on the short side" : "a bit far"} for ${him}.` : "");
   if (g) { const gi = R.GOINGS.indexOf(g); if (gi >= 0 && k.gr[gi] != null) out.push(k.gr[gi] === 2 ? `${He}'s proven on ${g.toLowerCase()} ground.` : k.gr[gi] === 0 ? `${He} hated ${g.toLowerCase()} ground last time.` : `${He} handles ${g.toLowerCase()} ground.`); }
   out.push(pace === "fast" ? "There's plenty of pace in the race: they'll go hard up front." : pace === "slow" ? "There's no obvious leader: it could be a slow, tactical race." : "There should be an even gallop.");
   // his advice
@@ -1412,7 +1412,7 @@ function engineFor(S, r, race, jx) {
 function jockeyNote(S, h, r, race, m, me, res, craft0, evs) {
   const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", his = h.sex === "f" ? "her" : "his";
   let seed = (h.id * 7919 + h.runs * 131 + r.id) >>> 0; const one = (a) => a[(seed = (seed * 1103515245 + 12345) >>> 0) % a.length];
-  const off = R.tripOff(h.trip, r.f), short = R.fIdx(r.f) < h.trip, best = R.tripLabel(h.trip), won = m.pos === 1, btn = me.btn;
+  const tNow = R.tripAt(h.trip, h.age, S.prog), off = R.tripOff(tNow, r.f), short = R.fIdx(r.f) < tNow, best = R.tripLabel(Math.round(tNow)), won = m.pos === 1, btn = me.btn;
   const mg = won ? (res.run[1] ? res.run[1].btn : 9) : btn, close = won || btn < 1.5, up = m.orNew != null && m.orOld != null ? m.orNew - m.orOld : 0, out = [];
   // the trip, always first
   if (off === 0) out.push(won ? one([`${He} stayed every yard of the ${r.dist}. That's ${his} trip.`, `${r.dist} is ${his} trip: ${he} was strongest at the finish.`, `Spot on at ${r.dist}. ${He} saw it out well.`])

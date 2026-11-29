@@ -97,6 +97,13 @@ function fIdx(f) { for (let i = 0; i < 7; i++) if (f <= TRIPF[i + 1]) return i +
 function fLabel(f) { const m = Math.floor(f / 8), r = f - m * 8, fr = r % 1 ? (Math.floor(r) || '') + '½' : r; return (m ? m + 'm' : '') + (r ? fr + 'f' : ''); }
 const tripOff = (t, f) => { const i = fIdx(f); return Math.max(0, t - i, i - (t + 1)); };
 const tripMod = (t, f) => -Math.min(20, 5 * tripOff(t, f));
+// (owner, 29 Nov: "horses should increase distance as they get older: figured the peak on pedigree is 1m2f, you may start
+// over a mile ... they start a bit shorter and gradually progress up"): the trip a horse is best at now, from the one it
+// is best at in the end (t, a trip index) by its age and how far through the season it is (p): a two-year-old bred for a
+// mile and a quarter or more is best two trips shorter, one bred for 7f to 1m1f one and a half shorter, both stretching a
+// little through the year; at three a half shorter (a whole one for a stayer) in the spring; from four, its own. A
+// sprinter is a sprinter from the start.
+const tripAt = (t, age, p) => { p = p || 0; if (t < 2) return t; const sh = age <= 2 ? Math.min(t - 1, (t >= 4 ? 2 : 1.5) - 0.5 * p) : age === 3 ? (t >= 5 ? 1 : 0.5) * (1 - 0.6 * p) : 0; return t - sh; };
 const tripLabel = t => TRIPS[t] + '–' + TRIPS[t + 1];
 function groundMod(gr, g) { if (g == null) return 0; const d = g < gr[0] ? gr[0] - g : g > gr[1] ? g - gr[1] : 0; return d === 0 ? 5 : d === 1 ? 0 : d === 2 ? -5 : -10; }
 const groundLabel = gr => gr[0] === gr[1] ? GOINGS[gr[0]] + ' only' : GOINGS[gr[0]] + ' to ' + GOINGS[gr[1]];
@@ -279,7 +286,7 @@ function luck(k) { if (k != null && k !== LUCK) { LUCK = k; VC.clear(); } return
 function view(h, r) {
   const key = h.id + '|' + r.id + '|' + h.kv + '|' + h.fresh + '|' + S.clock + '|' + r.g + '|' + (h.jx || 0); let v = VC.get(key); if (v) return v;
   const g = r.g, ty = r.ty, hc = r.cap != null, k = h.k, fit = {}; let m = 0;
-  if (k.trip >= 1) { const t = tripMod(h.gs.trip, r.f); m += t; fit.trip = t > -1 ? 'y' : t > -5 ? 'm' : 'n'; if (k.trip < 2) fit.tripq = 1; } else fit.trip = 'q';
+  if (k.trip >= 1) { const t = tripMod(tripAt(h.gs.trip, h.age, S.prog), r.f); m += t; fit.trip = t > -1 ? 'y' : t > -5 ? 'm' : 'n'; if (k.trip < 2) fit.tripq = 1; } else fit.trip = 'q';
   if (g === undefined) fit.gr = 'q';
   else if (g === null) fit.gr = 'y';
   else if (k.gr[g] != null) { const t = groundMod(h.gr, g); m += t; fit.gr = t > 0 ? 'y' : t === 0 ? 'm' : 'n'; }
@@ -341,7 +348,7 @@ function runRace(r, mine, opts) {
   let pace = fr >= 0.36 ? 'fast' : fr <= 0.13 ? 'slow' : 'even';
   for (const x of run) {
     if (!x.you) { if (!decide) x.mean += PACE[pace][x.st] * 0.6; continue; }
-    const h = horse(x.hid), m = { trip: tripMod(h.trip, r.f), gr: groundMod(h.gr, g), tr: trackMod(h.build, ty, h.prof[ty]), green: GREEN[Math.min(3, h.craft)], fresh: freshMod(h.fresh), pace: decide ? 0 : PACE[pace][h.style], temp: 0, q: 0 };
+    const h = horse(x.hid), m = { trip: tripMod(tripAt(h.trip, h.age, S.prog), r.f), gr: groundMod(h.gr, g), tr: trackMod(h.build, ty, h.prof[ty]), green: GREEN[Math.min(3, h.craft)], fresh: freshMod(h.fresh), pace: decide ? 0 : PACE[pace][h.style], temp: 0, q: 0 };
     if (h.temp === 'hot') m.temp = (pace === 'slow' ? -2 : 0) + (n >= 16 ? -2 : 0);
     const c = ctx[h.id] = { m, pre: h.fresh, flags: {} };
     if (h.quirk === 'slowstart' && rnd() < 0.3) { m.q -= 5; c.flags.slow = 1; }
@@ -412,7 +419,7 @@ function settle(h, r, x, run, c, res) {
   out.orNew = h.or; out.prize = prize; out.rep = rep;
   // what the run taught us
   if (k.style < 2) { k.style = 2; rev.push(['Style', LAB.style[h.style]]); }
-  const off = tripOff(h.trip, r.f), short = fIdx(r.f) < h.trip;
+  const tNow = tripAt(h.trip, h.age, S.prog), off = tripOff(tNow, r.f), short = fIdx(r.f) < tNow;
   if (off === 0) { if (k.trip < 2 || h.gs.trip !== h.trip) { rev.push(['Trip', tripLabel(h.trip) + ' confirmed']); } k.trip = 2; h.gs.trip = h.trip; }
   else if (k.trip < 2 || h.gs.trip !== h.trip) { h.gs.trip = h.trip; k.trip = off >= 1.5 ? 2 : Math.max(k.trip, 1); rev.push(['Trip', (short ? 'Wants further: ' : 'Wants shorter: ') + tripLabel(h.trip) + (k.trip < 2 ? '?' : '')]); }
   if (g != null && k.gr[g] == null) { k.gr[g] = m.gr > 0 ? 2 : m.gr === 0 ? 1 : 0; regroundGuess(h); rev.push(['Ground', m.gr > 0 ? 'Acts on ' + GOINGS[g] : m.gr === 0 ? 'Copes with ' + GOINGS[g] : 'Hates ' + GOINGS[g]]); }
@@ -583,7 +590,7 @@ function newYear() {
 
 const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, COURSE, TYPE, TIERS, CLS, CLASSICS, QUIRKS, QDESC, LAB, GREEN, COST, SD, BUYERS,
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
-  fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
+  fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
   pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;

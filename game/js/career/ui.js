@@ -608,14 +608,15 @@ function tiles(h) {
 function primaryBig(h) {
   const k = h.k, tr = tripRead(h), gr = groundRead(h), sub = (x, lv) => (!x ? "Not known yet" : x.sure ? "Proven" : lv === 1 || !lv ? "Trainer's guess" : "Likely");
   const pips = `<span class="gp">${["H", "S", "G", "Qr", "Qk"].map((l, i) => { const kn = k.gr[i], gu = k.gh ? (R.groundMod(k.gh, i) > 0 ? 2 : R.groundMod(k.gh, i) === 0 ? 1 : 0) : null; return `<u class="${kn != null ? "g" + kn : gu != null ? "h" + gu : ""}">${l}</u>`; }).join("")}</span>`;
-  return `<div class="prim big"><button class="${UI.tile === "trip" ? "on" : ""}" type="button" data-act="tile" data-k="trip"><i>Best trip</i><b>${readTxt(tr, "?")}</b><small>${sub(tr, k.trip)}</small></button>
+  return `<div class="prim big"><button class="${UI.tile === "trip" ? "on" : ""}" type="button" data-act="tile" data-k="trip"><i>Best trip</i><b>${readTxt(tr, "?")}</b><small>${sub(tr, k.trip)}${(() => { if (!tr || h.age < 2) return ""; const t = R.tripAt(h.gs.trip, h.age, S.prog), r = Math.round(t); return r < h.gs.trip ? ` · for now ${R.tripLabel(r)}` : ""; })()}</small></button>
     <button class="${UI.tile === "gr" ? "on" : ""}" type="button" data-act="tile" data-k="gr"><i>Ground</i><b>${readTxt(gr, "?")}</b>${pips}</button></div>`;
 }
 function tileInfo(h, key) {
   const k = h.k, g = h.gs, H = He(h), unk = "Not known yet. Gallops give a first idea; racing settles it.";
   switch (key) {
     case "mat": return k.mat ? { e: `${H} is forward. At ${his(h)} best at two and three.`, n: "A normal developer. Peaks at three and four.", l: `${H} needs time. Best at four and five, so go gently early on.` }[g.mat] + (k.mat < 2 ? " That is your trainer's guess." : "") : unk;
-    case "trip": return `${H} is ${k.trip < 2 ? "bred for" : "best over"} ${R.tripLabel(g.trip)}. Each step away from that costs about 5 lb.` + (k.trip < 2 ? " A run over the trip will confirm it." : "");
+    case "trip": { const now = h.age >= 2 ? Math.round(R.tripAt(g.trip, h.age, S.prog)) : g.trip;
+      return `${H} is ${k.trip < 2 ? "bred for" : "best over"} ${R.tripLabel(g.trip)}${now < g.trip ? ` in the end. Young horses start shorter and step up: for now ${R.tripLabel(now)} suits ${him(h)} best, and ${he(h)}'ll want further as ${he(h)} gets older` : ""}. Each step away from ${now < g.trip ? "what suits now" : "that"} costs about 5 lb.` + (k.trip < 2 ? " A run over the trip will confirm it." : ""); }
     case "gr": return "Heavy, Softer, Good, Quicker, Quick. Solid green means proven on it (worth 5 lb), amber means copes, red means hates it. Outlines are guesses from the pedigree. Each going must be raced on to be sure.";
     case "build": return k.build ? { gal: `A long-striding galloper. Best on big galloping tracks. Sharp and undulating tracks cost ${him(h)} lengths until ${he(h)} learns them.`, agi: `Nimble and balanced. At ${his(h)} best on sharp and undulating tracks.`, ver: "Handles any track." }[g.build] + (k.build < 2 ? " That is a guess from how " + he(h) + " moves." : "") : "Not known yet. A run on a sharp or undulating track will tell you.";
     case "style": return k.style ? { F: "Likes to lead. Suited by a slow pace, when nobody takes " + him(h) + " on.", P: "Races just behind the leaders. Rarely caught out by the pace.", M: "Sits in midfield. Slightly suited by a strong pace.", H: "Held up at the back. Needs a strong pace to run at." }[h.style] : "You will see it the first time " + he(h) + " runs.";
