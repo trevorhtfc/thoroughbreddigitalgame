@@ -290,6 +290,7 @@ export function runRace(race, runners, data, options = {}) {
       // burst when ridden midfield or held up), reader (Race Reader, 0-1: finds gaps, loses less switching, times the kick)
       formBest: Math.max(1, Math.round(r.formBest || 1)), noFlop: !!r.noFlop, paceTank: +r.paceTank || 0, lateKick: +r.lateKick || 0,
       reader: clip(+r.reader || 0, 0, 1),
+      patience: ((i + 1) * 0.6180339887) % 1,   // (how long this one sits shut in before squeezing through: no luck drawn, so the race's other luck is unchanged)
       z: start.stalls[i].fromInsideRail,
     };
   });
@@ -396,7 +397,7 @@ export function runRace(race, runners, data, options = {}) {
   const dt = 0.1, BL = P.BODY_L, BW = P.BODY_W, SW = P.SIDE_W;
   const EF = P.EFFORT, EV = P.EVENTS, AF = P.AFTER;
   const frames = [];
-  const want = new Float64Array(n), freeWant = new Float64Array(n), vfront = new Float64Array(n), kick = new Uint8Array(n), inB = new Uint8Array(n), blocked = new Uint8Array(n);
+  const forced = new Uint8Array(n), want = new Float64Array(n), freeWant = new Float64Array(n), vfront = new Float64Array(n), kick = new Uint8Array(n), inB = new Uint8Array(n), blocked = new Uint8Array(n);
   const live = new Uint8Array(n), rank = new Int32Array(n), held = new Uint8Array(n), kap = new Float64Array(n);
   const xcap = new Float64Array(n), vcap = new Float64Array(n), effort = new Uint8Array(n), vNew = new Float64Array(n), arrive = new Float64Array(n), projected = new Int32Array(n), spare = new Float64Array(n), holdV = new Float64Array(n);
   const order = Array.from({ length: n }, (_, i) => i);
@@ -448,7 +449,7 @@ export function runRace(race, runners, data, options = {}) {
     for (let i = 0; i < n; i++) {
       if (!live[i]) continue;
       const toGo = D - x[i];
-      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = 0;
+      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, occOutS = false, occInS = false, nearOut = 9, nearIn = 9, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = 0;
       const zo = z[i] + P.LANE_STEP, zi = z[i] - P.LANE_STEP;
       for (let j = 0; j < n; j++) {
         if (j === i || !live[j]) continue;
@@ -458,6 +459,8 @@ export function runRace(race, runners, data, options = {}) {
         // others): from TRACK_GAP metres off its quarters, closing no faster than CLOSE_RATE m/s a metre of gap
         if (P.TRACK_GAP && dx >= BL && dx < BL + P.TRACK_GAP && adz < BW) { const cap = v[j] + P.CLOSE_RATE * (dx - BL); if (cap < vf) vf = cap; }
         if (dx > -P.GAP_BEHIND && dx < P.GAP_AHEAD) { if (Math.abs(z[j] - zo) < BW) occOut = true; if (Math.abs(z[j] - zi) < BW) occIn = true; }
+        if (dx > -BL && dx < P.SEE_AHEAD) { if (dz > 0 && dz < nearOut) nearOut = dz; if (dz < 0 && -dz < nearIn) nearIn = -dz; }
+        if (P.SQUEEZE_W && dx > -P.GAP_BEHIND * P.SQUEEZE_W && dx < P.GAP_AHEAD * P.SQUEEZE_W) { if (Math.abs(z[j] - zo) < BW * P.SQUEEZE_W) occOutS = true; if (Math.abs(z[j] - zi) < BW * P.SQUEEZE_W) occInS = true; }
         // the room a switch would lead to: the slowest horse within RUNWAY metres ahead in each neighbouring lane
         if (P.RUNWAY && dx > 0 && dx < P.RUNWAY) { if (Math.abs(z[j] - zo) < BW && v[j] < vRunOut) vRunOut = v[j]; if (Math.abs(z[j] - zi) < BW && v[j] < vRunIn) vRunIn = v[j]; }
         if (adx < BL && dz < 0 && dz > -P.ALONGSIDE_W && dx > inDx) inDx = dx;   // how far ahead of us the horse on our inside is
@@ -479,7 +482,11 @@ export function runRace(race, runners, data, options = {}) {
       freeWant[i] = want[i];
       if (blocked[i]) { want[i] = Math.min(want[i], vf); blockedT[i] += dt; blockRun[i] += dt; } else blockRun[i] = 0;
       // looking for a gap: the lane a horse-width to each side must be clear from a little behind to a length or so ahead
-      const cOut = !occOut && zo > Z0 && zo < Z1, cIn = !occIn && zi > Z0 && zi < Z1;
+      // (owner, 29 Nov: "I'm getting in a little trouble and losing 10 lengths, it's just unrealistic"): a jockey shut in
+      // for long in the run for home squeezes through a gap a fit horse would take, narrower than he'd go for otherwise
+      // (SQUEEZE_W of the usual room), after SQUEEZE_AFTER s held up (plus up to SQUEEZE_SPREAD s, his own patience)
+      const squeeze = P.SQUEEZE_W && kick[i] && blocked[i] && blockRun[i] > P.SQUEEZE_AFTER + P.SQUEEZE_SPREAD * card[i].patience;
+      const cOut = !(squeeze ? occOutS : occOut) && zo > Z0 && zo < Z1, cIn = !(squeeze ? occInS : occIn) && zi > Z0 && zi < Z1;
       // a horse looks for a way round only when it is held up, or in the run for home when the one ahead in its lane is
       // going slower than it wants (owner, 15 Nov: horses switching 5 or 6 times): not merely because one is in front
       const slowAhead = P.SLOW_AHEAD == null ? trouble : trouble && vSee < freeWant[i] - P.SLOW_AHEAD;
@@ -504,12 +511,24 @@ export function runRace(race, runners, data, options = {}) {
         // (owner, 24 Nov: "my horse trying to make a run goes left right left right left right stuck on a horse's tail"):
         // in the run for home a jockey only switches into a lane with room in it, nothing slower than he wants within RUNWAY
         // metres ahead, not just a gap alongside; and he goes back the other way at most MAX_SIDE_CHANGES times
-        const roomOut = cOut && (!kick[i] || !P.RUNWAY || vRunOut >= freeWant[i] - P.SLOW_AHEAD), roomIn = cIn && (!kick[i] || !P.RUNWAY || vRunIn >= freeWant[i] - P.SLOW_AHEAD);
+        // (owner, 29 Nov: "I'm getting in a little trouble and losing 10 lengths, it's just unrealistic"): once he's desperate,
+        // any gap alongside will do, slower horses further on or not (he'll deal with them when he gets there)
+        const anyRoom = squeeze || (desperate > 0.5 && P.DESPERATE_ANY_GAP);
+        const roomOut = cOut && (anyRoom || !kick[i] || !P.RUNWAY || vRunOut >= freeWant[i] - P.SLOW_AHEAD), roomIn = cIn && (anyRoom || !kick[i] || !P.RUNWAY || vRunIn >= freeWant[i] - P.SLOW_AHEAD);
         let dirn = pref > 0 ? (roomOut ? 1 : roomIn ? -1 : 0) : (roomIn ? -1 : roomOut ? 1 : 0);
         if (dirn !== 0 && nSw[i] && dirn !== switchDir[i] && (nRev[i] >= (P.MAX_SIDE_CHANGES ?? 2) || (P.SIDE_CHANGE != null && desperate < 0.5 && rnd.next() >= P.SIDE_CHANGE))) dirn = 0;
         if (dirn !== 0) { if (nSw[i] && dirn !== switchDir[i]) nRev[i]++; nSw[i]++; switchDir[i] = dirn; switchT[i] = P.SWITCH_TIME; started = true; lineT[i] = t + (P.HOLD_LINE_S || 0); }
       }
+      // the run of the race (owner, 29 Nov: losing 10 lengths in a little trouble): once a horse shut in has lost his share
+      // (TROUBLE_BUDGET lengths, from the first figure for the most patient jockey to the second), his jockey makes his
+      // own room: he goes for the wider gap at his side, even a tight one, and the horse there has to give way
+      if (P.TROUBLE_BUDGET && !started && kick[i] && blocked[i] && switchT[i] <= -(P.SWITCH_REST || 0) && lost[i] / P.LENGTH > P.TROUBLE_BUDGET[0] + (P.TROUBLE_BUDGET[1] - P.TROUBLE_BUDGET[0]) * card[i].patience) {
+        const canIn = z[i] - P.LANE_STEP > Z0 + 0.2, canOut = z[i] + P.LANE_STEP < Z1;
+        let dirn = (nearOut >= nearIn && canOut) || !canIn ? 1 : -1; if (dirn > 0 && !canOut) dirn = 0;
+        if (dirn) { nSw[i]++; switchDir[i] = dirn; switchT[i] = P.SWITCH_TIME; started = true; forced[i] = 1; lineT[i] = t + (P.HOLD_LINE_S || 0); }
+      }
       if (!started) switchT[i] -= dt;
+      if (switchT[i] <= 0) forced[i] = 0;
       if (started && kick[i] && blocked[i] && t - ev.lastSwitch[i] > EV.SWITCH_GAP_S) {
         ev.lastSwitch[i] = t;
         events.push({ t, toGo, kind: "switched", runner: i, side: switchDir[i] > 0 ? "out" : "in" });
@@ -556,8 +575,8 @@ export function runRace(race, runners, data, options = {}) {
       const vzt = switchT[i] > 0 ? switchDir[i] * P.SWITCH_SPEED : az + rep;
       const free = clip((x[i] - P.FREE_FROM) / P.FREE_OVER, 0, 1);
       let nvz = clip(vz[i] + (vzt - vz[i]) * P.VZ_BLEND, -P.VZ_MAX * free, P.VZ_MAX * free);
-      if (sideOut && nvz > 0) nvz = 0;
-      if (sideIn && nvz < 0) nvz = 0;
+      if (sideOut && nvz > 0 && !forced[i]) nvz = 0;
+      if (sideIn && nvz < 0 && !forced[i]) nvz = 0;
       vz[i] = nvz;
       if (!straight) {
         // stuck wide with a horse on its inside as a bend comes up: a jockey drops in behind it (or, riding forward, goes
@@ -600,7 +619,13 @@ export function runRace(race, runners, data, options = {}) {
       if (switchT[i] > 0 && kick[i]) want[i] *= 1 - P.SWITCH_COST * (1 - 0.5 * card[i].reader);
       // boxed in (shut in, with no room either side) for BOX_EASE_AFTER s in the run for home: the jockey takes a pull,
       // dropping back off the horse alongside so he can switch round it (a length lost, not ten)
-      if (P.BOX_EASE && kick[i] && blocked[i] && !cOut && !cIn && blockRun[i] > P.BOX_EASE_AFTER && switchT[i] <= 0) { want[i] *= 1 - P.BOX_EASE; if (why) why[i] += "P"; }
+      // (owner, 29 Nov: "losing 10 lengths in a little trouble is unrealistic") the pull grows the longer he's shut in, up to
+      // BOX_PULL_MAX, so he drops clear of the horse alongside within a second or two and can switch round it; two shut
+      // in side by side don't both take a pull at once (they take turns, a BOX_TURN_S spell each), or neither gets out
+      if (P.BOX_EASE && kick[i] && blocked[i] && !cOut && !cIn && blockRun[i] > P.BOX_EASE_AFTER && switchT[i] <= 0) {
+        const turn = P.BOX_TURN_S ? Math.floor((blockRun[i] - P.BOX_EASE_AFTER) / P.BOX_TURN_S + i) % 2 === 0 : true;
+        const pull = P.BOX_PULL_MAX ? Math.min(P.BOX_PULL_MAX, P.BOX_EASE * (1 + (blockRun[i] - P.BOX_EASE_AFTER) * (P.BOX_PULL_GROW || 0))) : P.BOX_EASE;
+        if (turn) { want[i] *= 1 - pull; if (why) why[i] += "P"; } }
       if (why) { if (blocked[i]) why[i] += "B"; if (switchT[i] > 0) why[i] += "S"; if (kick[i]) why[i] += "K"; if (E[i] <= 0) why[i] += "E"; if (x[i] < P.EARLY) why[i] += "e"; }
       // ---- speed and energy
       const acc = v[i] < P.ACC_START_BELOW ? P.ACC_START : P.ACC * clip(1 + P.CLASS_ACC * (R[i] - (P.CLASS_PACE ? fieldRef : P.RATING_REF)), P.ACC_CLASS[0], P.ACC_CLASS[1]);
