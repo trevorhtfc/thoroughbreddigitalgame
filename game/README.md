@@ -1314,3 +1314,10 @@ Owner: "Still not sure the instructions are as ui friendly as id hoped for.. it 
 ## The guide shows how to choose, not what to choose (28 Nov 2026)
 
 Owner: "For the guide I wouldn't sort of push people towards a specific match, just offer the process". The guide no longer picks a stallion for the first mare. Its stud bubbles now go: choose her a stallion (the distance filters), which ones she can go to (greyed out ones she can't; better stars cost more), how well each matches her (outcross best, same line or same family worse), his fee (keep some back for the sales), tap the one you want (Next only moves on; the choice is the player's), then Breed. Flagging a race for the foal is also left to the player (Next doesn't flag one).
+
+### Stud and planner tightened (29 Nov)
+- The stud shows your three mares plus a fourth "+ One more mare" tile in the same row. Tapping it opens a small
+  pop-up to choose the deck (Blue-blooded, Useful or Moderate); the two mares turned over then appear just under
+  your hand. The old separate "One more mare" section with its big decks has gone. The tile fades in after the deal.
+- Race planner, By race: on a laptop the days now sit three across, on an iPad held upright two across (was two
+  wide columns, or one on an upright iPad). Phones are unchanged.

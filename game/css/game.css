@@ -1859,7 +1859,10 @@ details.fold > summary > span{font-size:13px}
 .pr-t .pn-crit{gap:5px 8px}
 .pr-h{flex-wrap:wrap;row-gap:3px}
 /* By race on a wide screen: the days side by side in two or three columns */
-@media (min-width:1000px){ .pn-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:4px 16px;align-items:start} }
+/* By race on a laptop or iPad: the days side by side, three across on a wide screen, two on an iPad held upright
+   (owner, 29 Nov: "very spread out and is wasting a lot of space") */
+@media (min-width:700px){ .pn-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start} }
+@media (min-width:1100px){ .pn-days{grid-template-columns:repeat(3,minmax(0,1fr))} }
 .pn-dayg{min-width:0}
 .pn-line .pn-also{display:block;text-align:left}
 .pn-line .pn-also .rbits{display:inline;float:none;margin:0}
@@ -2097,3 +2100,15 @@ body.trailer-up{overflow:hidden}
 .menu-trailer{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin:2px 0 0;border:0;background:none;padding:0 0 2px;font-family:Jost,sans-serif;font-size:12px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,241,230,.85);border-bottom:1px solid rgba(207,169,85,.55);cursor:pointer}
 .menu-trailer svg{width:14px;height:14px;fill:#cfa955}
 .menu-trailer span{color:rgba(246,241,230,.6);letter-spacing:.08em}
+
+/* the extra mare as a fourth tile beside the hand (owner, 29 Nov: "tighten it up") */
+.xmare{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:100%;padding:18px 12px;border:2px dashed #b8a273;border-radius:4px;background:rgba(255,253,247,.55);color:var(--tb-ink);font:inherit;text-align:center;cursor:pointer}
+.xmare:hover:not([disabled]){background:#fffdf7;border-color:var(--tb-gold)}
+.xmare[disabled]{opacity:.55;cursor:default}
+.xmare .xm-plus{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--tb-green);color:#fff;font-size:28px;font-weight:700;line-height:1}
+.xmare b{font-size:16px}
+.xmare small{font-size:12.5px;color:var(--tb-muted);max-width:22ch;line-height:1.35}
+.xm-p{margin:0 0 12px;font-size:15px;line-height:1.45}
+.xm-decks{justify-content:center}
+.mhand .msale{margin-top:14px;border-top:1px solid var(--tb-line);padding-top:12px}
+.mdeal.waiting .xmare{visibility:hidden}

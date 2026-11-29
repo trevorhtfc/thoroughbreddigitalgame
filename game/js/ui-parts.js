@@ -151,7 +151,7 @@ function studView() {
   const st = S.selStallion && stallion(S.selStallion), ok = st && m && !pairProblem(st, m), fee = st ? feeFor(st) : 0, afford = st && fee <= S.budget, ln = ok ? lineNote(st, m) : null;
   const trips = isBeginner() ? [["all", "All"], ["sprint", "Sprint 5–6f"], ["mile", "Mile 7–9f"], ["middle", "Middle 10–12f"], ["staying", "Staying 14f+"]]
     : [["all", "All"], ["sprint", "Sprint 5–6f"], ["mile", "Mile 7f–1m1f"], ["middle", "Middle 1m2f–1m4f"], ["staying", "Staying 1m6f+"]];
-  if (!m && !studCount()) return `${teamAtStud()}${maresSale()}<section class="sect"><div class="sect-h"><h2 class="tb-h2">YOUR MARES</h2><span>0 of ${MARE_CAP}</span></div>
+  if (!m && !studCount() && !handOn()) return `${teamAtStud()}${maresSale()}<section class="sect"><div class="sect-h"><h2 class="tb-h2">YOUR MARES</h2><span>0 of ${MARE_CAP}</span></div>
     <p class="tb-empty">${handOn() ? `No mares left to breed.${extraLeft() > 0 ? " You can still buy one more above." : ""} Tattersalls is next.` : `No mares yet. Buy your first above: pick a pile, then choose one of the ${offerSize()} mares turned over.`}</p></section>`;
   // your mares: dealt from the Weatherbys decks straight onto the table (the first time, they fly in and turn over), and
   // each one is the button to breed her
@@ -159,9 +159,10 @@ function studView() {
   if (!m) return `${teamAtStud()}<section class="sect mhand ${deal ? "mdeal" : ""}"><div class="sect-h"><h2 class="tb-h2">YOUR MARES</h2><span>${S.hand.length ? `${S.hand.length} to breed` : "all covered"}${S.usedMares.length ? ` · ${S.usedMares.length} covered` : ""}</span></div>
     ${deckStrip()}
     ${S.hand.length ? `<p class="mh-do"><b>Tap a mare</b> to choose her stallion. <button class="gd-link" type="button" data-guide="stud">How mares and stallions work ›</button></p>` : ""}
-    <div class="grid mgrid">${S.hand.map(n => deal ? flipWrap(n) : mareCard(n, true)).join("") || `<p class="tb-empty">${S.usedMares.length ? (extraLeft() > 0 ? "Every mare has been covered. Buy another below, or head to Tattersalls." : "Every mare has been covered: on to Tattersalls.") : "No mares yet. Buy one below."}</p>`}</div>
-    ${handList()}</section>
-    ${maresSale()}${studFoals()}`;
+    <div class="grid mgrid">${S.hand.map(n => deal ? flipWrap(n) : mareCard(n, true)).join("")}${extraTile()}</div>
+    ${!S.hand.length && !extraTile() ? `<p class="tb-empty">${S.usedMares.length ? "Every mare has been covered: on to Tattersalls." : "No mares to breed."}</p>` : ""}
+    ${handList()}${S.offer ? maresSale() : ""}</section>
+    ${handOn() ? "" : maresSale()}${studFoals()}`;
   // the mare you're breeding, then the stallions; tap one and its Breed button (and an X to let go) opens right under it
   // (owner, 15 Nov: "the breed button or an X should sit close as you select the stallion")
   const strip = ok ? breedStrip(st, m) : "";
@@ -244,6 +245,9 @@ function mareDealAnim() {
     // (iPhone can draw a turned card's back through its face: once she's face up the back goes)
     flip.finished.then(() => back.remove(), () => back.remove());
   });
+  // (the "one more mare" tile comes in once the hand is face up)
+  const xm = sec.querySelector(".xmare");
+  if (xm) xm.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 450, delay: t0 + cards.length * turn, easing: "ease-out", fill: "backwards" });
   BOARD.Sound.chime && BOARD.Sound.chime();
   setTimeout(() => { if (UI.sheet === "stud") BOARD.Sound.whinny && BOARD.Sound.whinny(); }, t0 + cards.length * turn + 300);
 }
@@ -259,6 +263,24 @@ function handList() {
     <p class="hint">Each upgrade turns over ${OFFER_SIZE} mares from the grade above, and you keep one in her place.</p>
     <ul class="mh-list">${S.hand.filter(canUpgrade).map(row).join("")}</ul></details>`;
 }
+// (owner, 29 Nov: "i would just have the 3 + the option for an extra one.. which when you click you select which deck.
+// tighten it up"): with a dealt hand, the extra mare is a fourth tile beside your three; tapping it asks which deck
+function extraTile() {
+  if (!handOn() || extraLeft() <= 0 || S.offer) return "";
+  const full = paidMares() >= MARE_CAP, cheapest = Math.min(...PILES.map(p => p.price)), why = full ? "Your stud is full" : cheapest > S.budget ? "Not enough money left" : "";
+  return `<button class="xmare" type="button" data-xmare="1" ${why ? "disabled" : ""}><span class="xm-plus" aria-hidden="true">+</span><b>One more mare</b><small>${why || `Choose a deck: see ${offerSize()} of its mares and keep one`}</small></button>`;
+}
+function extraMarePick() {
+  const full = paidMares() >= MARE_CAP;
+  kpShow(`<div class="kp-k">The National Stud</div><h2 id="kpT">One more mare</h2>
+    <p class="xm-p">Choose a deck. You pay its price, see ${offerSize()} of its mares, and keep the one you want.</p>
+    <div class="mdecks xm-decks">${PILES.map(p => mareDeckBtn(p, full)).join("")}</div>`, "xm-kp");
+}
+function mareDeckBtn(p, full) {
+  const left = pileLeft(p).length, why = full ? "Stud full" : !left ? "None left" : p.price > S.budget ? "Can't afford" : "";
+  return `<button class="mdeck ${p.id}" data-pile="${p.id}" ${why ? "disabled" : ""}>${mareStack(p.id, Math.min(3, left))}
+      <b>${p.name}</b><span class="pile-p">${money(p.price)}</span><small>${why || `${p.stars.join(" or ")} star${p.stars.length > 1 || p.stars[0] > 1 ? "s" : ""}`}</small></button>`;
+}
 function maresSale() {
   const full = paidMares() >= MARE_CAP;
   const pile = p => {
@@ -273,12 +295,7 @@ function maresSale() {
     return `<section class="sect msale" id="offer"><div class="sect-h"><h2 class="tb-h2">${sw ? `UPGRADING ${esc2(sw).toUpperCase()}` : `MARES SALE · ${p.name.toUpperCase()}`}</h2><span>${sw ? "Elite Mares: free" : `Paid ${money(p.price)}`}</span></div>
       <p class="offer-h">${S.offer.mares.length} mare${S.offer.mares.length === 1 ? "" : "s"} turned over from the ${p.stars.map(n => n + "★").join("–")} pile. ${sw ? `Keep one in place of ${esc2(sw)}, who goes back.` : "Keep one; the others go back."}</p>
       <div class="offers flip">${S.offer.mares.map(offerCard).join("")}</div></section>`; }
-  if (handOn()) {
-    if (extraLeft() <= 0) return "";
-    return `<section class="sect msale"><div class="sect-h"><h2 class="tb-h2">ONE MORE MARE</h2><span>You may buy one extra: pay the price, see ${offerSize()} from that pile and keep the one you want</span></div>
-    <div class="mdecks">${PILES.map(pile).join("")}</div>
-    ${full ? `<p class="hint">Your stud is full at ${MARE_CAP} mares.</p>` : ""}</section>`;
-  }
+  if (handOn()) return "";
   return `<section class="sect msale"><div class="sect-h"><h2 class="tb-h2">MARES SALE</h2><span>Pay the price, see ${offerSize()} mares from that pile and keep the one you want</span></div>
     <div class="piles">${PILES.map(pile).join("")}</div>
     ${full ? `<p class="hint">Your stud is full at ${MARE_CAP} mares.</p>` : ""}</section>`;

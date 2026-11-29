@@ -853,7 +853,8 @@ document.addEventListener("click", e => {
   if (d.stallion) { S.selStallion = S.selStallion === d.stallion ? null : d.stallion; save(); render();
     const b = document.getElementById("bstrip"); if (b) b.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); return; }
   if (d.trip) { S.trip = d.trip; save(); render(); return; }
-  if (d.pile) { drawPile(d.pile); save(); render(); BOARD.Sound.whinny(); return; }
+  if (d.xmare) { extraMarePick(); return; }
+  if (d.pile) { if (typeof kpClose === "function") kpClose(); drawPile(d.pile); save(); render(); BOARD.Sound.whinny(); setTimeout(() => { const o = document.getElementById("offer"); if (o) o.scrollIntoView({ block: "center", behavior: "smooth" }); }, 200); return; }
   if (d.cplay) { try { localStorage.setItem(PLAY_KEY, d.cplay); } catch (err) {} kpClose(); const f = UI.cpThen; UI.cpThen = null; if (f) f(); paintMenu(true); return; }
   if (d.mdraw) { const n = d.mdraw === "all" ? (dealHand(), null) : drawHandMare(d.mdraw); UI.mareDrew = n;
     if (n) { const m = byName(n); toast(`${m.name} (${m.stars}★) joins your stud`); }
