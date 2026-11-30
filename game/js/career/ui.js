@@ -799,7 +799,12 @@ function optGroups(h, per) {
   for (let w = S.week; w <= S.week + 2 && w <= C.NW; w++) { const list = all.filter((o) => o.r.m.week === w); if (!list.length) continue;
     const best = list[0].v.claim ? null : list[0]; let rich = null; for (const x of list) if (!x.v.claim && x.v.win >= 0.06 && (!rich || x.v.ev > rich.v.ev)) rich = x; if (rich === best) rich = null;
     const show = list.slice(0, per[w - S.week]); if (rich && !show.includes(rich)) show.push(rich); const cur = list.find((o) => h.entries[o.r.m.date] === o.r.id); if (cur && !show.includes(cur)) show.unshift(cur);
-    out.push(`<div class="kday">${w === S.week ? "This week" : w === S.week + 1 ? "Next week" : "In two weeks"} · ${esc(weekPhrase(w))}${list.length > show.length ? ` · ${list.length} open to ${him(h)}` : ""}</div><div class="rows">${show.map((o) => optRow(h, o, h.entries[o.r.m.date] === o.r.id, o === best ? "Best chance" : o === rich ? "Big prize" : "")).join("")}</div>`); }
+    // (owner, 30 Nov, a Greenham winner offered only £5,000 novices in Royal Ascot week: "I know there are some big 3yo
+    // group races") the week's big races he can run in are always shown too, best for him first: up to three Group and
+    // Listed races, so the choice between an easy win and a big day is the player's
+    const big = list.filter((o) => /^(Group|Listed)/.test(o.r.type) && !o.v.claim && !show.includes(o)).sort((a, b) => b.v.lv - a.v.lv || b.v.ev - a.v.ev).slice(0, 3);
+    show.push(...big);
+    out.push(`<div class="kday">${w === S.week ? "This week" : w === S.week + 1 ? "Next week" : "In two weeks"} · ${esc(weekPhrase(w))}${list.length > show.length ? ` · ${list.length} open to ${him(h)}` : ""}</div><div class="rows">${show.map((o) => optRow(h, o, h.entries[o.r.m.date] === o.r.id, o === best ? "Best chance" : o === rich ? "Big prize" : big.includes(o) ? "Big race" : "")).join("")}</div>`); }
   return out.join("");
 }
 function optRow(h, o, cur, tag) {

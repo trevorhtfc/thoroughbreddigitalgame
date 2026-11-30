@@ -742,7 +742,10 @@ function barred(S, h, r) {
 const goingOf = (S, r) => (r.m.week === S.week ? S.going[r.m.i] : null);
 // The rules' copy of a calendar race, with its field of rivals. It is made the first time anyone looks and kept in the
 // save (S.cards), so the racecard a player studies is the race that is run.
-const raceOf = (S, r) => { use(S); return J.raceFor(S, r, r.m.aw ? null : goingOf(S, r)); };
+// (a card dealt before 30 Nov may carry a rival with one of your horses' names: it is renamed, once)
+const raceOf = (S, r) => { use(S); const c = J.raceFor(S, r, r.m.aw ? null : goingOf(S, r));
+  if (c && c.field && !c.named) { c.named = 1; for (const x of c.field) if (!x.star && R.nameMine(x.n)) x.n = R.rname({ sex: null, used: { has: (q) => c.field.some((y) => y.n === q) || R.nameMine(q) } }); }
+  return c; };
 function whyNot(S, h, r) { use(S); if (h.inj > 0) return "On the easy list"; return barred(S, h, r) || (R.eligible(h, raceOf(S, r)) ? null : "Not qualified for this race"); }
 // the trainer's view (the rules'), with what the hub adds: the entry fee, the claiming price, the going if it is known
 // ---------------------------------------------------------------- WEIGHTS: allowances and penalties

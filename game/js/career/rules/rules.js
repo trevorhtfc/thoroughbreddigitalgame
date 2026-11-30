@@ -106,7 +106,12 @@ const tripMod = (t, f) => { const o = tripOff(t, f); return -Math.min(35, 6 * o 
 // mile and a quarter or more is best two trips shorter, one bred for 7f to 1m1f one and a half shorter, both stretching a
 // little through the year; at three a half shorter (a whole one for a stayer) in the spring; from four, its own. A
 // sprinter is a sprinter from the start.
-const tripAt = (t, age, p) => { p = p || 0; if (t < 2) return t; const sh = age <= 2 ? Math.min(t - 1, (t >= 4 ? 2 : 1.5) - 0.5 * p) : age === 3 ? (t >= 5 ? 1 : 0.5) * (1 - 0.6 * p) : 0; return t - sh; };
+// (owner, 30 Nov: "distance wise listed at 7f-1m: is that the final distance? the races I can enter are not consistently
+// green for those", and a Guineas trial winner shown outclassed in the Guineas): the step down was too much and was
+// worked out in fractions, which the screens round off. Now a whole step or none: a two-year-old bred for 7f to 1m1f
+// starts a step shorter, one bred for 1m2f or more two shorter, each stretching through the year; at three only a
+// horse bred for 1m4f or more is still a step shorter in the spring. A miler at three is a miler (the Guineas is his race)
+const tripAt = (t, age, p) => { p = p || 0; if (t < 2) return t; const sh = age <= 2 ? Math.min(t - 1, t >= 4 ? 2 - 0.5 * p : 1 - 0.5 * p) : age === 3 ? (t >= 5 ? 1 - 0.6 * p : t >= 4 ? 0.5 * (1 - p) : 0) : 0; return Math.round(t - sh); };
 const tripLabel = t => TRIPS[t] + '–' + TRIPS[t + 1];
 function groundMod(gr, g) { if (g == null) return 0; const d = g < gr[0] ? gr[0] - g : g > gr[1] ? g - gr[1] : 0; return d === 0 ? 5 : d === 1 ? 0 : d === 2 ? -5 : -10; }
 const groundLabel = gr => gr[0] === gr[1] ? GOINGS[gr[0]] + ' only' : GOINGS[gr[0]] + ' to ' + GOINGS[gr[1]];
@@ -142,7 +147,8 @@ function rname(o) {
   const N = NM(); o = o || {};
   if (N) { const big = o.top && o.s != null && D.silks[o.s] && D.silks[o.s].t <= 2;
     const n = N.make({ rnd, sex: o.sex || (rnd() < 0.65 ? 'c' : 'f'), used: o.used, grand: big, style: big ? silkStyle(o.s) : null }); if (n) return n; }
-  return pick(D.NA) + ' ' + pick(D.NB);
+  for (let i = 0; i < 30; i++) { const n = pick(D.NA) + ' ' + pick(D.NB); if (!o.used || !o.used.has(n)) return n; }
+  return pick(D.NA) + ' ' + pick(D.NB) + ' ' + ri(2, 9);
 }
 function randGround() { const w = +wpick({ 1: 25, 2: 45, 3: 30 }); const lo = clamp(Math.round(1.6 + gauss() * 1.2), 0, 5 - w); return [lo, lo + w - 1]; }
 
@@ -274,6 +280,9 @@ function std(r) {
   }
 }
 const NRUN = { S: [7, 11], MA: [8, 12], M: [8, 13], N: [7, 10], C6: [9, 14], C5: [9, 14], C4: [9, 14], C3: [9, 14], C2: [10, 15], H: [10, 16], HH: [14, 18], C: [6, 9], L: [7, 11], G3: [7, 10], G2: [6, 9], G1: [7, 12] };
+// (owner, 30 Nov, a race card with his horse in it twice: a rival had been given the very name of his runner, and the
+// race view, which matches runners by name, drew both in his colours) a rival never takes a name of yours, or one in use
+const nameMine = q => !!(S.used && S.used[q]) || S.horses.some(h => h.n === q) || (S.young || []).some(h => h.n === q);
 function genField(r) {
   const [a, b] = r.nrun || NRUN[r.cls], n = ri(a, b), out = [], hc = r.cap != null, top = r.cls === 'G1' || r.cls === 'G2' || r.cls === 'G3';
   const silk = () => { if (top || r.cls === 'L') { const t = +wpick(r.cls === 'G1' ? { 1: 50, 2: 30, 3: 15, 4: 5 } : { 1: 30, 2: 30, 3: 25, 4: 15 }); const c = D.silks.map((x, i) => [x, i]).filter(x => x[0].t === t); return pick(c)[1]; } return Math.floor(rnd() * D.silks.length); };
@@ -289,7 +298,7 @@ function genField(r) {
     if (hc) { const lo = r.cap - 14; or = Math.round(lo + Math.pow(rnd(), 0.8) * 14); ab = or + 0.5 + gauss() * 3.5; }
     else { ab = sd.mu + gauss() * sd.sd; if (sd.tout && rnd() < sd.tout) ab += 10; }
     const sk = silk();
-    out.push({ n: rname({ top, s: sk, sex: r.sx === 'F' ? 'f' : r.sx === 'C' ? 'c' : null, used: { has: q => out.some(y => y.n === q) } }), s: sk, ab: Math.round(ab * 10) / 10, or, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: r.cls === 'M' || r.cls === 'MA' ? (rnd() < 0.4 ? '' : '' + ri(2, 9) + (rnd() < 0.5 ? ri(2, 9) : '')) : form() });
+    out.push({ n: rname({ top, s: sk, sex: r.sx === 'F' ? 'f' : r.sx === 'C' ? 'c' : null, used: { has: q => out.some(y => y.n === q) || nameMine(q) } }), s: sk, ab: Math.round(ab * 10) / 10, or, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: r.cls === 'M' || r.cls === 'MA' ? (rnd() < 0.4 ? '' : '' + ri(2, 9) + (rnd() < 0.5 ? ri(2, 9) : '')) : form() });
   }
   return out;
 }
@@ -321,7 +330,11 @@ function view(h, r) {
   else if (k.gh) { const t = groundMod(k.gh, g); m += t; fit.gr = t > 0 ? 'y' : t === 0 ? 'm' : 'n'; if (!k.gsure) fit.grq = 1; } else fit.gr = 'q';
   if (k.build >= 1) { const t = trackMod(h.gs.build, ty, h.prof[ty]); m += t; fit.tr = t >= 0 ? 'y' : t > -3 ? 'm' : 'n'; if (k.build < 2) fit.trq = 1; } else fit.tr = 'q';
   m += GREEN[Math.min(3, h.craft)] + freshMod(h.fresh) + (h.jx || 0);   // h.jx: a host's jockey, in pounds (0 if none)
-  const est = estAb(h) + m, mine = est - (hc ? Math.max(h.or, floorOf(r)) : 0), rv = r.field.map(x => x.ab + (g == null ? 0 : groundMod(x.g, g)) - (hc ? x.or : 0));
+  // (owner, 30 Nov: a Greenham winner rated 107 "outclassed" in the Guineas and every Group race at Ascot: the trainer
+  // went only on his estimate of the horse underneath, below what it had just run to) what the horse showed last time
+  // counts too: it can run to its last figure, less a couple of pounds
+  const shown = (h.perfs || []).length && h.runs ? h.perfs[h.perfs.length - 1] - 2 : -Infinity;
+  const est = Math.max(estAb(h), shown) + m, mine = est - (hc ? Math.max(h.or, floorOf(r)) : 0), rv = r.field.map(x => x.ab + (g == null ? 0 : groundMod(x.g, g)) - (hc ? x.or : 0));
   const R = mk(h.id * 7919 + r.id * 31 + h.kv), N = 140; let win = 0, pl = 0;
   for (let i = 0; i < N; i++) { const me = mine + gauss(R) * 4.8 * LUCK; let ahead = 0; for (let j = 0; j < rv.length && ahead < 3; j++) if (rv[j] + gauss(R) * 4.5 * LUCK > me) ahead++; if (!ahead) win++; if (ahead < 3) pl++; }
   win /= N; pl /= N;
@@ -329,7 +342,7 @@ function view(h, r) {
   // (a red dot and 'Hard to beat' side by side reads as nonsense: with the trip, ground or track wrong as far as your
   // trainer knows, he won't call it better than in the mix)
   const red = fit.trip === 'n' || fit.gr === 'n' || fit.tr === 'n';
-  const lv = Math.min(red ? 2 : 4, win >= 0.4 ? 4 : win >= 0.22 ? 3 : win >= 0.085 ? 2 : pl >= 0.17 ? 1 : 0), label = ['Outclassed', 'Place chance', 'In the mix', 'Big chance', 'Hard to beat'][lv];
+  const lv = Math.min(red ? 2 : 4, win >= 0.4 ? 4 : win >= 0.22 ? 3 : win >= 0.085 ? 2 : pl >= 0.17 ? 1 : 0), label = lv === 0 && (pl >= 0.06 || win >= 0.02) ? 'Outsider' : ['Outclassed', 'Place chance', 'In the mix', 'Big chance', 'Hard to beat'][lv];   // ('Outsider': a long shot with a chance of a place, not hopeless)
   v = { win, pl, fit, label, lv, unsure, ev: (win + pl * 0.2) * r.p, low: hc && h.or < floorOf(r) }; VC.set(key, v); return v;
 }
 function options(h, races) { return races.filter(r => eligible(h, r)).map(r => ({ r, v: view(h, r) })).sort((a, b) => b.v.win + b.v.pl * 0.05 - a.v.win - a.v.pl * 0.05); }
@@ -657,7 +670,7 @@ function newYear() {
 const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, COURSE, TYPE, TIERS, CLS, CLASSICS, QUIRKS, QDESC, LAB, GREEN, COST, SD, BUYERS,
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   pubFig, fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
-  foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
+  rname, nameMine, foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
   pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, starsAt, mPeak, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);
