@@ -1253,20 +1253,23 @@ function trainersTable(S) {
 // of 3); claim: an apprentice's allowance in lb (counts for half, not in Group or Listed races); ret: the rival stable
 // that retains him (free to ride for you only when they have no runner); tier: your reputation tier before he'll ride
 // for you (one less in Listed and Group races).
-// (owner, 30 Nov: "jockey names as abbreviations of real jockeys, e.g. R Moore") the senior riders carry real jockeys'
-// names, as the racecard prints them; the apprentices and lesser riders are made up, in the same style
+// (owner, 30 Nov: "jockey names as abbreviations of real jockeys, e.g. R Moore", with this season's table of riders and
+// apprentices) the riders carry real jockeys' names as the racecard prints them, at a level from their wins and strike
+// rate; the apprentices claim their allowance; a few lesser riders are made up in the same style
 const JOCKS = [
-  ["R Moore", 5, 0, "Charles Hawtrey", 4], ["W Buick", 5, 0, "Declan Fitzmaurice", 4], ["O Murphy", 5, 0, "Sir Richard Ashby", 4],
-  ["T Marquand", 4, 0, "Henry Lacklan", 3], ["J Doyle", 4, 0, "Isabel Crowther", 3], ["H Doyle", 4, 0, null, 3], ["R Ryan", 4, 0, null, 3], ["D Tudhope", 4, 0, null, 2], ["S De Sousa", 4, 0, null, 2],
-  ["C Lee", 3, 0, null, 1], ["P Hanagan", 3, 0, null, 1], ["J Spencer", 3, 0, null, 1], ["S Levey", 3, 0, null, 1], ["L Morris", 3, 0, null, 1], ["D Allan", 3, 0, null, 1], ["H Crouch", 3, 0, null, 1], ["J Hart", 3, 0, null, 1],
-  ["B Garrod", 2, 7, null, 1], ["E Mackie", 2, 5, null, 1], ["H Dunne", 2, 5, null, 1], ["A Ward", 3, 3, null, 1],
+  ["W Buick", 5, 0, "Charles Hawtrey", 4], ["R Moore", 5, 0, "Declan Fitzmaurice", 4], ["O Murphy", 5, 0, "Sir Richard Ashby", 4],
+  ["J Doyle", 4, 0, "Henry Lacklan", 3], ["T Marquand", 4, 0, "Isabel Crowther", 3], ["C Fallon", 4, 0, null, 3], ["J Hart", 4, 0, null, 3], ["D Tudhope", 4, 0, null, 2], ["S Osborne", 4, 0, null, 2],
+  ["C Lee", 3, 0, null, 1], ["L Morris", 3, 0, null, 1], ["D Allan", 3, 0, null, 1], ["D Probert", 3, 0, null, 1], ["C Beasley", 3, 0, null, 1], ["J Mitchell", 3, 0, null, 1], ["P Mulrennan", 3, 0, null, 1], ["S De Sousa", 3, 0, null, 1],
+  ["L Young", 2, 7, null, 1], ["H Vigors", 2, 5, null, 1], ["J Dickson", 2, 5, null, 1], ["J Callan", 3, 3, null, 1],
   ["M Cole", 2, 0, null, 1], ["D Fryer", 1, 0, null, 1], ["G Lusk", 1, 0, null, 1]];
 // the old names (careers saved before 30 Nov are renamed: the same rider, the same record)
 const JOCKS_WAS = ["Rory Delahaye", "William Saxby", "Ciaran Moorcroft", "Tom Ashwell", "Daniel Pryce", "Rachel Turnbull", "Luke Fennimore", "Jack Galbraith", "Oisin Malloy", "Callum Rennie", "Kieran Shawcross",
   "Ben Thorne", "Paddy Kerrigan", "Josh Varley", "Sam Wedderburn", "Megan Holt", "Graham Lyle", "Billy Garrod", "Ellie Mackie", "Harry Dunne", "Aisling Ward", "Martin Cole", "Dean Fryer", "Gavin Lusk"];
-// the next 26 of the weighing room, best first (2 champions, 7 top jockeys, 17 journeymen)
-const JREAL = ["J Crowley", "K Shoemark", "R Kingscote", "D Egan", "J Fanning", "B Curtis", "P Mulrennan", "A Kirby", "C Keane",
-  "P Cosgrave", "R Havlin", "L Keniry", "G Lee", "J Mitchell", "D Muscutt", "C Rodriguez", "J Watson", "S Kirrane", "K Stott", "D Probert", "T Eaves", "N Currie", "C Bishop", "R Mullen", "J Fortune", "C Fallon"];
+// the other fifty, in JMORE's order (2 champions, 7 top jockeys, 17 journeymen, 8 apprentices, 16 lesser riders); null
+// is a made-up name
+const JREAL = ["B Loughnane", "R Ryan", "M Ghiani", "D Egan", "H Crouch", "C Rodriguez", "R Havlin", "K Shoemark", "O Orr",
+  "R Hornby", "R Scott", "R Dawson", "J Watson", "D Muscutt", "F Marsh", "S Levey", "L Edmunds", "C Hutchinson", "S James", "H Davies", "J Mason", "K Stott", "PJ McDonald", "G Wood", "C Bishop", null,
+  null, null, "W Fentiman", "M Paetel", "R Elliott", "A Lewis", "J Nicholls", "C Whiteley"];
 // (owner, 22 Nov: "we need more jockeys if we're going to cover all the levels of racing") fifty more, made up from these
 // lists in a fixed order, so every career has the same weighing room: 2 champions, 7 top jockeys, 17 journeymen,
 // 8 apprentices, 16 lesser riders. Some of the best are retained by the big rival stables.
@@ -1293,8 +1296,8 @@ const JOCKN = [], JOCKO = [];
     let n = JREAL[i]; if (!n) do { n = JFIRST[(k * 7 + 3) % JFIRST.length][0] + " " + JLAST[(k * 11 + 5) % JLAST.length]; k++; } while (u.has(n)); u.add(n); JOCKN.push(n); }); }
 // a career saved before 30 Nov: its riders take their new names, and every record of them follows
 function jockRename(S) {
-  if (!S.jk || S.jk.n3) return; S.jk.n3 = 1; const map = {}; JOCKO.forEach((o, i) => { map[o] = JOCKN[i]; });
-  for (const j of S.jk.list) if (map[j.n]) j.n = map[j.n];
+  if (!S.jk || S.jk.n4) return; S.jk.n4 = 1; const map = {};
+  for (const j of S.jk.list) { const n = JOCKN[j.id - 1]; if (n && n !== j.n) { map[j.n] = n; j.n = n; } }
   const fix = (x) => { if (x && map[x.jockey]) x.jockey = map[x.jockey]; };
   for (const h of S.horses || []) (h.rec || []).forEach(fix); (S.results || []).forEach(fix); for (const h of S.hof || []) fix(h);
 }
