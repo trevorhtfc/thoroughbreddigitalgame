@@ -1395,6 +1395,37 @@ function paceGuess(S, h, r) {
   const f = raceOf(S, r).field, st = f.map((x) => x.st).concat([h.instr && h.instr[r.m.date] || h.style]), n = st.length, fr = st.filter((x) => x === "F").length / n;
   return fr >= 0.28 ? "fast" : fr <= 0.1 ? "slow" : "even";
 }
+// THE YARD'S PRIVATE WORD (owner, 29 Nov, of a horse that kept running below his ability and was then favourite for the
+// hardest race of his career: "he probably wouldn't be favourite, but we would secretly be confident of a good run";
+// "tie training, jockey reports etc all together so the narrative makes sense"). The betting goes on the form book (the
+// rules' pubFig); your trainer goes on the gallops, his estimate of what the horse can run to now, over today's trip as
+// he reads it. Seven pounds or more apart, he says so, to you only.
+function stableWord(S, h, r) {
+  use(S); const pf = R.pubFig(h); if (pf == null || !h.k) return null;
+  const tNow = R.tripAt(h.k.trip ? h.gs.trip : h.trip, h.age, S.prog), today = R.estAb(h) + R.tripMod(tNow, r.f), d = today - pf, hc = hcapLike(r);
+  const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", st = formStory(S, h);
+  if (d >= 7) return { kind: "up", d: Math.round(d), text: `Between ourselves: ${he}'s working at home like a horse rated about ${Math.round(today)}, and the form book has ${him} at about ${Math.round(pf)}${hc && h.or != null ? `, racing off ${h.or}` : ""}.${st && st.main ? ` ${st.main}` : ""} The market goes on the form, so ${he}'ll be a bigger price than ${he} should be. I'm quietly confident of a good run.` };
+  if (d <= -7) return { kind: "down", d: Math.round(d), text: `Between ourselves: ${he}'s not working as well as ${his0(h)} form says. I'd not expect too much today.` };
+  return null;
+}
+const his0 = (h) => (h.sex === "f" ? "her" : "his");
+// THE FORM STORY: a horse's last five runs against his work at home, and what held each run back that fell short of it
+const WHY = { trip: (x) => (x.drag.short ? "the trip was too short" : "the trip was too far"), gr: () => "the ground was wrong", tr: () => "the track didn't suit", green: () => "greenness",
+  fresh: () => "not fresh enough (run too soon after the last)", pace: () => "the pace of the race was against", temp: () => "boiled over beforehand", q: () => "missed the break",
+  trouble: (x) => `trouble in running (about ${x.lost} length${x.lost === 1 ? "" : "s"} lost)`, none: () => "no clear reason: an off day" };
+function formStory(S, h) {
+  const runs = (h.rec || []).filter((x) => x.perf != null && x.home != null && x.drag).slice(-5); if (runs.length < 2) return null;
+  const below = runs.filter((x) => x.perf <= x.home - 5); if (below.length < 2) return null;
+  const tally = {}, egs = {};
+  for (const x of below) { let k = null, v = -2; for (const [a, b] of Object.entries(x.drag)) if (a !== "short" && b <= v) { v = b; k = a; }
+    if (!k && x.lost >= 1) k = "trouble"; k = k || "none"; const key = k === "trip" ? (x.drag.short ? "tripS" : "tripL") : k; tally[key] = (tally[key] || 0) + 1; egs[key] = x; }
+  const order = Object.entries(tally).sort((a, b) => b[1] - a[1]), He = h.sex === "f" ? "She" : "He", he = He.toLowerCase();
+  const words = order.map(([k, n]) => `${WHY[k.startsWith("trip") ? "trip" : k](egs[k])}${n > 1 ? ` (${n} runs)` : ""}`);
+  const top = order[0][0], fix = { tripS: `Step ${h.sex === "f" ? "her" : "him"} up in trip and ${he} should show it.`, tripL: `Drop ${h.sex === "f" ? "her" : "him"} back in trip and ${he} should show it.`, gr: "Wait for the ground that suits.",
+    fresh: "Give more time between runs.", tr: "Pick tracks that suit.", green: "Experience will sort that out.", trouble: "That's racing: the luck should even out.", none: "Sometimes they just don't run their race.", pace: "A truer pace would suit.", temp: "A quieter day, a smaller field, would help.", q: "Ask the jockey to be sharper out of the stalls." }[top] || "";
+  const his = h.sex === "f" ? "her" : "his", main = (below.length === runs.length ? `None of ${his} last ${runs.length} runs has shown what ${he} does at home` : `${below.length} of ${his} last ${runs.length} runs fell short of ${his} work at home`) + `: ${words.join("; ")}.`;
+  return { n: runs.length, below: below.length, top, words, fix, main };
+}
 // what the jockey says before the race: what he knows of the horse (from riding it, or from the form book), the race
 function preRace(S, h, r) {
   const jk = bookedFor(S, h, r), k = h.k, He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", his = h.sex === "f" ? "her" : "his";
@@ -1412,7 +1443,7 @@ function preRace(S, h, r) {
   // his advice
   let adv = null; if (k.style) { if (pace === "slow" && (h.style === "H" || h.style === "M")) adv = "P"; else if (pace === "fast" && h.style === "F") adv = "P"; }
   if (adv) out.push(adv === "P" ? `I'd keep ${him} a bit handier than usual today.` : "");
-  return { rode: rode.length, lines: out.filter(Boolean), pace, adv };
+  return { rode: rode.length, lines: out.filter(Boolean), pace, adv, secret: stableWord(S, h, r) };
 }
 function setInstr(S, hid, rid, st) { const h = horse(S, hid), r = RACES[rid]; if (!h || !r) return; h.instr = h.instr || {}; if (st) h.instr[r.m.date] = st; else delete h.instr[r.m.date]; }
 function engineFor(S, r, race, jx) {
@@ -1467,7 +1498,7 @@ function jockeyNote(S, h, r, race, m, me, res, craft0, evs) {
   else if (h.mat === "e" && h.age >= 4 && up <= 0 && seed % 3 === 0) out.push(`${He} feels the finished article. I don't think there's much improvement left in ${him}.`);
   // the ground, if it mattered, and any trouble in running
   if (race.g != null) { const gm = R.groundMod(h.gr, race.g); if (gm > 0 && (race.g <= 1 || race.g === 4)) out.push(`Loved the ground.`); else if (gm < 0) out.push(`${He} couldn't let ${himself(h)} down on that ${R.GOINGS[race.g].toLowerCase()} ground.`); }
-  for (const e of evs || []) { if (e.kind === "missed the break") { out.push(`${He} missed the break, which didn't help.`); break; } if (e.kind === "short of room" && e.lengths >= 1) { out.push(`Got shut in and lost a length or two at a vital stage.`); break; } }
+  for (const e of evs || []) { if (e.kind === "missed the break") { out.push(`${He} missed the break, which didn't help.`); break; } if (e.kind === "short of room" && e.lengths >= 1) { out.push(m && m.pos > 3 && me && me.btn >= 5 ? `Got shut in late, but we were beaten by then.` : roomCost(e) >= 2 ? `Got shut in at a vital stage: it cost us a couple of lengths.` : `Got a bit shut in, which cost us a length or so.`); break; } }
   return out.slice(0, 3).join(" ");
 }
 const himself = (h) => (h.sex === "f" ? "herself" : "himself");
@@ -1484,14 +1515,22 @@ function formFigs(h, n) {
   return str;
 }
 // what the 3D race showed about your runner, in the trainer's words (added to his debrief)
-function eventWords(h, evs) {
-  const He = h.sex === "f" ? "She" : "He", out = [];
+// (owner, 29-30 Nov: "still getting these comments, losing 9 lengths, 11 lengths"): the race's figure for a spell short
+// of room is the speed the horse wanted and couldn't use. A horse held up saves its energy and runs on once clear, so
+// that figure is several times what the trouble really cost (measured over 7,000 runners, about one length in thirty).
+// What the rider says is what it cost: a length or so, a couple of lengths at most, and nothing for a horse already beaten.
+const roomCost = (e) => (e.lengths >= 4 ? 2 : e.lengths >= 2 ? 1 : 0.5);
+const fromHome = (toGo) => (toGo >= 300 ? `${Math.round(toGo / 201.168)}f out` : toGo >= 120 ? "a furlong out" : "close home");
+function eventWords(h, evs, m) {
+  const He = h.sex === "f" ? "She" : "He", out = [], beaten = m && m.pos > 3 && (m.btn || 0) >= 5;
   for (const e of evs || []) {
     if (e.kind === "missed the break") out.push(`${He} missed the break.`);
-    if (e.kind === "short of room" && e.lengths >= 1) out.push(`${He} was short of room ${e.toGo >= 201 ? Math.round(e.toGo / 201.168) + "f" : "a furlong"} out and lost about ${Math.round(e.lengths)} length${Math.round(e.lengths) === 1 ? "" : "s"}.`);
+    if (e.kind === "short of room" && e.lengths >= 1) { const c = roomCost(e), w = fromHome(e.toGo || 0);
+      out.push(beaten ? `${He} was short of room ${w}, but ${he0(h)} was held by then: it made little difference.` : `${He} was short of room ${w}${c >= 2 ? " and it cost a couple of lengths" : c >= 1 ? " and it cost about a length" : ", which cost a little"}.`); }
   }
   return out.join(" ");
 }
+const he0 = (h) => (h.sex === "f" ? "she" : "he");
 
 // ---------------------------------------------------------------- race day
 function runners(S) { return S.horses.flatMap((h) => entriesIn(h, S.week).map(([d, rid]) => ({ h, r: RACES[rid] }))).sort((a, b) => (a.r.m.date + a.r.time).localeCompare(b.r.m.date + b.r.time)); }
@@ -1536,9 +1575,11 @@ function goRacing(S) {
     useLuck(); const race = raceOf(S, r), eng = engineFor(S, r, race, jx), craft0 = h.craft, or0 = h.or, gIdx = race.g;
     const ins = h.instr && h.instr[r.m.date], own = h.style; if (h.instr) delete h.instr[r.m.date];
     h.jx = (jx ? jx.adj : 0) + (fac(S).hill ? 1 : 0) + weightOf(S, r, h, true).adj - instrCost(h, ins); if (ins) h.style = ins;
+    const secret = stableWord(S, h, r);
     let res; try { res = R.runRace(weighed(S, r, race), [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; h.style = own; } const m = res.mine[0];
     if (ins && m.rev) for (const x of m.rev) if (x[0] === "Style") x[1] = R.LAB.style[own];   // (what the run showed is its own way of racing)
-    if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events); if (w && !m.inj) m.say += " " + w; }
+    if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events, { pos: m.pos, btn: m.pos === 1 ? 0 : (res.run.find((y) => y.you) || {}).btn }); if (w && !m.inj) m.say += " " + w; }
+    if (secret) { m.secret = secret; if (!m.inj && secret.kind === "up") m.say += m.pos <= 2 ? ` That's what ${h.sex === "f" ? "she" : "he"}'s been showing us at home.` : m.pos > 4 ? ` I can't explain that: ${h.sex === "f" ? "she" : "he"} works much better than this at home.` : ""; }
     // the jockey's word, and the run kept in the horse's record and the yard's results
     const me = res.run.find((y) => y.you), jock = jockeyNote(S, h, r, race, m, me, res, craft0, eng && eng.spec.events);
     if (jk) { const J = jocks(S), by = J.by[h.id] = J.by[h.id] || {}, t = (jk.s[S.yr] = jk.s[S.yr] || [0, 0]); by[jk.id] = (by[jk.id] || 0) + 1; jk.rides++; jk.mine++; t[0]++; if (m.pos === 1) { jk.wins++; jk.myWins++; t[1]++; }
@@ -1546,7 +1587,8 @@ function goRacing(S) {
       if (fee + share) pay(S, "Jockeys", `${jk.n} rode ${h.n}: ${fee ? "fee " + money(fee) : "retained"}${share ? ` and ${money(share)} of the prize` : ""}`, -(fee + share), h.id); }
     if (h.book) delete h.book[r.m.date];
     const run1 = { jockey: jk ? jk.n : "", yr: S.yr, s: S.season, day: r.m.date, rid: r.id, hid: h.id, name: h.n, pos: m.pos, of: res.run.length, btn: m.pos === 1 ? -(res.run[1] ? res.run[1].btn : 0) : me.btn,
-      going: r.m.aw ? "Standard" : (goingOf(S, r) || ""), or0, or1: m.orNew, prize: m.prize, odds: me.od, jock, say: m.say, winner: res.run[0].you ? null : res.run[0].n };
+      going: r.m.aw ? "Standard" : (goingOf(S, r) || ""), or0, or1: m.orNew, prize: m.prize, odds: me.od, jock, say: m.say, winner: res.run[0].you ? null : res.run[0].n,
+      perf: m.perf, home: m.home, drag: m.drag, lost: eng ? (eng.spec.events || []).filter((e) => e.kind === "short of room" && e.lengths >= 1).reduce((a, e) => a + roomCost(e), 0) : 0, secret: secret ? secret.kind : "" };
     (h.rec = h.rec || []).push(run1); (S.results = S.results || []).unshift(run1); if (S.results.length > 500) S.results.length = 500;
     // a long flight home takes something out of a horse (racing abroad, step 9)
     { const ab = abroadOf(r); if (ab && ab.long) { h.fresh = Math.max(10, h.fresh - 15); m.say += ` The long trip home will take a week or two out of ${h.sex === "f" ? "her" : "him"}.`; } }
@@ -1805,7 +1847,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, makeSale, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

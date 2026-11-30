@@ -403,7 +403,7 @@ export function runRace(race, runners, data, options = {}) {
   const order = Array.from({ length: n }, (_, i) => i);
   const events = [], kickedAt = new Float64Array(n).fill(NaN);
   const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), wideS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
-  const ev = { leader: -1, cand: -1, candT: 0, lastSwitch: new Float64Array(n).fill(-99), room: new Float64Array(n), roomFrom: new Float64Array(n).fill(NaN), roomLast: [], spells: [], weak: new Uint8Array(n) };
+  const ev = { leader: -1, cand: -1, candT: 0, lastSwitch: new Float64Array(n).fill(-99), room: new Float64Array(n), roomFrom: new Float64Array(n).fill(NaN), roomGo: new Float64Array(n), roomLast: [], spells: [], weak: new Uint8Array(n) };
   const pushFrame = () => keepFrames && frames.push(Array.from({ length: n }, (_, i) => [
     +x[i].toFixed(3), +(z[i] - MID).toFixed(3), +v[i].toFixed(3), effort[i], +atan2(vz[i], Math.max(v[i], 1)).toFixed(4)]));
   pushFrame();
@@ -414,7 +414,7 @@ export function runRace(race, runners, data, options = {}) {
     if (Number.isNaN(ev.roomFrom[i])) return;
     const last = ev.roomLast[i];
     if (last && ev.roomFrom[i] - last.until <= EV.ROOM_MERGE_S) { last.lost += ev.room[i]; last.until = t; }   // one spell, held up again
-    else ev.spells.push(ev.roomLast[i] = { t: ev.roomFrom[i], until: t, lost: ev.room[i], runner: i });
+    else ev.spells.push(ev.roomLast[i] = { t: ev.roomFrom[i], until: t, lost: ev.room[i], runner: i, toGo: ev.roomGo[i] });
     ev.roomFrom[i] = NaN; ev.room[i] = 0;
   };
   while (t < tLimit) {
@@ -672,7 +672,7 @@ export function runRace(race, runners, data, options = {}) {
       if (kick[i] && since[i] < P.LOST_RECOVER_S) {
         const l = Math.max(freeWant[i] - v[i], 0) * dt;
         lost[i] += l;
-        if (held[i] && Number.isNaN(ev.roomFrom[i])) ev.roomFrom[i] = t;     // a spell short of room starts
+        if (held[i] && Number.isNaN(ev.roomFrom[i])) { ev.roomFrom[i] = t; ev.roomGo[i] = D - x[i]; }     // a spell short of room starts (and how far from home)
         if (!Number.isNaN(ev.roomFrom[i])) ev.room[i] += l;
       } else closeRoom(i);
 
@@ -768,7 +768,7 @@ export function runRace(race, runners, data, options = {}) {
     };
   });
   // the events, in order, with the kicks that mattered and only the weakening that cost places
-  for (const sp of ev.spells) if (lenNow(sp.lost) >= EV.ROOM_MIN_LENGTHS) events.push({ t: sp.t, toGo: null, kind: "short of room", runner: sp.runner, lengths: +lenNow(sp.lost).toFixed(2) });
+  for (const sp of ev.spells) if (lenNow(sp.lost) >= EV.ROOM_MIN_LENGTHS) events.push({ t: sp.t, toGo: Math.max(0, Math.round(sp.toGo || 0)), kind: "short of room", runner: sp.runner, lengths: +lenNow(sp.lost).toFixed(2) });
   const placeOf = new Map(placed.map((p) => [p.runner, p.place]));
   for (const c of card) if (c.missed) events.push({ t: 0, toGo: D, kind: "missed the break", runner: c.i });
   const firstKick = card.map((c) => c.i).filter((i) => !Number.isNaN(kickedAt[i])).sort((a, b) => kickedAt[a] - kickedAt[b])[0];
@@ -803,7 +803,7 @@ function describe(e, name) {
     case "missed the break": return `${who} missed the break`;
     case "led": return `${who} leads early`;
     case "lead change": return `${who} takes the lead from ${name(e.from)}, ${where}`;
-    case "short of room": return `${who} short of room, ${where} (about ${e.lengths.toFixed(1)} L lost)`;
+    case "short of room": return `${who} short of room, ${where}`;
     case "switched": return `${who} switched ${e.side === "out" ? "out" : "to the inside"}, ${where}`;
     case "kicked": return `${who} ${e.first ? "kicks first" : "kicks"}, ${where}`;
     case "weakening": return `${who} weakening, ${where}`;

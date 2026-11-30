@@ -96,7 +96,10 @@ const nice = x => x < 10000 ? Math.round(x / 500) * 500 : x < 50000 ? Math.round
 function fIdx(f) { for (let i = 0; i < 7; i++) if (f <= TRIPF[i + 1]) return i + (f - TRIPF[i]) / (TRIPF[i + 1] - TRIPF[i]); return 7 + (f - 16) / 4; }
 function fLabel(f) { const m = Math.floor(f / 8), r = f - m * 8, fr = r % 1 ? (Math.floor(r) || '') + '½' : r; return (m ? m + 'm' : '') + (r ? fr + 'f' : ''); }
 const tripOff = (t, f) => { const i = fIdx(f); return Math.max(0, t - i, i - (t + 1)); };
-const tripMod = (t, f) => -Math.min(20, 5 * tripOff(t, f));
+// (owner, 30 Nov: "why would this horse be hard to beat when red on trip?" a 7f horse in a 1m3f novice): each step from
+// the best trip costs more than the last, as a sprinter simply doesn't get home over a middle distance: one step 5 lb,
+// two 13, three 27, up to 30
+const tripMod = (t, f) => { const o = tripOff(t, f); return -Math.min(30, 5 * o + 3 * Math.max(0, o - 1) ** 2); };
 // (owner, 29 Nov: "horses should increase distance as they get older: figured the peak on pedigree is 1m2f, you may start
 // over a mile ... they start a bit shorter and gradually progress up"): the trip a horse is best at now, from the one it
 // is best at in the end (t, a trip index) by its age and how far through the season it is (p): a two-year-old bred for a
@@ -117,6 +120,10 @@ const tier = () => { let t = 1; for (let i = 2; i <= 5; i++) if (S.rep >= TIERS[
 const T = () => TIERS[tier()];
 function ability(h, p) { if (p == null) p = S.prog; const g = GAP[h.mat][Math.min(9, Math.max(2, h.age))], k = h.age > PEAKAGE[h.mat] ? AGEING[h.con] || 1 : 1; return h.pot - h.trim - k * (g[0] + (g[1] - g[0]) * p); }
 const estAb = h => ability(h) + (h.k.pe - h.pot) * 0.8;       // what the trainer thinks the horse can run to today
+// what the public can see (owner, 29 Nov: "he probably wouldn't be favourite, but we would secretly be confident of a good
+// run"): the form book, the best two of a horse's last four runs. The betting goes on that, and only a little on what
+// the yard knows (a whisper from the gallops); null for a horse with fewer than two runs, priced on its pedigree and looks
+const pubFig = h => { const p = (h.perfs || []).slice(-4); if (p.length < 2) return null; const b = p.slice().sort((a, c) => c - a); return (b[0] + b[1]) / 2; };
 const he = h => h.sex === 'f' ? 'she' : 'he', him = h => h.sex === 'f' ? 'her' : 'him', his = h => h.sex === 'f' ? 'her' : 'his', He = h => h.sex === 'f' ? 'She' : 'He';
 function name() { for (let i = 0; i < 60; i++) { const n = pick(D.NA) + ' ' + pick(D.NB); if (!S.used[n]) { S.used[n] = 1; return n; } } return pick(D.NA) + ' ' + pick(D.NB) + ' ' + ri(2, 9); }
 const rname = () => pick(D.NA) + ' ' + pick(D.NB);
@@ -356,7 +363,8 @@ function runRace(r, mine, opts) {
     if (h.quirk === 'bigday' && (r.cls === 'G1' || r.cls === 'G2' || r.cls === 'HH')) { m.q += 3; c.flags.big = 1; }
     x.mean = ability(h) + m.trip + m.gr + m.tr + m.green + m.fresh + m.pace + m.temp + m.q + (h.jx || 0);
   }
-  { let tot = 0; for (const x of run) { x.pm = Math.exp(((x.you ? x.mean + gauss() * 3 : x.mean) - (hc ? x.or : 0)) / (4.4 * LUCK)); tot += x.pm; } for (const x of run) x.od = oddsOf(x.pm / tot); }
+  { let tot = 0; for (const x of run) { let v = x.mean; if (x.you) { const pf = pubFig(horse(x.hid)); v = (pf == null ? x.mean : pf + 0.25 * (x.mean - pf)) + gauss() * 2; }
+    x.pm = Math.exp((v - (hc ? x.or : 0)) / (4.4 * LUCK)); tot += x.pm; } for (const x of run) x.od = oddsOf(x.pm / tot); }
   if (decide) {
     const d = decide(run, r); pace = d.pace;
     run.forEach((x, i) => { const o = d.out[i]; x.fig = x.mean + o.form; x.pos = o.pos; x.btn = Math.min(40, o.btn); x.sc = -o.btn; });
@@ -402,6 +410,8 @@ function settle(h, r, x, run, c, res) {
   // horse's own mark plus the pounds it beat that rival by (or minus those it was beaten by), the rival having run to its
   // mark; in other races, the rival's known level plus the same. The runners that finished near it count most.
   const perf = resultFig(h, x, run, r, hc); h.perfs.push(Math.round(perf));
+  // what held it back, kept with the run (the horse's form story: why its runs fall short of its work at home)
+  out.perf = Math.round(perf); out.home = Math.round(estAb(h)); out.drag = { short: fIdx(r.f) < tripAt(h.trip, h.age, S.prog) ? 1 : 0, trip: m.trip, gr: m.gr, tr: m.tr, green: m.green, fresh: m.fresh, pace: m.pace, temp: m.temp, q: c.flags.slow ? -5 : m.q < 0 ? m.q : 0 };
   const close = pos <= 3 || x.btn <= 3;                 // only a run in the first three, or beaten under 3 lengths, can raise a mark
   if (h.or == null) { if (pos === 1 || h.runs >= 2) { const av = h.perfs.reduce((a, b) => a + b, 0) / h.perfs.length; h.or = Math.round(av - 1); if (pos === 1) h.or = Math.max(h.or, Math.round(perf - 3)); } }
   // rises (owner, 29 Nov: "big hikes for coming 3rd ... a consistent rule"): 0.6 of what the run says, and never more than
@@ -620,7 +630,7 @@ function newYear() {
 
 const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, COURSE, TYPE, TIERS, CLS, CLASSICS, QUIRKS, QDESC, LAB, GREEN, COST, SD, BUYERS,
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
-  fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
+  pubFig, fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
   pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, starsAt, mPeak, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
