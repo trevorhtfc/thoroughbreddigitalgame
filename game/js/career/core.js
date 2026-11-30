@@ -356,7 +356,7 @@ function drawGoing(S, m) {
 // best-bred of the year and Book 3 the bargain basement, whatever the size of your yard. The breeze-ups are forward
 // types (q.mat). The horses-in-training sales give a spread of ratings (q.pot: bands of potential, weighted; q.age).
 const SALES = {
-  4: { name: "The Craven Breeze-Up Sale", lots: [["breeze", 20]], q: { f: { 10000: 10, 30000: 30, 75000: 35, 125000: 18, 200000: 7 }, d: { 2: 25, 3: 35, 4: 27, 5: 13 }, mat: { e: 70, n: 30 } },
+  4: { name: "The Craven Breeze-Up Sale", lots: [["breeze", 20]], q: { f: { 10000: 15, 30000: 35, 75000: 35, 125000: 13, 200000: 2 }, d: { 2: 30, 3: 40, 4: 25, 5: 5 }, mat: { e: 70, n: 30 } },
     blurb: "The pick of the spring's two-year-olds: forward, ready to run, and each breezed two furlongs against the clock." },
   6: { name: "The Guineas Breeze-Up Sale", lots: [["breeze", 18]], q: { f: { 10000: 40, 30000: 45, 75000: 15 }, d: { 1: 20, 2: 35, 3: 35, 4: 10 }, mat: { e: 50, n: 50 } },
     blurb: "More two-year-olds ready to run, at kinder prices. Each has breezed two furlongs against the clock." },
@@ -620,6 +620,12 @@ function makeSale(S, def) {
     }
     lots.push(...got);
   }
+  // (owner, 30 Nov: "how likely would a horse with that potential be at the breeze-ups?") the best-bred horses mostly
+  // sell as yearlings or stay home, so the breeze-ups' pedigrees are a notch lower (SALES above); and the buyers watch
+  // the clock: the fastest breezers are bid up (the quickest about twice its pedigree price, the first three half as
+  // much again), the slow ones go cheaper. A talented horse that breezed slowly is the bargain; one that breezed fast isn't
+  { const B = lots.filter((l) => l.secs).sort((a, b) => a.secs - b.secs), n = B.length;
+    B.forEach((l, i) => { const f = i === 0 ? 2.1 : i < 3 ? 1.55 : i < n / 4 ? 1.25 : i >= n * 0.75 ? 0.75 : 1; l.rmax *= f; l.guide = R.nice(l.guide * (1 + (f - 1) * 0.6)); }); }
   lots.sort(catOrder);
   lots.forEach((l, i) => { l.id = i + 1; if (l.h) { l.h.colour = coatPick(S); l.read = firstRead(l.h, l); l.vet = l.kind === "hit" || l.kind === "breeze" ? vetNote(l.h) : scopeNote(S, l.h); } l.by = bidderFor(S, l); });
   freeNames(S, spare);
