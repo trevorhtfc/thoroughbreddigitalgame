@@ -317,11 +317,12 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
     whip(loops) { return !has("whip") || (loops + me.whipAt) % me.whipEvery === 0 ? 1 : 0; },   // loops: times the whip clip (two strides) has come round
     before() { if (dirty) { for (const x of touched) x.b.quaternion.copy(x.saved); dirty = false; } },
     // after the clips: step = seconds of the race gone by (0 in a held still), v m/s, e the effort 0..3 as he is riding
-    // now, phase = how far through the stride (0..1), tire 0..1, mud 0..1
-    after(step, v, e, phase, { tire = 0, mud = 0 } = {}) {
+    // now, phase = how far through the stride (0..1), tire 0..1, mud 0..1; far: drawn at its lightest detail level
+    after(step, v, e, phase, { tire = 0, mud = 0 } = {}, far = false) {
       clock += step;
       const go = sm(v, 2, 13), ph = phase * 6.283, t = clock;
       U.lifeFlow.value.x = go; U.lifeFlow.value.y = phase; U.lifeFlow.value.w = t; U.lifeMud.value = mud;
+      if (far) return;                                          // too small on screen for the rest to show
       for (const x of touched) x.saved.copy(x.b.quaternion);
       dirty = true;
       if (has("tail") && tail.length) {

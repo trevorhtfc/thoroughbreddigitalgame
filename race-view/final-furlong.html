@@ -2372,6 +2372,7 @@ window.__timeline = timeline;                                        // checking
 // For the horses' life (horse-life.js). Each runner's cruising speed: what it held through the body of the race (the
 // speed it beat four frames in five), against which it is seen to tire. And how muddy this ground is.
 const CRUISE = CARD.map((_, i) => { const vs = timeline.frames.map((f) => f[i][2]).filter((v) => v > 8).sort((a, b) => a - b); return vs.length ? vs[Math.floor(vs.length * 0.8)] : 16; });
+const WINNER = RESULT.placed && RESULT.placed.length ? RESULT.placed[0].runner : -1;
 const MUDDY = AW ? 0.12 : ({ Heavy: 1, Softer: 0.5, Good: 0.06 }[GOING] || 0);
 // The whole race, then the finish again side-on in slow motion, then round again (see the director below).
 const DIR_ = VIEW.raceDirector;
@@ -3044,7 +3045,7 @@ try {
     h.setTime((i * 0.137) % 0.48);
     scene.add(h.obj);
     LAYERS.horses.push(h.obj);
-    runners.push({ obj: h.obj, v2: h, effort: 0, mud: 0, extra: { tire: 0, mud: 0 } });
+    runners.push({ obj: h.obj, v2: h, effort: 0, mud: 0, extra: { tire: 0, mud: 0, salute: 0 } });
   }
   const clips = HORSE_V === "v2" ? [] : horse.animations;
   const lod = horseLight ? horseLod(horse, horseLight) : null;
@@ -3776,6 +3777,7 @@ function frame() {
     _p.set(wx - Math.cos(head) * 0.15, 0.04 + gy, wz + Math.sin(head) * 0.15); _q.setFromEuler(_e.set(-Math.PI / 2, 0, head - Math.PI, "YXZ")); _s.set(3.0, 1.05, 1);
     contact.setMatrixAt(i, _m.compose(_p, _q, _s));
     if (r.v2) {                                            // the v2 horse: its own riding, gallop and detail levels
+      r.extra.salute = i === WINNER && x > DIST + 6 ? 1 : 0;     // the winner's jockey punches the air once he is past the post
       if (r.v2.life) {                                     // life (horse-life.js): how tired it is and how much mud it has taken, read off the race
         // tired: being ridden, and going slower than it cruised earlier in the race
         r.extra.tire = x < DIST ? THREE.MathUtils.smoothstep(eff, 0.8, 2) * (1 - THREE.MathUtils.smoothstep(v / CRUISE[i], 0.9, 0.985)) : 0;

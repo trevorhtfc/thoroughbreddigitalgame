@@ -15,8 +15,8 @@ const V1 = "assets/model/racehorse-3d-model-clone1-";        // v2 reuses v1's n
 // painting multiplied by one of these (linear light; [1, 1, 1] = exactly as painted). Goggles stay dark.
 const SKIN = [[1.22, 1.17, 1.12], [1.1, 1.06, 1.03], [1, 1, 1], [1, 1, 1], [0.84, 0.78, 0.72], [0.6, 0.53, 0.46], [0.4, 0.34, 0.28]];
 const VARIETY = ["jky_crouch_low", "jky_crouch_high", "jky_elbows_out", "jky_hands_long", "horse_head_high", "horse_head_low", "horse_tail_high",
-  "jky_look_left", "jky_look_right", "jky_stand"];
-const MOMENTS = ["jky_look_left", "jky_look_right", "jky_stand"];   // not part of how he sits: they come and go (a look round, pulling up)
+  "jky_look_left", "jky_look_right", "jky_stand", "jky_salute"];
+const MOMENTS = ["jky_look_left", "jky_look_right", "jky_stand", "jky_salute"];   // not part of how he sits: they come and go (a look round, pulling up)
 
 function seeded(seed) {
   let s = (seed * 2654435761) >>> 0 || 1;
@@ -159,7 +159,7 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
   // a look round for dangers now and then while he is sitting quietly: some jockeys often, some hardly ever,
   // each with a side he favours. Cosmetic: from his seed and his own clock, never from the race.
   const glance = { every: 5 + rnd() * 14, left: 0.25 + rnd() * 0.5, next: 2 + rnd() * 12, t: 0, side: null, w: 0 };
-  let stand = 0;
+  let stand = 0, salute = 0;
   const cadence = life ? 0.985 + rnd() * 0.03 : 0.955 + rnd() * 0.09;   // a touch quicker or slower in the stride (with life, mostly from its size)
   const lag = rnd() * 0.04;                                  // the jockey's push a little before or after the stride
   const vigour = 0.85 + rnd() * 0.3;                         // how hard he rides for the same effort
@@ -176,7 +176,7 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
     },
     // speed m/s, effort 0..3 from the race timeline (0 quiet, 1 push, 2 drive, 3 whip); ease 0..1: pulling up
     // after the line (he stands in his irons)
-    // extra (with life on): { tire: 0..1 how tired the horse is, mud: 0..1 how much mud it has taken }
+    // extra: { tire: 0..1 how tired the horse is, mud: 0..1 how much mud it has taken (both with life on), salute: 0..1 the winner's salute }
     update(dt, v, eff, camera, step = dt, ease = 0, extra) {
       effort += (Math.min(3, eff) * (eff > 0.05 ? vigour : 1) - effort) * Math.min(1, dt * 2.2);
       horseEffort += (effort - horseEffort) * Math.min(1, dt * 1.5);   // the horse answers a beat later
@@ -197,6 +197,11 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
       // moments: standing in the irons as he pulls up; a look round while he sits quietly
       stand += (THREE.MathUtils.clamp(ease, 0, 1) * (1 - w) - stand) * Math.min(1, dt * 1.6);
       set("jky_stand", stand);
+      if (actions.jky_salute) {                                              // the winner, past the post: his whip hand punching the air
+        // (all the way up or not at all, bar the moment it takes his arm to get there: part-way it is not a pose)
+        salute += (((extra && extra.salute) || 0) * (1 - w) > 0.5 ? 1 : -1) * dt / 0.4; salute = THREE.MathUtils.clamp(salute, 0, 1);
+        set("jky_salute", THREE.MathUtils.smoothstep(salute, 0, 1));
+      }
       if (step > 0 && dt < 1) {
         glance.t += step;
         if (glance.side === null && glance.t > glance.next && e < 0.6 && w < 0.05 && stand < 0.1) { glance.side = rnd() < glance.left ? "jky_look_left" : "jky_look_right"; glance.t = 0; }
@@ -214,7 +219,7 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
         const g = actions.gallop_v2, wt = actions.ride_whip ? actions.ride_whip.time : 0;
         if (wt < whipTime) whipLoops++;                                       // the whip clip has come round again: count it
         whipTime = wt;
-        life.after(step, v, e, g ? (g.time / g.getClip().duration) % 1 : 0, extra || undefined);
+        life.after(step, v, e, g ? (g.time / g.getClip().duration) % 1 : 0, extra || undefined, level === 2);   // (far off: no need to turn its ears and tail)
       }
       if (camera) {                                                          // on its own (the studio): detail by size on screen
         const frac = this.screenFrac(camera);

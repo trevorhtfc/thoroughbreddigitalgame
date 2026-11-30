@@ -1229,6 +1229,12 @@ if JOCKEY_SEAT == "story":            # (the tall seat is already partway up)
     ramp_pose("jky_stand", dict(BASE, hz=0.010, hx=-0.004, hp=-6.0, cp=-12.0, dp=10.0, wL=(-0.016, 0.0, 0.014), wR=(-0.016, 0.0, 0.014), eoL=0.008, eoR=0.008), JB)
 else:
     ramp_pose("jky_stand", dict(BASE, hz=0.016, hx=-0.006, hp=-9.0, cp=-17.0, dp=14.0, wL=(-0.030, 0.0, 0.022), wR=(-0.030, 0.0, 0.022), eoL=0.012, eoR=0.012), JB)
+# the winner's salute, past the post (owner, 30 Nov: jockeys that ride the race): his whip hand up, punching the air,
+# the stick upright; his shoulders open a little towards it. Only the arm, chest and head: the viewer adds it to
+# whatever else he is doing (standing in his irons). All of it or none: part-way the arm and stick are not a pose.
+SALUTE = [float(x) for x in os.environ.get("SALUTE", "0.030,-0.034,0.100").split(",")]     # the fist from the shoulder (forward, to his left, up)
+ramp_pose("jky_salute", dict(BASE, cy=-7.0, cr=3.0, dy=5.0, dp=4.0, wR=tuple((ARMP["R"][0] + Vector(SALUTE)) - ARMP["R"][2]), eoR=0.018,
+                             wdir=(-0.22, -0.10, 1.0), wmix=1.0), JB + ["jky_whip"])
 for pbn in pb:
     pbn.rotation_quaternion = (1, 0, 0, 0); pbn.location = (0, 0, 0)
 
@@ -1365,6 +1371,7 @@ rig = {
         "additive": "ramp clips like the variety poses, but faded in and out by the viewer rather than held",
         "jky_look_left": "a look round over his left shoulder (about 1.5 s: round, hold, back), now and then while he sits quietly", "jky_look_right": "the same, to his right",
         "jky_stand": "standing in his irons to pull up, once past the post",
+        "jky_salute": "the winner's salute, past the post: his whip hand punching the air (play at weight 1; fade in over about 0.4 s)",
     },
     "colours": "main material: vertex colour R = coat, G = points (mane, tail, lower legs), B = jockey's skin. Multiply the grey texture's light and shade by the chosen colour inside each. Silks material: the owner's v2 silks texture times the vertex colour (fabric creases).",
 }

@@ -167,7 +167,7 @@ let playing = !STILL, spinA = 0;
 document.getElementById("play").onclick = (ev) => { playing = !playing; ev.target.textContent = playing ? "Pause" : "Play"; };
 const clock = new THREE.Clock();
 const T0 = Number(params.get("t") || 0.1);
-const SPEED = Number(params.get("v") || 14.6), EXTRA = { tire: Number(params.get("tire") || 0), mud: Number(params.get("mud") || 0) }, EASE = Number(params.get("ease") || 0);   // checking aids (life)
+const SPEED = Number(params.get("v") || 14.6), EXTRA = { tire: Number(params.get("tire") || 0), mud: Number(params.get("mud") || 0), salute: Number(params.get("salute") || 0) }, EASE = Number(params.get("ease") || 0);   // checking aids (life)
 horses.forEach((h) => { h.update(5, SPEED, +document.getElementById("eff").value, null, 0, EASE, EXTRA); h.setTime(T0); });   // settle the riding first
 const LEVEL = params.get("level");
 let frames = 0;
