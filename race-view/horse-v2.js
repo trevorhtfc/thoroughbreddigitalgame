@@ -197,7 +197,7 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
       // moments: standing in the irons as he pulls up; a look round while he sits quietly
       stand += (THREE.MathUtils.clamp(ease, 0, 1) * (1 - w) - stand) * Math.min(1, dt * 1.6);
       set("jky_stand", stand);
-      if (actions.jky_salute) {                                              // the winner, past the post: his whip hand punching the air
+      if (life && actions.jky_salute) {                                      // the winner, past the post: his whip hand punching the air (with life on)
         // (all the way up or not at all, bar the moment it takes his arm to get there: part-way it is not a pose)
         salute += (((extra && extra.salute) || 0) * (1 - w) > 0.5 ? 1 : -1) * dt / 0.4; salute = THREE.MathUtils.clamp(salute, 0, 1);
         set("jky_salute", THREE.MathUtils.smoothstep(salute, 0, 1));
