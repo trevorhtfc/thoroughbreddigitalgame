@@ -58,7 +58,8 @@
   "additive": "ramp clips like the variety poses, but faded in and out by the viewer rather than held",
   "jky_look_left": "a look round over his left shoulder (about 1.5 s: round, hold, back), now and then while he sits quietly",
   "jky_look_right": "the same, to his right",
-  "jky_stand": "standing in his irons to pull up, once past the post"
+  "jky_stand": "standing in his irons to pull up, once past the post",
+  "jky_salute": "the winner's salute, past the post: his whip hand punching the air (play at weight 1; fade in over about 0.4 s)"
  },
  "colours": "main material: vertex colour R = coat, G = points (mane, tail, lower legs), B = jockey's skin. Multiply the grey texture's light and shade by the chosen colour inside each. Silks material: the owner's v2 silks texture times the vertex colour (fabric creases)."
 }
