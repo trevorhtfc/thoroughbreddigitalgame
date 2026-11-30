@@ -12537,8 +12537,41 @@
     1.9,
     2.5
    ],
-   "chance": 0.5
-  }
+   "chance": 0.15
+  },
+  "bushBelts": [
+   {
+    "from": 21.5,
+    "to": 25.0,
+    "every": 6.0,
+    "scale": [
+     0.4,
+     0.6
+    ],
+    "chance": 0.8
+   },
+   {
+    "from": 60.0,
+    "to": 100.0,
+    "every": 13.0,
+    "scale": [
+     0.55,
+     0.9
+    ],
+    "chance": 0.45
+   },
+   {
+    "from": 112.0,
+    "to": 160.0,
+    "every": 16.0,
+    "scale": [
+     0.6,
+     1.0
+    ],
+    "chance": 0.45
+   }
+  ],
+  "outerChance": 0.3
  },
  "stands": {
   "_about": "Country galloping course: gen_veranda_stand, victorian_pavilion, gen_veranda_wing, ring_pavilion_small (crib-sheet pieces, medium and smaller), from just past the post up the course, on one front line 18 m back from the outer rail.",
@@ -12607,29 +12640,29 @@
   "prelude": {
    "eye": [
     [
-     -150,
-     45,
-     140
+     -165,
+     24,
+     120
     ],
     [
-     -122,
-     42,
-     128
+     -140,
+     22,
+     112
     ]
    ],
    "at": [
     [
      53,
-     10,
-     -80
+     7,
+     -70
     ],
     [
      81,
-     10,
-     -82
+     7,
+     -72
     ]
    ],
-   "fov": 50,
+   "fov": 40,
    "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands on one side and the festival on the other"
   },
   "stallsAway": true,

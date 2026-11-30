@@ -1312,7 +1312,9 @@ document.addEventListener("input", (e) => { if (e.target.id !== "nmIn") return; 
 document.addEventListener("keydown", (e) => { if (e.target.id === "nmIn" && e.key === "Enter") { e.preventDefault(); ACT.ownName({ h: e.target.dataset.h }); } });
 function watch3D(X) {
   const r = C.RACES[X.hub.rid], V = X.view, rd = S.rd, h = S.horses.find((y) => y.id === X.hub.hid), me = myIcon();
-  const payload = { type: "race", course: V.file, race: V.key, going: V.going, seed: V.seed, handicap: V.handicap, title: r.name,
+  // (Derby day at Epsom: the crowd in morning dress, top hats and all)
+  const derbyDay = /^Epsom/.test(r.m.course || "") && Object.values(C.RACES).some((x) => x.m.date === r.m.date && /^Epsom/.test(x.m.course || "") && /\bDerby\b/.test(x.name) && !/Trial/i.test(x.name));
+  const payload = { type: "race", course: V.file, race: V.key, going: V.going, seed: V.seed, handicap: V.handicap, title: r.name, derbyDay,
     courseName: trackOf(r.m), surface: r.m.aw ? "aw" : "turf",
     sound: !!(B.Sound && B.Sound.on),
     kicker: `${day(r.m.date)} · ${trackOf(r.m)} · ${r.time}${rd.res.length > 1 ? ` · Race ${rd.i + 1} of ${rd.res.length}` : ""}`,

@@ -135,7 +135,13 @@ def dress(cid, fid, hand, size, S, L, C):
         "lawnDens": 0.3 if big else 0.22, "lawnFront": {"from": 0.8, "to": 10.0, "dens": 0.55 if big else 0.45},
         "lawnX": [chain[0] - 10, chain[1] + 10],
         "treesClearOfBuildings": 5.0,
-        "farBelt": {"from": 175.0, "to": 245.0, "every": 34.0, "scale": [1.9, 2.5], "chance": 0.5},
+        # (owner, 29 Nov: "fewer distant trees, more low and mid-height bushes to cut the long views") the far belt of big
+        # trees thinned to a few; low bushes just behind the boards, and mid-height bushes among and beyond the thinner trees
+        "farBelt": {"from": 175.0, "to": 245.0, "every": 34.0, "scale": [1.9, 2.5], "chance": 0.15},
+        "bushBelts": [{"from": 21.5, "to": 25.0, "every": 6.0, "scale": [0.4, 0.6], "chance": 0.8},
+                      {"from": 60.0, "to": 100.0, "every": 13.0, "scale": [0.55, 0.9], "chance": 0.45},
+                      {"from": 112.0, "to": 160.0, "every": 16.0, "scale": [0.6, 1.0], "chance": 0.45}],
+        "outerChance": 0.3,
     }
     if not big or sx1 - sx0 <= 80:                     # (a smaller course, or a short run-in: trees on past the stands)
         perimeter["gapTrees"].append({"note": "past the stands, up the course", "poly": [[chain[1] + 10, zs(30 + DIRT)], [runin + 60, zs(30 + DIRT)],
@@ -194,8 +200,11 @@ def dress(cid, fid, hand, size, S, L, C):
         targets[key] = round(fpf * d / F_ * k, 1)
     view = {
         "defaultRace": DEFAULT_RACE[fid], "feature": FEATURE[fid], "routeWords": words, "targets": targets,
-        "prelude": {"eye": [[round(-S["post_gap"] - 30), 45, round(zi * 140)], [round(-S["post_gap"] - 2), 42, round(zi * 128)]],
-                    "at": [[round((chain[0] + chain[1]) / 2 + 40), 10, round(side * 80)], [round((chain[0] + chain[1]) / 2 + 68), 10, round(side * 82)]], "fov": 50,
+        # (owner, 29 Nov: "course preview views show the gaps in the 3D world; use views that frame what's been built"):
+        # lower and tighter, so the stands, the trees behind them and the festival fill the picture and the far,
+        # empty land beyond stays out of it
+        "prelude": {"eye": [[round(-S["post_gap"] - 45), 24, round(zi * 120)], [round(-S["post_gap"] - 20), 22, round(zi * 112)]],
+                    "at": [[round((chain[0] + chain[1]) / 2 + 40), 7, round(side * 70)], [round((chain[0] + chain[1]) / 2 + 68), 7, round(side * 72)]], "fov": 40,
                     "note": "the overview, as Newbury's: high over the post-end bend, looking up the course with the stands "
                             "on one side and the festival on the other"},
         "stallsAway": True,

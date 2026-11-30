@@ -30,6 +30,7 @@ from shapely.prepared import prep
 DESIGNS = ["green", "cream", "navy", "white"]
 KINDS = ("oak_a", "oak_b", "oak_c", "wide_a", "wide_b")
 PARK = ("oak_a", "oak_b", "wide_a", "wide_b")
+BUSHY = ("oak_b", "oak_c", "wide_a", "wide_b")       # (kept low: scaled 0.4 to 1, as Sandown's bushes)
 BOARD_OFF = 20.0
 BOARD_GAP = 8.8  # (owner, 21 Nov: boards 8.4 m wide set every 6 m overlapped and flickered: now edge to edge, 6 x 1.4 + 0.4)
 BELT = (25.0, 55.0, 10.5, (1.1, 1.55), 0.88)          # from, to (m off the turf), spacing, scale, chance
@@ -112,7 +113,7 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
     around = outside.buffer(BELT_[1]).difference(outside.buffer(BELT_[0])).difference(plot.buffer(12))
     note["belt trees"] = fill(around, BELT_[2], BELT_[3], BELT_[4], belt=1)
     further = outside.buffer(OUTER_[1]).difference(outside.buffer(OUTER_[0])).difference(plot.buffer(12)).intersection(inside_grid)
-    note["outer trees"] = fill(further, OUTER_[2], OUTER_[3], OUTER_[4])
+    note["outer trees"] = fill(further, OUTER_[2], OUTER_[3], opts.get("outerChance", OUTER_[4]))
     for fl in opts.get("flats", []):         # ground colours given by the course (the dirt track, a lake, a plaza)
         S.flat(fl["colour"], [tuple(q) for q in fl["poly"]], fl.get("y", 0.03))
     note["flats"] = len(opts.get("flats", []))
@@ -120,6 +121,11 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
     if fb:                                   # beyond the thinner trees, seen from the overview and the high cameras)
         band = outside.buffer(fb.get("to", 260.0) + shift).difference(outside.buffer(fb.get("from", 170.0) + shift)).difference(plot.buffer(40)).intersection(inside_grid)
         note["far belt trees"] = fill(band, fb.get("every", 24.0), tuple(fb.get("scale", (1.7, 2.3))), fb.get("chance", 0.75), belt=1)
+    # (owner, 29 Nov, the generic courses: "fewer distant trees, more low and mid-height bushes to cut the long views"):
+    # bands of bushes (scrub: crowns only, the cheap far form) at given distances off the turf, outside the course
+    for bb in opts.get("bushBelts", []):
+        band = outside.buffer(bb["to"] + shift).difference(outside.buffer(bb["from"] + shift)).difference(plot.buffer(bb.get("plotClear", 12))).intersection(inside_grid)
+        note["bushes %d-%d m" % (bb["from"], bb["to"])] = fill(band, bb["every"], tuple(bb["scale"]), bb["chance"], belt=2, kinds=BUSHY)
 
     # behind the stand plot: a belt closing the view across the stands from the start and the infield cameras
     zb0, zb1 = side * (W + depth), side * (W + depth + 45.0)

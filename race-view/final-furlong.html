@@ -1044,10 +1044,14 @@ function buildLineStrips() {
   g.fillStyle = grd; g.fillRect(0, 0, 64, 1);
   const tex = new THREE.CanvasTexture(c);
   const W = COURSE.trackWidth;
+  // (owner, 29 Nov: "the finish-line strip is missing on a lot of courses"): on a course whose turf is laid over its
+  // ground (drapeTurf: the generic courses, Goodwood) the turf sits 2 cm up and is pulled towards the eye, which hid the
+  // strips laid 1.5 cm up. There they are laid above the turf and pulled further forward
+  const LIFT = RELIEF ? 0.06 : 0.015, PULL = RELIEF ? -14 : -4;
   const strip = (x, width, opacity) => {
-    const geo = new THREE.PlaneGeometry(width, W + 0.6).rotateX(-Math.PI / 2).translate(x, 0.015 + groundY(x, MID_Z), MID_Z);
+    const geo = new THREE.PlaneGeometry(width, W + 0.6).rotateX(-Math.PI / 2).translate(x, LIFT + groundY(x, MID_Z), MID_Z);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
+      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: PULL }));
     m.renderOrder = -1;                  // before the shadow catcher (which writes depth just above), so shadows fall on it
     LAYERS.ground.push(m); scene.add(m);
   };
@@ -1056,18 +1060,18 @@ function buildLineStrips() {
   for (const f of COURSE.straightMile.furlongPoles) {
     if (f.line) {                        // (real courses, 22 Nov) across the track from the rail at the pole, however the rail lies
       const [lx, lz, ax, az, w] = f.line, mx = lx + ax * w / 2, mz = lz + az * w / 2;
-      const geo = new THREE.PlaneGeometry(1.4, w + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, 0.015 + groundY(mx, mz), mz);
+      const geo = new THREE.PlaneGeometry(1.4, w + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, LIFT + groundY(mx, mz), mz);
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity: 0.26, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
+        polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: PULL }));
       m.renderOrder = -1; LAYERS.ground.push(m); scene.add(m);
     } else if (!(f.turn !== undefined && Math.abs(f.at[1]) > W + 3)) strip(f.at[0], 1.4, 0.26);
   }
   // a second winning line (Sandown's sprint course finishes at its own post): across the track at 'at' along 'across'
   for (const e of COURSE.extraPosts || []) {
     const [ax, az] = e.across, mx = e.at[0] + ax * W / 2, mz = e.at[1] + az * W / 2;
-    const geo = new THREE.PlaneGeometry(2.2, W + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, 0.015 + groundY(mx, mz), mz);
+    const geo = new THREE.PlaneGeometry(2.2, W + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, LIFT + groundY(mx, mz), mz);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity: 0.55, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }));
+      polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: PULL }));
     m.renderOrder = -1; LAYERS.ground.push(m); scene.add(m);
   }
 }
@@ -2075,8 +2079,11 @@ function buildCrowd(gltf, data, pieceAt) {
   const figures = SKITTLES ? gltf.scene.children.filter((o) => /^(gent|lady)_/.test(o.name))
                            : ["person_gent_tophat", "person_gent", "person_lady", "person_lady_b"].map((n) => gltf.scene.getObjectByName(n)).filter(Boolean);
   // about half the crowd are gentlemen in black top hats and tails (owner, 6 Nov 2026): the two top-hat
-  // figures are picked four times as often as the others
-  const weights = figures.map((f) => (SKITTLES && f.name.includes("_top") ? 4 : 1)), wsum = weights.reduce((a, b) => a + b, 0);
+  // figures are picked four times as often as the others. (owner, 29 Nov: "top hats in the crowd only at Ascot and
+  // Epsom on Derby day") elsewhere, and at Epsom on other days, only the odd one: a twentieth of the crowd
+  const FORMAL = COURSE_ID === "ascot" || (COURSE_ID === "epsom" && (GP ? (GP.derbyDay != null ? !!GP.derbyDay : /\bDerby\b/.test(GP.title || "") && !/Trial/i.test(GP.title || "")) : params.get("dress") !== "day"))
+    || params.get("dress") === "formal";
+  const weights = figures.map((f) => (SKITTLES && f.name.includes("_top") ? (FORMAL ? 4 : 0.1) : 1)), wsum = weights.reduce((a, b) => a + b, 0);
   const pickFig = () => { let r = rnd() * wsum, k = 0; while (r >= weights[k] && k < weights.length - 1) r -= weights[k++]; return k; };
   const byFig = figures.map(() => []);
   for (const s of spots) byFig[pickFig()].push(s);
