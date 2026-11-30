@@ -919,7 +919,8 @@ function withdraw(S, hid, day) {
 // Following one, the yard enters each race as its entries open (three weeks ahead); if one can't be made (a win since,
 // a new mark, a knock) the trainer re-plans the rest. Entries already made are kept in the plan.
 const PLANS = [["plan", "The trainer's plan"], ["high", "Aim high"], ["busy", "Keep busy"]];
-const CON_GAP = { tough: 16, sound: 22, del: 31 }, CON_RUNS = { tough: 8, sound: 6, del: 4 };
+// the least time between runs in a plan (the load of racing does the rest: a few runs close together, then a break)
+const CON_GAP = { tough: 9, sound: 13, del: 20 }, CON_RUNS = { tough: 8, sound: 6, del: 4 };
 const MONTHN = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const progOfWeek = (w) => Math.max(0, Math.min(1, (w - 1) / 32));
 const dayNo = (d) => Math.round(new Date(d + "T12:00:00Z") / 864e5);
@@ -1019,7 +1020,7 @@ function planSay(S, h, p, con) {
   if (p.tgt) { const t = p.tgt.r, e = stageEdge(S, h, t, S.yr), d = fmtDay(t.m.date, S.yr);
     out.push(`It all builds to ${theRace(t)} at ${t.m.course} on ${d}: ${e >= 2 ? `${he} should be right in the mix` : e >= -3 ? `${he}'ll need to find a few pounds, but ${he} could be` : e >= -10 ? `a big ask, ${he}'d need about ${Math.round(-e)} lb more` : `a dream for now, with about ${Math.round(-e)} lb to find, but young horses improve`}.`); }
   if (!p.runs) return h.age === 2 ? `${He} isn't ready: ${he} needs time to grow${h.gs && h.gs.trip >= 4 ? " and wants a trip" : ""}. Give ${him} this year and start next season.` : h.inj > 0 ? `${He} needs to get over the knock first. Nothing suits after that this year.` : `Nothing suits ${him} for the rest of the year. Give ${him} the winter.`;
-  out.push(con === "tough" ? `${He}'s tough and thrives on racing: a run every two or three weeks.` : con === "del" ? `${He}'s delicate and needs a month or more between runs, so only the races that matter.` : `A run every three weeks or so keeps ${him} sweet.`);
+  out.push(con === "tough" ? `${He}'s tough and thrives on racing: ${he} can run every week or two for a spell, then a short break.` : con === "del" ? `${He}'s delicate: two quick runs at most, then a long break, so only the races that matter.` : `${He} can back up two weeks apart three or four times, then wants three or four weeks off.`);
   if (!h.k.con) out.push(`(I'm still learning how much racing ${he} can take.)`);
   const gw = groundWant(h);
   if (gw === "soft") out.push(`${He} wants it soft, so the plan leans on the spring and the autumn, with a break in high summer.`);
@@ -1871,7 +1872,7 @@ function endWeek(S) {
   const train = autoTrain(S), c = { weeks: isWinter(S.week) ? (S.week === 38 ? 3 : 4) : 1 };
   rivalsRace(S);                                                 // the Group races you weren't in
   J.endWeek(S, c.weeks);                                         // rest: freshness comes back, injuries heal
-  for (const h of S.horses) { if (fac(S).walker) h.fresh = Math.min(100, h.fresh + 8 * c.weeks); if (fac(S).pool && h.inj > 0) h.inj = Math.max(0, h.inj - c.weeks); }
+  for (const h of S.horses) { if (fac(S).walker) h.fresh = Math.min(R.loadCap(h), 100, h.fresh + 8 * c.weeks); if (fac(S).pool && h.inj > 0) h.inj = Math.max(0, h.inj - c.weeks); }
   for (const row of train) { const h = horse(S, row.hid); if (h) Object.assign(row, fitWords(h)); }
   S.report = { yr: S.yr, week: S.week, rows: train, read: false }; rep.training = train.length;
   for (const x of S.rivals) x.pts += Math.round(rnd(S) * [0, 9, 4.5, 2, 0.8][x.tier] * c.weeks);

@@ -71,7 +71,7 @@ function devGain(h) {
   return Math.min(DEVMAX - (h.dv || 0), Math.max(g, patient));
 }
 const GREEN = [-6, -3, -1, 0];
-const COST = { tough: 34, sound: 46, del: 60 }, SD = { calm: 3.5, even: 4.5, hot: 6.2 };
+const COST = { tough: 26, sound: 30, del: 36 }, SD = { calm: 3.5, even: 4.5, hot: 6.2 };
 const BUYERS = ['Lord Marlowe', 'Ashcombe Stud', 'Glenveagh Racing', 'Mrs J. Tate', 'Kildare Lodge', 'The Castlebar Syndicate', 'Harcourt Bloodstock', 'Mr R. Fenwick'];
 
 let S = null;                                    // the game being played
@@ -358,7 +358,7 @@ const horse = id => S.horses.find(h => h.id === id);
 // type: 'work' (learn about the horse), 'school' (teach it) or 'easy' (freshen it). Returns { text, rev } or null if there was nothing to do. The host counts the gallops.
 function gallop(h, type) {
   if (h.inj > 0) return null; const k = h.k; let text = '', rev = [];
-  if (type === 'easy') { if (h.fresh >= 100) return null; h.fresh = Math.min(100, h.fresh + EASY_REC); text = `An easy fortnight for ${h.n}. ${He(h)} has freshened up nicely.`; }
+  if (type === 'easy') { if (h.fresh >= 100 && !(h.load > LOAD_FREE)) return null; h.load = Math.max(0, (h.load || 0) - 4); h.fresh = Math.min(loadCap(h), 100, h.fresh + EASY_REC); text = `An easy fortnight for ${h.n}. ${He(h)} has freshened up nicely.`; }
   else if (type === 'school') {
     if (h.quirk === 'slowstart' && k.quirk === 2) { h.quirk = null; h.cured = 1; text = `Hours in the stalls with ${h.n}. ${He(h)} is jumping out smartly now.`; rev.push(['Quirk', 'Slow starts cured']); }
     else if (h.craft < 3) { h.craft++; text = h.craft >= 3 ? `${h.n} knows ${his(h)} job now. A proper professional.` : `${h.n} is learning. ${He(h)} worked upsides and didn't flinch.`; rev.push(['Racecraft', h.craft >= 3 ? 'Professional' : 'Improving']); }
@@ -484,6 +484,14 @@ function settle(h, r, x, run, c, res) {
   // wear and tear
   const learn = h.quirk === 'learner' ? 2 : 1; h.craft = Math.min(3, h.craft + learn); const hadProf = h.prof[ty]; h.prof[ty] = Math.min(2, h.prof[ty] + learn);
   h.fresh = Math.max(0, h.fresh - COST[h.con] - (h.quirk === 'needstime' ? 12 : 0) - (g === 0 ? 6 : 0) - (r.f >= 14 ? 4 : 0)); h.last = S.clock;
+  // (owner, 30 Nov: "did the horse have a very tough race, little niggles of injury etc ... keen to avoid it just being
+  // repetitive"): a hard race (a close finish, a battle) takes more out, a hack-canter win less, a horse beaten a long way
+  // a little more; now and then a horse comes back with a niggle (a knock, a bit sore), worth an extra week or so
+  { const wm = pos === 1 ? (run[1] ? run[1].btn : 9) : 0, hard = (pos === 1 && wm < 0.75) || (pos > 1 && pos <= 3 && x.btn < 1), easy = pos === 1 && wm >= 3;
+    let ld = LOAD[h.con] + (c.pre < 75 ? 8 : 0) + (g === 0 ? 6 : 0) + (r.f >= 14 ? 5 : 0) + (hard ? 10 : 0) + (easy ? -8 : 0) + (pos > 3 && x.btn >= 10 ? 4 : 0);
+    if (hard) { h.fresh = Math.max(0, h.fresh - 6); out.hard = 1; }
+    if (!out.inj && rnd() < ({ tough: 0.05, sound: 0.08, del: 0.12 }[h.con] || 0.08)) { ld += 14; out.niggle = 1; }
+    h.load = (h.load || 0) + ld / rkOf(h); }
   const tired = c.pre < 50; if (rnd() < (tired ? 0.2 : h.con === 'del' ? 0.03 : 0.012)) { h.inj = ri(2, 4) * CFG.tpf; if (tired) h.trim += ri(1, 3); out.inj = h.inj; dvs(h).hurt = 1; }
   // the trainer's debrief
   const won = pos === 1, mg = won ? (run[1] ? run[1].btn : 9) : x.btn, why = [['trip', m.trip], ['gr', m.gr], ['tr', m.tr], ['green', m.green], ['fresh', m.fresh], ['pace', m.pace], ['q', c.flags.slow ? -5 : 0], ['temp', m.temp]].sort((a, b) => a[1] - b[1])[0];
@@ -498,6 +506,8 @@ function settle(h, r, x, run, c, res) {
   if (won && m.gr > 0 && g != null && (g <= 1 || g === 4)) t += ` ${He(h)} loved that ground.`;
   if (!out.inj && !won && m.tr < 0 && why[0] !== 'tr' && hadProf < 2 && ty !== 'g') t += ` ${He(h)} will handle the track better next time.`;
   if (out.over) t += ` That was more racing than a young horse should have in a season. It will have cost ${him(h)} a little for good.`;
+  if (out.niggle && !out.inj) t += ` ${He(h)}'s come back with a little niggle${pick([': a bit sore behind', ': a knock on a joint', ', a touch stiff'])}: nothing serious, but ${he(h)}'ll want an extra week or so.`;
+  else if (out.hard && !out.inj) t += ` That was a hard race: ${he(h)}'ll need a little longer to get over it.`;
   out.say = t; out.rev = rev; out.won = won;
   h.hist.push({ s: S.season, c: S.clock, n: r.n, co: r.co, cls: r.cls, d: r.f, g, pos, of: n, btn: Math.round(mg * 10) / 10, pr: prize });
   if (h.hist.length > 40) h.hist.shift();
@@ -508,9 +518,22 @@ function settle(h, r, x, run, c, res) {
 // (owner, 29 Nov: "freshness should be based on constitution: all mine seem to require the same pattern of racing"): a
 // tough horse gets over a race in a week, a sound one in a fortnight, a delicate one in three (REC a week; an easy week
 // on the gallops adds EASY_REC). The easy week used to add 30, which put every horse back in a week whatever it was.
-const REC = { tough: 18, sound: 12, del: 9 }, EASY_REC = 8;
-const recOf = h => REC[h.con] || 12;
-function rest() { for (const h of S.horses) { h.fresh = Math.min(100, h.fresh + recOf(h) * 2 / CFG.tpf); if (h.inj > 0) h.inj--; } }
+// TWO KINDS OF TIREDNESS (owner, 30 Nov: "it's a shame if it's just always 40 days for every horse ... you can do 2
+// races 2 weeks apart and then need a longer rest ... most trials are 2 weeks from the race ... back up a few times and
+// then get a longer rest"). A run takes the edge off (fresh, back in a week or two) and adds to the load of racing
+// (load, which goes slowly, a few points a week); a heavy load holds freshness down (above LOAD_FREE: a point of
+// freshness for each point of load), so a horse can back up a few times and then needs a longer break. Run once a
+// month and the load never builds. By constitution:
+//   tough:  the edge back in a week; four or five runs a week or two apart before a break
+//   sound:  the edge back in a week or two; three or four runs a fortnight apart, then three or four weeks off
+//   delicate: two quick runs at most, then a long break; even a run a month builds the load slowly
+const REC = { tough: 22, sound: 18, del: 14 }, EASY_REC = 8;
+const LOAD = { tough: 20, sound: 26, del: 34 }, LOAD_REC = { tough: 8, sound: 6, del: 5 }, LOAD_FREE = 35;
+const recOf = h => (REC[h.con] || 18) * rkOf(h);
+// (each horse its own pace, within its constitution: about 15% either way, fixed for the horse)
+const rkOf = h => { if (h.rk == null) { let x = 2166136261; for (const ch of String(h.n) + '|rk') x = Math.imul(x ^ ch.charCodeAt(0), 16777619); h.rk = Math.round((0.85 + ((x >>> 0) / 4294967296) * 0.3) * 100) / 100; } return h.rk; };
+const loadCap = h => 100 - Math.max(0, (h.load || 0) - LOAD_FREE);
+function rest() { for (const h of S.horses) { h.load = Math.max(0, (h.load || 0) - (LOAD_REC[h.con] || 6) * rkOf(h) * 2 / CFG.tpf); h.fresh = Math.min(loadCap(h), 100, h.fresh + recOf(h) * 2 / CFG.tpf); if (h.inj > 0) h.inj--; } }
 
 // ---------------------------------------------------------------- selling, retiring, the stud, the sales
 // what a horse would fetch (owner, 29 Nov: "a horse that won its first 2 races in maidens was only worth £30k: the value
@@ -663,7 +686,7 @@ function newYear() {
   const grew = [];
   for (const h of S.horses) { const g = devGain(h); if (g) { h.pot += g; h.dv = (h.dv || 0) + g; h.k.pe += g * 0.8; grew.push({ n: h.n, id: h.id, g }); } h.dvs = { r: 0, g: 0, over: 0, hurt: 0 }; }
   S.grew = grew;
-  for (const h of S.horses) { h.age++; h.fresh = 100; h.inj = 0; h.sr = 0; h.worked = 0; h.kv++; }
+  for (const h of S.horses) { h.age++; h.fresh = 100; h.load = 0; h.inj = 0; h.sr = 0; h.worked = 0; h.kv++; }
   const due = S.young.filter(y => y.due === S.season + 1); for (const y of due) { y.age = 2; S.horses.push(y); } S.young = S.young.filter(y => y.due !== S.season + 1);
   for (const m of S.mares) { m.age++; if (m.cover) { const s = sireOf(m.cover); if (s) { const y = foal(s, m, { bred: 1, cost: Math.round(s.fee * 0.4) }); y.due = S.season + 2; y.age = 0; S.young.push(y); m.foals++; } m.cover = null; } }
   S.mares = S.mares.filter(m => m.age < (m.retireAt || 21));   // broodmares breed until about twenty (was 16)
@@ -674,6 +697,6 @@ const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, C
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
   pubFig, fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
   rname, nameMine, foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
-  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, starsAt, mPeak, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
+  pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, starsAt, mPeak, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, LOAD, LOAD_REC, LOAD_FREE, loadCap, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
 })(typeof window !== 'undefined' ? window : globalThis);
