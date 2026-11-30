@@ -1138,13 +1138,15 @@ body.modal-open{overflow:hidden}
 .fc-name{display:grid;gap:4px}
 .fc-name span{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--tb-muted)}
 .fc-name input{font-family:var(--serif);font-weight:700;font-size:26px;text-align:center;text-transform:uppercase;padding:6px 8px;border:1.5px solid var(--tb-line);border-radius:var(--tb-radius);background:#fff;color:var(--tb-ink);width:100%}
+/* the quick game names its foals itself (js/names.js): the name is shown, not typed */
+.fc-name .fc-nm{display:block;font-family:var(--serif);font-weight:700;font-size:26px;line-height:1.15;text-align:center;text-transform:uppercase;padding:6px 0;color:var(--tb-ink)}
 .fc-ped,.fc-dev{text-align:center;font-size:15px;color:var(--tb-muted)}
 .fc-ped b,.fc-dev b{color:var(--tb-ink)}
 .fc-facts{display:flex;justify-content:center;gap:6px 16px;flex-wrap:wrap;font-size:14px;color:var(--tb-muted)}
 .fc-facts b{color:var(--tb-ink)}
 .fc-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .fc-small{margin:0;font-size:12.5px;color:var(--tb-muted);text-align:center}
-@media (max-width:700px){ .foal{grid-template-columns:1fr;padding:12px;gap:10px} .cardbox{height:min(58vh,480px);min-height:340px} .fc-name input{font-size:20px} }
+@media (max-width:700px){ .foal{grid-template-columns:1fr;padding:12px;gap:10px} .cardbox{height:min(58vh,480px);min-height:340px} .fc-name input,.fc-name .fc-nm{font-size:20px} }
 .hc{container-type:inline-size}
 .hc .ln{font-size:12px;font-weight:800;border-radius:2px;padding:3px 7px;text-align:center;line-height:1.25}
 .hc .ln.out{background:#e1efe4;color:var(--tb-green)}.hc .ln.in1{background:#f6ead1;color:#80601d}.hc .ln.in2{background:#f3dcd8;color:var(--tb-danger)}

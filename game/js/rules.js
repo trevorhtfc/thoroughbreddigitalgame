@@ -416,6 +416,23 @@ let FIELD_W = { open: { Weak: [0.3, 2, 4, 2], Average: [0.6, 3, 4, 1.5], Strong:
 // Group 3 35/25/40, Listed 25/27/48 (pure chance is 19/26/55). The pull fades down the field to nothing for the
 // lowest-rated. No colours are worn twice in one field.
 const SILK_TIER = [1, 2, 3, 1, 1, 2, 1, 4, 2, 2, 2, 3, 1, 2, 4, 3, 3, 1, 3, 1, 3, 2, 1, 4, 3, 4, 3, 4, 3, 3, 3, 2, 4, 4, 4, 3, 3, 4, 2, 4, 4, 2, 2, 1, 3, 2, 4, 3, 2, 3, 1, 4, 3, 2];
+// Each set of colours' id (silks/silks.json, the same order as SILKS): the name maker gives a big stable's star its
+// stable's own style of name (js/names.js, styleFor)
+const SILK_IDS = ["aga-khan", "alcohol-free", "amo-2", "ballydoyle-navy", "ballydoyle-orange", "ballydoyle-pink", "ballydoyle-purple", "black-white", "bradsell", "cheveley-park", "circus-maximus", "clipper-logistics", "desert-crown", "doha", "ebts-guard", "flamin-rib", "glen-sheil", "godolphin", "highclere", "judmonte", "king-power", "lake-forest", "liberty-lane", "lord-riddleford", "maroon-classic", "masrshamn", "middleham-park", "mill-reef", "nashwa", "nathaniel", "night-of-thunder", "oppenheimer", "orange-black", "phoenix-of-spain", "pink-white", "pink-white-blue", "poetic-flare", "purple-pink", "qatar", "red-white", "red-white-black", "royal", "sea-the-stars", "shadwell", "silkiewilie", "starlust", "strawbridge", "stradivarius", "swingalong", "wantan-2", "watnan", "white-blue", "wimbledon-hawkeye", "yellow-black-epilite"];
+// The runners' names (owner, 29-30 Nov: "a lot better / realistic / varied"): from the name maker (js/names.js), on a
+// stream of their own so the rest of the card is drawn exactly as before. In a Group race a big stable's runner (colours
+// of tier 1 or 2) mostly gets its stable's style: famous people, landmarks, cities and so on. The old two-word names are
+// still drawn first (and kept if the name maker isn't loaded), so the card's other numbers don't move.
+function nameField(opp, race, seed, named) {
+  if (typeof TBNAMES === "undefined") { opp.forEach(o => named.add(o.name)); return; }
+  const rnd = TBNAMES.makeRnd(seed + ":names:" + race.id), group = /^Group/.test(race.grade);
+  opp.forEach(o => {
+    const big = group && SILK_TIER[o.sk] <= 2, sex = race.sex === "F" ? "f" : race.sex === "C" ? "c" : rnd() < 0.65 ? "c" : "f";
+    const n = TBNAMES.make({ rnd, used: named, sex, grand: big, style: big ? TBNAMES.styleFor(SILK_IDS[o.sk]) : null });
+    if (n) o.name = n.toUpperCase();
+    named.add(o.name);
+  });
+}
 const SILK_PULL = { "Group 1": [12, 3.6], "Group 2": [4.5, 1.8], "Group 3": [2.6, 1.35], "Listed": [1.55, 1.2] };
 function dressField(opp, grade, X) {
   const pull = SILK_PULL[grade] || [1, 1], free = SILKS.map((_, k) => k), n = opp.length;
@@ -448,7 +465,7 @@ function drawGoing(seed) {
   return out;
 }
 function makeCard(seed, mix, ground) {
-  const R = rngFrom(seed), used = new Set();
+  const R = rngFrom(seed), used = new Set(), named = new Set();
   const nm = () => { for (let k = 0; k < 300; k++) { const n = (R.pick(NAME_A) + " " + R.pick(NAME_B)).toUpperCase(); if (!used.has(n)) { used.add(n); return n; } } return "RUNNER " + used.size; };
   const going0 = DAYS.map(() => R.pick(MEETING.goings));          // (still drawn, so the rest of the card comes out as before)
   const going = ground >= 2 && MEETING.goingOdds ? drawGoing(seed) : going0;
@@ -486,13 +503,14 @@ function makeCard(seed, mix, ground) {
     // Each is bred for this trip: the race is one of its two best distances.
     opp.forEach(o => { const up = X.r() < .5, lo = Math.max(0, Math.min(DISTANCES.length - 2, up ? race.step : race.step - 1));
       Object.assign(o, rollRacecard(X.r), { trip: [lo, lo + 1] }); });
+    nameField(opp, race, seed, named);
     return { opp, strength, count, myStall: (R.int(0, opp.length), X.int(0, opp.length)), pace: R.pick(["fast", "even", "even", "slow"]), seed: R.int(1, 2e9) };
   });
   // Unproven stallions: players see the stud-book stars; this game he is really a star better or worse
   const trueStars = rollTrueStars(() => R.r(), seeded(hashStr(seed + "|expansion stallions")));
   const mareOrder = MARES.map(m => m.name);
   for (let k = mareOrder.length - 1; k > 0; k--) { const j = Math.floor(R.r() * (k + 1)); [mareOrder[k], mareOrder[j]] = [mareOrder[j], mareOrder[k]]; }
-  return { seed, going, races, trueStars, mareOrder, oppNames: used };
+  return { seed, going, races, trueStars, mareOrder, oppNames: typeof TBNAMES === "undefined" ? used : named };
 }
 // Stud fee goes by the stars players see (the stud-book rating for an unproven stallion)
 const FEE_BY_STARS = { 1: 10000, 2: 30000, 3: 75000, 4: 125000, 5: 200000 };
@@ -988,9 +1006,17 @@ function sendBack(name) {
   S.budget += back; if (typeof ledger === "function") ledger("mares", -back);
   save(); return back;
 }
-function newName(rnd) {
+// A foal's name (owner, 29 Nov: "use the names in the bloodlines to inform auto names"; the quick game is auto names
+// only): from the name maker, on its sire's and dam's themes. a and b are the two numbers the old namer drew from the
+// foal's luck, so everything else about the foal comes out as before; the name maker gets a stream made from them.
+function newName(a, b, sire, dam, sex) {
   const taken = new Set([...CARD.oppNames, ...S.stable.map(h => h.name)]);
-  for (let k = 0; k < 300; k++) { const n = (NAME_A[Math.floor(rnd() * NAME_A.length)] + " " + NAME_B[Math.floor(rnd() * NAME_B.length)]).toUpperCase(); if (!taken.has(n)) return n; }
+  if (typeof TBNAMES !== "undefined") {
+    const n = TBNAMES.make({ sire, dam, sex: sex === "F" ? "f" : "c", rnd: TBNAMES.makeRnd(a + "|" + b + "|" + sire + "|" + dam), used: taken });
+    if (n) return n.toUpperCase();
+  }
+  const r = seeded(Math.floor(a * 2e9) ^ Math.floor(b * 1e9));
+  for (let k = 0; k < 300; k++) { const n = (NAME_A[Math.floor((k ? r() : a) * NAME_A.length)] + " " + NAME_B[Math.floor((k ? r() : b) * NAME_B.length)]).toUpperCase(); if (!taken.has(n)) return n; }
   return "FOAL " + (S.stable.length + 1);
 }
 function breed(sireName, damName, how, cost, lotRef) {
@@ -1002,7 +1028,7 @@ function breed(sireName, damName, how, cost, lotRef) {
   let id = "h" + hashStr(luckOf() + "|foal|" + sireName + "|" + damName).toString(36); while (S.stable.some(x => x.id === id)) id += "x";
   // a lot's sex was shown in the catalogue, so a bought foal is that colt or filly (the coin is still tossed, so the
   // rest of the foal is the same as ever)
-  const name = newName(rnd), toss = rnd() < .5 ? "F" : "C", sex = lot ? lotSex(lot) : toss;
+  const a = rnd(), b = rnd(), toss = rnd() < .5 ? "F" : "C", sex = lot ? lotSex(lot) : toss, name = newName(a, b, s.name, m.name, sex);
   const h = { id, name, sex, sire: s.name, dam: m.name,
     peakAge: f.peakAge, r: f.r, d: f.d, stay: f.stay, grounds: f.grounds, age: 2, portrait: 1 + Math.floor(rnd() * 12), coat: COATS[Math.floor(rnd() * COATS.length)], how, cost };
   h.verdict = verdictFor(h);
@@ -1011,7 +1037,8 @@ function breed(sireName, damName, how, cost, lotRef) {
 }
 function keepFoal(name) {
   const F = S.foal; if (!F) return;
-  const nm = name && String(name).trim().toUpperCase();
+  // (owner, 29 Nov: the daily challenge is auto names only) a typed name is taken only where the name maker isn't loaded
+  const nm = typeof TBNAMES === "undefined" && name && String(name).trim().toUpperCase();
   if (nm && !S.stable.some(h => h.name === nm) && !CARD.oppNames.has(nm)) F.h.name = nm;
   if (F.how === "bred") {
     S.budget -= F.cost; if (typeof ledger === "function") ledger("fees", F.cost);

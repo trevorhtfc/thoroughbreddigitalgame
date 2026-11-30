@@ -352,7 +352,7 @@ B.onChoose = (id) => { if (!id) return; B.choose(null); open(id); };
 B.cardFor = (id) => ({ title: (PLACE[id] || {}).title || "" });
 
 // ---------------------------------------------------------------- this week: the card on the board
-const TDI = { route: "horse-head", enter: "horse-head", sale: "gavel", report: "stopwatch", cover: "horseshoe", box: "stable", bank: "two-coins" };
+const TDI = { route: "horse-head", enter: "horse-head", sale: "gavel", report: "stopwatch", cover: "horseshoe", box: "stable", bank: "two-coins", name: "quill-ink" };
 // The gold button: today's racing if you have runners, else the next day (on the last day of a week, its end)
 function goLabel() { const n = C.todayRunners(S).length;
   if (S.rd) return "Back to the races";
@@ -382,7 +382,7 @@ function drawDock() {
     if (today.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>Race day: ${today.length} runner${today.length > 1 ? "s" : ""} today</b><span>${today.map((x) => esc(x.h.n) + " at " + x.r.m.course + ", " + x.r.time).join(" · ")}</span></span>${ARR}</button></li>`);
     else if (run.length) rows.push(`<li><button type="button" data-act="open" data-sheet="races"><span class="ic run">${ico("checkered-flag")}</span><span class="tx"><b>${run.length} runner${run.length > 1 ? "s" : ""} this week</b><span>${run.map((x) => esc(x.h.n) + " · " + day(x.r.m.date) + " at " + x.r.m.course).join(" · ")}</span></span>${ARR}</button></li>`);
     const sr = saleRow(); if (sr) rows.unshift(sr);
-    for (const t of b.td.filter((t) => t.k !== "enter" && (t.k !== "sale" || t.act))) rows.push(`<li><button type="button" ${t.act ? `data-act="${t.act}"` : t.hid ? `data-act="openHorse" data-h="${t.hid}"` : `data-act="open" data-sheet="${t.go}"`}${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
+    for (const t of b.td.filter((t) => t.k !== "enter" && (t.k !== "sale" || t.act))) rows.push(`<li><button type="button" ${t.act ? `data-act="${t.act}"${t.hid ? ` data-h="${t.hid}"` : ""}` : t.hid ? `data-act="openHorse" data-h="${t.hid}"` : `data-act="open" data-sheet="${t.go}"`}${t.go === "palace" ? ' data-tab="money"' : ""}><span class="ic">${ico(TDI[t.k])}</span><span class="tx"><b>${esc(t.text)}</b><span>${esc(t.sub)}</span></span>${ARR}</button></li>`);
     if (b.unread) rows.push(`<li><button type="button" data-act="open" data-sheet="news"><span class="ic quiet">${ico("scroll-unfurled")}</span><span class="tx"><b>${b.unread} new in the post</b><span>${esc(S.news.find((x) => !x.read).title)}</span></span>${ARR}</button></li>`);
     if (!rows.length) rows.push(`<li><button type="button" data-act="open" data-sheet="jockey"><span class="ic quiet">${ico("calendar")}</span><span class="tx"><b>Nothing needs doing</b><span>Look ahead in the calendar, or move on.</span></span>${ARR}</button></li>`);
   }
@@ -731,6 +731,7 @@ function horseView(h, kind, lot) {
     <div class="hcard"><div class="top" style="cursor:default">${hpic(h, true)}<span class="id"><b>${esc(h.n)}</b><i>${stage}${mine ? lastRan(h) : ""}${h.bred ? " · homebred" : ""} · by ${bl(h.sire)} (${sireTxt(h.sire, h.ss)}) out of ${bl(h.dam)} (${starTxt(h.ds)})</i>${h.age >= 2 ? formLine(h) : ""}</span>${h.age >= 2 ? rated(h) : ""}</div>
       ${mine ? `<div class="kfacts">${freshHtml(h)}</div><p class="say">“${note(h)}”</p>${planLine(h)}` : ""}</div>
     ${mine && h.age >= 2 ? `<div class="htabs">${HTABS.map(([k, n]) => `<button type="button" data-act="htab" data-k="${k}" class="${(UI.htab || "profile") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}`;
+  if ((mine || kind === "young") && C.nameable(S, h)) b += nameStrip(h);
   const tab = mine && h.age >= 2 ? UI.htab || "profile" : null;
   if (!tab || tab === "profile") b += `
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
@@ -750,6 +751,22 @@ function horseView(h, kind, lot) {
     ${h.sex === "c" && stud ? `<button class="btn line" type="button" data-act="retire" data-h="${h.id}">Retire him to stand as a stallion · +${money(R.studFee(h))}</button>` : ""}</div>`; }
   if (kind === "young") b += `<div class="rows" style="margin-top:14px">${h.stage === "ready" ? `<button class="btn" type="button" data-act="toYard" data-h="${h.id}" ${C.boxesFree(S) > 0 ? "" : "disabled"}>${C.boxesFree(S) > 0 ? "Move into the yard" : "No box free"}</button>` : ""}${saleBtn(h.id)}<button class="btn bad" type="button" data-act="askSell" data-h="${h.id}">Sell · ${money(C.youngValue(S, h))}</button></div>`;
   return b;
+}
+
+// NAMING (owner, 29 Nov): your horse's name can be changed until it first runs. The strip asks once (until you choose or
+// keep a name); after that a small button stays until the first run.
+function nameStrip(h) {
+  if (h.nm) return `<div class="rows nmrow"><button class="btn sm line" type="button" data-act="nameIt" data-h="${h.id}">${ico("quill-ink")}Change ${his(h)} name</button></div>`;
+  return `<div class="panel studway nmway"><div><b>${ico("quill-ink")}Name ${him(h)}</b><span>${esc(h.n)} is ${his(h)} name for now, made from ${his(h)} pedigree. Keep it, or choose another before ${he(h)} first runs.</span></div><button class="btn" type="button" data-act="nameIt" data-h="${h.id}">Choose a name</button></div>`;
+}
+function nameBody(h) {
+  const L = UI.names && UI.names.hid === h.id ? UI.names.list : (UI.names = { hid: h.id, list: C.nameIdeas(S, h.id, 4) }).list;
+  return `<div class="kday">Ideas from ${his(h)} pedigree</div>${L.map((n) => `<button class="kopt" type="button" data-act="setName" data-h="${h.id}" data-n="${esc(n)}"><span class="t"><b>${esc(n)}</b></span><span class="r"><small>Use this</small></span></button>`).join("") || `<div class="empty">No ideas left: type your own.</div>`}
+    <div class="rows" style="margin-top:8px"><button class="btn line" type="button" data-act="moreNames" data-h="${h.id}">More ideas</button></div>
+    <div class="kday">Or your own</div>
+    <div class="nmown"><input id="nmIn" class="cmn" data-h="${h.id}" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Up to 18 letters and spaces"><button class="btn" type="button" data-act="ownName" data-h="${h.id}">Use</button></div>
+    <p class="pk-note" id="nmWhy">Letters, spaces and apostrophes; no famous horse and nothing taken in this career.</p>
+    <div class="rows" style="margin-top:10px"><button class="btn line" type="button" data-act="keepName" data-h="${h.id}">Keep ${esc(h.n)}</button></div>`;
 }
 
 // HOW IT SHOULD DEVELOP (owner, 26 Nov: "the horse's progression worked out in the game engine, and players able to
@@ -833,7 +850,8 @@ function consignor(l) { const n = C.lotName(l), r = C.jhash(n, "cons");
 // the family, as the catalogue writes it under the 1st dam: her own racing and her best produce, dealt from her stars
 // (the same every time for the same mare)
 function family(damN, st, m) {
-  const r = (k) => C.jhash(damN, "fam" + k), N = (k) => { const A = R.D.NA || ["Silver"], B2 = R.D.NB || ["Arrow"]; return A[Math.floor(r(k + "a") * A.length)] + " " + B2[Math.floor(r(k + "b") * B2.length)]; };
+  const r = (k) => C.jhash(damN, "fam" + k), N = (k) => { if (window.TBNAMES) { const L = R.D.stallions, sire = L[Math.floor(r(k + "s") * L.length)]; const n = TBNAMES.make({ sire: sire && sire.n, dam: damN, sex: r(k + "x") < 0.5 ? "c" : "f", rnd: TBNAMES.makeRnd(damN + "|fam|" + k) }); if (n) return n; }
+    const A = R.D.NA || ["Silver"], B2 = R.D.NB || ["Arrow"]; return A[Math.floor(r(k + "a") * A.length)] + " " + B2[Math.floor(r(k + "b") * B2.length)]; };
   const own = [[62, 79], [80, 92], [93, 104], [105, 114], [115, 124]][st - 1] || [62, 79], or = Math.round(own[0] + r(1) * (own[1] - own[0])), wins = st <= 1 && r(2) < 0.4 ? 0 : 1 + Math.floor(r(3) * (st + 1));
   const bt = st >= 5 ? "Group" : st >= 4 ? "Listed" : "";
   // a mare new to the book (m.made) has her own racing, and one just out of training has had no foals yet
@@ -1287,6 +1305,11 @@ function cmBody() {
 // redraw the maker where it is (the sheet keeps its scroll)
 function cmRedraw() { const b = document.querySelector("#picker .pk-b"), y = b ? b.scrollTop : 0; drawPicker(); const b2 = document.querySelector("#picker .pk-b"); if (b2) b2.scrollTop = y; }
 document.addEventListener("input", (e) => { if (e.target.id === "cmName" && UI.cm) UI.cm.name = e.target.value; });
+// the name you type is checked as you go
+document.addEventListener("input", (e) => { if (e.target.id !== "nmIn") return; const w = $("nmWhy"), v = e.target.value.trim(); if (!w) return;
+  if (!v) { w.textContent = "Letters, spaces and apostrophes; no famous horse and nothing taken in this career."; w.className = "pk-note"; return; }
+  const c = C.nameCheck(S, +e.target.dataset.h, v); w.textContent = c.ok ? `${c.name}: that name is free.` : c.why; w.className = "pk-note " + (c.ok ? "good" : "bad"); });
+document.addEventListener("keydown", (e) => { if (e.target.id === "nmIn" && e.key === "Enter") { e.preventDefault(); ACT.ownName({ h: e.target.dataset.h }); } });
 function watch3D(X) {
   const r = C.RACES[X.hub.rid], V = X.view, rd = S.rd, h = S.horses.find((y) => y.id === X.hub.hid), me = myIcon();
   const payload = { type: "race", course: V.file, race: V.key, going: V.going, seed: V.seed, handicap: V.handicap, title: r.name,
@@ -1485,6 +1508,11 @@ function drawPicker() {
         ? `<button class="btn sm line" type="button" data-act="unconsign" data-k="${x.kind}" data-id="${x.id}">Take out</button>`
         : `<button class="btn sm" type="button" data-act="consign" data-k="${x.kind}" data-id="${x.id}" data-w="${w}">Enter</button>`}</span></div>`).join("") : `<div class="empty">Nothing of yours for this sale.</div>`)
       + `<div class="rows" style="margin-top:12px"><button class="btn" type="button" data-act="salePromptDone">Done</button></div>`;
+  } else if (p.kind === "name") {
+    const h = C.horse(S, p.hid) || S.young.find((y) => y.id === p.hid); if (!h || !C.nameable(S, h)) { UI.picker = null; wrap.hidden = true; return; }
+    const st = h.age < 1 ? "Foal" : h.age === 1 ? "Yearling" : `${h.age}-year-old`;
+    head = `<i>${st} ${h.sex === "f" ? "filly" : h.sex === "g" ? "gelding" : "colt"} · by ${esc(h.sire)} out of ${esc(h.dam)}</i><b>What shall we call ${him(h)}?</b><span>${esc(h.n)} for now. A name can be changed until ${he(h)} first runs.</span>`;
+    body = nameBody(h);
   } else if (p.kind === "sell") {
     const h = C.horse(S, p.hid) || S.young.find((x) => x.id === p.hid), v = h.stage ? C.youngValue(S, h) : C.valueOf(S, h);
     head = `<i>Sell</i><b>${esc(h.n)}</b><span>${h.stage ? "From the stud" : who(h)}</span>`;
@@ -1531,6 +1559,11 @@ const ACT = {
   blood: (d) => { UI.picker = { kind: "blood", n: d.n, back: UI.picker && UI.picker.kind !== "blood" ? UI.picker : UI.picker && UI.picker.back || null }; drawPicker(); },
   star: (d) => { UI.picker = { kind: "star", n: d.n, back: UI.picker && UI.picker.kind !== "star" ? UI.picker : UI.picker && UI.picker.back || null }; drawPicker(); },
   bloodBack: () => { const p = UI.picker; UI.picker = p && p.back ? p.back : null; drawPicker(); },
+  nameIt: (d) => { UI.picker = { kind: "name", hid: +d.h }; UI.names = null; drawPicker(); },
+  moreNames: (d) => { UI.names = { hid: +d.h, list: C.nameIdeas(S, +d.h, 4) }; drawPicker(); },
+  setName: (d) => { const err = act(() => C.rename(S, +d.h, d.n)); if (err) return toast(err, true); UI.picker = null; UI.names = null; drawPicker(); toast(`Named ${d.n}`); },
+  ownName: (d) => { const v = ($("nmIn") || {}).value || "", err = act(() => C.rename(S, +d.h, v)); if (err) { const w = $("nmWhy"); if (w) { w.textContent = err; w.className = "pk-note bad"; } return; } UI.picker = null; UI.names = null; drawPicker(); toast(`Named ${v.trim().replace(/\s+/g, " ")}`); },
+  keepName: (d) => { act(() => C.keepName(S, +d.h)); UI.picker = null; UI.names = null; drawPicker(); },
   pickSire: (d) => { UI.picker = { kind: "sire", mid: +d.m }; drawPicker(); },
   askSell: (d) => { UI.picker = { kind: "sell", hid: +d.h }; drawPicker(); },
   colours: (d) => { if (!window.SilksPaint) return toast("The colours maker hasn't loaded. Try again in a moment.", true);

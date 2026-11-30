@@ -394,7 +394,7 @@ function renderFoal() {
     <div class="fc-in">
       <div class="fc-kicker">${F.how === "bred" ? "Born at the stud" : "Knocked down to you at Tattersalls"}</div>
       <div class="fc-sex ${h.sex}">${h.sex === "F" ? "♀ FILLY" : "♂ COLT"}</div>
-      <label class="fc-name"><span>Name</span><input id="foalName" value="${esc2(h.name)}" maxlength="18" autocomplete="off"></label>
+      ${typeof TBNAMES === "undefined" ? `<label class="fc-name"><span>Name</span><input id="foalName" value="${esc2(h.name)}" maxlength="18" autocomplete="off"></label>` : `<div class="fc-name"><span>Name</span><b class="fc-nm">${esc2(h.name)}</b></div>`}
       <div class="fc-ped fc-wait">by <b>${esc2(h.sire)}</b> out of <b>${esc2(h.dam)}</b></div>
       <div class="fc-facts fc-wait"><span>Rated <b>${ratingAt(h, 2)}</b> as a 2YO</span><span>Best <b>${tripText(tripAt(h, 2))}</b></span><span>Likes <b>${h.grounds.join(", ")}</b></span><span>Projected peak <b>${h.peakAge}YO</b></span><span>Runs <b>${STYLE_NAME[h.style]}</b>, ${h.temper}</span><span><b>${FLEX_NAME[h.flex]}</b></span></div>
       <div class="fc-btns fc-wait fc-choose">${h.peakAge >= 3 ? `<button class="tb-btn" data-keepdev="${h.peakAge}">Develop to peak (${h.peakAge}YO)</button>` : ""}${h.peakAge === 4 ? `<button class="tb-btn ghost" data-keepdev="3">Develop to 3YO</button>` : ""}<button class="tb-btn ${h.peakAge >= 3 ? "ghost" : ""}" id="keep">${h.peakAge >= 3 ? "Save as a 2YO" : "Save to your stud farm"}</button>${agentButton(F)}</div>

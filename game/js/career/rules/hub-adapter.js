@@ -23,7 +23,7 @@ const TURF_WEEKS = 33;
 // The hub's data, in the rules' shape. A rival runner's `s` is then an index into CAREER_DATA.rivals (its owner and colours).
 function setup(D) {
   const prof = s => { const g = s.ground.map(x => GO[x]).filter(x => x != null); return { line: s.line || '', code: s.code || '', blocked: s.blocked || [], n: s.name, stars: s.stars, opt: Math.min(6, TRIP[s.opt] == null ? 3 : TRIP[s.opt]), peak: { '2YO': 'e', '3YO': 'n', '4YO': 'l' }[s.peak] || 'n', gr: g.length ? [Math.min(...g), Math.max(...g)] : [2, 3], fee: s.fee || 0 }; };
-  R.setData({ stallions: D.stallions.map(prof), mares: D.mares.map(prof), NA: D.nameA, NB: D.nameB, silks: D.rivals.map(r => ({ t: +r.tier || 3 })) });
+  R.setData({ stallions: D.stallions.map(prof), mares: D.mares.map(prof), NA: D.nameA, NB: D.nameB, silks: D.rivals.map(r => ({ t: +r.tier || 3, id: r.silk })) });
   R.CFG.tpf = 2;                                  // weekly turns: two to the fortnight (freshness, injuries and the "goes well fresh" gap all follow)
 }
 // how far through the turf season a week is (the rules' E.prog): 0 in week 1, 1 in week 33 and through the winter

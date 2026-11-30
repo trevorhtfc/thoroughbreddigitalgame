@@ -3,6 +3,7 @@ if (process.env.LUCK) globalThis.ENGINE_LUCK = +process.env.LUCK;
 // money holds up, and the trainer's chance chips are honest.   node game/tools/career_test.js [careers] [seasons]
 const path = require("path"), dir = path.join(__dirname, "../js/career");
 globalThis.window = globalThis;
+require(path.join(__dirname, "../js/names.js"));   // the name maker, as career.html loads it
 for (const f of ["data.js", "rules/rules.js", "rules/hub-adapter.js", "core.js"]) require(path.join(dir, f));
 const C = globalThis.CAREER, R = globalThis.TBRULES, N = +process.argv[2] || 12, SEASONS = +process.argv[3] || 6;
 // the race engine and its courses, as career.html loads them (NOENGINE=1: the rules' own roll instead)
