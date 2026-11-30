@@ -182,6 +182,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 if (STILL) { document.getElementById("bar").hidden = true; }
+window.__horses = horses; window.__THREE = THREE;      // checking aids
 window.__set = (t, eff) => { horses.forEach((h) => { h.setTime(t); h.update(0, SPEED, eff, camera, 0, EASE, EXTRA); if (h.hold && params.get("hold")) h.hold(params.get("hold"), +(params.get("holdw") || 1)); }); renderer.render(scene, camera); };
 frame();
 </script>
