@@ -3097,6 +3097,7 @@ try {
   // time each thing comes into shot, which stalled a frame or two mid-race and could tip Auto into dropping a level.
   // the uplift test, once everything stands in the scene (the horses too): the sun's shadow pictures, and its light on everything
   if (UPLIFT) UPLIFT.afterBuild({ scene, LAYERS, shadowCatcher, crowd: CROWD.figs, crowdShare: QUALITY[qLevel].crowd, sunOffset: SUN_OFFSET, renderer, quality: qLevel });
+  if (UPLIFT && UPLIFT.blades) UPLIFT.blades({ scene, LAYERS, quality: qLevel, groundY });      // (the turf's blades, close to)
   setGrade(GRADE.on);
   window.__stage = "preparing the graphics (shaders)";
   // (never wait more than 12 s for the graphics chip to prepare its shaders: some drivers never report back)
