@@ -50,6 +50,12 @@ far = [(p[0], p[1] - 600.0) for p in mid[::-1]]
 sprint_half = Polygon(mid + far).buffer(0).intersection(between)
 run_half = between.difference(sprint_half)
 pick = lambda g: max(getattr(g, "geoms", [g]), key=lambda q: q.area)
+# (owner, 29 Nov: "Sandown ... the festival zone is far too large": it ran the whole kilometre between the run-in and
+# the sprint course) only the stretch opposite the stands and the post: the run-in half from just past the post to
+# 240 m up the straight, the sprint half its post-end part (to 120 m); the rest is plain grass
+from shapely.geometry import box as _box
+run_half = run_half.intersection(_box(-120.0, -1e4, 240.0, 1e4))
+sprint_half = sprint_half.intersection(_box(-120.0, -1e4, 120.0, 1e4))
 run_half, sprint_half = pick(run_half), pick(sprint_half)
 rp = lambda g: [[round(x, 1), round(z, 1)] for x, z in g.simplify(2.0).exterior.coords[:-1]]
 
@@ -57,14 +63,14 @@ CF = REPO / "tools/course/real/sandown.json"
 cf = json.loads(CF.read_text())
 fz = cf["perimeter"]["festivals"]
 fz[0] = {"name": "the run-in infield: the half along the run-in, facing the stands", "kit": "infield",
-         "poly": rp(run_half.buffer(2.0)), "offTurf": 8.0, "dens": 0.05, "kitScale": 1.35,
+         "poly": rp(run_half.buffer(2.0)), "offTurf": 8.0, "dens": 0.05, "kitScale": 1.35, "ground": "patches", "patch": 3.0,
          "railCrowd": {"from": 1.5, "to": 8.0, "dens": 0.7},
          "balloonRows": {"n": 5, "gap": 10, "every": 110, "in": 7, "start": 40, "end": 60},
          "generated": "tools/course/real/sandown_zones.py"}
 side = {"name": "the run-in infield: the half along the sprint course, facing it", "kit": "standside",
-        "poly": rp(sprint_half.buffer(2.0)), "offTurf": 8.0, "dens": 0.05, "kitScale": 1.35,
+        "poly": rp(sprint_half.buffer(2.0)), "offTurf": 8.0, "dens": 0.05, "kitScale": 1.35, "ground": "patches", "patch": 3.0,
         "railCrowd": {"from": 1.5, "to": 8.0, "dens": 0.7}, "generated": "tools/course/real/sandown_zones.py"}
-if len(fz) > 2 and fz[2].get("generated"): fz[2] = side
-else: fz.insert(2, side)
+fz[:] = [f for f in fz if not f["name"].startswith("the run-in infield: the half along the sprint")]   # (the old one, wherever it was)
+fz.insert(1, side)
 CF.write_text(json.dumps(cf, indent=1))
 print("between %.0f m2: along the run-in %.0f m2, along the sprint %.0f m2" % (between.area, run_half.area, sprint_half.area))

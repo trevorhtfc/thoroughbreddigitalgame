@@ -679,93 +679,43 @@
     "kit": "infield",
     "poly": [
      [
-      -203.2,
-      2.3
+      242.0,
+      -103.7
      ],
      [
-      81.5,
-      1.4
+      121.1,
+      -88.5
      ],
      [
-      166.0,
-      -3.7
+      -120.6,
+      -70.2
      ],
      [
-      388.5,
-      -50.1
+      -121.9,
+      0.7
      ],
      [
-      412.6,
-      -58.9
+      128.0,
+      -1.7
      ],
      [
-      443.8,
-      -75.3
+      182.9,
+      -7.9
      ],
      [
-      605.8,
-      -186.7
-     ],
-     [
-      693.8,
-      -233.7
-     ],
-     [
-      711.0,
-      -245.9
-     ],
-     [
-      585.5,
-      -208.8
-     ],
-     [
-      386.3,
-      -134.7
-     ],
-     [
-      330.3,
-      -120.9
-     ],
-     [
-      143.5,
-      -90.9
-     ],
-     [
-      -98.8,
-      -73.6
-     ],
-     [
-      -205.3,
-      -59.0
-     ],
-     [
-      -320.9,
-      -57.5
-     ],
-     [
-      -311.7,
-      -41.1
-     ],
-     [
-      -294.5,
-      -22.6
-     ],
-     [
-      -277.3,
-      -11.5
-     ],
-     [
-      -258.0,
-      -4.5
+      240.6,
+      -18.9
      ]
     ],
-    "offTurf": 11.0,
+    "offTurf": 8.0,
     "dens": 0.05,
     "kitScale": 1.35,
+    "ground": "patches",
+    "patch": 3.0,
     "railCrowd": {
-     "from": 11.0,
-     "to": 18.0,
-     "dens": 0.6
+     "from": 1.5,
+     "to": 8.0,
+     "dens": 0.7
     },
     "balloonRows": {
      "n": 5,
@@ -775,78 +725,44 @@
      "start": 40,
      "end": 60
     },
-    "generated": "tools/course/real/sandown_zones.py",
-    "ground": "patches",
-    "patch": 2.5,
-    "faceTrack": true,
-    "near": 0.45
+    "generated": "tools/course/real/sandown_zones.py"
    },
    {
     "name": "the run-in infield: the half along the sprint course, facing it",
     "kit": "standside",
     "poly": [
      [
-      -205.1,
-      -55.0
+      -118.3,
+      -66.5
      ],
      [
-      -98.5,
-      -69.6
+      120.7,
+      -84.6
      ],
      [
-      143.9,
-      -87.0
+      121.8,
+      -171.7
      ],
      [
-      353.8,
-      -121.2
+      -120.8,
+      -142.2
      ],
      [
-      387.7,
-      -131.0
-     ],
-     [
-      586.8,
-      -205.0
-     ],
-     [
-      693.7,
-      -237.9
-     ],
-     [
-      710.8,
-      -245.8
-     ],
-     [
-      -68.1,
-      -150.4
-     ],
-     [
-      -336.4,
-      -112.5
-     ],
-     [
-      -331.2,
-      -82.3
-     ],
-     [
-      -319.8,
-      -55.1
+      -122.0,
+      -68.3
      ]
     ],
-    "offTurf": 18.0,
+    "offTurf": 8.0,
     "dens": 0.05,
     "kitScale": 1.35,
-    "railCrowd": {
-     "from": 2.0,
-     "to": 7.0,
-     "dens": 0.35
-    },
-    "generated": "tools/course/real/sandown_zones.py",
     "ground": "patches",
-    "patch": 2.5,
-    "faceTrack": true,
-    "near": 0.45
+    "patch": 3.0,
+    "railCrowd": {
+     "from": 1.5,
+     "to": 8.0,
+     "dens": 0.7
+    },
+    "generated": "tools/course/real/sandown_zones.py"
    },
    {
     "name": "stand side, the big lawn up the course past the main stand (owner, 15:40: 'needs festival maybe')",
