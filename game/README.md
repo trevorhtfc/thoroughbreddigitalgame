@@ -50,6 +50,42 @@ colours walking out to Warren Hill, the horseboxes away up Fordham Road. Then th
 race view; "Sim" gives the same result straight away. Entries can still be changed before the first race (the Jockey
 Club's entries in an Ascot sheet: "Declarations").
 
+## Horse names (30 Nov 2026)
+
+Owner, 29 Nov: "I want the names in the game to be a lot better / realistic / varied ... in the long game you should
+have the chance to auto name or create your own. In the daily challenge it is auto name only ... using the names in the
+bloodlines to inform auto names"; then cities, countries, landmarks and famous people, "especially for big horses of big
+stables". The owner checked the themes and the samples on the Sheet "Thoroughbred naming themes"
+(https://claude.ai/artifact/5XMTGzD9LuTFUe2LU1cM5i): "happy with all of those", "put live".
+
+- **The name maker** is `js/names.js` (`window.TBNAMES`), one file for both games, built by `tools/build_names.js` from
+  `src/names/`: `engine.js` (the maker), `banks.js` (word banks for 29 themes), `parents.json` (each stallion's and
+  mare's themes and words, from the owner's sheet), `famous.js` (140 historical people, none living; 61 landmarks; 98
+  cities, countries and regions; the big stables' six styles and which stable has which) and `block.js` (about 450
+  famous horses never given, and rude words). Edit those, never `js/names.js`.
+- **How a name is made**: from the sire's and dam's themes and words (a word from each, a parent's word with a theme
+  word, a theme from each, one word, a saying, "Pride of ...", "Siren's Lure" and so on), at most 18 characters, filly
+  and colt words to match the sex, no near-repeats, never a parent's name, a famous horse or one already taken.
+  `make({ sire, dam, sex, rnd, used, grand, style })`, `ideas(o, k)`, `check(name, used, sex)`, `styleFor(silkId)`.
+  The same seed always gives the same names.
+- **Big stables**: a runner of a tier 1 or 2 stable in a Group race mostly takes its stable's style (Old Masters for the
+  Ballydoyle colours, Desert for Godolphin, Shadwell, the Aga Khan, Wantan 2 and Watnan, Grand Tour for Qatar, Doha and
+  King Power, Royal, Legends for Juddmonte, Pioneers for Cheveley Park; any other stable has one of the six by its id).
+- **The quick game** (`js/rules.js`): `nameField` names each race's rivals on a stream of its own (`seed:names:race`),
+  after the card is drawn, so the card's ratings, colours and the rest are exactly as before (checked: same seed, same
+  card but for the names); `SILK_IDS` gives each set of colours its id. Foals: `newName(a, b, sire, dam, sex)`, from the
+  same two numbers the old namer drew, so the rest of a foal is as before. Auto names only: the foal card shows the name
+  (`.fc-nm`) where it had a box to type in (that box comes back only if `js/names.js` isn't loaded).
+- **The career** (`js/career/`): `rules.js` `name(sire, dam, sex)` for every horse kept in the stud book, `rname(o)`
+  for one-off rivals and the season's stars (a star's colours and sex are drawn first now, so its name fits its stable);
+  `core.js` `newSireName` for rivals' horses new to stud; `ui.js` `family()` for a dam's produce in the catalogue.
+  **Naming your own**: until a horse first runs, and while it isn't entered, `rename(S, id, name)` changes its name
+  (`nameIdeas`, `nameCheck`, `keepName`); `h.nm = 1` once chosen or kept. The horse page shows "Name her/him" (then a
+  small "Change name"); the sheet has four ideas from the pedigree, More ideas, your own (checked as you type) and Keep;
+  the to-do list says "Name your yearling" (`toName`).
+- Checked: robots (`tools/career_test.js`, which now loads `js/names.js`) with and without the race engine, no errors;
+  the quick game's card and foals in Chrome; the career naming sheet in Chrome (a famous name refused, your own taken).
+
 ## The board's morning (14 Nov 2026, branch `claude/newmarket-morning`)
 
 Owner, 14 Nov: "leave it to early morning/sunrise and daytime without showing the actual time"; "these people standing
@@ -331,6 +367,7 @@ An independent read of the shell found no runtime errors and eight flow bugs, al
 | `assets/newmarket/` | The board and what the board needs (occlusion, chimneys and windows, banners, silks for the banners). |
 | `src/` | Sources for the built files, plus `sites.json` (the places' outlines), `icons.json` (game-icons.net, CC BY 3.0) and the horse mark. |
 | `tools/build.py` | Builds `index.html`, `js/board.js` and `js/life.js` from `src/`. Run after changing anything in `src/`. |
+| `tools/build_names.js` | Builds `js/names.js` (the horse name maker) from `src/names/`. Run it, then `tools/build.py` and `tools/build_career.py`. |
 | `tools/stage.py` | Gathers everything the published game needs (250 files, about 35 MB) into one folder, escaping non-ASCII characters. |
 | `tools/grade_map_clip.py`, `tools/storybook_grade.py` | The films' grades. |
 | `tools/harness.js`, `tools/cost-by-rating.js` | Balance checks (load into the page). |

@@ -162,6 +162,8 @@ function randomOpp(rnd, st, step, used, avoidSilk) {
   const coat = rnd.int(0, COATS.length);
   let name = "";
   for (let t = 0; t < 300; t++) { name = (NAME_A[rnd.int(0, NAME_A.length)] + " " + NAME_B[rnd.int(0, NAME_B.length)]).toUpperCase(); if (!used.has(name)) break; }
+  // (30 Nov) the game's name maker, on a stream of its own so the test's other numbers are drawn as before
+  if (window.TBNAMES) { const nn = TBNAMES.make({ rnd: TBNAMES.makeRnd(name + "|" + used.size), used }); if (nn) name = nn.toUpperCase(); }
   used.add(name);
   const lo2 = Math.max(0, Math.min(LADDER.length - 2, up ? step : step - 1));
   return { id: "opp", src: "opp", star: false, name, rating, mark: rating + markWobble, style, flex, temperament,

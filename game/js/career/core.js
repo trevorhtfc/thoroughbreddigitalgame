@@ -176,7 +176,7 @@ function toStud(S, before, rep) {
   S.newMares = S.newMares || [];
   // and two lesser horses each year (a Group or Listed winner, and a good handicapper), so the cheaper end of the book
   // is renewed too
-  for (const [stars, r] of [[2, 106 + rnd(S) * 6], [1, 96 + rnd(S) * 8]]) { const sire = sireFor(stars), n = R.D ? (D.nameA[Math.floor(rnd(S) * D.nameA.length)] + " " + D.nameB[Math.floor(rnd(S) * D.nameB.length)]) : "Unknown";
+  for (const [stars, r] of [[2, 106 + rnd(S) * 6], [1, 96 + rnd(S) * 8]]) { const sire = sireFor(stars), n = R.D ? newSireName(S, sire) : "Unknown";
     if (S.used[n] || BOOK_S.some((x) => x.n === n) || S.newSires.some((x) => x.n === n)) continue; S.used[n] = 1;
     const st = { line: sire.line, code: sire.code, blocked: [], n, stars, opt: Math.floor(rnd(S) * 6), peak: "n", gr: [1, 3], fee: SFEE[stars], fresh: S.season, age0: 5, by: sire.n, peakOR: Math.round(r) };
     S.newSires.push(st); made.push(st); }
@@ -256,6 +256,32 @@ function yardRead(h) { if (!h || !h.k || h.age < 1) return; for (const [key, opt
 // what the hub keeps on a horse beside the rules' own record
 const extras = (S, h, o) => Object.assign(h, { entries: {}, colour: h.colour || pick(S, ["bay", "bay", "bay", "chestnut", "chestnut", "brown", "grey", "black"]), kept: 0, aw: 0, galloped: false, fromSale: false, joined: [S.yr, S.week] }, o || {});
 // a homebred at the stud: a foal (age 0) or a yearling (age 1), waiting to come into training at two
+// a rival's horse new to stud: a name from the name maker (js/names.js) on its sire's themes, or the old two-word names
+function newSireName(S, sire) {
+  if (typeof TBNAMES !== "undefined") { const m = R.D.mares[Math.floor(rnd(S) * R.D.mares.length)], n = TBNAMES.make({ sire: sire.n, dam: m.n, sex: "c", rnd: () => rnd(S) }); if (n) return n; }
+  return D.nameA[Math.floor(rnd(S) * D.nameA.length)] + " " + D.nameB[Math.floor(rnd(S) * D.nameB.length)];
+}
+// NAMING YOUR OWN (owner, 29 Nov: "in the long game you should have the chance to auto name or create your own"): every
+// horse arrives with a name from the name maker (js/names.js) on its sire's and dam's themes. Until it first runs (and
+// while it isn't entered for a race) you can change it: one of the ideas, more ideas, or your own, checked by the same
+// rules (18 characters, letters, spaces and apostrophes, nothing rude, no famous horse, none taken in this career).
+// h.nm = 1 once you've chosen (or kept) its name, and it stops asking.
+const youngOrHorse = (S, id) => horse(S, id) || S.young.find((y) => y.id === id);
+function nameable(S, h) { return !!h && typeof TBNAMES !== "undefined" && (h.runs || 0) === 0 && !Object.keys(h.entries || {}).length; }
+const toName = (S) => S.young.filter((y) => y.age >= 1 && !y.nm && nameable(S, y)).concat(S.horses.filter((h) => !h.nm && nameable(S, h)));
+function nameTaken(S, n, h) { const u = n.toUpperCase(), same = (x) => x && x !== h && String(x.n).toUpperCase() === u;
+  return !!S.used[n] && n !== h.n || S.horses.some(same) || S.young.some(same) || S.mares.some(same) || (S.stars || []).some(same) || (S.newSires || []).some(same) || (S.studs || []).some(same); }
+function nameIdeas(S, id, k) { use(S); const h = youngOrHorse(S, id); if (!h || typeof TBNAMES === "undefined") return [];
+  return TBNAMES.ideas({ sire: h.sire, dam: h.dam, sex: h.sex === "f" ? "f" : "c", rnd: Math.random, used: { has: (n) => nameTaken(S, n, h) } }, k || 3); }
+function nameCheck(S, id, n) { use(S); const h = youngOrHorse(S, id); if (!h || typeof TBNAMES === "undefined") return { ok: false, why: "Can't be named now" };
+  const c = TBNAMES.check(n, null, h.sex === "f" ? "f" : "c"); if (!c.ok) return c; if (c.name !== h.n && nameTaken(S, c.name, h)) return { ok: false, why: "Already taken in this career" }; return c; }
+function rename(S, id, n) {
+  use(S); const h = youngOrHorse(S, id); if (!nameable(S, h)) return "A horse can be renamed only before it first runs, and not while it's entered.";
+  const c = nameCheck(S, id, n); if (!c.ok) return c.why;
+  if (c.name !== h.n) { const was = h.n; delete S.used[was]; S.used[c.name] = 1; h.n = c.name; news(S, "note", `${was} is now ${c.name}`, `Your ${h.age < 1 ? "foal" : h.age === 1 ? "yearling" : h.age + "-year-old"} by ${h.sire} out of ${h.dam} has a new name.`); }
+  h.nm = 1; return null;
+}
+function keepName(S, id) { use(S); const h = youngOrHorse(S, id); if (h) h.nm = 1; }
 function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(s, m, { bred: 1, cost: Math.round(s.fee * 0.4) }); y.age = age; y.stage = age ? "yearling" : "foal"; return extras(S, y); }
 // THE START (owner, 22 Nov: "how do we start that gives you the agency to kick on, and not just be reliant on luck of
 // the first horses?"): one honest old handicapper, a gift from your first owner, so there is always something to run;
@@ -1784,6 +1810,7 @@ function todos(S) {
     t.push({ k: "report", go: "warren", n: 1, text: "The training report is in", sub: `From your assistant trainer${nn ? `: ${nn} thing${nn > 1 ? "s" : ""} worth a look` : ""}. Health, fitness and the week's work.` }); }
   for (const p of routePrompts(S).slice(0, 4)) t.push({ k: "route", go: "stables", hid: p.h.id, n: 1, text: p.text, sub: p.sub });
   const empty = S.mares.filter((m) => !m.inFoal); if (empty.length && coveringOpen(S)) t.push({ k: "cover", go: "stud", n: empty.length, text: empty.length === 1 ? `Choose a stallion for ${empty[0].n}` : `${empty.length} mares to cover`, sub: "The covering season closes at the end of May." });
+  { const L = toName(S); if (L.length) t.push({ k: "name", act: "nameIt", hid: L[0].id, n: L.length, text: L.length === 1 ? `Name your ${L[0].age === 1 ? "yearling" : L[0].age >= 2 ? "two-year-old" : "foal"}` : `${L.length} horses to name`, sub: `${L[0].n} is ${L[0].sex === "f" ? "her" : "his"} name for now: keep it, or choose another before ${L[0].sex === "f" ? "she" : "he"} runs.` }); }
   const wait = S.young.filter((h) => h.stage === "ready"); if (wait.length) t.push({ k: "box", go: "stud", n: wait.length, text: `${wait[0].n} is ready for the yard`, sub: R.boxesFree() > 0 ? "A two-year-old waiting at the stud: move it into a box." : "No box free: sell a horse, or sell the youngster." });
   return t;
 }
@@ -1885,7 +1912,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, STARTS, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, STARTS, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1057,3 +1057,12 @@ html.lite .auc-img{animation:none}
 .rplan{margin:0;padding:0 14px 12px 68px;font-size:13.5px;font-weight:700;color:var(--tb-green)}
 /* (29 Nov: "the button for training report is huge on iPad") small buttons in a row, not full-width bars */
 .brow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+/* naming your horse (29-30 Nov): the strip on its page and the sheet */
+.panel.nmway b svg,.nmrow svg{width:17px;height:17px;vertical-align:-3px;margin-right:6px}
+.nmrow{margin-top:10px}
+.nmown{display:flex;gap:8px;align-items:stretch}
+.nmown .cmn{flex:1;min-width:0;box-sizing:border-box;font:inherit;font-size:17px;padding:10px 12px;border:1.5px solid rgba(0,0,0,.18);border-radius:var(--tb-radius,8px);background:#fff}
+.nmown .cmn:focus{outline:none;border-color:var(--tb-green)}
+.pk-note.good{color:var(--tb-green)}
+.pk-note.bad{color:#b3261e}

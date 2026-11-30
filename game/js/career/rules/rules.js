@@ -125,8 +125,25 @@ const estAb = h => ability(h) + (h.k.pe - h.pot) * 0.8;       // what the traine
 // the yard knows (a whisper from the gallops); null for a horse with fewer than two runs, priced on its pedigree and looks
 const pubFig = h => { const p = (h.perfs || []).slice(-4); if (p.length < 2) return null; const b = p.slice().sort((a, c) => c - a); return (b[0] + b[1]) / 2; };
 const he = h => h.sex === 'f' ? 'she' : 'he', him = h => h.sex === 'f' ? 'her' : 'him', his = h => h.sex === 'f' ? 'her' : 'his', He = h => h.sex === 'f' ? 'She' : 'He';
-function name() { for (let i = 0; i < 60; i++) { const n = pick(D.NA) + ' ' + pick(D.NB); if (!S.used[n]) { S.used[n] = 1; return n; } } return pick(D.NA) + ' ' + pick(D.NB) + ' ' + ri(2, 9); }
-const rname = () => pick(D.NA) + ' ' + pick(D.NB);
+// Names (owner, 29-30 Nov: "a lot better / realistic / varied", "use the names in the bloodlines to inform auto names",
+// famous people, places and landmarks "especially for big horses of big stables"): the name maker (js/names.js,
+// window.TBNAMES) on this career's own luck. name(): a horse kept in the stud book (one of yours, a sale lot, a new mare),
+// never given twice in a career; from its sire's and dam's themes where it has them. rname(): a one-off rival on a
+// racecard; a big stable's runner in a Group race (o.s, its colours) mostly takes that stable's style. The old two-word
+// names are kept for when the name maker isn't loaded.
+const NM = () => (typeof TBNAMES !== 'undefined' ? TBNAMES : null);
+const silkStyle = s => { const x = D.silks && D.silks[s]; return x && x.id && NM() ? NM().styleFor(x.id) : null; };
+function name(sire, dam, sex, o) {
+  const N = NM();
+  if (N) { const n = N.make(Object.assign({ sire, dam, sex, rnd, used: S.used }, o || {})); if (n) return n; }
+  for (let i = 0; i < 60; i++) { const n = pick(D.NA) + ' ' + pick(D.NB); if (!S.used[n]) { S.used[n] = 1; return n; } } return pick(D.NA) + ' ' + pick(D.NB) + ' ' + ri(2, 9);
+}
+function rname(o) {
+  const N = NM(); o = o || {};
+  if (N) { const big = o.top && o.s != null && D.silks[o.s] && D.silks[o.s].t <= 2;
+    const n = N.make({ rnd, sex: o.sex || (rnd() < 0.65 ? 'c' : 'f'), used: o.used, grand: big, style: big ? silkStyle(o.s) : null }); if (n) return n; }
+  return pick(D.NA) + ' ' + pick(D.NB);
+}
 function randGround() { const w = +wpick({ 1: 25, 2: 45, 3: 30 }); const lo = clamp(Math.round(1.6 + gauss() * 1.2), 0, 5 - w); return [lo, lo + w - 1]; }
 
 // ---------------------------------------------------------------- making a horse
@@ -157,7 +174,8 @@ function foal(sire, dam, o = {}) {
   const build = o.build || (dam.build && rnd() < 0.45 ? dam.build : wpick(trip >= 4 ? { gal: 45, agi: 20, ver: 35 } : trip <= 1 ? { gal: 25, agi: 40, ver: 35 } : { gal: 35, agi: 30, ver: 35 }));
   const quirk = o.quirk !== undefined ? o.quirk : (dam.quirk && rnd() < 0.15 ? dam.quirk : rnd() < 0.36 ? pick(Object.keys(QUIRKS)) : null);
   const z = res / 9.5 + gauss() * 0.8, looks = z > 1.2 ? 3 : z > 0.3 ? 2 : z > -0.7 ? 1 : 0;
-  const h = { id: S.nid++, n: o.n || name(), sex: o.sex || (rnd() < 0.5 ? 'c' : 'f'), age: o.age || 1, pot, trim: 0, mat, trip, gr, build, style: pick(['F', 'P', 'M', 'H']),
+  const sex = o.sex || (rnd() < 0.5 ? 'c' : 'f');
+  const h = { id: S.nid++, n: o.n || name(sire.n, dam.n, sex), sex, age: o.age || 1, pot, trim: 0, mat, trip, gr, build, style: pick(['F', 'P', 'M', 'H']),
     temp: o.temp || (dam.temp && rnd() < 0.35 ? dam.temp : wpick({ calm: 30, even: 40, hot: 30 })), con: o.con || (dam.con && rnd() < 0.35 ? dam.con : wpick({ tough: 25, sound: 50, del: 25 })), quirk,
     sire: sire.n, dam: dam.n, ss: sire.stars, ds: dam.stars, cost: o.cost || 0, bred: !!o.bred, looks, res, lm,
     runs: 0, wins: 0, pl: 0, earn: 0, or: null, peak: 0, perfs: [], fresh: 100, craft: 0, prof: { g: 0, s: 0, u: 0 }, inj: 0, last: -9, form: [], hist: [], big: [], g1: 0, grp: 0, entry: null, sr: 0, kv: 0,
@@ -222,8 +240,10 @@ function genStars() {
   }
   const band = t => t <= 1 ? 0 : t <= 3 ? 1 : t <= 5 ? 2 : 3, count = (ag, sex, b) => out.filter(s => s.ag === ag && (sex == null || s.sex === sex) && band(s.t) === b).length;
   const mkS = (ag, sex, b) => { const t = [ri(0, 1), ri(2, 3), ri(4, 5), 6][b]; let base = (ag === 2 ? 101 : ag === 3 ? 113 : 120) + gauss() * 3.8; if (rnd() < 0.05) base += 6;
-    let n = rname(); for (let i = 0; i < 20 && out.some(q => q.n === n); i++) n = rname();   // one name, one star
-    const x = { n, s: Math.floor(rnd() * D.silks.length), sex: sex || (rnd() < 0.35 ? 'f' : 'c'), ag, t, base, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: [] };
+    // (a star's colours and sex are drawn first, so its name can fit them: a big stable's star takes its stable's style)
+    const sk = Math.floor(rnd() * D.silks.length), sx = sex || (rnd() < 0.35 ? 'f' : 'c'), taken = { has: q => out.some(y => y.n === q) };
+    let n = rname({ top: 1, s: sk, sex: sx, used: taken }); for (let i = 0; i < 20 && out.some(q => q.n === n); i++) n = rname({ top: 1, s: sk, sex: sx, used: taken });   // one name, one star
+    const x = { n, s: sk, sex: sx, ag, t, base, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: [] };
     starTraits(x);
     if (ag === 4) { if (x.sex === 'c' && rnd() < 0.35) x.sex = 'g';
       x.yo = x.sex === 'g' ? clamp(4 + ri(0, 3), 4, x.pk + (x.con === 'tough' ? 2 : 1)) : 4 + (rnd() < 0.3 ? 1 : 0); if (x.yo > x.pk) x.base -= { tough: 1.2, sound: 2.4, del: 3.6 }[x.con] * (x.yo - x.pk); }
@@ -268,7 +288,8 @@ function genField(r) {
     let ab, or = null;
     if (hc) { const lo = r.cap - 14; or = Math.round(lo + Math.pow(rnd(), 0.8) * 14); ab = or + 0.5 + gauss() * 3.5; }
     else { ab = sd.mu + gauss() * sd.sd; if (sd.tout && rnd() < sd.tout) ab += 10; }
-    out.push({ n: rname(), s: silk(), ab: Math.round(ab * 10) / 10, or, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: r.cls === 'M' || r.cls === 'MA' ? (rnd() < 0.4 ? '' : '' + ri(2, 9) + (rnd() < 0.5 ? ri(2, 9) : '')) : form() });
+    const sk = silk();
+    out.push({ n: rname({ top, s: sk, sex: r.sx === 'F' ? 'f' : r.sx === 'C' ? 'c' : null, used: { has: q => out.some(y => y.n === q) } }), s: sk, ab: Math.round(ab * 10) / 10, or, g: randGround(), st: pick(['F', 'P', 'M', 'H']), fm: r.cls === 'M' || r.cls === 'MA' ? (rnd() < 0.4 ? '' : '' + ri(2, 9) + (rnd() < 0.5 ? ri(2, 9) : '')) : form() });
   }
   return out;
 }
@@ -570,7 +591,7 @@ function newMare(st) {
   const opt = clamp(sire.opt + ri(-1, 1), 0, 6), peak = opt >= 5 ? wpick({ n: 1, l: 2 }) : opt <= 1 ? wpick({ e: 2, n: 1 }) : pick(['e', 'n', 'l']);
   const gr = sire.gr && rnd() < 0.6 ? sire.gr.slice() : randGround(), band = [[62, 79], [80, 92], [93, 104], [105, 114], [115, 124]][st - 1];
   const raced = !(st <= 2 && rnd() < 0.25), or = raced ? ri(band[0], band[1]) : null, wins = !raced ? 0 : st <= 1 && rnd() < 0.4 ? 0 : ri(1, st + 1);
-  return { n: name(), stars: st, opt, peak, gr, line: sire.line || '', code: sire.code || '', blocked: [], by: sire.n, peakOR: or, wins, made: 1 };
+  return { n: name(sire.n, pick(D.mares).n, 'f'), stars: st, opt, peak, gr, line: sire.line || '', code: sire.code || '', blocked: [], by: sire.n, peakOR: or, wins, made: 1 };
 }
 // a lot in a mares sale: mostly mares new to the book (fresh), otherwise one of the book's own
 function saleMare(st, fresh) {

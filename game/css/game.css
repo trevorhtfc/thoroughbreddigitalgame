@@ -1780,7 +1780,7 @@ details.fold > summary > span{font-size:13px}
   .foal.pn-foal:not(.compact) .fc-kicker,.foal.pn-foal:not(.compact) .fc-wait,.foal.pn-foal:not(.compact) .fc-skip,
   .foal.pn-foal:not(.compact) .fc-name > span{display:none}
   .foal.pn-foal:not(.compact) .fc-sex{font-size:20px}
-  .foal.pn-foal:not(.compact) .fc-name input{font-size:24px;padding:6px 8px}
+  .foal.pn-foal:not(.compact) .fc-name input,.foal.pn-foal:not(.compact) .fc-name .fc-nm{font-size:24px;padding:6px 8px}
   /* after the reveal (and a horse's card from the planner): still a big card, a little shorter, then everything else */
   .foal.compact .cardbox{height:min(54vh,500px);height:min(54dvh,500px);min-height:300px}
   .foal.compact .fc-in{gap:8px}
@@ -1788,7 +1788,7 @@ details.fold > summary > span{font-size:13px}
   .foal.compact .fc-kicker{font-size:11px;letter-spacing:.18em}
   .foal.compact .fc-sex{font-size:18px;letter-spacing:.16em}
   .foal.compact .fc-name > span{display:none}
-  .foal.compact .fc-name input{font-size:20px;padding:5px 8px}
+  .foal.compact .fc-name input,.foal.compact .fc-name .fc-nm{font-size:20px;padding:5px 8px}
   .foal.compact .fc-ped{font-size:14px;line-height:1.35}
   .foal.compact .fc-facts{font-size:13.5px;gap:2px 12px}
   .foal.pn-hc:not(.compact) .cardbox{height:min(62vh,560px);height:min(62dvh,560px);min-height:320px}
