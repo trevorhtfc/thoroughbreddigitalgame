@@ -289,27 +289,40 @@ function bornTo(S, sireName, m, age) { const s = R.sireOf(sireName), y = R.foal(
 // a catalogue of horses in training with everything known about them shown, dealt so
 // there are fair buys at every price. The stud (two mares, a foal, a yearling) is as before.
 // (24 Nov: a career starts in week 1, the Lincoln meeting, with the Opening Sale that week; it used to start in week 4)
-function newGame(seed, stable) {
-  const S = { v: 2, seed: seed | 0 || 20261120, yr: 1, week: 1, stable: stable || "Your stable", cash: 75000, ledger: [], news: [], trophies: [], going: {}, sale: null, gallops: 0, last: null, rd: null,
-    year: { in: {}, out: {}, runs: 0, wins: 0, places: 0, start: 75000 }, stats: { runs: 0, wins: 0 }, rivals: [], goals: [] };
+// THREE WAYS TO START (owner, 30 Nov, of the old start's two modest mares: "hard to afford stallions ... one broodmare
+// is fine, plus another horse"; he chose "choose your start"): every yard has the gift handicapper, then
+//   racing:   a two-year-old ready to run as well, no stud, £60,000
+//   balanced: a two-year-old ready to run, one 3-star mare in foal (no stallion fee this year), £75,000
+//   breeder:  two 3-star mares in foal and a yearling, £40,000
+const STARTS = {
+  racing: { n: "Racing yard", cash: 60000, w: "Two horses in training, no stud: the most money to buy more runners.", two: 1, mares: 0, yearling: 0 },
+  balanced: { n: "Balanced", cash: 75000, w: "A runner, a two-year-old and one good mare in foal: race now, breed in time.", two: 1, mares: 1, yearling: 0 },
+  breeder: { n: "Breeding stud", cash: 40000, w: "Two good mares in foal and a yearling, but only the old handicapper to race: the long game.", two: 0, mares: 2, yearling: 1 } };
+function newGame(seed, stable, kind) {
+  const K = STARTS[kind] || STARTS.balanced;
+  const S = { v: 2, seed: seed | 0 || 20261120, yr: 1, week: 1, stable: stable || "Your stable", cash: K.cash, start: STARTS[kind] ? kind : "balanced", ledger: [], news: [], trophies: [], going: {}, sale: null, gallops: 0, last: null, rd: null,
+    year: { in: {}, out: {}, runs: 0, wins: 0, places: 0, start: K.cash }, stats: { runs: 0, wins: 0 }, rivals: [], goals: [] };
   R.init(S, S.seed); studBook(S);   // (the stud book as it stands at the start of a career, not the last save's)
   S.rivals = D.rivals.map((r) => ({ name: r.name, tier: r.tier, pic: r.pic, pts: Math.round([0, 1500 + rnd(S) * 1500, 620 + rnd(S) * 820, 150 + rnd(S) * 380, 8 + rnd(S) * 110][r.tier]) }));
   // the gift: the rules' honest handicapper with a mark (their other two starters are not used: you buy your own)
-  const st = R.starters(), gift = st[0]; for (const h of st.slice(1)) delete S.used[h.n];
+  const st = R.starters(), gift = st[0], two = K.two ? st[1] : null; for (const h of st.slice(1)) if (h !== two) delete S.used[h.n];
   extras(S, gift, { gift: 1 }); gift.cost = 0; S.horses.push(gift); pastRuns(S, gift);
+  if (two) { extras(S, two, { gift: 1 }); two.cost = 0; S.horses.push(two); }
   // the hub's stud: a mare to cover this spring with a foal at foot, an older mare about to foal, and a yearling
   // (owner, 24 Nov: "a 1* mare in foal to Mehmas? ensure any preset mares follow the rules": the pairings you start with
   // follow the rules: no mare more than a star above the stallion, no stallion more than three above the mare (owner,
   // 24 Nov), no barred pairing, and not the same family)
   const okWith = (m, names) => names.every((n) => { const st = R.sireOf(n); return st && !R.pairProblem(st, m) && R.lotMatch(st, m); });
   const mare = (st, age, names) => { const m = pick(S, R.D.mares.filter((x) => x.stars === st && !S.mares.some((y) => y.n === x.n) && okWith(x, names))); return { id: S.nid++, n: m.n, stars: m.stars, opt: m.opt, peak: m.peak, gr: m.gr, line: m.line, code: m.code, blocked: m.blocked || [], age, cover: null, foals: 1, inFoal: null }; };
-  const m1 = mare(2, 8, ["Havana Grey"]), m2 = mare(1, 11, ["Showcasing", "Study Of Man"]); m2.inFoal = { sire: "Showcasing", due: 1 }; S.mares.push(m1, m2);
-  S.young.push(bornTo(S, "Havana Grey", m1, 0), bornTo(S, "Study Of Man", m2, 1));
+  // a mare in foal to a stallion she may go to (a fee she could have been covered at), due this spring
+  const inFoal = (m) => { const ok = R.D.stallions.filter((x) => !R.pairProblem(x, m) && R.lotMatch(x, m) && x.fee >= 10000 && x.fee <= 75000 && !YOUNG_SIRES[x.n]); const sr = pick(S, ok.length ? ok : R.D.stallions); m.inFoal = { sire: sr.n, due: 1 }; return m; };
+  for (let i = 0; i < K.mares; i++) { const m = mare(3, 7 + i * 3, []); S.mares.push(inFoal(m)); }
+  if (K.yearling && S.mares[0]) { const ok = R.D.stallions.filter((x) => !R.pairProblem(x, S.mares[0]) && R.lotMatch(x, S.mares[0]) && x.fee <= 75000 && !YOUNG_SIRES[x.n]); S.young.push(bornTo(S, (pick(S, ok) || R.D.stallions[0]).n, S.mares[0], 1)); }
   S.goals = makeGoals(S);
   startWeek(S, true);
   if (S.sale) freeNames(S, S.sale.lots);
   S.sale = openingSale(S); S.saleSeen = false;
-  news(S, "sale", "Welcome to Newmarket", `Your first owner has sent you ${gift.n}, an honest ${gift.age}-year-old rated ${gift.or}. There is ${money(S.cash)} in the bank: ${money(S.cash - S.sale.reserve)} to spend at the Opening Sale at Tattersalls this week, and ${money(S.sale.reserve)} kept back for the keep. Two mares, a foal and a yearling are at the stud.`, "tatts");
+  news(S, "sale", "Welcome to Newmarket", `Your first owner has sent you ${gift.n}, an honest ${gift.age}-year-old rated ${gift.or}. There is ${money(S.cash)} in the bank: ${money(S.cash - S.sale.reserve)} to spend at the Opening Sale at Tattersalls this week, and ${money(S.sale.reserve)} kept back for the keep. ${[two ? `${two.n}, an unraced two-year-old, came with ${gift.sex === "f" ? "her" : "him"}.` : "", S.mares.length ? `At the stud: ${S.mares.map((m) => `${m.n} (${m.stars}★, in foal to ${m.inFoal.sire})`).join(" and ")}${S.young.length ? `, and a yearling by ${S.young[0].sire}` : ""}.` : "No stud yet: the paddocks are empty."].filter(Boolean).join(" ")}`, "tatts");
   return S;
 }
 function makeGoals(S) {
@@ -1899,7 +1912,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, STARTS, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
