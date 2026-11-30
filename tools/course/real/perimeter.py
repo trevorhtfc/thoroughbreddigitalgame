@@ -277,6 +277,8 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
         if S.nogo and gt.get("standMargin", 6.0):            # (Newbury, 08:28: "trees clashing with the kinked stand")
             g = g.difference(unary_union([Polygon(q).buffer(0) for q in S.nogo]).buffer(gt.get("standMargin", 6.0)))
         n = 0
+        # ('bush': bushes, crowns only (scrub), low: owner, 30 Nov, Sandown: "as easy to run whilst not creating gaps")
+        bk = {"belt": 2, "kinds": BUSHY} if gt.get("bush") else {"belt": 1}
         for gg in polys(g):
             pg = prep(gg); a_, b_, c_, d_ = gg.bounds; sp_ = gt.get("every", 8.0)
             for x in np.arange(a_, c_, sp_):
@@ -289,9 +291,9 @@ def perimeter(S, C, turf, grid_box, rnd=None, opts=None):
                                 an, rr = rnd.uniform(0, 2 * math.pi), rad * math.sqrt(rnd.random())
                                 cx, cz = px + math.cos(an) * rr, pz + math.sin(an) * rr
                                 if pg.contains(Point(cx, cz)) and not S.blocked(cx, cz):
-                                    tree(cx, cz, rnd.uniform(*gt.get("scale", (1.2, 1.6))), belt=1); n += 1
+                                    tree(cx, cz, rnd.uniform(*gt.get("scale", (1.2, 1.6))), **bk); n += 1
                         else:
-                            tree(px, pz, rnd.uniform(*gt.get("scale", (1.2, 1.6))), belt=1); n += 1
+                            tree(px, pz, rnd.uniform(*gt.get("scale", (1.2, 1.6))), **bk); n += 1
         note["gap trees"] = note.get("gap trees", 0) + n
 
     # ---- festival zones (owner's mark-up, 19:10: one in the infield along the run-in, one on the stand side up the

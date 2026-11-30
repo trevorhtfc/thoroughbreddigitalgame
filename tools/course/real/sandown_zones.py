@@ -54,23 +54,39 @@ pick = lambda g: max(getattr(g, "geoms", [g]), key=lambda q: q.area)
 # the sprint course) only the stretch opposite the stands and the post: the run-in half from just past the post to
 # 240 m up the straight, the sprint half its post-end part (to 120 m); the rest is plain grass
 from shapely.geometry import box as _box
-run_half = run_half.intersection(_box(-120.0, -1e4, 240.0, 1e4))
-sprint_half = sprint_half.intersection(_box(-120.0, -1e4, 120.0, 1e4))
-run_half, sprint_half = pick(run_half), pick(sprint_half)
+# (owner, 30 Nov, with the course map: "your festival zone is huge and looks like a travelling army camp frankly ..
+# it's all about trying to be as easy to run whilst not creating gaps / empty world views") one modest festival
+# opposite the post and the stands only; the rest of the ground between the run-in and the sprint course is grass with
+# copses of trees and clumps of bushes, which close the long views for a fraction of the work
+whole = between
+run_half = pick(run_half.intersection(_box(-90.0, -1e4, 150.0, 1e4)))
+green = whole.difference(run_half.buffer(14.0))
 rp = lambda g: [[round(x, 1), round(z, 1)] for x, z in g.simplify(2.0).exterior.coords[:-1]]
 
 CF = REPO / "tools/course/real/sandown.json"
 cf = json.loads(CF.read_text())
 fz = cf["perimeter"]["festivals"]
 fz[0] = {"name": "the run-in infield: the half along the run-in, facing the stands", "kit": "infield",
-         "poly": rp(run_half.buffer(2.0)), "offTurf": 8.0, "dens": 0.05, "kitScale": 1.35, "ground": "patches", "patch": 3.0,
-         "railCrowd": {"from": 1.5, "to": 8.0, "dens": 0.7},
-         "balloonRows": {"n": 5, "gap": 10, "every": 110, "in": 7, "start": 40, "end": 60},
+         "poly": rp(run_half.buffer(2.0)), "offTurf": 8.0, "dens": 0.035, "kitScale": 1.25, "ground": "patches", "patch": 1.8,
+         "railCrowd": {"from": 1.5, "to": 8.0, "dens": 0.6},
+         "balloonRows": {"n": 3, "gap": 10, "every": 120, "in": 7, "start": 40, "end": 60},
          "generated": "tools/course/real/sandown_zones.py"}
-side = {"name": "the run-in infield: the half along the sprint course, facing it", "kit": "standside",
-        "poly": rp(sprint_half.buffer(2.0)), "offTurf": 8.0, "dens": 0.05, "kitScale": 1.35, "ground": "patches", "patch": 3.0,
-        "railCrowd": {"from": 1.5, "to": 8.0, "dens": 0.7}, "generated": "tools/course/real/sandown_zones.py"}
-fz[:] = [f for f in fz if not f["name"].startswith("the run-in infield: the half along the sprint")]   # (the old one, wherever it was)
-fz.insert(1, side)
+fz[:] = [f for f in fz if not f["name"].startswith("the run-in infield: the half along the sprint")]   # (the sprint-side festival: gone)
+# the green between: copses and bush clumps (written over the last run's)
+gt = cf["perimeter"]["gapTrees"]
+gt[:] = [g for g in gt if g.get("generated") != "sandown_zones.py"]
+for g in getattr(green, "geoms", [green]):
+    if g.geom_type != "Polygon" or g.area < 400: continue
+    poly = rp(g)
+    gt.append({"note": "between the run-in and the sprint course: copses", "poly": poly, "offTurf": 14, "every": 62, "chance": 0.65,
+               "scale": [1.1, 1.5], "clump": [4, 8, 12], "standMargin": 6, "generated": "sandown_zones.py"})
+    gt.append({"note": "between the run-in and the sprint course: clumps of bushes", "poly": poly, "offTurf": 10, "every": 26, "chance": 0.6,
+               "scale": [0.45, 0.85], "clump": [3, 6, 7], "bush": 1, "standMargin": 6, "generated": "sandown_zones.py"})
+# the stand-side lawn up the course past the main stand (owner, 15:40: "needs festival maybe"): kept, but on its first
+# 180 m and sparser (30 Nov: the "army camp")
+for f in fz:
+    if f["name"].startswith("stand side, the big lawn"):
+        f["poly"] = [[100, 30], [250, 8], [280, 0], [280, 150], [100, 150]]; f["dens"] = 0.03; f["kitScale"] = 1.2; f["patch"] = 1.8
+        f["balloonRows"] = {"n": 3, "gap": 10, "every": 120, "in": 8, "start": 40, "end": 60}
 CF.write_text(json.dumps(cf, indent=1))
-print("between %.0f m2: along the run-in %.0f m2, along the sprint %.0f m2" % (between.area, run_half.area, sprint_half.area))
+print("between %.0f m2: the festival %.0f m2, green %.0f m2" % (between.area, run_half.area, green.area))
