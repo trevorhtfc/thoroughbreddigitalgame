@@ -110,8 +110,9 @@ function silksMaterial(src, map, shade, life, u) {
 }
 
 // One runner: { obj, update(dt, speed, effort, camera), setTime(t), level }
-// number: the horse's number, for its saddle cloth (with life on)
-export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow = true, skin, number = 0 }) {
+// number: the horse's number, for its saddle cloth (with life on). look: a number that stays with the horse from race
+// to race (from its name or id), so its build, markings and headgear are its own; without it they follow the seed.
+export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow = true, skin, number = 0, look: lookSeed = null }) {
   const rnd = seeded(seed + 17);
   const obj = SkeletonUtils.clone(proto.gltf.scene);
   obj.scale.setScalar(SCALE);
@@ -121,7 +122,7 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
     skinTone: { value: new THREE.Vector3(...SKIN[(() => { const k = Math.floor(rnd() * SKIN.length); return skin == null ? k : skin; })()]) },
   };
   // life (horse-life.js): its own build, shade, markings and number, and the uniforms its shaders read
-  const life = proto.life ? Life.runner(proto, obj, { coat, seed, number, rnd: seeded(seed + 101), uniforms: u }) : null;
+  const life = proto.life ? Life.runner(proto, obj, { coat, seed, number, rnd: seeded((lookSeed == null ? seed : lookSeed) + 101), uniforms: u }) : null;
   const mats = new Map();
   const levels = [[], [], []];
   const sized = [];

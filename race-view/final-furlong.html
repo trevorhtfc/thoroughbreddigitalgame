@@ -2372,6 +2372,7 @@ window.__timeline = timeline;                                        // checking
 // For the horses' life (horse-life.js). Each runner's cruising speed: what it held through the body of the race (the
 // speed it beat four frames in five), against which it is seen to tire. And how muddy this ground is.
 const CRUISE = CARD.map((_, i) => { const vs = timeline.frames.map((f) => f[i][2]).filter((v) => v > 8).sort((a, b) => a - b); return vs.length ? vs[Math.floor(vs.length * 0.8)] : 16; });
+const lookSeed = (s) => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 99991) + 1; };
 const WINNER = RESULT.placed && RESULT.placed.length ? RESULT.placed[0].runner : -1;
 const MUDDY = AW ? 0.12 : ({ Heavy: 1, Softer: 0.5, Good: 0.06 }[GOING] || 0);
 // The whole race, then the finish again side-on in slow motion, then round again (see the director below).
@@ -3041,7 +3042,8 @@ try {
   for (let i = 0; i < RUNNERS && HORSE_V === "v2"; i++) {
     const coat = coatFor(i);
     const silk = silkFor(i);
-    const h = HorseV2.makeRunner(horse, { coat, silk, seed: i + 1, texLoader: v2Tex, number: i + 1 });
+    // (look: the horse's own build, markings and headgear, the same in every race it runs: from its id or name)
+    const h = HorseV2.makeRunner(horse, { coat, silk, seed: i + 1, texLoader: v2Tex, number: i + 1, look: lookSeed(CARD[i] && (CARD[i].id ?? CARD[i].name) || i) });
     h.setTime((i * 0.137) % 0.48);
     scene.add(h.obj);
     LAYERS.horses.push(h.obj);
