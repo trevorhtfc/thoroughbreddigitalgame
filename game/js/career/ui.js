@@ -1477,9 +1477,11 @@ function drawPicker() {
     const m = S.mares.find((x) => x.id === p.mid), mine = R.sires(), cap = T().fee, all = mine.concat(R.D.stallions.filter((s) => !mine.includes(s)))
       .sort((a, b) => (!!R.pairProblem(a, m)) - (!!R.pairProblem(b, m)) || (a.fee > cap) - (b.fee > cap) || (a.fee > S.cash) - (b.fee > S.cash) || (b.own || 0) - (a.own || 0) || b.stars - a.stars || a.fee - b.fee);
     head = `<i>Choose a stallion</i><b>${esc(m.n)}</b><span>She is ${mareLine(m)}. Stars are class: she can go to a stallion of up to one star below her, or up to three above. An outcross (a different sire line) breeds a little better; the same line, and above all the same family, a little worse. A sire also passes on his trip, his ground and when his stock mature.</span>`;
-    body = all.map((s) => { const bar = R.pairProblem(s, m), lock = !mine.includes(s), poor = !lock && s.fee > S.cash, note = R.lineNote(s, m);
+    const anyFree = all.some((s) => C.freeCover(S, s));
+    if (anyFree) head += `<span><b>Your first owner pays for one covering this year</b>, to a stallion standing at up to ${money(C.FREE_COVER)}.</span>`;
+    body = all.map((s) => { const bar = R.pairProblem(s, m), lock = !mine.includes(s), free = C.freeCover(S, s), poor = !lock && !free && s.fee > S.cash, note = R.lineNote(s, m);
       return `<button class="kopt" type="button" data-act="cover" data-m="${m.id}" data-s="${esc(s.n)}" ${lock || poor || bar ? "disabled" : ""}><span class="t"><b>${bl(s.n)} <span class="gold5">${"★".repeat(s.stars)}</span>${note && !bar ? ` <span class="ktg">${note}</span>` : ""}${s.vary ? ` <span class="ktg">Unproven sire</span>` : ""}</b><i>${R.tripLabel(s.opt)} · ${R.groundLabel(s.gr)} · stock mature ${{ e: "early", n: "at three", l: "late" }[s.peak]}</i>
-        ${bar ? `<i>${esc(bar)}</i>` : lock ? `<i>His book opens at ${(C.TIERS.slice(1).find((t) => t.fee >= s.fee) || C.TIERS[5]).n}</i>` : poor ? `<i>More than the bank holds</i>` : ""}</span><span class="r"><b>${s.own ? "Yours, free" : money(s.fee)}</b></span></button>`; }).join("");
+        ${bar ? `<i>${esc(bar)}</i>` : lock ? `<i>His book opens at ${(C.TIERS.slice(1).find((t) => t.fee >= s.fee) || C.TIERS[5]).n}</i>` : poor ? `<i>More than the bank holds</i>` : ""}</span><span class="r"><b>${s.own ? "Yours, free" : free && !lock && !bar ? `<s>${money(s.fee)}</s> Paid for` : money(s.fee)}</b></span></button>`; }).join("");
   } else if (p.kind === "sale") {
     const x = p.mare ? S.mares.find((m) => m.id === p.id) : C.horse(S, p.id) || S.young.find((y) => y.id === p.id), k = x && C.lotKind(S, p.id, p.mare);
     if (!k) { UI.picker = null; return drawPicker(); }
