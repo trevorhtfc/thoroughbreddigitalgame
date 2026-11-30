@@ -167,8 +167,8 @@ let playing = !STILL, spinA = 0;
 document.getElementById("play").onclick = (ev) => { playing = !playing; ev.target.textContent = playing ? "Pause" : "Play"; };
 const clock = new THREE.Clock();
 const T0 = Number(params.get("t") || 0.1);
-const SPEED = Number(params.get("v") || 14.6), EXTRA = { tire: Number(params.get("tire") || 0), mud: Number(params.get("mud") || 0) };   // checking aids (life)
-horses.forEach((h) => { h.update(5, SPEED, +document.getElementById("eff").value, null, 0, 0, EXTRA); h.setTime(T0); });   // settle the riding first
+const SPEED = Number(params.get("v") || 14.6), EXTRA = { tire: Number(params.get("tire") || 0), mud: Number(params.get("mud") || 0) }, EASE = Number(params.get("ease") || 0);   // checking aids (life)
+horses.forEach((h) => { h.update(5, SPEED, +document.getElementById("eff").value, null, 0, EASE, EXTRA); h.setTime(T0); });   // settle the riding first
 const LEVEL = params.get("level");
 let frames = 0;
 function frame() {
@@ -176,13 +176,13 @@ function frame() {
   place();
   const eff = +document.getElementById("eff").value;
   if (document.getElementById("spin").checked) spinA += dt * 0.4;
-  horses.forEach((h) => { h.obj.rotation.y = spinA; h.update(playing ? dt : 0, SPEED, eff, LEVEL ? null : camera, playing ? dt : 0, 0, EXTRA); if (LEVEL && h.setLevel) h.setLevel(+LEVEL); });
+  horses.forEach((h) => { h.obj.rotation.y = spinA; h.update(playing ? dt : 0, SPEED, eff, LEVEL ? null : camera, playing ? dt : 0, EASE, EXTRA); if (LEVEL && h.setLevel) h.setLevel(+LEVEL); });
   renderer.render(scene, camera);
   if (STILL && pending === 0 && ++frames > 3) { window.__ready = true; window.__info = "studio"; return; }
   requestAnimationFrame(frame);
 }
 if (STILL) { document.getElementById("bar").hidden = true; }
-window.__set = (t, eff) => { horses.forEach((h) => { h.setTime(t); h.update(0, SPEED, eff, camera, 0, 0, EXTRA); if (h.hold && params.get("hold")) h.hold(params.get("hold"), +(params.get("holdw") || 1)); }); renderer.render(scene, camera); };
+window.__set = (t, eff) => { horses.forEach((h) => { h.setTime(t); h.update(0, SPEED, eff, camera, 0, EASE, EXTRA); if (h.hold && params.get("hold")) h.hold(params.get("hold"), +(params.get("holdw") || 1)); }); renderer.render(scene, camera); };
 frame();
 </script>
 </body>

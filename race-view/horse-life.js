@@ -28,6 +28,8 @@ const LEGS = [["tripo1_Left_Limb_2", "tripo1_Left_Limb_3", "tripo1_Left_Limb_4"]
 // numbers it is cut from
 const NUM = { at: [-0.060, 0.303], size: [0.058, 0.058], grid: 8, cell: 64 };
 const HOODS = ["#b3242a", "#1f3f8f", "#16181c", "#e9e6dc", "#d9b21c", "#1f6b3a", "#6a2a7a"];
+const FLIP = ((v) => (v === null ? null : v !== "0"))(new URLSearchParams(globalThis.location ? location.search : "").get("flip"));   // checking aid: ?flip=1 every horse mirrored, 0 none
+const SHEEN = Number(new URLSearchParams(globalThis.location ? location.search : "").get("sheen") || 1.4);   // checking aid: ?sheen=0..2
 const MUD = "#3d2f20", MUD_DRY = "#7d6a4e";      // wet, and drying paler
 
 const f3 = (v) => `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`;
@@ -52,7 +54,7 @@ export function prepare(proto) {
     b.getWorldQuaternion(_q).invert();
     return { side: new THREE.Vector3(0, 0, 1).applyQuaternion(_q), up: new THREE.Vector3(0, 1, 0).applyQuaternion(_q), fwd: new THREE.Vector3(1, 0, 0).applyQuaternion(_q) };
   };
-  for (const n of [...TAIL, ...EARS.flat(), "tripoRoot", "jky_armR", "jky_forearmR", "jky_chest", "jky_head"]) axes[n] = local(n);
+  for (const n of [...TAIL, ...EARS.flat(), "tripoRoot"]) axes[n] = local(n);
   L.axes = axes;
   L.legs = LEGS.map((names) => names.map((n) => { const b = scene.getObjectByName(n); return b ? b.getWorldPosition(_p).clone() : new THREE.Vector3(9, 9, 9); }));
   // the middle of the stride: every bone held at its average through the gallop
@@ -134,7 +136,7 @@ function fragmentMain(L) {
   return {
     head: `${VARY}
 uniform vec4 lifeSocks; uniform vec4 lifeFace; uniform vec4 lifeGrey; uniform vec4 lifeGear; uniform vec3 lifeGearCol;
-uniform vec4 lifeNum; uniform sampler2D lifeNumTex; uniform float lifeMud; uniform vec4 lifeFlow;
+uniform vec4 lifeNum; uniform sampler2D lifeNumTex; uniform float lifeMud; uniform vec4 lifeFlow; uniform float lifeFlip;
 const vec3 LIFE_KNEE[4] = vec3[4](${A.map((l) => f3(l[0])).join(", ")});
 const vec3 LIFE_FET[4] = vec3[4](${A.map((l) => f3(l[1])).join(", ")});
 const vec3 LIFE_HOOF[4] = vec3[4](${A.map((l) => f3(l[2])).join(", ")});
@@ -184,7 +186,7 @@ ${NOISE}`,
             ${has("number") ? `
             { vec2 nuv = (P.xy - vec2(${NUM.at[0].toFixed(4)}, ${NUM.at[1].toFixed(4)})) / vec2(${NUM.size[0].toFixed(4)}, ${NUM.size[1].toFixed(4)});     // its number, on the cloth, the right way round on both sides
               float on = lifeNum.z * (1.0 - clamp(zm.r + zm.g + zm.b, 0.0, 1.0)) * step(0.05, abs(P.z)) * step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
-              if (P.z < 0.0) nuv.x = 1.0 - nuv.x;
+              if ((P.z < 0.0) != (lifeFlip > 0.5)) nuv.x = 1.0 - nuv.x;
               float ink = texture2D(lifeNumTex, lifeNum.xy + vec2(clamp(nuv.x, 0.0, 1.0), 1.0 - clamp(nuv.y, 0.0, 1.0)) * ${(1 / NUM.grid).toFixed(5)}).r;
               c = mix(c, vec3(0.035), ink * on); }` : ""}
             ${has("mud") ? `c = mix(c, mix(vec3(${new THREE.Color(MUD).toArray().map((x) => x.toFixed(4)).join(", ")}), vec3(${new THREE.Color(MUD_DRY).toArray().map((x) => x.toFixed(4)).join(", ")}), smoothstep(0.35, 0.75, lifeNoise(P * 60.0 + 4.0))), lifeMudAt(P, Nb, lifeMud, lifeFlow.z) * 0.9);` : ""}
@@ -195,9 +197,14 @@ ${NOISE}`,
 function vertexSilks(L) {
   const [qs, qx, qy, qz] = L.q;
   return {
-    head: `${VARY}\nuniform vec4 lifeFlow;`,
+    head: `${VARY}\nuniform vec4 lifeFlow; uniform float lifeFlip;`,
     body: `
     { vLifeP = position * ${qs.toExponential(8)} + vec3(${qx.toFixed(6)}, ${qy.toFixed(6)}, ${qz.toFixed(6)}); vLifeN = normal;
+      #ifdef USE_MAP
+        // a mirrored horse and jockey (see runner(), below): the silks' picture is read mirrored, so a sash, halves and
+        // quarters still fall the way the owner's colours have them (body: round the chest's middle; sleeves: swapped)
+        if (lifeFlip > 0.5 && distance(vMapUv, vec2(0.82, 0.745)) > 0.17) vMapUv.x = (vMapUv.y < 0.5 ? 0.5 : 0.67) - vMapUv.x;
+      #endif
       ${has("silks") ? `// the silks in the wind: ripples running back over the jacket and sleeves (never the cap, which is a helmet)
       vec3 P = vLifeP; float go = lifeFlow.x;
       float cloth = (1.0 - step(distance(uv, vec2(0.82, 0.745)), 0.17)) * smoothstep(0.445, 0.50, P.y);
@@ -221,6 +228,10 @@ export function patch(shader, L, kind, U) {
   const v = kind === "main" ? vertexMain(L) : vertexSilks(L), f = kind === "main" ? fragmentMain(L) : fragmentSilks();
   shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\n" + v.head).replace("#include <skinning_vertex>", "#include <skinning_vertex>\n" + v.body);
   shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\n" + f.head).replace("/*LIFE*/", f.body);
+  // a groomed coat's soft sheen: the hair catches the light where the body turns away from the eye (never a hard shine)
+  if (kind === "main" && has("sheen")) shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    { float lifeRim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);
+      diffuseColor.rgb *= 1.0 + ${SHEEN.toFixed(2)} * lifeRim * vColor.r * smoothstep(-0.2, 0.5, normal.y); }`);
 }
 export const cacheKey = () => "-life" + [...OFF].sort().join("");
 
@@ -245,13 +256,16 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
   }
   uniforms.coatCol.value.copy(body); uniforms.pointsCol.value.copy(pts);
   const size = has("build") ? 0.965 + r() * 0.07 : 1, width = has("build") ? 0.96 + r() * 0.09 : 1;   // taller or smaller, lighter or stockier
-  obj.scale.set(3 * size, 3 * size * (0.99 + r() * 0.02), 3 * size * width);
+  // Two horses in five are the model's mirror image: they lead with the other leg, the mane falls on the other side,
+  // and the jockey carries his stick in his left hand. (The silks and the number are un-mirrored in the shaders.)
+  const flip = has("flip") && (FLIP === null ? r() < 0.4 : FLIP);
+  obj.scale.set(3 * size, 3 * size * (0.99 + r() * 0.02), 3 * size * width * (flip ? -1 : 1));
   // white on the face and legs: more of it on chestnuts, none to see on a grey
   const U = uniforms;
   U.lifeSocks = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeFace = { value: new THREE.Vector4(0, 0, 0, 0) };
   U.lifeGrey = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeGear = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeGearCol = { value: new THREE.Color(HOODS[Math.floor(r() * HOODS.length)]) };
   U.lifeNum = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeNumTex = { value: L.numbers || null };
-  U.lifeMud = { value: 0 }; U.lifeFlow = { value: new THREE.Vector4(1, 0, r() * 6.283, 0) };
+  U.lifeFlip = { value: flip ? 1 : 0 }; U.lifeMud = { value: 0 }; U.lifeFlow = { value: new THREE.Vector4(1, 0, r() * 6.283, 0) };
   const flashy = (chestnut ? 0.62 : 0.4) + (r() - 0.5) * 0.3;
   if (grey) {
     const k = 1 - sm(body.getHSL(_col, S).l, 0.5, 0.76);            // the darker the grey, the stronger the dapples
@@ -287,7 +301,7 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
   const deg = Math.PI / 180;
 
   return {
-    size, grey, uniforms: U,
+    size, grey, flip, uniforms: U,
     // the stride for this speed: how fast the clips run, and how much of the full gallop's reach (0..1). At a racing
     // gallop the stride is as it was. Slower than that, a horse takes shorter strides only a little less often, so
     // it never gallops in slow motion: 60% of racing speed is about 78% of the reach at 78% of the rate.
