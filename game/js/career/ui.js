@@ -1568,7 +1568,9 @@ const ACT = {
     // memory) on a phone the page reloads straight into the career, so it opens with nothing else held
     if (PHONE) { try { sessionStorage.setItem("tb-career-live", d.id); } catch (err) {} if (window.TBLOG) TBLOG("reload into the career"); location.reload(); return; }
     startCareer(d.id); },
-  startNew: () => startCareer(null),
+  startNew: () => { START.pick = true; drawStart(true); },
+  startKind: (d) => { START.pick = false; startCareer(null, d.k); },
+  startBack: () => { START.pick = false; drawStart(true); },
   startDel: (d) => { if (!confirmTwice(d)) return; const x = slots(); x.list = x.list.filter((q) => q.id !== d.id); if (x.cur === d.id) x.cur = null; putSlots(x); try { localStorage.removeItem(SKEY(d.id)); } catch (e) {} if (CUR === d.id) CUR = null; if (SIGN && SIGN.signed()) SIGN.cloudDel(d.id); START.cloud = (START.cloud || []).filter((c) => c.slot !== d.id); drawStart(); toast("That career is deleted."); },
   unpick: () => { UI.picker = null; drawPicker(); },
   tipShow: (d) => { UI.tipOpen = Object.assign({}, UI.tipOpen, { [d.k]: 1 }); render(); },
@@ -1656,13 +1658,15 @@ function drawStart(fromCloud) {
       <p class="cs-lede">Buy, breed and race your own string, from a few boxes in Newmarket to the biggest yard in the land. It saves as you go.</p>
       <div class="cs-acct">${SIGN ? SIGN.chip() : ""}</div>
       ${rows.length ? `<div class="cs-h">Your careers</div><div class="cs-list">${rows.map(card).join("")}</div>` : ""}
-      <div class="cs-go"><button class="btn gold" type="button" data-act="startNew" ${full ? "disabled" : ""}>Start a new career</button>${full ? `<p>${MAXS} careers saved: delete one to start another.</p>` : x.list.length ? "" : `<p>A gifted old handicapper, two mares, £75,000 and the Opening Sale to spend it at.</p>`}</div>
+      ${START.pick && !full ? `<div class="cs-h">How do you want to start?</div><div class="cs-kinds">${Object.entries(C.STARTS).map(([k, x]) => `<button class="cs-kind" type="button" data-act="startKind" data-k="${k}"><b>${esc(x.n)}</b><span>${esc(x.w)}</span><i>${money(x.cash)} · ${x.two ? "2 horses" : "1 horse"}${x.mares ? ` · ${x.mares} mare${x.mares > 1 ? "s" : ""} in foal` : " · no mares"}${x.yearling ? " · a yearling" : ""}</i></button>`).join("")}</div>
+      <div class="cs-go"><button class="btn line" type="button" data-act="startBack">Back</button></div>`
+      : `<div class="cs-go"><button class="btn gold" type="button" data-act="startNew" ${full ? "disabled" : ""}>Start a new career</button>${full ? `<p>${MAXS} careers saved: delete one to start another.</p>` : x.list.length ? "" : `<p>Every yard starts with a gift from your first owner, an honest old handicapper. Then choose: a racing yard, a balanced start, or a breeding stud.</p>`}</div>`}
       <p class="names-note">Thoroughbred is a free game made for fun: we make no money from it. Some stallions, mares and jockeys carry the names of real horses and riders. If you would like a name removed, email us at <a href="mailto:Thoroughbredracinggame@gmail.com">Thoroughbredracinggame@gmail.com</a>.</p></div>`;
   el.hidden = false; document.body.classList.add("starting");
 }
-function startCareer(id) {
+function startCareer(id, kind) {
   if (id) { const s = loadSlot(id); if (!s) { toast("That save couldn't be opened.", true); return; } S = s; CUR = id; }
-  else { if (slots().list.length >= MAXS) return; S = C.newGame((Date.now() % 2147483647) | 0); CUR = "c" + Date.now().toString(36); }
+  else { if (slots().list.length >= MAXS) return; S = C.newGame((Date.now() % 2147483647) | 0, null, kind); CUR = "c" + Date.now().toString(36); }
   Object.assign(UI, { sheet: null, horse: null, lot: null, picker: null, calWeek: S.week, meet: {}, report: null, rd: null, tab: {}, planK: null, routeLook: null, cm: null });
   if (S.rd) { UI.rd = { stage: "card" }; UI.sheet = "raceday"; }           // a career left in the middle of race day picks it up at the same race
   $("cstart").hidden = true; document.body.classList.remove("starting"); save(); render();
