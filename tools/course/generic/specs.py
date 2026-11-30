@@ -59,12 +59,15 @@ FAMILIES = {
     "ring": {
         "name": "The Ring",
         "kind": "very tight, near-circular",
-        "about": "A tight stadium oval of about 1m½f with a short run-in (about 1½f): no straight course, the sprints go "
+        "about": "A tight stadium oval of about 1m½f with a short run-in (about 1⅔f): no straight course, the sprints go "
                  "round, chutes for the 6f, 7f and the long trips.",
         "standsIn": "Wolverhampton, Lingfield (all-weather), Kempton, Chelmsford City",
-        "corners": [[-288, 0], [-288, 256], [410, 256], [410, 0]],
+        # (owner, 29 Nov: "Kempton ... has the finish line in the middle of the home straight"): the post was 160 m
+        # from the end of a 440 m straight. The straight is 100 m longer now and the post 60 m from its end (the run-in
+        # about 1⅔f), the ends moved 50 m each way so the circuit is the same length
+        "corners": [[-238, 0], [-238, 256], [460, 256], [460, 0]],
         "radii": [128, 128, 128, 128],
-        "post_gap": 160,
+        "post_gap": 60,
         "routes": {
             "round": {"note": "the loop: the back straight, round the home bend; past the post once for 1m6f"},
             "chute": {"chute": 1, "note": "the back straight carried on past the post-end bend"},

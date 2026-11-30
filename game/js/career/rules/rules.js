@@ -557,7 +557,9 @@ const SALEW = [null, [{ 10000: 55, 30000: 38, 75000: 7 }, { 1: 50, 2: 35, 3: 15 
 const WHN = [0, 1.1, 0.95, 0.8, 0.65, 0.5];
 const whisper = h => { const z = h.res / 10 + gauss() * WHN[tier()]; return z > 0.9 ? 3 : z > 0.2 ? 2 : z > -0.6 ? 1 : 0; };
 function saleYearling(fw, dw, o) {
-  const [sire, dam] = lotPair(() => +wpick(fw), () => pick(D.mares.filter(m => m.stars === +wpick(dw)))), h = foal(sire, dam, o || {});
+  // (a dam of the stars drawn, or failing that the nearest there is: the sale must never fail to open)
+  const damAt = st => { for (let d = 0; d <= 4; d++) { const L = D.mares.filter(m => Math.abs(m.stars - st) === d); if (L.length) return pick(L) || L[0]; } return D.mares[0]; };
+  const [sire, dam] = lotPair(() => +wpick(fw), () => damAt(+wpick(dw))), h = foal(sire, dam, o || {});
   const guide = guideOf(sire, dam.stars, h.looks);
   return { ty: 'y', h, guide, wh: whisper(h), rmax: guide * Math.exp(gauss() * 0.28) * [0.8, 0.95, 1.1, 1.35][h.looks], by: pick(BUYERS), price: 0, lead: null, done: null };
 }
