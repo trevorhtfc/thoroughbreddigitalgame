@@ -1066,3 +1066,13 @@ html.lite .auc-img{animation:none}
 .nmown .cmn:focus{outline:none;border-color:var(--tb-green)}
 .pk-note.good{color:var(--tb-green)}
 .pk-note.bad{color:#b3261e}
+
+/* the race finder (30 Nov) */
+.fdc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.fdc button{font:inherit;font-size:13px;padding:6px 11px;border-radius:999px;border:1px solid rgba(31,58,44,.25);background:#fff;color:var(--tb-green,#1f3a2c);cursor:pointer}
+.fdc button.on{background:var(--tb-green,#1f3a2c);color:#fff;border-color:transparent}
+.fdc select{font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid rgba(31,58,44,.25);background:#fff}
+.kday.sub{font-size:11px;opacity:.75;margin-top:10px}
+.fdt{display:flex;justify-content:flex-end;margin:-4px 4px 8px}
+.fdt .lnk{font-size:12.5px}
+.panel.lvl{padding:14px 16px}

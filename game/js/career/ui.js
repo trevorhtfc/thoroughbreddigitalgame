@@ -86,7 +86,7 @@ const ordinal = (n) => (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 
 const hash = (s) => { let x = 7; for (let i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) | 0; return x >>> 0; };
 // DAYS SINCE THE LAST RUN (owner, 25 Nov: "make it nice and clear how many days since each horse's last run, (28) for
 // example"), as a racecard shows it: a small figure after the name. Dates are in the first year's terms plus 364 a season.
-const absDay = (iso, yr) => Math.round(new Date(iso + "T12:00:00Z") / 864e5) + 364 * ((yr == null ? 1 : yr) - 1);   // (yr 0: last season, before the career)
+const absDay = (iso, yr) => Math.round(new Date(iso + "T12:00:00Z") / 864e5) + C.yearShift(yr == null ? 1 : yr);   // (yr 0: last season, before the career)
 function daysOff(h, iso) { const runs = (h.rec || []).filter((x) => x.day); if (!runs.length) return null;
   const last = runs.reduce((a, x) => (absDay(x.day, x.yr) > absDay(a.day, a.yr) ? x : a)); const d = absDay(iso || S.day, S.yr) - absDay(last.day, last.yr); return d >= 0 ? d : null; }
 // a rival on a racecard: a star from its record; anyone else (no record kept) a steady figure for that race
@@ -539,7 +539,7 @@ function routeBoard(h) {
   if (rt && !UI.routeLook) return `<div class="route on"><div class="rh"><span><i>${his(h)} route</i><b>${esc(rt.n)}</b></span></div>
       <div class="rlist">${rt.stages.map((x, i) => stageCard(h, x, i, true)).join("")}</div>${add}
       <div class="rfoot">${sugg.length ? `<button type="button" data-act="routeLook" data-k="${sugg[0].id}">Other routes</button>` : ""}<button type="button" data-act="routeClear" data-h="${h.id}">Drop the route</button></div></div>`;
-  if (!sugg.length) return `<div class="route"><div class="rh"><span><i>Big-race route</i><b>Nothing big for now</b></span></div><p class="pk-note">Your trainer doesn't see a big race within reach yet. Add one yourself if you like.</p>${add}</div>`;
+  if (!sugg.length) return `<div class="route"><div class="rh"><span><i>Season targets</i><b>Nothing big for now</b></span></div><p class="pk-note">Your trainer doesn't see a big race within reach yet. Add one yourself if you like.</p>${add}</div>`;
   const look = sugg.find((x) => x.id === UI.routeLook) || sugg[0], others = sugg.filter((x) => x !== look);
   return `<div class="route"><div class="rh"><span><i>${look === sugg[0] ? "Your trainer suggests" : "Another way"}</i><b>${esc(look.n)}</b></span></div>
     <p class="rsay">${esc(look.say)}</p>
@@ -558,7 +558,11 @@ function planSection(h) {
   const on = C.onPlan(S, h), look = UI.planK || (on ? null : "plan"), tg = C.targetOf(S, h), fu = C.futureOf(S, h);
   const cut = (list) => { const n = UI.planAll ? list.length : Math.min(list.length, 4); return { show: list.slice(0, n), more: list.length - n }; };
   const moreBtn = (m) => (m > 0 ? `<button class="plmore" type="button" data-act="planAll">Show all ${m} more run${m === 1 ? "" : "s"}</button>` : "");
-  let b = `<div class="sec"><h2>Big-race route</h2></div>${routeBoard(h)}
+  // (owner, 30 Nov: "better race planning": season targets, a race finder, a trainer who pitches each run right)
+  const L = C.levelOf(S, h);
+  let b = `<div class="sec"><h2>Where next</h2><span>your trainer</span></div><div class="panel lvl"><p class="quote" style="margin:0">“${esc(L.text)}”</p>
+      <div class="rows" style="margin-top:10px"><button class="btn line" type="button" data-act="finder" data-h="${h.id}">Every race open to ${him(h)}</button></div></div>
+    <div class="sec"><h2>Season targets</h2><span>the big races ${he(h)}'s aimed at, and the way there</span></div>${routeBoard(h)}
     <div class="sec"><h2>Season plan</h2><span>${on ? esc(C.PLANS.find((x) => x[0] === h.plan.k)[1]) : "from your trainer"}</span></div>`;
   if (on && !look) {
     const all = h.plan.rids.filter((rid) => planStatus(h, rid).cls !== "past"), c = cut(all);
@@ -796,7 +800,10 @@ function devPanel(h) {
 // a horse's options, week by week: the best few of each, with the trainer's chance and how trip, ground and track fit
 function optGroups(h, per) {
   const all = C.options(S, h, 2), out = [];
-  for (let w = S.week; w <= S.week + 2 && w <= C.NW; w++) { const list = all.filter((o) => o.r.m.week === w); if (!list.length) continue;
+  const L = C.levelOf(S, h);
+  for (let w = S.week; w <= S.week + 2 && w <= C.NW; w++) { const all0 = all.filter((o) => o.r.m.week === w); if (!all0.length) continue;
+    // (the races at his level first: a Group winner isn't steered into a novice because it's the easiest win)
+    const lev = all0.filter((o) => C.atLevel(S, h, o.r, L)), list = lev.concat(all0.filter((o) => !lev.includes(o)));
     const best = list[0].v.claim ? null : list[0]; let rich = null; for (const x of list) if (!x.v.claim && x.v.win >= 0.06 && (!rich || x.v.ev > rich.v.ev)) rich = x; if (rich === best) rich = null;
     const show = list.slice(0, per[w - S.week]); if (rich && !show.includes(rich)) show.push(rich); const cur = list.find((o) => h.entries[o.r.m.date] === o.r.id); if (cur && !show.includes(cur)) show.unshift(cur);
     // (owner, 30 Nov, a Greenham winner offered only £5,000 novices in Royal Ascot week: "I know there are some big 3yo
@@ -1310,6 +1317,7 @@ function cmBody() {
 // redraw the maker where it is (the sheet keeps its scroll)
 function cmRedraw() { const b = document.querySelector("#picker .pk-b"), y = b ? b.scrollTop : 0; drawPicker(); const b2 = document.querySelector("#picker .pk-b"); if (b2) b2.scrollTop = y; }
 document.addEventListener("input", (e) => { if (e.target.id === "cmName" && UI.cm) UI.cm.name = e.target.value; });
+document.addEventListener("change", (e) => { if (e.target.dataset && e.target.dataset.act === "fdCourse") { UI.fd = UI.fd || {}; UI.fd.co = e.target.value; drawPicker(); } });
 // the name you type is checked as you go
 document.addEventListener("input", (e) => { if (e.target.id !== "nmIn") return; const w = $("nmWhy"), v = e.target.value.trim(); if (!w) return;
   if (!v) { w.textContent = "Letters, spaces and apostrophes; no famous horse and nothing taken in this career."; w.className = "pk-note"; return; }
@@ -1444,8 +1452,30 @@ function drawPicker() {
   } else if (p.kind === "horse") {
     const h = C.horse(S, p.hid), opts = optGroups(h, [6, 4, 4]);
     head = `<i>Fresh ${Math.round(h.fresh)} · ${h.or == null ? "no rating yet" : "rated " + h.or}</i><b>Where does ${esc(h.n)} run?</b><span>The chip is your trainer's view of the chance, from what you know so far. A ? means untested.</span>`;
-    body = opts || `<div class="empty">${h.inj > 0 ? "On the easy list." : "Nothing suitable in the next three weeks."}</div>`;
-    body += `<p class="pk-note">Best chances first in each week. The whole year is in the calendar.</p>`;
+    body = `<p class="quote" style="margin:0 0 10px">“${esc(C.levelOf(S, h).text)}”</p>` + (opts || `<div class="empty">${h.inj > 0 ? "On the easy list." : "Nothing suitable in the next three weeks."}</div>`);
+    body += `<div class="rows" style="margin-top:12px"><button class="btn line" type="button" data-act="finder" data-h="${h.id}">Every race open to ${him(h)}</button></div><p class="pk-note">At ${his(h)} level and best chances first in each week, with the week's big races. The finder has every race to the end of the season.</p>`;
+  } else if (p.kind === "finder") {
+    // THE RACE FINDER: every race open to him to the end of the season, filtered by when, level, trip and course
+    const h = C.horse(S, p.hid); if (!h) { UI.picker = null; return drawPicker(); }
+    const F = UI.fd = UI.fd || { w: "month", lv: "level", trip: "suits", co: "" }, L = C.levelOf(S, h), W = { "3w": 2, month: 4, season: C.NW };
+    let list = C.finderList(S, h, W[F.w] || 4);
+    const courses = [...new Set(list.map((o) => o.r.m.course))].sort();
+    if (F.lv === "level") list = list.filter((o) => C.atLevel(S, h, o.r, L));
+    else if (F.lv === "big") list = list.filter((o) => /^(Group|Listed)/.test(o.r.type));
+    else if (F.lv === "hcap") list = list.filter((o) => /andicap|Nursery|Classified/.test(o.r.type));
+    else if (F.lv === "nov") list = list.filter((o) => /^(Novice|Maiden)/.test(o.r.type));
+    if (F.trip === "suits") list = list.filter((o) => o.v.fit.trip !== "n");
+    if (F.co) list = list.filter((o) => o.r.m.course === F.co);
+    const chips = (k, opts) => `<div class="fdc">${opts.map(([v, t]) => `<button type="button" class="${F[k] === v ? "on" : ""}" data-act="fdSet" data-k="${k}" data-v="${v}">${t}</button>`).join("")}</div>`;
+    head = `<i>${h.or == null ? "No rating yet" : "Rated " + h.or} · ${esc(R.tripLabel(h.gs.trip))}</i><b>Every race for ${esc(h.n)}</b><span>${esc(L.text)}</span>`;
+    const shown = list.slice(0, 60); let wk = -1;
+    body = chips("w", [["3w", "3 weeks"], ["month", "A month"], ["season", "The season"]]) + chips("lv", [["level", "His level"], ["big", "Group & Listed"], ["hcap", "Handicaps"], ["nov", "Novice & maiden"], ["all", "All"]])
+      + chips("trip", [["suits", "Trip suits"], ["any", "Any trip"]])
+      + `<div class="fdc"><select data-act="fdCourse" aria-label="Course"><option value="">Every course</option>${courses.map((c) => `<option ${F.co === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>`
+      + `<div class="kday">${list.length} race${list.length === 1 ? "" : "s"}${list.length > shown.length ? `: the first ${shown.length}` : ""}</div>`
+      + (shown.map((o) => { const w = o.r.m.week, hd = w !== wk ? (wk = w, `<div class="kday sub">${esc(weekPhrase(w))}</div>`) : "", big = /^(Group|Listed)/.test(o.r.type) || o.r.prize >= 25000;
+        return hd + optRow(h, o, h.entries[o.r.m.date] === o.r.id, "") + (big ? `<div class="fdt"><button class="lnk" type="button" data-act="fdTarget" data-h="${h.id}" data-r="${o.r.id}">Make it a season target</button></div>` : ""); }).join("")
+        || `<div class="empty">Nothing matches. Try a wider choice.</div>`);
   } else if (p.kind === "jock") {
     const h = C.horse(S, p.hid), r = C.RACES[p.rid], cur = C.bookedFor(S, h, r);
     head = `<i>${p.entered ? "Entered · " : ""}${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>Who rides ${esc(h.n)}?</b><span>A ride costs the fee, plus 8% of a win and 4% of a place.${cur ? ` The trainer has booked ${esc(cur.n)}.` : ""}</span>`;
@@ -1565,6 +1595,9 @@ const ACT = {
   tile: (d) => { UI.tile = d.k; render(); },
   pickRace: (d) => { UI.picker = { kind: "race", rid: +d.r }; save(); drawPicker(); },
   pickHorse: (d) => { UI.picker = { kind: "horse", hid: +d.h }; save(); drawPicker(); },
+  finder: (d) => { UI.picker = { kind: "finder", hid: +d.h }; drawPicker(); },
+  fdSet: (d) => { UI.fd = UI.fd || {}; UI.fd[d.k] = d.v; drawPicker(); },
+  fdTarget: (d) => { const err = act(() => C.setTarget(S, +d.h, +d.r)); toast(err || "A season target: the plan builds to it."); drawPicker(); },
   blood: (d) => { UI.picker = { kind: "blood", n: d.n, back: UI.picker && UI.picker.kind !== "blood" ? UI.picker : UI.picker && UI.picker.back || null }; drawPicker(); },
   star: (d) => { UI.picker = { kind: "star", n: d.n, back: UI.picker && UI.picker.kind !== "star" ? UI.picker : UI.picker && UI.picker.back || null }; drawPicker(); },
   bloodBack: () => { const p = UI.picker; UI.picker = p && p.back ? p.back : null; drawPicker(); },

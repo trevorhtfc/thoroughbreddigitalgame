@@ -86,8 +86,11 @@ const MEETS_OF = WEEKS.map((w) => MEET.filter((m) => m.week === w.w));
 const weekInfo = (w) => WEEKS[w - 1];
 const isWinter = (w) => w > 33;
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-// a calendar date in a later racing year: the same day of the week, 52 weeks on for each year
-function dateOf(iso, yr) { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 364 * ((yr || 1) - 1)); return d; }
+// a calendar date in a later racing year: the same day of the week, 52 weeks on for each year, and a week more whenever
+// that has slipped the calendar three or four days early (owner, 30 Nov, in 2033: "I should have the October yearling
+// sales but it's showing the December mares": 52 weeks a year had drifted the whole calendar nine days early by then)
+const yearShift = (yr) => { const n = (yr == null ? 1 : yr) - 1; return 364 * n + 7 * Math.round(n * 1.2425 / 7); };
+function dateOf(iso, yr) { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + yearShift(yr || 1)); return d; }
 const fmtDay = (iso, yr) => { const d = dateOf(iso, yr); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 const fmtSpan = (w, yr) => { const a = dateOf(weekInfo(w).a, yr), b = dateOf(weekInfo(w).b, yr);
   return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}–${b.getUTCDate()} ${MONTHS[b.getUTCMonth()]}` : `${a.getUTCDate()} ${MONTHS[a.getUTCMonth()]} – ${b.getUTCDate()} ${MONTHS[b.getUTCMonth()]}`; };
@@ -367,9 +370,9 @@ const SALES = {
     blurb: "The bargain books: cheap yearlings, and now and then a good one." },
   32: { name: "The Autumn Horses in Training Sale", lots: [["hit", 26]], q: { pot: [[58, 68, 12], [68, 78, 25], [78, 88, 30], [88, 98, 22], [98, 108, 9], [108, 116, 2]], age: { 2: 30, 3: 35, 4: 25, 5: 10 } },
     blurb: "The big clear-out: horses of every age and rating." },
-  33: { name: "The December Foal Sale", lots: [["foal", 22]], q: { f: { 10000: 30, 30000: 35, 75000: 25, 125000: 8, 200000: 2 }, d: { 1: 15, 2: 30, 3: 30, 4: 20, 5: 5 } },
+  34: { name: "The December Foal Sale", lots: [["foal", 22]], q: { f: { 10000: 30, 30000: 35, 75000: 25, 125000: 8, 200000: 2 }, d: { 1: 15, 2: 30, 3: 30, 4: 20, 5: 5 } },
     blurb: "This year's foals: the cheapest way into a well-bred racehorse, two years from the track." },
-  34: { name: "The December Mares Sale", lots: [["mare", 22]], q: { st: { 1: 28, 2: 36, 3: 24, 4: 12 }, top: 0.3, fresh: 0.75, inFoal: 0.5 },
+  35: { name: "The December Mares Sale", lots: [["mare", 22]], q: { st: { 1: 28, 2: 36, 3: 24, 4: 12 }, top: 0.3, fresh: 0.75, inFoal: 0.5 },
     blurb: "Broodmares, many in foal: the stud's shopping week." } };
 // the catalogue's order: as at Tattersalls, by the dam's name (a mare by her own)
 const damOf = (l) => (l.m ? l.m.n : l.h.dam);
@@ -842,6 +845,38 @@ function options(S, h, weeksAhead) {
   const sc = (v) => v.win + v.pl * 0.05;
   return out.sort((a, b) => a.r.m.week - b.r.m.week || (a.v.claim ? 1 : 0) - (b.v.claim ? 1 : 0) || sc(b.v) - sc(a.v) || b.r.prize - a.r.prize);
 }
+// ---------------------------------------------------------------- THE LEVEL (owner, 30 Nov: "better race planning is
+// needed": season targets, a better race finder, and a smarter trainer who pitches each run at the right level)
+// A race's par: about what it takes to be placed in it, on the rating scale (two-year-olds' races ten lower)
+const PAR = { "Group 1": 116, "Group 1 handicap": 104, "Group 2": 111, "Group 3": 107, Listed: 102 };
+function racePar(r) { if (hcapLike(r) || r.type === "Nursery" || r.type === "Heritage handicap") return r.top - 6; const p = PAR[r.type]; if (p) return p - (r.ages === "2yo" ? 10 : 0); return standard(r).hi - 8; }
+// what a horse can run to as the trainer sees it: his estimate, or his last run's figure (less 2 lb), the better
+function levelRating(S, h) { use(S); const last = (h.perfs || []).length && h.runs ? h.perfs[h.perfs.length - 1] - 2 : -Infinity; return Math.round(Math.max(R.estAb(h), last)); }
+const LEVELS = [[116, "Group 1 races"], [110, "Group 2 and Group 3 races"], [105, "Group 3 and Listed races"], [99, "Listed races and the top handicaps (0-105)"],
+  [88, "the better handicaps (0-95 to 0-105)"], [76, "mid-grade handicaps (0-80 to 0-90)"], [0, "the lower handicaps (0-75 and below)"]];
+// the trainer's word on where the horse should run next, and why, from his rating and how his last run went
+function levelOf(S, h) {
+  use(S); const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", his = h.sex === "f" ? "her" : "his";
+  const P = levelRating(S, h), Q = P + (h.age === 2 ? 10 : 0), lab = LEVELS.find(([v]) => Q >= v)[1];
+  if (!h.runs) return { P, Q, text: `${He} hasn't run yet: a maiden or a novice first${h.age === 2 ? ", to learn" : ""}. ${h.k.pw <= 8 ? `At home ${he}'s working like a horse rated about ${P}.` : ""}`.trim(), step: 0 };
+  const rec = (h.rec || []).filter((x) => RACES[x.rid]); const lr = rec.length ? rec[rec.length - 1] : null, lrace = lr && RACES[lr.rid], lpar = lrace ? racePar(lrace) + (lrace.ages === "2yo" ? 10 : 0) : null;
+  let step = 0, why = "";
+  if (lr && lpar != null) {
+    if (lr.pos === 1 && lpar <= Q - 3) { step = 1; why = `${He} won ${theRace(lrace)} with something to spare, and ${he}'s better than that grade.`; }
+    else if (lr.pos === 1) { why = `${He} won at ${his} level last time.`; }
+    else if (lr.pos > 3 && lr.btn >= 4 && lpar >= Q + 3) { step = -1; why = `${theRace(lrace).replace(/^t/, "T")} was too hot: beaten ${Math.round(lr.btn)} lengths.`; }
+    else if (lr.pos <= 3) why = `${He} ran well in ${theRace(lrace)}.`;
+  }
+  const nov = h.wins <= 2 && Q >= 95 ? ` ${He}'s too good for novice races now: they'd be easy, but they won't help ${his} rating or ${his} value.` : "";
+  const word = step > 0 ? `Step ${him} up: ${lab}.` : step < 0 ? `Drop ${him} back to ${lab}.` : `Keep ${him} to ${lab}.`;
+  return { P, Q, step, text: `${why ? why + " " : ""}${h.or != null ? `Rated ${h.or}` : `Running to about ${P}`}: ${word[0].toLowerCase() + word.slice(1)}${nov}`, lab };
+}
+// is a race at the horse's level? (from 12 lb below to 4 above what he can run to)
+const atLevel = (S, h, r, lv) => { const L = lv || levelOf(S, h), p = racePar(r) + (r.ages === "2yo" ? 10 : 0); return p >= L.Q - 12 && p <= L.Q + 4; };
+// THE RACE FINDER: every race open to the horse from now to 'weeks' ahead (eligible as things stand), soonest first
+function finderList(S, h, weeks) { use(S); const out = []; if (h.inj > 0) return out;
+  for (let w = S.week; w <= Math.min(NW, S.week + weeks); w++) for (const r of weekRaces(w)) if (!barred(S, h, r) && (h.entries[r.m.date] === r.id || !tooClose(S, h, r)) && R.eligible(h, raceOf(S, r))) out.push({ r, v: view(S, h, r) });
+  return out.sort((a, b) => a.r.m.date.localeCompare(b.r.m.date) || b.r.prize - a.r.prize); }
 // a horse's entries: [date, race id], soonest first (all of them, or those in one week)
 const entryList = (h) => Object.entries(h.entries || {}).sort((a, b) => a[0].localeCompare(b[0])).map(([d, rid]) => [d, +rid]);
 const entriesIn = (h, w) => entryList(h).filter(([d, rid]) => RACES[rid] && RACES[rid].m.week === w);
@@ -921,6 +956,10 @@ function planFor(S, h, kind) {
   for (let w = S.week; w <= endW && K; w++) for (const r of weekRaces(w)) {
     const isT = tset.has(r.id), fixed = mine.has(r.id) || isT; if (!fixed && (taken.has(r.id) || dayNo(r.m.date) < start)) continue;
     if (!fixed && (barredPlan(S, h, r) || isClaim(r))) continue;
+    // (owner, 30 Nov: "better race planning") at his level: no novice or maiden for a horse of 95 or more, and a race
+    // far below him (14 lb or more) only counts for half: an easy win that does nothing for his rating or his value
+    const lp = racePar(r) + (r.ages === "2yo" ? 10 : 0), LQ = levelRating(S, h) + (h.age === 2 ? 10 : 0);
+    if (!fixed && h.runs && LQ >= 95 && /^(Novice|Maiden)/.test(r.type)) continue;
     const tf = R.tripOff(R.tripAt(trip, h.age, J.progOf(r.m.week)), r.f); if (!fixed && tf > (tripSure ? 0.55 : 1.05)) continue;
     const P = planRating(S, h, w), [lo, hi] = raceBand(r), hc = hcapLike(r), mo = +r.m.date.slice(5, 7);
     if (!fixed && hc && Math.round(P) > r.top + 2) continue;
@@ -931,7 +970,7 @@ function planFor(S, h, kind) {
     edge += gs * 1.4 - tf * 6 + tk * 0.6;
     const ch = 1 / (1 + Math.exp(-edge / 4.5)); if (!fixed && ch < (kind === "high" ? 0.06 : kind === "busy" ? 0.2 : 0.11)) continue;
     const sc = Math.pow(ch, kind === "busy" ? 2.5 : kind === "high" ? 1 : 1.6) * Math.pow(r.prize, pw) * (r.m.aw && kind !== "busy" ? 0.8 : 1) * (fut && !hcapLike(fut) && hc && kind !== "busy" ? 0.6 : 1) * (travelOf(r) ? r.prize / (r.prize + travelOf(r) * 3) : 1) * (abroadOf(r) && abroadOf(r).long && kind !== "high" ? 0.85 : 1);
-    cands.push({ r, d: dayNo(r.m.date), hc, sc: fixed ? sc + 1e7 : sc, fixed, tgt: isT, ch, gs, P, edge });
+    cands.push({ r, d: dayNo(r.m.date), hc, sc: (fixed ? sc + 1e7 : sc) * (!fixed && h.runs && lp < LQ - 14 ? 0.5 : 1), fixed, tgt: isT, ch, gs, P, edge });
   }
   cands.sort((a, b) => a.d - b.d || b.sc - a.sc);
   // the best set of up to K races, each at least `gap` days after the one before (a classic chain by day)
@@ -1920,7 +1959,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, yearShift, racePar, levelOf, levelRating, atLevel, finderList, canStage, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

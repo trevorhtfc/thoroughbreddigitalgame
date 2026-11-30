@@ -321,7 +321,7 @@ const VC = new Map();
 let LUCK = 1;
 function luck(k) { if (k != null && k !== LUCK) { LUCK = k; VC.clear(); } return LUCK; }
 function view(h, r) {
-  const key = h.id + '|' + r.id + '|' + h.kv + '|' + h.fresh + '|' + S.clock + '|' + r.g + '|' + (h.jx || 0); let v = VC.get(key); if (v) return v;
+  const key = h.id + '|' + r.id + '|' + h.kv + '|' + h.fresh + '|' + S.clock + '|' + r.g + '|' + (h.jx || 0) + (h._ns ? '|n' : ''); let v = VC.get(key); if (v) return v;
   const g = r.g, ty = r.ty, hc = r.cap != null, k = h.k, fit = {}; let m = 0;
   if (k.trip >= 1) { const t = tripMod(tripAt(h.gs.trip, h.age, S.prog), r.f); m += t; fit.trip = t > -1 ? 'y' : t > -5 ? 'm' : 'n'; if (k.trip < 2) fit.tripq = 1; } else fit.trip = 'q';
   if (g === undefined) fit.gr = 'q';
@@ -333,7 +333,9 @@ function view(h, r) {
   // (owner, 30 Nov: a Greenham winner rated 107 "outclassed" in the Guineas and every Group race at Ascot: the trainer
   // went only on his estimate of the horse underneath, below what it had just run to) what the horse showed last time
   // counts too: it can run to its last figure, less a couple of pounds
-  const shown = (h.perfs || []).length && h.runs ? h.perfs[h.perfs.length - 1] - 2 : -Infinity;
+  // (only after a run in the first three: a horse beaten out of the places has shown nothing better than the estimate)
+  const lastPos = (h.form || []).length ? h.form[h.form.length - 1] : 0;
+  const shown = !h._ns && (h.perfs || []).length && h.runs && lastPos >= 1 && lastPos <= 3 ? Math.min(h.perfs[h.perfs.length - 1] - 2, estAb(h) + 6) : -Infinity;
   const est = Math.max(estAb(h), shown) + m, mine = est - (hc ? Math.max(h.or, floorOf(r)) : 0), rv = r.field.map(x => x.ab + (g == null ? 0 : groundMod(x.g, g)) - (hc ? x.or : 0));
   const R = mk(h.id * 7919 + r.id * 31 + h.kv), N = 140; let win = 0, pl = 0;
   for (let i = 0; i < N; i++) { const me = mine + gauss(R) * 4.8 * LUCK; let ahead = 0; for (let j = 0; j < rv.length && ahead < 3; j++) if (rv[j] + gauss(R) * 4.5 * LUCK > me) ahead++; if (!ahead) win++; if (ahead < 3) pl++; }
@@ -348,7 +350,8 @@ function view(h, r) {
 function options(h, races) { return races.filter(r => eligible(h, r)).map(r => ({ r, v: view(h, r) })).sort((a, b) => b.v.win + b.v.pl * 0.05 - a.v.win - a.v.pl * 0.05); }
 function picks(h, races) { const o = options(h, races); if (!o.length) return {}; const best = o[0]; let rich = null; for (const x of o) if (x.v.win >= 0.06 && (!rich || x.v.ev > rich.v.ev)) rich = x; if (rich && rich.r.id === best.r.id) rich = null; return { best, rich, n: o.length }; }
 // the trainer's own choice for a horse from the races on offer, or null to stay at home
-function autoPick(h, races) { if (h.inj > 0 || h.fresh < 75) return null; { const cap = runCap(h); if (cap && dvs(h).r >= cap) return null; } const p = picks(h, races); return p.best && (p.best.v.lv >= 2 || p.best.v.pl >= 0.24 || h.or == null) ? p.best.r : null; }
+// (the trainer's own picks keep to his own estimate of the horse: how often he runs it doesn't change with the chips' use of form)
+function autoPick(h, races) { if (h.inj > 0 || h.fresh < 75) return null; { const cap = runCap(h); if (cap && dvs(h).r >= cap) return null; } h._ns = 1; let p; try { p = picks(h, races); } finally { delete h._ns; } return p.best && (p.best.v.lv >= 2 || p.best.v.pl >= 0.24 || h.or == null) ? p.best.r : null; }
 const horse = id => S.horses.find(h => h.id === id);
 
 // ---------------------------------------------------------------- the gallops: work, school or an easy week
