@@ -1238,6 +1238,34 @@ ramp_pose("jky_salute", dict(BASE, cy=-7.0, cr=3.0, dy=5.0, dp=4.0, wR=tuple((AR
 for pbn in pb:
     pbn.rotation_quaternion = (1, 0, 0, 0); pbn.location = (0, 0, 0)
 
+# ------------------------------------------------------------------ 6b. the lower legs' skin (30 Nov 2026)
+# The model's skin was shared smoothly between the leg bones (half the cannon's points were part pastern or part
+# forearm), so a leg bent like a hose instead of at its joints. From the middle of the forearm or gaskin down, each
+# point now follows the one bone it lies along, and is shared only within a short band at each joint: knee or hock,
+# fetlock, and the hoof's own joint.
+def sharpen_legs(ob, bands=(0.016, 0.009, 0.006)):
+    gi = {g.name: g.index for g in ob.vertex_groups}
+    sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(max((x - a) / (b - a), 0.0), 1.0))
+    moved = 0
+    for pre in ("tripo::0_Left_Limb_", "tripo::0_Right_Limb_", "tripo::1_Left_Limb_", "tripo::1_Right_Limb_"):
+        J = [arm.data.bones[pre + str(k)].head_local.copy() for k in range(5)] + [arm.data.bones[pre + "4"].tail_local.copy()]
+        d = [(J[k + 1] - J[k]).normalized() for k in range(5)]
+        ax = {j: (d[j - 1] + d[j]).normalized() for j in (2, 3, 4)}
+        idx = [gi[pre + str(k)] for k in range(5)]
+        for v in ob.data.vertices:
+            w = {g.group: g.weight for g in v.groups}
+            W = sum(w.get(idx[k], 0.0) for k in range(1, 5))
+            if W < 0.02: continue
+            P = ob.matrix_world @ v.co
+            s2, s3, s4 = (sm(-bands[j - 2], bands[j - 2], (P - J[j]).dot(ax[j])) for j in (2, 3, 4))
+            new = (W * (1 - s2), W * s2 * (1 - s3), W * s2 * s3 * (1 - s4), W * s2 * s3 * s4)
+            for k in range(1, 5):
+                if abs(new[k - 1] - w.get(idx[k], 0.0)) > 0.02: moved += 1
+                if new[k - 1] > 1e-4: ob.vertex_groups[idx[k]].add([v.index], new[k - 1], "REPLACE")
+                elif idx[k] in w: ob.vertex_groups[idx[k]].remove([v.index])
+    print("lower legs' skin: %d weights changed" % moved)
+if os.environ.get("LEGSKIN", "1") == "1": sharpen_legs(obj)
+
 # ------------------------------------------------------------------ 7. the horse: a better gallop and variety poses
 def rot_about(pbn, axis, deg):
     rest = pbn.bone.matrix_local.to_quaternion()
@@ -1245,7 +1273,32 @@ def rot_about(pbn, axis, deg):
 TAILB = ["bone_%d" % k for k in range(34, 41)]
 NECKB = ["tripo::Spine_7", "tripo::Spine_8", "tripo::Head_0", "tripo::Head_1", "tripo::Head_2", "tripo::Head_3"]
 BACKB = ["tripo::Spine_0", "tripo::Spine_1", "tripo::Spine_2", "tripo::Spine_3"]
-def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach):
+GALLOP = os.environ.get("GALLOP", "v4")                 # (30 Nov 2026) v4: the legs drawn afresh (gallop_legs.py); v3: the generated clip repaired; v2: as it was
+E_Q = [float(x) for x in os.environ.get("G_QUARTERS", "0.415,0.30").split(",")]
+V3 = GALLOP in ("v3", "v4"); V4 = GALLOP == "v4"
+# (v4) The quarters' skin. The thigh bone now swings about the horse's own hip joint (gallop_legs.py: GL_HIP), up under
+# the croup, so skin that follows it rigidly is carried a long way: with the leg out behind, the rump went square.
+# From the stifle's height up to the croup the skin is now shared between the thigh and the pelvis, all thigh at the
+# bottom and all pelvis at the top, so the quarters keep their round shape while the leg works under them.
+def soften_quarters(ob, top=E_Q[0], bottom=E_Q[1]):
+    gi = {g.name: g.index for g in ob.vertex_groups}
+    root = ob.vertex_groups["tripo::Root"]
+    moved = 0
+    for pre in ("tripo::1_Left_Limb_", "tripo::1_Right_Limb_"):
+        g0 = ob.vertex_groups[pre + "0"]
+        for v in ob.data.vertices:
+            w = {g.group: g.weight for g in v.groups}
+            w0 = w.get(g0.index, 0.0)
+            if w0 < 1e-4: continue
+            z = (ob.matrix_world @ v.co).z
+            t = min(max((top - z) / (top - bottom), 0.0), 1.0); t = t * t * (3 - 2 * t)      # the thigh's share at this height
+            if t > 0.999: continue
+            g0.add([v.index], w0 * t, "REPLACE"); root.add([v.index], w.get(root.index, 0.0) + w0 * (1 - t), "REPLACE")
+            moved += 1
+    print("quarters' skin: %d points shared with the pelvis" % moved)
+if V4: soften_quarters(obj)
+
+def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6, bob=0.0):
     act = bpy.data.actions[src].copy(); act.name = name; act.use_fake_user = True
     arm.animation_data.action = act
     for f in range(N + 1):
@@ -1257,11 +1310,16 @@ def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach):
             w = (0.6, 0.8, 1.0, 1.0, -0.6, -0.9)[k]
             rots[bn] = rots.get(bn, 0) + nod * w * c + neck_low * (0.8, 0.8, 0.6, 0.4, -0.4, -0.6)[k]
         for k, bn in enumerate(BACKB):                         # weight through the back: the loin flexes with the hind legs
-            rots[bn] = rots.get(bn, 0) + 1.6 * math.sin(2 * math.pi * (ph - 0.62)) * (0.5 + 0.5 * k / 3)
+            rots[bn] = rots.get(bn, 0) + back * math.sin(2 * math.pi * (ph - 0.62)) * (0.5 + 0.5 * k / 3)
         for bn, deg in rots.items():
             p_ = arm.pose.bones[bn]
             p_.rotation_quaternion = p_.rotation_quaternion @ rot_about(p_, (0, 1, 0), deg)
             p_.keyframe_insert("rotation_quaternion", frame=f)
+        if bob:                                                # the whole horse rises through the time in the air and sinks onto its fore legs
+            r_ = arm.pose.bones["tripo::Root"]
+            r_.matrix = Matrix.Translation((0, 0, bob * math.cos(2 * math.pi * (ph - 0.40)))) @ r_.matrix
+            bpy.context.view_layer.update()
+            r_.keyframe_insert("location", frame=f)
         for bn, land in (("tripo::0_Right_Limb_0", 0.06), ("tripo::0_Left_Limb_0", 0.94)):   # fore legs reach further out
             sw = (((ph - land) % 1.0) - 0.25) / 0.75                  # 0..1 through the swing (rebuild_gallop.py's footfall)
             wwin = math.sin(math.pi * min(max((sw - 0.45) / 0.5, 0.0), 1.0)) ** 2 if sw > 0 else 0.0
@@ -1277,13 +1335,35 @@ def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach):
             p_.rotation_quaternion = p_.rotation_quaternion @ rot_about(p_, (0, 1, 0), up) @ rot_about(p_, (0, 0, 1), sway)
             p_.keyframe_insert("rotation_quaternion", frame=f)
     return act
-horse_clip("gallop", "gallop_v2", nod=2.2, neck_low=0.0, tail_lift=9.0, tail_swing=4.0, reach=7.0)
-horse_clip("gallop_drive", "gallop_v2_drive", nod=3.0, neck_low=2.0, tail_lift=12.0, tail_swing=6.0, reach=9.0)
+E = lambda k, d: float(os.environ.get(k, d))
+if V4:
+    # carried lower and reaching, a deeper nod; the back held nearly level
+    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=9.0, tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 0.8), bob=0.0)
+    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 3.4) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=12.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 0.8) + 0.3, bob=0.0)
+elif V3:
+    # carried lower and reaching, a deeper nod, more flex through the loin, a little rise and fall
+    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=9.0, tail_swing=4.0, reach=7.0, back=E("G_BACK", 2.0), bob=E("G_BOB", 0.004))
+    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 3.4) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=12.0, tail_swing=6.0, reach=9.0, back=E("G_BACK", 2.0) + 0.6, bob=E("G_BOB", 0.004))
+else:
+    horse_clip("gallop", "gallop_v2", nod=2.2, neck_low=0.0, tail_lift=9.0, tail_swing=4.0, reach=7.0)
+    horse_clip("gallop_drive", "gallop_v2_drive", nod=3.0, neck_low=2.0, tail_lift=12.0, tail_swing=6.0, reach=9.0)
 # The body's rocking put in step with the legs, and every hoof planted (see gallop_balance.py: the horse no longer
 # looks to be tipping onto its front). Under pressure it runs a little flatter and rocks a little more.
 exec(open(os.path.join(ROOT, "tools/blender/gallop_balance.py")).read())
-rebalance(bpy.data.actions["gallop_v2"], level=1.5, swing=2.8)
-rebalance(bpy.data.actions["gallop_v2_drive"], level=1.1, swing=3.3)
+if V3 and not V4: GB_WARP.update({"F": E("G_WARP_F", 0.4), "H": E("G_WARP_H", 0.45)})
+rebalance(bpy.data.actions["gallop_v2"], level=E("G_LEVEL", 1.5), swing=E("G_SWING", 2.8), rise=E("G_RISE", 0.6) if V4 else 1.0, lift=E("G_LIFT", 0.02) if V4 else 0.0)
+rebalance(bpy.data.actions["gallop_v2_drive"], level=E("G_LEVEL", 1.5) - 0.4, swing=E("G_SWING", 2.8) + 0.5, rise=E("G_RISE", 0.6) if V4 else 1.0, lift=E("G_LIFT", 0.02) if V4 else 0.0)
+if V4:
+    # the legs drawn afresh from the horse's anatomy (owner, 30 Nov: "the feet / lower legs look spaghetti")
+    exec(open(os.path.join(ROOT, "tools/blender/gallop_legs.py")).read())
+    for k_, v_ in os.environ.items():
+        if k_.startswith("GLX_"): exec(v_)                # checking aid: GLX_1="GL_CLEAR = 0.02" and the like
+    for a_, more in (("gallop_v2", 0.0), ("gallop_v2_drive", 1.0)):
+        gallop_pelvis(bpy.data.actions[a_], amp=E("G_TUCK", 5.0) + more, tail=E("G_TAIL", 1.3))
+        gallop_legs(bpy.data.actions[a_])
+elif V3:
+    for a_ in ("gallop_v2", "gallop_v2_drive"):
+        gb_refine(bpy.data.actions[a_], point=E("G_POINT", 14.0))
 # What the jockey sits on: his saddle's rise and fall and the back's rocking through the stride (about their
 # means), read from the gallop. The riding clips give against them.
 arm.animation_data.action = bpy.data.actions["gallop_v2"]
