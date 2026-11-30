@@ -1038,10 +1038,10 @@ function aucClose() {
 // a bloodstock agent (owner, 23 Nov): three standards; the better he is, the closer his read of a horse's talent
 function agentPanel() {
   const cur = C.agentOf(S);
-  return `<div class="sec"><h2>Your bloodstock agent</h2><span>${cur ? `${esc(cur.n)} · ${money(cur.fee)} a month + ${Math.round(cur.com * 100)}% of what he buys` : "None: your trainer's eye only"}</span></div>
+  return `<div class="sec"><h2>Your bloodstock agent</h2><span>${cur ? `${esc(cur.n)} for this sale · ${Math.round(cur.com * 100)}% of what he buys` : "None: your trainer's eye only. Take one on for this sale: a fee now, and a small commission on what he buys"}</span></div>
     <div class="rows">${C.AGENTS.map((a, i) => { if (!a) return ""; const on = S.agent === i, can = !a.tier || C.tierOf(S) >= a.tier;
-      return `<div class="hcard fac${on ? " have" : ""}"><div class="plan${on ? " run" : ""}"><div class="p"><b>${esc(a.n)}</b>${esc(a.w)}. He reads each lot's talent beyond its pedigree${a.noise <= 0.35 ? ", very closely" : a.noise <= 0.8 ? ", closely" : ", roughly"}, and what's learned comes with the horse.<i class="facc">${money(a.fee)} a month, and ${Math.round(a.com * 100)}% commission${a.tier && !can ? ` · works for ${an(C.TIERS[a.tier].n)} or bigger` : ""}</i></div>
-        <button class="btn sm${on ? " line" : ""}" type="button" data-act="hireAgent" data-i="${on ? 0 : i}" ${can ? "" : "disabled"}>${on ? "Let go" : "Hire"}</button></div></div>`; }).join("")}</div>`;
+      return `<div class="hcard fac${on ? " have" : ""}"><div class="plan${on ? " run" : ""}"><div class="p"><b>${esc(a.n)}</b>${esc(a.w)}. He reads each lot's talent beyond its pedigree${a.noise <= 0.35 ? ", very closely" : a.noise <= 0.8 ? ", closely" : ", roughly"}, and what's learned comes with the horse.<i class="facc">${money(a.fee)} for this sale, and ${Math.round(a.com * 100)}% commission${a.tier && !can ? ` · works for ${an(C.TIERS[a.tier].n)} or bigger` : ""}</i></div>
+        <button class="btn sm${on ? " line" : ""}" type="button" data-act="hireAgent" data-i="${on ? 0 : i}" ${can ? "" : "disabled"}>${on ? "Let go" : `Hire, ${money(a.fee)}`}</button></div></div>`; }).join("")}</div>`;
 }
 // your own horses this sale will take (a week's notice of every sale is in the post)
 function sellPanel() {
@@ -1161,7 +1161,7 @@ SCREEN.races = () => {
     return `<div class="hcard rn"><div class="top" style="cursor:default">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${now ? "" : day(r.m.date) + " · "}${r.time} · ${esc(trackOf(r.m))}${lastRan(h, r.m.date)}</i></span>${chipHtml(v)}</div>
       <div class="kfacts">${typeChip(r)}${bigChip(r.m)}<span class="tk">${esc(r.name)} · ${r.dist} · ${money(r.prize)}</span></div>
       <div class="kfacts">${fitRow(v)}${freshHtml(h)}</div>
-      <div class="rnf"><span class="rnb"><button class="btn sm" type="button" data-act="talk" data-h="${h.id}" data-r="${r.id}">${(() => { const jk = C.bookedFor(S, h, r); return jk ? `Talk to ${esc(jk.n.split(" ")[0])}` : "Book a jockey"; })()}</button><button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button></span>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
+      <div class="rnf"><span class="rnb"><button class="btn sm" type="button" data-act="talk" data-h="${h.id}" data-r="${r.id}">${(() => { const jk = C.bookedFor(S, h, r); return jk ? `Talk to ${esc(jk.n.split(" ").slice(1).join(" "))}` : "Book a jockey"; })()}</button><button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button></span>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
   return `${today.length ? `<div class="sec"><h2>Racing today</h2><span>${esc(day(S.day))} · ${esc([...new Set(today.map(({ r }) => trackOf(r.m)))].join(" and "))}</span></div>
       <div class="rows">${today.map((x) => card(x, true)).join("")}</div>` : ""}
     ${later.length ? `<div class="sec"><h2>${today.length ? "Later this week" : "This week"}</h2></div><div class="rows">${later.map((x) => card(x, false)).join("")}</div>` : ""}
@@ -1444,7 +1444,7 @@ function drawPicker() {
     const h = C.horse(S, p.hid), r = C.RACES[p.rid], jk = C.bookedFor(S, h, r), t = C.preRace(S, h, r), cur = (h.instr || {})[r.m.date] || "";
     head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>${jk ? `${esc(jk.n)} on ${esc(h.n)}` : `${esc(h.n)}: no jockey yet`}</b><span>${jk ? (t.rode ? `Has ridden ${him(h)} ${t.rode === 1 ? "once" : t.rode + " times"}` : `A first ride on ${him(h)}`) : "Book one first"}</span>`;
     const opt = [["", "Leave it to me", "Ride the race as it comes"], ["F", "Make the running", "Lead from the start"], ["P", "Track the pace", "Sit just behind the leaders"], ["M", "Midfield", "Settle in the middle of the pack"], ["H", "Hold up", "Drop in at the back, one late run"]];
-    body = `<p class="quote">“${esc(t.lines.join(" "))}”</p>${t.secret ? `<p class="quote">“${esc(t.secret.text)}”<br><small>Your trainer</small></p>` : ""}${jk ? `<div class="kday">How should ${esc(jk.n.split(" ")[0])} ride ${him(h)}?</div><div class="rows">${opt.map(([k, n, w]) => { const c = k && h.k.style ? C.instrCost(h, k) : 0;
+    body = `<p class="quote">“${esc(t.lines.join(" "))}”</p>${t.secret ? `<p class="quote">“${esc(t.secret.text)}”<br><small>Your trainer</small></p>` : ""}${jk ? `<div class="kday">How should ${esc(jk.n.split(" ").slice(1).join(" "))} ride ${him(h)}?</div><div class="rows">${opt.map(([k, n, w]) => { const c = k && h.k.style ? C.instrCost(h, k) : 0;
       return `<button class="kopt ${cur === k ? "cur" : ""}" type="button" data-act="instr" data-h="${h.id}" data-r="${r.id}" data-k="${k}"><span class="t"><b>${n}${t.adv === k && k ? ` <span class="ktg">He suggests this</span>` : ""}${k && h.k.style && k === h.style ? ` <span class="ktg">${his(h)} usual way</span>` : ""}</b><i>${w}${c ? ` · against ${his(h)} nature (about ${Math.round(c)} lb)` : ""}</i></span><span class="r"><small>${cur === k ? "Chosen" : ""}</small></span></button>`; }).join("")}</div>` : ""}
       <div class="rows" style="margin-top:10px"><button class="btn line" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? "A different jockey" : "Book a jockey"}</button><button class="btn" type="button" data-act="unpick">Done</button></div>`;
   } else if (p.kind === "msg") {
@@ -1582,7 +1582,7 @@ const ACT = {
   consign: (d) => { act(() => C.consign(S, d.k, +d.id, +d.w)); toast(`Entered for ${C.SALES[+d.w].name}.`); drawPicker(); render(); },
   unconsign: (d) => { act(() => C.unconsign(S, d.k, +d.id)); toast("Taken out of the sale."); drawPicker(); render(); },
   buyFac: (d) => { const f = C.FAC[d.k], err = act(() => C.buyFacility(S, d.k)); toast(err || `${f.n} for the yard. ${f.what}`, !!err); },
-  hireAgent: (d) => { const i = +d.i, a = C.AGENTS[i], err = act(() => C.hireAgent(S, i)); toast(err || (i ? `${a.n} is your bloodstock agent. His word is on every lot.` : "Your agent is let go."), !!err); },
+  hireAgent: (d) => { const i = +d.i, a = C.AGENTS[i], err = act(() => C.hireAgent(S, i)); toast(err || (i ? `${a.n} is your agent for this sale. His word is on every lot.` : "Your agent is let go."), !!err); },
   ring: (d) => { const r = act(() => C.sellAtSale(S, d.k, +d.id)); if (!r) return; if (r.out === "sold") { toast(`${r.x.n} sold to ${r.by} for ${money(r.price)}${r.home ? " (a homebred from a yard with a name)" : ""}.`); if (B.Sound.gavel) B.Sound.gavel(); } else toast(`${r.x.n} didn't make ${money(Math.round(r.est * 0.7))} and is bought back in.`, true); },
   retireHome: (d) => { const h = C.horse(S, +d.h); if (!h) return; if (!confirmTwice(d)) return; act(() => C.retireHome(S, +d.h)); UI.horse = null; render(); toast(`${h.n} retires from racing.`); },
   jsort: (d) => { UI.jsort = d.k; render(); },
@@ -1657,7 +1657,7 @@ function drawStart(fromCloud) {
       <div class="cs-acct">${SIGN ? SIGN.chip() : ""}</div>
       ${rows.length ? `<div class="cs-h">Your careers</div><div class="cs-list">${rows.map(card).join("")}</div>` : ""}
       <div class="cs-go"><button class="btn gold" type="button" data-act="startNew" ${full ? "disabled" : ""}>Start a new career</button>${full ? `<p>${MAXS} careers saved: delete one to start another.</p>` : x.list.length ? "" : `<p>A gifted old handicapper, two mares, £75,000 and the Opening Sale to spend it at.</p>`}</div>
-      <p class="names-note">Thoroughbred is a free game made for fun: we make no money from it. Some stallions and mares carry the names of real horses. If you would like a name removed, email us at <a href="mailto:Thoroughbredracinggame@gmail.com">Thoroughbredracinggame@gmail.com</a>.</p></div>`;
+      <p class="names-note">Thoroughbred is a free game made for fun: we make no money from it. Some stallions, mares and jockeys carry the names of real horses and riders. If you would like a name removed, email us at <a href="mailto:Thoroughbredracinggame@gmail.com">Thoroughbredracinggame@gmail.com</a>.</p></div>`;
   el.hidden = false; document.body.classList.add("starting");
 }
 function startCareer(id) {

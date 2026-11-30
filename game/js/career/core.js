@@ -412,14 +412,16 @@ function bidderFor(S, l) { const T = trainers(S), tier = l.guide >= 60000 ? 1 : 
 // What they can't see is the horse's own talent beyond its pedigree (rules: h.res). Your trainer's whisper guesses at it;
 // a bloodstock agent guesses better, the better the agent. That is where a bargain is found.
 const AGENTS = [null,
-  { n: "Tom Rawle", w: "A young agent: keen, cheap, still learning", fee: 300, com: 0.03, noise: 1.3, learn: 0.1 },
-  { n: "Harriet Stanhope", w: "An established agent with a good eye", fee: 900, com: 0.04, noise: 0.7, learn: 0.18 },
-  { n: "Sir Anthony Kerr", w: "One of the best judges in the business", fee: 2500, com: 0.05, noise: 0.3, learn: 0.25, tier: 3 }];
+  { n: "Tom Rawle", w: "A young agent: keen, cheap, still learning", fee: 400, com: 0.03, noise: 1.3, learn: 0.1 },
+  { n: "Harriet Stanhope", w: "An established agent with a good eye", fee: 1200, com: 0.04, noise: 0.7, learn: 0.18 },
+  { n: "Sir Anthony Kerr", w: "One of the best judges in the business", fee: 3000, com: 0.05, noise: 0.3, learn: 0.25, tier: 3 }];
 const agentOf = (S) => AGENTS[S.agent || 0];
 function hireAgent(S, i) {
   use(S); const a = AGENTS[i]; if (!i) { const was = agentOf(S); S.agent = 0; return was ? null : "No agent to let go"; }
   if (!a) return "No such agent"; if (a.tier && R.tier() < a.tier) return `He only works for ${TIERS[a.tier].n}s and bigger`;
-  S.agent = i; return null;
+  // (owner, 30 Nov: "paid per sale"): an agent is taken on for one sale, his fee paid up front, and goes when it closes
+  if (!S.sale) return "Agents are taken on for a sale, and there's none this week"; if (S.agent === i) return null; if (S.cash < a.fee) return `Not enough money for ${a.n}'s fee`;
+  S.agent = i; pay(S, "Sales", `${a.n}'s fee for ${S.sale.name}`, -a.fee); return null;
 }
 // a horse's breeding, in tags a buyer reads at a glance
 function lotTags(l, sale) {
@@ -655,7 +657,7 @@ function ringAuto(S, lotId, lim) {
   return ringEnd(S, l.id, lead, price);
 }
 function startWeek(S, first) {
-  use(S); if (S.sale) { ringLost(S); freeNames(S, S.sale.lots); }
+  use(S); if (S.sale) { ringLost(S); freeNames(S, S.sale.lots); } S.agent = 0;   // (the agent was for that sale)
   J.startWeek(S, S.week);
   if (S.week >= 36) S.prog = 0;                                  // after 1 January the horses are a year older and at the start of that year's growing
   S.going = {}; for (const m of MEETS_OF[S.week - 1]) S.going[m.i] = drawGoing(S, m);
@@ -1251,12 +1253,20 @@ function trainersTable(S) {
 // of 3); claim: an apprentice's allowance in lb (counts for half, not in Group or Listed races); ret: the rival stable
 // that retains him (free to ride for you only when they have no runner); tier: your reputation tier before he'll ride
 // for you (one less in Listed and Group races).
+// (owner, 30 Nov: "jockey names as abbreviations of real jockeys, e.g. R Moore") the senior riders carry real jockeys'
+// names, as the racecard prints them; the apprentices and lesser riders are made up, in the same style
 const JOCKS = [
-  ["Rory Delahaye", 5, 0, "Charles Hawtrey", 4], ["William Saxby", 5, 0, "Declan Fitzmaurice", 4], ["Ciaran Moorcroft", 5, 0, "Sir Richard Ashby", 4],
-  ["Tom Ashwell", 4, 0, "Henry Lacklan", 3], ["Daniel Pryce", 4, 0, "Isabel Crowther", 3], ["Rachel Turnbull", 4, 0, null, 3], ["Luke Fennimore", 4, 0, null, 3], ["Jack Galbraith", 4, 0, null, 2], ["Oisin Malloy", 4, 0, null, 2],
-  ["Callum Rennie", 3, 0, null, 1], ["Kieran Shawcross", 3, 0, null, 1], ["Ben Thorne", 3, 0, null, 1], ["Paddy Kerrigan", 3, 0, null, 1], ["Josh Varley", 3, 0, null, 1], ["Sam Wedderburn", 3, 0, null, 1], ["Megan Holt", 3, 0, null, 1], ["Graham Lyle", 3, 0, null, 1],
-  ["Billy Garrod", 2, 7, null, 1], ["Ellie Mackie", 2, 5, null, 1], ["Harry Dunne", 2, 5, null, 1], ["Aisling Ward", 3, 3, null, 1],
-  ["Martin Cole", 2, 0, null, 1], ["Dean Fryer", 1, 0, null, 1], ["Gavin Lusk", 1, 0, null, 1]];
+  ["R Moore", 5, 0, "Charles Hawtrey", 4], ["W Buick", 5, 0, "Declan Fitzmaurice", 4], ["O Murphy", 5, 0, "Sir Richard Ashby", 4],
+  ["T Marquand", 4, 0, "Henry Lacklan", 3], ["J Doyle", 4, 0, "Isabel Crowther", 3], ["H Doyle", 4, 0, null, 3], ["R Ryan", 4, 0, null, 3], ["D Tudhope", 4, 0, null, 2], ["S De Sousa", 4, 0, null, 2],
+  ["C Lee", 3, 0, null, 1], ["P Hanagan", 3, 0, null, 1], ["J Spencer", 3, 0, null, 1], ["S Levey", 3, 0, null, 1], ["L Morris", 3, 0, null, 1], ["D Allan", 3, 0, null, 1], ["H Crouch", 3, 0, null, 1], ["J Hart", 3, 0, null, 1],
+  ["B Garrod", 2, 7, null, 1], ["E Mackie", 2, 5, null, 1], ["H Dunne", 2, 5, null, 1], ["A Ward", 3, 3, null, 1],
+  ["M Cole", 2, 0, null, 1], ["D Fryer", 1, 0, null, 1], ["G Lusk", 1, 0, null, 1]];
+// the old names (careers saved before 30 Nov are renamed: the same rider, the same record)
+const JOCKS_WAS = ["Rory Delahaye", "William Saxby", "Ciaran Moorcroft", "Tom Ashwell", "Daniel Pryce", "Rachel Turnbull", "Luke Fennimore", "Jack Galbraith", "Oisin Malloy", "Callum Rennie", "Kieran Shawcross",
+  "Ben Thorne", "Paddy Kerrigan", "Josh Varley", "Sam Wedderburn", "Megan Holt", "Graham Lyle", "Billy Garrod", "Ellie Mackie", "Harry Dunne", "Aisling Ward", "Martin Cole", "Dean Fryer", "Gavin Lusk"];
+// the next 26 of the weighing room, best first (2 champions, 7 top jockeys, 17 journeymen)
+const JREAL = ["J Crowley", "K Shoemark", "R Kingscote", "D Egan", "J Fanning", "B Curtis", "P Mulrennan", "A Kirby", "C Keane",
+  "P Cosgrave", "R Havlin", "L Keniry", "G Lee", "J Mitchell", "D Muscutt", "C Rodriguez", "J Watson", "S Kirrane", "K Stott", "D Probert", "T Eaves", "N Currie", "C Bishop", "R Mullen", "J Fortune", "C Fallon"];
 // (owner, 22 Nov: "we need more jockeys if we're going to cover all the levels of racing") fifty more, made up from these
 // lists in a fixed order, so every career has the same weighing room: 2 champions, 7 top jockeys, 17 journeymen,
 // 8 apprentices, 16 lesser riders. Some of the best are retained by the big rival stables.
@@ -1276,7 +1286,20 @@ const JRIDES = [0, 3, 4, 7, 9, 10];                            // rides a turf w
 // the courses in each half of the country (the calendar's regions): a northern rider is busier on a southern day
 const JREG = (co) => { const g = (D.courses[co] || {}).region; return g === "North" || g === "Scotland" ? "N" : g === "Midlands" ? "*" : "S"; };
 const jhash = (a, b) => { let x = 2166136261; for (const c of a + "|" + b) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return (x >>> 0) / 4294967296; };
+// every rider's name in the weighing room's order (JOCKN), and what it was before 30 Nov (JOCKO)
+const JOCKN = [], JOCKO = [];
+{ const u = new Set(), uo = new Set(); JOCKS.forEach(([n], i) => { JOCKN.push(n); u.add(n); JOCKO.push(JOCKS_WAS[i]); uo.add(JOCKS_WAS[i]); });
+  let k = 0, ko = 0; JMORE.forEach((x, i) => { let o; do { o = JFIRST[(ko * 7 + 3) % JFIRST.length] + " " + JLAST[(ko * 11 + 5) % JLAST.length]; ko++; } while (uo.has(o)); uo.add(o); JOCKO.push(o);
+    let n = JREAL[i]; if (!n) do { n = JFIRST[(k * 7 + 3) % JFIRST.length][0] + " " + JLAST[(k * 11 + 5) % JLAST.length]; k++; } while (u.has(n)); u.add(n); JOCKN.push(n); }); }
+// a career saved before 30 Nov: its riders take their new names, and every record of them follows
+function jockRename(S) {
+  if (!S.jk || S.jk.n3) return; S.jk.n3 = 1; const map = {}; JOCKO.forEach((o, i) => { map[o] = JOCKN[i]; });
+  for (const j of S.jk.list) if (map[j.n]) j.n = map[j.n];
+  const fix = (x) => { if (x && map[x.jockey]) x.jockey = map[x.jockey]; };
+  for (const h of S.horses || []) (h.rec || []).forEach(fix); (S.results || []).forEach(fix); for (const h of S.hof || []) fix(h);
+}
 function jocks(S) {
+  if (S.jk && S.jk.v === 2) jockRename(S);
   if (S.jk && S.jk.v === 2) { if (!S.jk.byT) { S.jk.byT = 1; const m = { "Godolphin": "Charles Hawtrey", "Ballydoyle Navy": "Declan Fitzmaurice", "Judmonte": "Sir Richard Ashby", "Shadwell": "Henry Lacklan", "Qatar": "Isabel Crowther", "Aga Khan": "Julian Ferrars", "Desert Crown": "George Ancell", "Liberty Lane": "Marcus Teague" }; for (const j of S.jk.list) if (j.ret && m[j.ret]) j.ret = m[j.ret]; } return S.jk; }
   const old = S.jk, list = [], used = new Set(), courses = Object.keys(D.courses).filter((c) => !/\(AW\)/.test(c));
   const add = (n, lv, claim, ret, tier) => {
@@ -1286,7 +1309,7 @@ function jocks(S) {
     const f = 0.85 + jhash(n, "form") * 0.3;                    // his own form: strike rate, and up to about half a pound either way
     list.push({ id, n, lv, claim, ret, tier, base, spec, f, s: {}, rides: 0, wins: 0, mine: 0, myWins: 0 }); used.add(n); };
   JOCKS.forEach(([n, lv, claim, ret, tier]) => add(n, lv, claim, ret, tier));
-  let k = 0; for (const [lv, claim, ret, tier] of JMORE) { let n; do { n = JFIRST[(k * 7 + 3) % JFIRST.length] + " " + JLAST[(k * 11 + 5) % JLAST.length]; k++; } while (used.has(n)); add(n, lv, claim, ret, tier); }
+  JOCKN.slice(JOCKS.length).forEach((n, i) => { const [lv, claim, ret, tier] = JMORE[i]; add(n, lv, claim, ret, tier); });
   const J = { v: 2, byT: 1, list, ret: old ? old.ret : null, by: old ? old.by : {} };
   if (old) for (const o of old.list) { const j = list[o.id - 1]; if (j) Object.assign(j, { mine: o.mine, myWins: o.myWins, claim: o.claim, lv: o.lv }); }
   // last season's figures, so strike rates mean something from the first day
@@ -1730,7 +1753,6 @@ function monthlyBill(S) {
   const rows = [["Training fees", S.horses.length, COST.training], ["Broodmares' keep", S.mares.length, COST.mare], ["Foals and yearlings", S.young.length, COST.young]].filter((r) => r[1]);
   for (const [k, f] of Object.entries(FAC)) { const n = fac(S)[k] || 0; if (n) rows.push([`Upkeep: ${f.n.replace(/^An? /, "").toLowerCase()}`, n, f.up]); }
   const rj = S.jk && S.jk.ret && jockOf(S, S.jk.ret); if (rj) rows.push([`Retainer: ${rj.n}`, 1, JRET[rj.lv]]);
-  const ag = agentOf(S); if (ag) rows.push([`Bloodstock agent: ${ag.n}`, 1, ag.fee]);
   return { rows: rows.map(([t, n, each]) => ({ t, n, each, amt: n * each })), total: rows.reduce((a, r) => a + r[1] * r[2], 0) };
 }
 const C_MONTH = (S) => dateOf(S.day, S.yr).toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
