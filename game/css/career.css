@@ -1076,3 +1076,21 @@ html.lite .auc-img{animation:none}
 .fdt{display:flex;justify-content:flex-end;margin:-4px 4px 8px}
 .fdt .lnk{font-size:12.5px}
 .panel.lvl{padding:14px 16px}
+
+/* the trip bar (30 Nov) */
+.tripb{margin:2px 0 12px;padding:12px 14px;background:#fff;border-radius:12px;border:1px solid rgba(31,58,44,.12)}
+.tripb .tbar{position:relative;height:16px;border-radius:8px;background:#e6dfcf;overflow:hidden}
+.tripb .tb{position:absolute;top:0;bottom:0}
+.tripb .tb.ped{background:repeating-linear-gradient(135deg,rgba(176,138,60,.28) 0 5px,rgba(176,138,60,.08) 5px 10px)}
+.tripb .tb.end{background:linear-gradient(90deg,rgba(169,207,180,0),#a9cfb4 30%,#a9cfb4 70%,rgba(169,207,180,0))}
+.tripb .tb.end.sure{background:#a9cfb4}
+.tripb .tb.now{background:var(--tb-green,#1f3a2c);top:4px;bottom:4px;border-radius:4px}
+.tripb .tk{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.12)}
+.tripb .tsc{position:relative;height:16px;font-size:10.5px;color:#7a7466;margin-top:3px}
+.tripb .tsc span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.tripb .tsc span:first-child{transform:none}.tripb .tsc span:last-child{transform:translateX(-100%)}
+.tripb .akey{margin-top:6px;font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+.tripb .akey .k{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:5px;vertical-align:0}
+.tripb .akey .k.now{background:var(--tb-green,#1f3a2c)}.tripb .akey .k.pot{background:#a9cfb4}
+.tripb .akey .k.pd{background:repeating-linear-gradient(135deg,rgba(176,138,60,.45) 0 3px,rgba(176,138,60,.12) 3px 6px)}
+.tripb .tnote{margin:8px 0 0;font-size:13px;line-height:1.45;color:#5d584c}

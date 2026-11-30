@@ -616,12 +616,34 @@ function primaryBig(h) {
   return `<div class="prim big"><button class="${UI.tile === "trip" ? "on" : ""}" type="button" data-act="tile" data-k="trip"><i>Best trip</i><b>${readTxt(tr, "?")}</b><small>${sub(tr, k.trip)}${(() => { if (!tr || h.age < 2) return ""; const t = R.tripAt(h.gs.trip, h.age, S.prog), r = Math.round(t); return r < h.gs.trip ? ` · for now ${R.tripLabel(r)}` : ""; })()}</small></button>
     <button class="${UI.tile === "gr" ? "on" : ""}" type="button" data-act="tile" data-k="gr"><i>Ground</i><b>${readTxt(gr, "?")}</b>${pips}</button></div>`;
 }
+// THE TRIP, AS THE ABILITY BAR (owner, 30 Nov: "show distances in a similar way to ratings, with current distance,
+// future, pedigree prediction ... reality may be somewhere in between"): along a scale from 5f to 2m4f, the pedigree's
+// prediction (the sire's and dam's trips, with the spread a foal can have either side), what your trainer thinks the
+// horse will want in the end (shaded while it's a guess) and what suits it now (solid: a young horse starts shorter)
+const TRIPT = ["5f", "6f", "7f", "1m", "1m2f", "1m4f", "1m6f", "2m", "2½m"];
+function tripBar(h) {
+  const g = h.gs || {}, k = h.k || {}, sire = R.sireOf(h.sire), dam = bloodOf(h.dam), ped = sire && dam ? (sire.opt + dam.x.opt) / 2 : null;
+  const known = k.trip >= 1, sure = k.trip >= 2, end = known ? g.trip : ped != null ? Math.round(ped) : null; if (end == null) return "";
+  const now = h.age >= 2 ? R.tripAt(end, h.age, S.prog) : end, X = (v) => (Math.max(0, Math.min(8, v)) / 8 * 100).toFixed(1);
+  const band = (a, b, cls) => `<span class="tb ${cls}" style="left:${X(a)}%;width:${(X(b) - X(a)).toFixed(1)}%"></span>`;
+  const notes = [];
+  if (ped != null) notes.push(`The pedigree says about ${R.tripLabel(Math.round(ped))}: a foal can turn out a step either side of its parents.`);
+  if (now < end) notes.push(`For now ${R.tripLabel(now)}: ${he(h)}'ll stretch out as ${he(h)} matures.`);
+  if (k.temp >= 1 && g.temp === "hot") notes.push(`Keen: a horse that pulls uses itself up, and the further the trip, the more settling matters (a jockey told to drop ${him(h)} in, or a calm run, helps).`);
+  else if (k.temp >= 1 && g.temp === "calm") notes.push(`Settles well: ${he(h)}'ll get every yard ${he(h)}'s bred to.`);
+  notes.push(sure ? `Racing has settled it.` : known ? `A guess for now: a run over the trip will confirm it, and the jockey will tell you.` : `Nobody knows yet: the gallops give a first idea and racing settles it.`);
+  return `<div class="tripb"><div class="tbar">${ped != null ? band(ped - 0.9, ped + 1.9, "ped") : ""}${band(end, end + 1, sure ? "end sure" : "end")}${band(now, now + 1, "now")}
+      ${TRIPT.map((t, i) => `<span class="tk" style="left:${X(i)}%"></span>`).join("")}</div>
+    <div class="tsc">${TRIPT.map((t, i) => `<span style="left:${X(i)}%">${t}</span>`).join("")}</div>
+    <div class="akey"><span><i class="k now"></i>Suits now</span><span><i class="k pot"></i>In the end${sure ? "" : " (a guess)"}</span>${ped != null ? `<span><i class="k pd"></i>The pedigree</span>` : ""}</div>
+    <p class="tnote">${esc(notes.join(" "))}</p></div>`;
+}
 function tileInfo(h, key) {
   const k = h.k, g = h.gs, H = He(h), unk = "Not known yet. Gallops give a first idea; racing settles it.";
   switch (key) {
     case "mat": return k.mat ? { e: `${H} is forward. At ${his(h)} best at two and three.`, n: "A normal developer. Peaks at three and four.", l: `${H} needs time. Best at four and five, so go gently early on.` }[g.mat] + (k.mat < 2 ? " That is your trainer's guess." : "") : unk;
     case "trip": { const now = h.age >= 2 ? Math.round(R.tripAt(g.trip, h.age, S.prog)) : g.trip;
-      return `${H} is ${k.trip < 2 ? "bred for" : "best over"} ${R.tripLabel(g.trip)}${now < g.trip ? ` in the end. Young horses start shorter and step up: for now ${R.tripLabel(now)} suits ${him(h)} best, and ${he(h)}'ll want further as ${he(h)} gets older` : ""}. Each step away from ${now < g.trip ? "what suits now" : "that"} costs about 5 lb.` + (k.trip < 2 ? " A run over the trip will confirm it." : ""); }
+      return `${H} is ${k.trip < 2 ? "bred for" : "best over"} ${R.tripLabel(g.trip)}${now < g.trip ? ` in the end. Young horses start shorter and step up: for now ${R.tripLabel(now)} suits ${him(h)} best, and ${he(h)}'ll want further as ${he(h)} gets older` : ""}. A step away from ${now < g.trip ? "what suits now" : "that"} costs about 6 lb, two steps about 16, and more than that ruins ${his(h)} chance.` + (k.trip < 2 ? " A run over the trip will confirm it." : ""); }
     case "gr": return "Heavy, Softer, Good, Quicker, Quick. Solid green means proven on it (worth 5 lb), amber means copes, red means hates it. Outlines are guesses from the pedigree. Each going must be raced on to be sure.";
     case "build": return k.build ? { gal: `A long-striding galloper. Best on big galloping tracks. Sharp and undulating tracks cost ${him(h)} lengths until ${he(h)} learns them.`, agi: `Nimble and balanced. At ${his(h)} best on sharp and undulating tracks.`, ver: "Handles any track." }[g.build] + (k.build < 2 ? " That is a guess from how " + he(h) + " moves." : "") : "Not known yet. A run on a sharp or undulating track will tell you.";
     case "style": return k.style ? { F: "Likes to lead. Suited by a slow pace, when nobody takes " + him(h) + " on.", P: "Races just behind the leaders. Rarely caught out by the pace.", M: "Sits in midfield. Slightly suited by a strong pace.", H: "Held up at the back. Needs a strong pace to run at." }[h.style] : "You will see it the first time " + he(h) + " runs.";
@@ -741,7 +763,7 @@ function horseView(h, kind, lot) {
   if (!tab || tab === "profile") b += `
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
     <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${(() => { const ag = kind !== "lot" && h.agentRd && !h.runs ? h.agentRd : null; return abilityBar(h, true, false, false, ag) + (ag ? `<p class="fcw">The gold bracket is ${esc(ag.who)}'s read at the sale: ${ag.lo}–${ag.hi} when fully grown. Your trainer has taken it on.${h.age >= 2 ? ` The solid green is what ${he(h)} can run to now: a young horse is some way short of what ${he(h)}'ll become, and fills out to it by about ${({ e: 3, n: 4, l: 5 })[h.gs.mat || "n"]}.` : ""}</p>` : ""); })()}${h.age < 2 ? tip("potY", "What this shows", `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.`, "x") : tip("potH", "How the bar works", `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up. The black line is the official rating.`, "x")}</div>
-    ${h.read && mine && h.runs < 3 && !(h.runs === 0 && h.age <= 2) ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
+    ${h.read && mine && h.runs < 3 && !(h.runs === 0 && h.age <= 2) ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>${UI.tile === "trip" ? tripBar(h) : ""}`;
   if ((!tab || tab === "profile") && mine) { const st = C.formStory(S, h); if (st) b += `<div class="sec"><h2>Form against home work</h2><p>why ${his(h)} runs fall short</p></div><div class="panel"><p style="margin:0 0 6px">${esc(st.main)}</p><p class="dsl" style="margin:0">${esc(st.fix)}${h.or != null && h.or <= R.estAb(h) - 5 ? ` The handicapper only sees the runs, so ${his(h)} mark (${h.or}) has come down: put it right and ${he(h)}'s well treated.` : ""}</p></div>`; }
   if ((!tab || tab === "profile") && kind !== "lot") b += devPanel(h);
   if (mine && (!tab || tab === "profile")) b += studWay(h);
@@ -932,7 +954,7 @@ function lotPage(l) {
   if (l.kind === "hit") b += `<div class="cp-key"><div><i>Rating</i><b>${h.or}</b><small>${h.runs} runs · ${h.wins} win${h.wins === 1 ? "" : "s"} · ${h.pl} placed</small></div><div><i>Form</i><b class="fm">${esc(C.formFigs(h, 8)) || "–"}</b><small>latest on the right</small></div></div>`;
   if (h) b += `<div class="panel pot"><div><i>Your trainer's estimate</i><b>${pword(h)}</b></div>${abilityBar(h, true, false, !h.runs, ag)}
       <p class="fcw">${l.kind === "hit" ? `The bar is your trainer's estimate from ${his(h)} form.` : `The bar is your trainer's estimate of what ${he(h)} could become when fully grown, from the pedigree and the look of ${him(h)}.`} ${ag ? `The gold bracket is ${esc(ag.who)}'s read of the horse ${him(h)}self (${ag.lo}–${ag.hi}): an agent sees what the pedigree can't, so trust it more than the bar${ag.cheap ? ". Here it says the others are bidding on the pedigree: there's value" : ag.dear ? ". Here it says you'd be paying for the pedigree, not the horse" : ""}.` : `A bloodstock agent would read the horse ${him(h)}self, not just the pedigree.`}</p></div>
-    ${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>`;
+    ${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>${UI.tile === "trip" ? tripBar(h) : ""}`;
   if (l.vet) b += `<p class="kvet cp-vet"><b>The vet:</b> ${esc(l.vet)}</p>`;
   const say = h ? (l.kind === "hit" ? l.read : `${WH[l.wh]}${h.looks != null ? " " + looksOf(l) + "." : ""}${l.read ? " " + l.read : ""}`) : "";
   if (say) b += `<p class="quote">“${esc(say)}”<br><small>Your trainer</small></p>`;

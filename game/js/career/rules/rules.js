@@ -165,9 +165,13 @@ function lineMod(s, m) {
 }
 function foal(sire, dam, o = {}) {
   const lm = o.pot != null ? 0 : lineMod(sire, dam), mean = 47 + 7 * (sire.ts || sire.stars) + 6.5 * dam.stars + lm;   // (sire.ts: what an unproven sire really is)
-  let res = gauss() * 9.5; if (rnd() < 0.05) res += 8 + rnd() * 12;
+  // (owner, 30 Nov: "a 134-140 rated horse from two 4-star horses for £160k ... is that not all a bit unlikely?") the
+  // freak was too common and too freakish (one foal in twenty, up to 20 lb above its breeding): now one in fifty, up to
+  // 14 lb, and above 125 a foal's talent is squeezed (half as much again for each pound): a 130-plus horse, a champion,
+  // is a once-in-a-few-seasons thing, and most likely from the very best parents
+  let res = gauss() * 9.5; if (rnd() < 0.02) res += 6 + rnd() * 8;
   if (o.res != null) res = o.res;
-  const pot = clamp(Math.round(o.pot != null ? o.pot : mean + res), 38, 138);
+  const raw = o.pot != null ? o.pot : mean + res, pot = clamp(Math.round(o.pot != null || raw <= 125 ? raw : 125 + (raw - 125) * 0.5), 38, 138);
   const trip = o.trip != null ? o.trip : clamp(Math.round((sire.opt + dam.opt) / 2 + gauss() * 0.9 - 0.5), 0, 6);
   const lean = (a, b) => { const x = rnd(); return x < 0.4 ? a : x < 0.7 ? b : null; };
   const pk = lean(sire.peak, dam.peak), matW = { e: { e: 55, n: 35, l: 10 }, n: { e: 25, n: 50, l: 25 }, l: { e: 10, n: 35, l: 55 } };
