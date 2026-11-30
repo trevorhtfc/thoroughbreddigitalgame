@@ -97,9 +97,9 @@ function fIdx(f) { for (let i = 0; i < 7; i++) if (f <= TRIPF[i + 1]) return i +
 function fLabel(f) { const m = Math.floor(f / 8), r = f - m * 8, fr = r % 1 ? (Math.floor(r) || '') + '½' : r; return (m ? m + 'm' : '') + (r ? fr + 'f' : ''); }
 const tripOff = (t, f) => { const i = fIdx(f); return Math.max(0, t - i, i - (t + 1)); };
 // (owner, 30 Nov: "why would this horse be hard to beat when red on trip?" a 7f horse in a 1m3f novice): each step from
-// the best trip costs more than the last, as a sprinter simply doesn't get home over a middle distance: one step 5 lb,
-// two 13, three 27, up to 30
-const tripMod = (t, f) => { const o = tripOff(t, f); return -Math.min(30, 5 * o + 3 * Math.max(0, o - 1) ** 2); };
+// the best trip costs more than the last, as a sprinter simply doesn't get home over a middle distance: one step 6 lb,
+// a step and a half 10, two 16, three 32, up to 35
+const tripMod = (t, f) => { const o = tripOff(t, f); return -Math.min(35, 6 * o + 4 * Math.max(0, o - 1) ** 2); };
 // (owner, 29 Nov: "horses should increase distance as they get older: figured the peak on pedigree is 1m2f, you may start
 // over a mile ... they start a bit shorter and gradually progress up"): the trip a horse is best at now, from the one it
 // is best at in the end (t, a trip index) by its age and how far through the season it is (p): a two-year-old bred for a
@@ -305,7 +305,10 @@ function view(h, r) {
   for (let i = 0; i < N; i++) { const me = mine + gauss(R) * 4.8 * LUCK; let ahead = 0; for (let j = 0; j < rv.length && ahead < 3; j++) if (rv[j] + gauss(R) * 4.5 * LUCK > me) ahead++; if (!ahead) win++; if (ahead < 3) pl++; }
   win /= N; pl /= N;
   const unsure = k.pw > 9;
-  const lv = win >= 0.4 ? 4 : win >= 0.22 ? 3 : win >= 0.085 ? 2 : pl >= 0.17 ? 1 : 0, label = ['Outclassed', 'Place chance', 'In the mix', 'Big chance', 'Hard to beat'][lv];
+  // (a red dot and 'Hard to beat' side by side reads as nonsense: with the trip, ground or track wrong as far as your
+  // trainer knows, he won't call it better than in the mix)
+  const red = fit.trip === 'n' || fit.gr === 'n' || fit.tr === 'n';
+  const lv = Math.min(red ? 2 : 4, win >= 0.4 ? 4 : win >= 0.22 ? 3 : win >= 0.085 ? 2 : pl >= 0.17 ? 1 : 0), label = ['Outclassed', 'Place chance', 'In the mix', 'Big chance', 'Hard to beat'][lv];
   v = { win, pl, fit, label, lv, unsure, ev: (win + pl * 0.2) * r.p, low: hc && h.or < floorOf(r) }; VC.set(key, v); return v;
 }
 function options(h, races) { return races.filter(r => eligible(h, r)).map(r => ({ r, v: view(h, r) })).sort((a, b) => b.v.win + b.v.pl * 0.05 - a.v.win - a.v.pl * 0.05); }
