@@ -999,6 +999,12 @@ def seg_t(p, a, b):
 sm = lambda e0, e1, x: np.clip((x - e0) / (e1 - e0), 0, 1) ** 2 * (3 - 2 * np.clip((x - e0) / (e1 - e0), 0, 1))
 jockey_v = np.array([bool(z_ & {"body", "left", "right", "cap", "collar", "natural", "glove"}) or
                      (("kit" in z_) and v_ok) for z_, v_ok in zip(vzones, (co[:, 2] > 0.43) & (co[:, 0] > -0.06) & (co[:, 0] < 0.25) & (np.abs(co[:, 1]) < 0.12))])
+seat_back = np.zeros(len(co), dtype=bool)
+if os.environ.get("GALLOP", "v5") == "v5":
+    # (v5) the back of his seat was sorted with the tack (it was modelled against the saddle): it is his, and now that
+    # his seat lifts clear of the saddle it has to go with him
+    seat_back = np.array([("tack" in z_) for z_ in vzones]) & (co[:, 0] > float(os.environ.get("SB_X0", -0.05))) & (co[:, 0] < float(os.environ.get("SB_X1", 0.02))) & (co[:, 2] > float(os.environ.get("SB_Z0", 0.447))) & (co[:, 2] < 0.53) & (np.abs(co[:, 1]) < 0.048)
+    jockey_v = jockey_v | seat_back
 whip_v = np.array(["whip" in z_ for z_ in vzones])
 W = {n: np.zeros(len(co)) for n in J}
 W["tripo::Spine_4"] = np.zeros(len(co))
@@ -1042,9 +1048,14 @@ if os.environ.get("GALLOP", "v5") == "v5":
     th_d = (TH_H[0] - TH_K[0], TH_H[1] - TH_K[1]); th_l = math.hypot(*th_d)
     th_t = np.clip(((x_ - TH_K[0]) * th_d[0] + (z_ - TH_K[1]) * th_d[1]) / th_l ** 2, 0, 1)
     th_below = -((x_ - TH_K[0]) * th_d[1] - (z_ - TH_K[1]) * th_d[0]) / th_l
-    thigh = sm(0.05, 0.95, th_t) * (1 - sm(0.030, 0.055, th_below))
-    th_zone = sm(0.0, 0.04, x_) * (1 - sm(0.497, 0.512, z_))
-    legs = legs * (1 - th_zone) + thigh * th_zone
+    # (owner, 1 Dec, of the first v5 film: "the jockey is bloating rather than gently bobbing": the underside of his
+    # seat had stayed on the saddle while the rest of him rose, so he swelled.) His seat and jacket now move as one
+    # piece; only his breeches hinge, along the thigh, and nothing of him below the knee moves at all.
+    breeches = np.array(["kit" in zz for zz in vzones]) | seat_back
+    # (the lower rim of his seat reaches down to the saddle behind the thigh: it goes with him; further forward the
+    # cut-off is higher, to leave the knee and the top of the boot where they are)
+    rim = 0.415 + 0.021 * sm(0.045, 0.075, x_)
+    legs = np.where(breeches, sm(0.05, 0.95, th_t) * sm(0.0, 0.016, z_ - rim), sm(0.0, 0.015, z_ - rim - 0.004))
 hips_chest = sm(0.03, 0.11, x_)
 W["jky_chest"][torso] += (legs * hips_chest)[torso]
 W["jky_hips"][torso] += (legs * (1 - hips_chest))[torso]
@@ -1188,6 +1199,7 @@ def give(P, k_, back=0.0):
     while the saddle under him rose and fell 16)."""
     if not V5: return
     P["hz"] -= RIDE_GIVE[0] * RIDE_HZ[k_]; P["hx"] -= RIDE_GIVE[1] * RIDE_HX[k_]; P["hp"] += RIDE_GIVE[2] * RIDE_ROCK[k_]
+    P["hz"] += RIDE_GIVE[0] * max(RIDE_HZ) * 0.8          # carried that much clear of the saddle, so it comes up to him without going through him
     # and his back is not held like a board: it folds a little as the fore legs take the weight and comes up as the
     # hind feet land (on the film: 8 degrees between the two)
     w_ = RIDE_BACK * back * math.cos(2 * math.pi * (k_ / N - 5.0 / 48))
@@ -1423,7 +1435,7 @@ for f in range(N):
     q_ = arm.pose.bones["tripo::Spine_4"].matrix @ arm.data.bones["tripo::Spine_4"].matrix_local.inverted() @ Vector(J["jky_hips"][0])
     _hx.append(q_.x); _hz.append(q_.z)
 RIDE_HX = [v - sum(_hx) / N for v in _hx]; RIDE_HZ = [v - sum(_hz) / N for v in _hz]
-RIDE_GIVE = (E("R_GIVEZ", 0.85), E("R_GIVEX", 0.5), E("R_GIVER", 0.8)); RIDE_BACK = E("R_BACK", 1.2)
+RIDE_GIVE = (E("R_GIVEZ", 0.7), E("R_GIVEX", 0.5), E("R_GIVER", 0.8)); RIDE_BACK = E("R_BACK", 1.2)
 print("seat: carried %.3f up and down, %.3f to and fro" % (max(RIDE_HZ) - min(RIDE_HZ), max(RIDE_HX) - min(RIDE_HX)))
 print("saddle: rise and fall %.3f, rocking %.1f degrees" % (max(RIDE_BOB) - min(RIDE_BOB), max(RIDE_ROCK) - min(RIDE_ROCK)))
 arm.animation_data.action = None
