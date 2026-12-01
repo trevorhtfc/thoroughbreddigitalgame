@@ -89,7 +89,13 @@ function mainMaterial(src, maps, u, life) {
           float mxc = max(tex.r, max(tex.g, tex.b)), mnc = min(tex.r, min(tex.g, tex.b));
           float leather = smoothstep(0.28, 0.50, (mxc - mnc) / max(mxc, 0.004)) * step(0.006, mxc) * zm.r * (1.0 - zm.b);
           hc = mix(hc, tex, leather);
-          c = mix(c, hc, clamp(hk, 0.0, 1.0)); c = mix(c, tex * skinTone, zm.b);${life ? "\n/*LIFE*/" : ""}${debug.zones ? "\n          c = zm;" : ""}
+          c = mix(c, hc, clamp(hk, 0.0, 1.0)); c = mix(c, tex * skinTone, zm.b);
+          // the saddle cloth (marked in the vertex colours' fourth channel): navy, keeping the cloth's own light and shade
+          float clothM = 0.0, numM = 1.0;
+          #ifdef USE_COLOR_ALPHA
+            clothM = (1.0 - smoothstep(0.3, 0.7, vColor.a)) * (1.0 - clamp(hk + zm.b, 0.0, 1.0)); numM = clothM;
+            c = mix(c, vec3(0.0065, 0.012, 0.048) * (0.5 + 0.75 * l), clothM);
+          #endif${life ? "\n/*LIFE*/" : ""}${debug.zones ? "\n          c = zm;" : ""}
           diffuseColor.rgb = c;
         }`);
     if (life) Life.patch(shader, life, "main", u);

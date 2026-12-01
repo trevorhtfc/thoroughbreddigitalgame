@@ -887,6 +887,22 @@ shade[np.hypot((xx + 0.5) / SH - CXd, (yy + 0.5) / SH - CYd) > CRd + 0.02] = 1.0
 Image.fromarray((shade * 255).astype(np.uint8), "L").save(OUT_SHADE, optimize=True)
 print("silks shading map:", OUT_SHADE)
 col = me.color_attributes["Color"]
+# (owner, 1 Dec 2026: "Saddle cloth should be navy with white number") The saddle cloth's faces are marked in the vertex
+# colours' fourth channel (0 on the cloth, 1 everywhere else), so the game's shader can colour the cloth and nothing else.
+n_cloth = 0
+for p in me.polygons:
+    c_ = p.center
+    lum_ = tex_lum(p)
+    if (zone[p.index] in ("tack", "coat", "points") and (zone[p.index] == "tack" or sum(col.data[l].color[0] + col.data[l].color[1] for l in p.loop_indices) < 0.05) and -0.09 < c_.x < 0.17 and 0.29 < c_.z < 0.434 and abs(c_.y) > 0.035 and lum_ > 0.30) or \
+       (zone[p.index] == "kit" and -0.09 < c_.x < 0.17 and 0.29 < c_.z < 0.41 and 0.035 < abs(c_.y) < 0.125 and lum_ > 0.40):      # (above 0.434 is the underside of his seat; a few scraps of cloth by his boot were sorted with his kit)
+        for l in p.loop_indices:
+            q_ = col.data[l].color; col.data[l].color = (q_[0], q_[1], q_[2], 0.0)
+        n_cloth += 1
+    else:
+        for l in p.loop_indices:
+            q_ = col.data[l].color
+            if q_[3] < 1.0: col.data[l].color = (q_[0], q_[1], q_[2], 1.0)
+print("saddle cloth faces marked:", n_cloth)
 for p in me.polygons:                               # helmet: plain white (its shade is on the map)
     if p.material_index == SILK and zone[p.index] == "cap":
         for l in p.loop_indices:
