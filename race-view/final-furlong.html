@@ -509,17 +509,35 @@ const DIST = RACE.distance;                          // u at the winning line
 // A course that is one path (Newmarket's two: a straight with a bend at its top and a long leg beyond; courses/<id>.json
 // -> pathRail, the inside rail every few metres from the end of the run-on up to beyond the furthest start) has no loop,
 // no chute and no straight course of its own: every race runs along the path. Ascot's loop and chute are below.
+// THE CAMERAS' LINE (owner, 1 Dec: "the York camera is a shambles, jumpy as hell: it needs to be a smooth tracking cam"):
+// a real course's rail is drawn from survey points 5 m apart, and it turns in lumps (6 degrees at one point, none at the
+// next three). The tracking car runs 20 to 30 m out from the rail, and there each lump threw it forward a metre or two:
+// a lurch every third of a second all the way round. The cameras ride their own line, the rail's direction averaged
+// over about 30 m (a Gaussian, sigma 3 points), so the car and its aim glide; the horses and the rails keep the true line
+// (and its points, the same way: a polyline's corners turned the car a few degrees at a time, a metre or two a second)
+function smoothTan(tan, loop, points) {
+  const n = tan.length, R = 9, sg = 3, out = [];
+  for (let i = 0; i < n; i++) { let x = 0, z = 0, ws = 0;
+    for (let k = -R; k <= R; k++) { const w = Math.exp(-(k * k) / (2 * sg * sg));
+      // (points past an open path's ends: the line carried straight on, so the ends stay put)
+      let px, pz; if (loop) [px, pz] = tan[(i + k + n) % n];
+      else { const j = Math.min(n - 1, Math.max(0, i + k)); [px, pz] = tan[j];
+        if (points && j !== i + k) { const e = j === 0 ? 1 : n - 2, [ex, ez] = tan[e], o = i + k - j; px += (px - ex) * Math.abs(o); pz += (pz - ez) * Math.abs(o); } }
+      x += px * w; z += pz * w; ws += w; }
+    if (points) out.push([x / ws, z / ws]); else { const l = Math.hypot(x, z) || 1; out.push([x / l, z / l]); } }
+  return out;
+}
 const PATH = COURSE.pathRail ? (() => {
   const P = COURSE.pathRail, pts = P.points, n = pts.length;
   const tan = pts.map((_, i) => {                                     // the running direction (towards fewer metres to go)
     const [px, pz] = pts[Math.max(0, i - 1)], [qx, qz] = pts[Math.min(n - 1, i + 1)], l = Math.hypot(px - qx, pz - qz) || 1;
     return [(px - qx) / l, (pz - qz) / l];
   });
-  return { pts, n, sp: P.spacing, d0: P.d0, tan, home: COURSE.path.home };
+  return { pts, n, sp: P.spacing, d0: P.d0, tan, tanS: smoothTan(tan, false), ptsS: smoothTan(pts, false, true), home: COURSE.path.home };
 })() : null;
-function pathAt(d) {
+function pathAt(d, sm) {
   const f = (d - PATH.d0) / PATH.sp, i = THREE.MathUtils.clamp(Math.floor(f), 0, PATH.n - 2), k = f - i, kk = THREE.MathUtils.clamp(k, 0, 1);
-  const [ax, az] = PATH.pts[i], [bx, bz] = PATH.pts[i + 1], ta = PATH.tan[i], tb = PATH.tan[i + 1];
+  const T = sm ? PATH.tanS : PATH.tan, P = sm ? PATH.ptsS : PATH.pts, [ax, az] = P[i], [bx, bz] = P[i + 1], ta = T[i], tb = T[i + 1];
   let tx = ta[0] + (tb[0] - ta[0]) * kk, tz = ta[1] + (tb[1] - ta[1]) * kk;
   const tl = Math.hypot(tx, tz) || 1;
   return { x: ax + (bx - ax) * k, z: az + (bz - az) * k, tx: tx / tl, tz: tz / tl };   // (past either end: straight on)
@@ -550,7 +568,7 @@ const LOOP = !COURSE.roundCourse ? null : (() => {
     const [px, pz] = pts[(i - 1 + n) % n], [qx, qz] = pts[(i + 1) % n], l = Math.hypot(qx - px, qz - pz) || 1;
     return [(qx - px) / l, (qz - pz) / l];
   });
-  return { pts, n, sp, length: n * sp, tan };
+  return { pts, n, sp, length: n * sp, tan, tanS: smoothTan(tan, true), ptsS: smoothTan(pts, true, true) };
 })();
 // The round mile starts up the chute (roundMileSpur), a straight run that joins the loop.
 const SPUR = !COURSE.roundMileSpur ? null : (() => {
@@ -565,33 +583,33 @@ const ON_STRAIGHT = !PATH && RACE.course === "round" && !!START.onStraight;
 // (York's 2m, 16 Nov: it starts on the run-in and goes once round, so its stalls file marks the start comesBack)
 const STALLS_COME_BACK = (!PATH && RACE.course === "round" && !ON_STRAIGHT && DIST > LOOP.length - 50) || !!START.comesBack;
 // Point on the race's inside rail with d metres still to run, and the running direction there.
-function railAt(d) {
-  if (PATH) return pathAt(d);
+function railAt(d, sm) {
+  if (PATH) return pathAt(d, sm);
   if (RACE.course === "straight" || (ON_STRAIGHT && d > LOOP.length)) return { x: d - (ON_STRAIGHT ? LOOP.length : 0), z: 0, tx: -1, tz: 0 };
   if (RACE.course === "roundMile" && d > SPUR.join - 15) {
     const [dx, dz] = SPUR.dir, k = d - SPUR.join;
     if (k >= 15) return { x: SPUR.to[0] - dx * k, z: SPUR.to[1] - dz * k, tx: dx, tz: dz };
     // the last 15 m of the chute and the first 15 m of the loop blend one line into the other
-    const a = loopAt(d), w = THREE.MathUtils.smoothstep(k, -15, 15), cx = SPUR.to[0] - dx * k, cz = SPUR.to[1] - dz * k;
+    const a = loopAt(d, sm), w = THREE.MathUtils.smoothstep(k, -15, 15), cx = SPUR.to[0] - dx * k, cz = SPUR.to[1] - dz * k;
     const tx = a.tx + (dx - a.tx) * w, tz = a.tz + (dz - a.tz) * w, tl = Math.hypot(tx, tz) || 1;
     return { x: a.x + (cx - a.x) * w, z: a.z + (cz - a.z) * w, tx: tx / tl, tz: tz / tl };
   }
-  return loopAt(d);
+  return loopAt(d, sm);
 }
-function loopAt(d) {
+function loopAt(d, sm) {
   const L = LOOP.length, s = (((-d) % L) + L) % L, f = s / LOOP.sp, i = Math.floor(f) % LOOP.n, j = (i + 1) % LOOP.n, k = f - Math.floor(f);
-  const [ax, az] = LOOP.pts[i], [bx, bz] = LOOP.pts[j];
+  const LP = sm ? LOOP.ptsS : LOOP.pts, [ax, az] = LP[i], [bx, bz] = LP[j];
   // the running direction blends smoothly from one 5 m sample to the next: a direction that stepped at
   // each sample made the horses, the tracking car and the camera's aim twitch every third of a second on the bends
-  const ta = LOOP.tan[i], tb = LOOP.tan[j];
+  const T = sm ? LOOP.tanS : LOOP.tan, ta = T[i], tb = T[j];
   let tx = ta[0] + (tb[0] - ta[0]) * k, tz = ta[1] + (tb[1] - ta[1]) * k;
   const tl = Math.hypot(tx, tz) || 1;
   return { x: ax + (bx - ax) * k, z: az + (bz - az) * k, tx: tx / tl, tz: tz / tl };
 }
 // u along, v across -> world x, z (the outer side is on the horses' left on a clockwise course, their right on an
 // anticlockwise one: HAND)
-function toWorld(u, v) {
-  const r = railAt(DIST - u), w = (HALF_W + v) * HAND;
+function toWorld(u, v, sm) {
+  const r = railAt(DIST - u, sm), w = (HALF_W + v) * HAND;
   return [r.x + r.tz * w, r.z - r.tx * w];
 }
 // the model faces +x; turned to run along the course, plus its own drift across (yaw)
@@ -2669,7 +2687,7 @@ function cameraTarget(now) {
   let pts = c.frame === "leaders" ? field.filter((p, i) => i < 2 || leadU - p.u <= (c.window || 12))
     : field.filter((p, i) => i < 3 || leadU - p.u <= span);
   const lead = field[0];
-  const r = railAt(DIST - leadU), run = new THREE.Vector3(r.tx, 0, r.tz);
+  const r = railAt(DIST - leadU, true), run = new THREE.Vector3(r.tx, 0, r.tz);
   const centre = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3()).addScaledVector(run, c.leadRoom || 0);
   // Where the camera stands: tracking cars and the grandstand rail camera always run AHEAD of the leader
   // (owner, 3 Nov), further ahead when the field won't fit (a narrow phone screen); the finish camera
@@ -2679,7 +2697,7 @@ function cameraTarget(now) {
       // inside rail (railSide "inside", the default) or the grandstand side ("outer"); up over crowds and
       // enclosures where 'raise' says so ([x from, x to, height]), easing up and down over 40 m
       const out = c.railSide === "outer";
-      const [x, z] = toWorld(leadU + a, out ? HALF_W + c.side : -HALF_W - c.side);
+      const [x, z] = toWorld(leadU + a, out ? HALF_W + c.side : -HALF_W - c.side, true);
       let y = c.height;
       for (const [x0, x1, h, z0, z1] of c.raise || []) {
         // (optional z from, z to: only that side of the course, Chester's infield crowd along the home straight)
@@ -2690,7 +2708,7 @@ function cameraTarget(now) {
       return new THREE.Vector3(x, y, z);
     }
     if (c.kind === "drone") {                                       // over the turf, 'across' from the middle
-      const [x, z] = toWorld(leadU + a, c.across || 0);
+      const [x, z] = toWorld(leadU + a, c.across || 0, true);
       return new THREE.Vector3(x, c.height, z);
     }
     if (c.kind === "rail") {
@@ -2706,8 +2724,11 @@ function cameraTarget(now) {
     const aheads = camera.aspect < 1 && c.kind !== "start" && c.ahead.some((a) => a <= 30) ? c.ahead.filter((a) => a <= 30) : c.ahead;
     let want = aheads[aheads.length - 1];
     for (const a of aheads) if (fitFov(eyeAt(a), centre, pts, R) < R[1] * 0.8) { want = a; break; }
-    if (state.aheadFor !== id || snap) { state.aheadFor = id; state.ahead = want; }
-    state.ahead += (want - state.ahead) * (1 - Math.exp(-(state.dt || 0.016) * 0.7));   // ease, never jump
+    if (state.aheadFor !== id || snap) { state.aheadFor = id; state.ahead = want; state.aheadV = 0; }
+    // ease, never jump (owner, 1 Dec: "jumpy"): a spring, critically damped, so the car speeds up and slows down into
+    // its new place instead of setting off at full speed (that kick was a jolt each time the zoom wanted it further out)
+    { const w = 0.9, dt = Math.min(0.1, state.dt || 0.016), v = state.aheadV || 0, a = w * w * (want - state.ahead) - 2 * w * v;
+      state.aheadV = v + a * dt; state.ahead += state.aheadV * dt; }
     eye = eyeAt(state.ahead);
   } else eye = eyeAt(0);
   // if they don't all fit at the widest zoom, the ones at the back go first: the leaders are never lost
@@ -2750,11 +2771,11 @@ function cameraTarget(now) {
     if (Math.abs(a) > lim) {
       const b = Math.sign(a) * lim, d = Math.hypot(dx, dz), cs = Math.cos(b), sn = Math.sin(b);
       look = new THREE.Vector3(eye.x + d * (fx * cs - fz * sn), look.y, eye.z + d * (fz * cs + fx * sn));
-      const [ax, az] = toWorld(leadU, 0);
+      const [ax, az] = toWorld(leadU, 0, true);
       return { eye, look, fov: R[0], id, abs: c.absolute, anchor: new THREE.Vector3(ax, 1.3, az), guard: [], range: R };
     }
   }
-  const [ax, az] = toWorld(leadU, 0);
+  const [ax, az] = toWorld(leadU, 0, true);
   return { eye, look, fov, id, abs: c.absolute, anchor: new THREE.Vector3(ax, 1.3, az), guard: field.slice(0, 2), range: R };
 }
 
@@ -3280,21 +3301,21 @@ function updateCamera(now, dt) {
 // TV picture (its own running state kept here, swapped in and out), once for the terrace.
 function isTerrace(id) { return !!(RCAMS[id] && RCAMS[id].kind === "terrace"); }
 const TV = { cam: new THREE.PerspectiveCamera(30, 16 / 9, 0.5, camera.far), focus: new THREE.Vector3(), snap: true, lastShot: null,
-  lookOff: null, ahead: 0, aheadFor: null, on: false, rect: null, el: document.getElementById("tvBox") };
+  lookOff: null, ahead: 0, aheadV: 0, aheadFor: null, on: false, rect: null, el: document.getElementById("tvBox") };
 function updateTV(now, dt) {
   TV.on = isTerrace(state.cam) && (state.phase === "stalls" || state.phase === "race");
   if (TV.el.hidden === TV.on) TV.el.hidden = !TV.on;
   if (!TV.on) { TV.snap = true; return; }
   if (!TV.rect || framesDrawn % 30 === 0) placeTV();                 // (the name plate can change size)
-  const keep = { cam: state.cam, snap, lastShot, lookOff: state.lookOff, ahead: state.ahead, aheadFor: state.aheadFor,
+  const keep = { cam: state.cam, snap, lastShot, lookOff: state.lookOff, ahead: state.ahead, aheadV: state.aheadV, aheadFor: state.aheadFor,
     aspect: camera.aspect, fov: camera.fov, pos: camera.position.clone(), q: camera.quaternion.clone(), focus: focus.clone() };
-  state.cam = "auto"; snap = TV.snap; lastShot = TV.lastShot; state.lookOff = TV.lookOff; state.ahead = TV.ahead; state.aheadFor = TV.aheadFor;
+  state.cam = "auto"; snap = TV.snap; lastShot = TV.lastShot; state.lookOff = TV.lookOff; state.ahead = TV.ahead; state.aheadV = TV.aheadV; state.aheadFor = TV.aheadFor;
   camera.aspect = TV.cam.aspect; camera.fov = TV.cam.fov; focus.copy(TV.focus);
   tvDrawing = true; updateCamera(now, dt); tvDrawing = false;
   TV.cam.position.copy(camera.position); TV.cam.quaternion.copy(camera.quaternion); TV.cam.fov = camera.fov;
   TV.cam.updateProjectionMatrix(); TV.cam.updateMatrixWorld(); TV.focus.copy(focus);
-  TV.snap = snap; TV.lastShot = lastShot; TV.lookOff = state.lookOff; TV.ahead = state.ahead; TV.aheadFor = state.aheadFor;
-  state.cam = keep.cam; snap = keep.snap; lastShot = keep.lastShot; state.lookOff = keep.lookOff; state.ahead = keep.ahead; state.aheadFor = keep.aheadFor;
+  TV.snap = snap; TV.lastShot = lastShot; TV.lookOff = state.lookOff; TV.ahead = state.ahead; TV.aheadV = state.aheadV; TV.aheadFor = state.aheadFor;
+  state.cam = keep.cam; snap = keep.snap; lastShot = keep.lastShot; state.lookOff = keep.lookOff; state.ahead = keep.ahead; state.aheadV = keep.aheadV; state.aheadFor = keep.aheadFor;
   camera.aspect = keep.aspect; camera.fov = keep.fov; camera.position.copy(keep.pos); camera.quaternion.copy(keep.q); focus.copy(keep.focus);
   camera.updateProjectionMatrix();
 }
@@ -3328,6 +3349,14 @@ TV.el.onclick = () => { state.cam = "auto"; snap = true; syncButtons(); };      
 
 // Checking aid: run the director over a stretch of race and report each step's shot, zoom and how far the
 // view turned (degrees), to find jumps without watching it: window.__camTrace(t0, t1, dt).
+// (and the whole camera, frame by frame: where it stands, where it looks, the zoom, how far ahead the car is)
+window.__camTrace2 = (t0, t1, step = 1 / 30) => {
+  const out = []; state.phase = "race"; snap = true;
+  for (let t = t0; t <= t1; t += step) { state.t = t; state.dt = step; const now = sample(t); updateCamera(now, step);
+    const lu = leaderAt(now); out.push([+t.toFixed(3), lastShot, +camera.fov.toFixed(3), ...camera.position.toArray().map((v) => +v.toFixed(3)), ...focus.toArray().map((v) => +v.toFixed(3)), +(DIST - lu).toFixed(2), +(state.ahead || 0).toFixed(2)]);
+    if (DIST - lu < -30) break; }
+  return out;
+};
 window.__camTrace = (t0, t1, step = 1 / 30) => {
   const out = [], d0 = new THREE.Vector3(), d1 = new THREE.Vector3();
   state.phase = "race";
