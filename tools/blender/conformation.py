@@ -5,6 +5,9 @@
 # is re-skinned here: the model's own surface is kept and its vertices are moved, in the rest pose, by smooth fields.
 # No bone moves and no clip changes: the face grows beyond the eye (the skull's joint and the ears stay put), the belly
 # is drawn up between the girth and the stifle, and each leg bone's flesh is drawn in towards the bone between its joints.
+# (owner, 1 Dec 2026, 22:09: the horses "looked deformed" in a race; he asked for the old horse back, keeping the new
+# colours and detailing.) The three shape changes are OFF by default (SH_FACE, SH_TUCK, SH_LEG = 0): the horse's shape is
+# the model's own again. Only the combing of the mane and tail still runs.
 import numpy as np
 CF = lambda k, d: float(os.environ.get(k, d))
 _me = obj.data; _n = len(_me.vertices)
@@ -19,7 +22,7 @@ _bone = lambda n: (np.array(arm.data.bones[n].head_local), np.array(arm.data.bon
 _new = _co.copy()
 
 # 1. the face: longer from the eye forward
-FACE = CF("SH_FACE", 0.11)                               # how much longer the face is made beyond the eye (owner, 1 Dec: at 0.27 "the head is too long now")
+FACE = CF("SH_FACE", 0.0)                                # how much longer the face is made beyond the eye (owner, 1 Dec: at 0.27 "the head is too long now")
 if FACE:
     P = _bone("tripo::Head_5")[0]; N = np.array([0.488, 0.0, 0.405]); a = (N - P) / np.linalg.norm(N - P)
     rel = _co - P; s = rel @ a; off = np.linalg.norm(rel - np.outer(s, a), axis=1)
@@ -32,7 +35,7 @@ if FACE:
     print("face: %d vertices moved, the nose %.3f further out" % (int((FACE * grow * near > 1e-4).sum()), float((FACE * grow * near).max())))
 
 # 2. the belly: tucked up behind the girth
-TUCK = CF("SH_TUCK", 0.032)
+TUCK = CF("SH_TUCK", 0.0)
 if TUCK:
     limb = sum(_w(n) for n in _W if "Limb" in n)
     x, y, z = _co.T
@@ -43,7 +46,7 @@ if TUCK:
     print("belly: %d vertices moved, up to %.3f" % (int((amt > 1e-4).sum()), float(amt.max())))
 
 # 3. the legs: finer between the joints
-LEG = CF("SH_LEG", 1.0)
+LEG = CF("SH_LEG", 0.0)
 if LEG:
     moved = np.zeros(_n)
     for pre in ("tripo::0_Left_Limb_", "tripo::0_Right_Limb_", "tripo::1_Left_Limb_", "tripo::1_Right_Limb_"):
@@ -68,10 +71,12 @@ COMB = int(CF("SH_COMB", 14))
 if COMB:
     _co2 = np.array([v.co[:] for v in _me.vertices]); _pts = _w("__none__")
     hairf = np.zeros(_n, bool); skinf = np.zeros(_n, bool)
+    _tailw = sum(_w("bone_%d" % k) for k in range(34, 41))
     col_layer = _me.color_attributes.get("Color")
     for p in _me.polygons:
         c_ = p.center; z_ = FACE_ZONE[p.index] if p.index < len(FACE_ZONE) else ""
-        is_hair = z_ == "points" and ((c_.z > 0.40 and c_.x > 0.10) or (c_.x < -0.265 and c_.z > 0.18))
+        # (only the mane, the forelock and the tail itself: not the dark of the muzzle, the ears or the hind legs)
+        is_hair = z_ == "points" and ((c_.z > 0.40 and 0.10 < c_.x < 0.365) or (c_.z > 0.535 and 0.365 <= c_.x < 0.41 and abs(c_.y) < 0.018) or all(_tailw[v] > 0.5 for v in p.vertices))
         for v in p.vertices:
             if is_hair: hairf[v] = True
             else: skinf[v] = True

@@ -1039,7 +1039,7 @@ sm = lambda e0, e1, x: np.clip((x - e0) / (e1 - e0), 0, 1) ** 2 * (3 - 2 * np.cl
 jockey_v = np.array([bool(z_ & {"body", "left", "right", "cap", "collar", "natural", "glove"}) or
                      (("kit" in z_) and v_ok) for z_, v_ok in zip(vzones, (co[:, 2] > 0.43) & (co[:, 0] > -0.06) & (co[:, 0] < 0.25) & (np.abs(co[:, 1]) < 0.12))])
 seat_back = np.zeros(len(co), dtype=bool)
-if os.environ.get("GALLOP", "v5") == "v5" and os.environ.get("R_HINGE", "0") == "1":
+if os.environ.get("GALLOP", "v4") == "v5" and os.environ.get("R_HINGE", "0") == "1":
     # (v5) the back of his seat was sorted with the tack (it was modelled against the saddle): it is his, and now that
     # his seat lifts clear of the saddle it has to go with him
     seat_back = np.array([("tack" in z_) for z_ in vzones]) & (co[:, 0] > float(os.environ.get("SB_X0", -0.05))) & (co[:, 0] < float(os.environ.get("SB_X1", 0.02))) & (co[:, 2] > float(os.environ.get("SB_Z0", 0.447))) & (co[:, 2] < 0.53) & (np.abs(co[:, 1]) < 0.048)
@@ -1080,7 +1080,7 @@ for sd in ("L", "R"):
 any_arm = armw["L"][0] | armw["R"][0]
 torso = jockey_v & ~any_arm & ~headish & ~whip_v
 legs = sm(0.462, 0.482, z_) * (1 - sm(0.115, 0.14, x_) * (z_ < 0.49))        # thighs and knees stay with the irons
-if os.environ.get("GALLOP", "v5") == "v5" and os.environ.get("R_HINGE", "0") == "1":
+if os.environ.get("GALLOP", "v4") == "v5" and os.environ.get("R_HINGE", "0") == "1":
     # (v5) His seat now rises and sinks over the saddle while his feet stay in the irons, so the thigh has to hinge
     # at the knee: its share of the seat's movement grows from nothing at the knee to all of it at the hip.
     TH_K = (float(os.environ.get("TH_KX", 0.125)), float(os.environ.get("TH_KZ", 0.455))); TH_H = (float(os.environ.get("TH_HX", 0.005)), float(os.environ.get("TH_HZ", 0.500)))
@@ -1121,7 +1121,10 @@ for n, w in W.items():
 spine4.add([int(i) for i in ids[tot[ids] < 1e-6]], 1.0, "REPLACE")
 
 # ------------------------------------------------------------------ 6. riding clips and variety poses
-G5 = os.environ.get("GALLOP", "v5") == "v5"
+G5 = os.environ.get("GALLOP", "v4") == "v5"
+# (owner, 1 Dec, 22:12: "The jockey movement is good though. But the horses look alien".) So the rider keeps his new
+# movement (his back working over the horse: give(), below) on the old horse. RIDER=old: the rider as he was too.
+RIDER5 = os.environ.get("RIDER", "v5") == "v5"
 # (owner, 1 Dec, 12:07, after the bloating, the locked arms and the stretched trousers: "it's consistently just poor
 # that you are not picking up on some of these items ... Just make it better".) Seen close, lifting his seat off a
 # saddle he was modelled as one piece with tore the underside of his breeches and crumpled his inner thigh, however
@@ -1131,7 +1134,7 @@ G5 = os.environ.get("GALLOP", "v5") == "v5"
 HINGE = os.environ.get("R_HINGE", "0") == "1"
 # (v5) his back's pumping now falls in step with the horse's own rise and fall (he is lowest when it is), so it is
 # taken down: the two together would have his head travelling a quarter of a metre
-PUMP5 = float(os.environ.get("R_PUMP", 0.65)) if G5 else 1.0
+PUMP5 = float(os.environ.get("R_PUMP", 0.65)) if RIDER5 else 1.0
 PEAK = float(os.environ.get("R_PEAK", 0.90)) if G5 else 0.12   # when his hands are furthest forward and he is lowest: v5, while the fore feet are down and the horse is at full stretch
                                                        # (he comes up and back as it gathers itself in the air); before, at the head nod's lowest
 pb = arm.pose.bones
@@ -1243,7 +1246,7 @@ def give(P, k_, back=0.0):
     """(v5) The rider travels level while the horse rises, sinks, surges and rocks under him: his seat gives against
     the saddle's own movement (measured on the owner's film: the rider's helmet rose and fell 2 cm through the stride
     while the saddle under him rose and fell 16)."""
-    if not V5: return
+    if not RIDER5: return
     dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + (RIDE_GIVE[0] * max(RIDE_HZ) * 0.5 if HINGE else 0.0)     # (carried that much clear of the saddle, so it comes up to him without going through him)
     dx_ = -RIDE_GIVE[1] * RIDE_HX[k_]; dr_ = RIDE_GIVE[2] * RIDE_ROCK[k_]
     # (owner, 1 Dec, 11:57: "Trousers.. what is going on?": his seat rose straight up over a fixed knee, so his thigh was
@@ -1373,7 +1376,10 @@ def rot_about(pbn, axis, deg):
 TAILB = ["bone_%d" % k for k in range(34, 41)]
 NECKB = ["tripo::Spine_7", "tripo::Spine_8", "tripo::Head_0", "tripo::Head_1", "tripo::Head_2", "tripo::Head_3"]
 BACKB = ["tripo::Spine_0", "tripo::Spine_1", "tripo::Spine_2", "tripo::Spine_3"]
-GALLOP = os.environ.get("GALLOP", "v5")                 # (30 Nov 2026) v4: the legs drawn afresh (gallop_legs.py); v3: the generated clip repaired; v2: as it was
+# (owner, 1 Dec 2026, 22:09, of the v5 motion live in a race: "these horses move so weird. I preferred the old ones.
+# Just rewind ... The new colours and detailing is good but the motion is horrible they looked deformed".) The default
+# is the old motion again (v4, as live on 30 Nov). v5 is kept for reference only: GALLOP=v5.
+GALLOP = os.environ.get("GALLOP", "v4")                 # (30 Nov 2026) v4: the legs drawn afresh (gallop_legs.py); v3: the generated clip repaired; v2: as it was
 E_Q = [float(x) for x in os.environ.get("G_QUARTERS", "0.415,0.30").split(",")]
 V3 = GALLOP in ("v3", "v4", "v5"); V4 = GALLOP in ("v4", "v5"); V5 = GALLOP == "v5"   # (1 Dec 2026) v5: the whole horse and its rider moving as a real pair does (gallop_head.py, GB_BOB, the rider's give)
 # (v4) The quarters' skin. The thigh bone now swings about the horse's own hip joint (gallop_legs.py: GL_HIP), up under
