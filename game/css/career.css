@@ -1161,3 +1161,8 @@ html.lite .auc-img{animation:none}
 .lck .pips svg{width:17px;height:17px}.lck .pips{white-space:nowrap;display:flex;flex-wrap:nowrap;margin:5px 0 3px}
 .lck .hc-vary{display:none}
 .lcsay{font-size:14px}
+
+/* the tactics talk: where the jockey and the assistant trainer stand */
+.tacv{margin:4px 0 2px;padding:9px 12px;border-radius:10px;font-size:14px;line-height:1.4}
+.tacv.ok{background:#e7f0e7;color:#24432f}.tacv.no{background:#f6ecd5;color:#5a4410}
+.ktg.tr{background:#dfe9f2;color:#2d5770}
