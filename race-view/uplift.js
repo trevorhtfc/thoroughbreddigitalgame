@@ -406,6 +406,7 @@ export function update(t, camera) {
   U.upTime.value = t;
   if (camera) for (const m of PILES) { const s = m.geometry.boundingSphere; m.visible = s.center.distanceTo(camera.position) < PILE_FAR + s.radius; }
   if (camera) flatSwitch(camera);
+  if (camera && BLADES) bladesFollow(camera);
   // a long lens looks through a lot of air: thin the haze for it, or the far rail washes out (as the view's own haze does)
   if (camera) U.upHaze.value.x = LOOK.haze[0] * THREE.MathUtils.clamp(camera.fov / 26, 0.28, 1);
   // things this file doesn't shade (the turf thrown up by hooves) take the view's own haze: keep its colour the look's
@@ -464,6 +465,14 @@ const HAZE = `#ifdef USE_FOG
   gl_FragColor.rgb = upHazed(gl_FragColor.rgb, vFogDepth);
 #endif`;
 const f3 = (c) => `vec3(${c.map((v) => v.toFixed(4)).join(", ")})`;
+// The turf close to (30 Nov 2026; owner, of the target still: "it's about getting better texture", "slightly soft grass
+// colour", and of a first try at blades, "a bit too fuzzy"). lane: how far the mown lanes are drawn apart (1 = as the
+// bake has them) about the brightness ref; near: the size of turf one dot of the screen covers (metres) under which the
+// blades show in full, and over which not at all; cell: the two speckles' repeat (metres); speckle, shade, tips: how
+// strong the blades' light and dark, the shade between them and their paler tips are; sat, tint: the turf's colour
+// softened. Checking aid: &turfk=lane,speckle,shade,tips,sat,r,g,b
+const TURF = (() => { const k = (q.get("turfk") || "").split(",").map(Number), v = (i, d) => (Number.isFinite(k[i]) && q.get("turfk") ? k[i] : d);
+  return { ref: 0.33, lane: v(0, 2.6), near: [0.02, 0.07], cell: [2.4, 1.0], speckle: v(1, 0.06), shade: v(2, 0.04), tips: v(3, 0.05), sat: v(4, 0.9), tint: [v(5, 1.05), v(6, 1.07), v(7, 1.02)] }; })();
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 // The ground. which: "turf" (the course's turf beyond the baked ground), "far" (plain grass), "baked" (the baked ground).
 // The ground is drawn in its own colours (no lamp on it), so here it is told where the sun reaches it.
@@ -473,6 +482,7 @@ export function patchGround(mat, which) {
   const pileU = (mat.userData && mat.userData.pile) || null;   // one layer of the bank's grass pile (see pile(), below)
   const heath = has("heath") && which !== "turf" && !nap, turf = has("turf") && which !== "far" && !nap, crowd = has("crowd"), relight = has("relight");
   const wearK = nap && which !== "far" && !pileU ? WEARK : null;   // how the turf shows wear, on this going
+  const blades = !!nap && which !== "far" && !pileU && has("blades");   // the turf's grass close to (&upoff=blades: as before)
   const lawn = (CTX.lawn || [0.5988, 0.7357, 0.4041]);
   const body = `
   { vec2 w = vUpP.xz; float upDbgL = 0.0;
@@ -532,10 +542,13 @@ export function patchGround(mat, which) {
       // course a paler sage drifting to straw
       float lum0 = dot(diffuseColor.rgb, UPLUM);
       upDbgL = lum0 * 0.25;
+      ${blades ? `// (30 Nov 2026, the graphics overhaul's target still) the mown lanes drawn out: the bake has them, a shade
+      // apart; here the light lanes are lighter and the dark ones darker
+      float lumT = mix(lum0, ${TURF.ref.toFixed(3)} * pow(max(lum0, 0.001) / ${TURF.ref.toFixed(3)}, ${TURF.lane.toFixed(2)}), onT);` : "float lumT = lum0;"}
       // (owner, 14 Nov: "a tiny bit grey... some of the grass in particular the middle of ascot... a bit more brightness
       // without losing its stylistic charm": the turf a shade fresher (it was #8fad79); the rough ground inside the
       // course greener and lighter (it was #a3bb8a to #b9c694); the nap lifts more than it darkens; less haze)
-      diffuseColor.rgb = mix(diffuseColor.rgb, ${f3(lin(q.get("turfc") ? "#" + q.get("turfc") : GC.turf))} * (lum0 / 0.33) * 1.03, 0.8 * onT);
+      diffuseColor.rgb = mix(diffuseColor.rgb, ${f3(lin(q.get("turfc") ? "#" + q.get("turfc") : GC.turf))} * (lumT / 0.33) * 1.03, 0.8 * onT);
       ${which === "turf" ? "float hm = 0.0;" : `float hm = sm.g * step(0.5, off);
       vec3 rough = mix(${f3(lin(q.get("rougha") ? "#" + q.get("rougha") : GC.roughA))}, ${f3(lin(q.get("roughb") ? "#" + q.get("roughb") : GC.roughB))}, smoothstep(0.3, 0.7, n1));
       diffuseColor.rgb = mix(diffuseColor.rgb, rough * clamp(lum0 / ${which === "baked" ? "0.5" : "0.33"}, 0.6, 1.12), hm);`}
@@ -566,6 +579,19 @@ export function patchGround(mat, which) {
       tone *= 1.0 + k * 0.25 * (smoothstep(0.3, 0.7, st) * 2.0 - 1.0);
       tone *= 1.0 + gk * (0.08 * (smoothstep(0.3, 0.7, g1) * 2.0 - 1.0) + 0.06 * (smoothstep(0.3, 0.7, g2) * 2.0 - 1.0));
       diffuseColor.rgb *= tone;
+      ${blades ? `{ // the turf close to: grass, not felt. Where one dot of the screen covers less than a few centimetres of
+        // turf (the long lens on the field, the finish), the blades show: a fine speckle of lighter and darker greens, a
+        // few paler tips, a little shade down between them. Further off it melts away into the brushed ground as before
+        // (the speckle is a picture that averages itself with distance, so nothing shimmers), and the turf's colour is
+        // a shade softer and yellower wherever it is seen.
+        vec2 bdx = dFdx(w), bdy = dFdy(w);
+        float bfw = sqrt(abs(bdx.x * bdy.y - bdx.y * bdy.x)), bnear = onT * (1.0 - smoothstep(${TURF.near[0].toFixed(3)}, ${TURF.near[1].toFixed(3)}, bfw));
+        vec4 b1 = texture2D(upStrand, w / ${TURF.cell[0].toFixed(2)}), b2 = texture2D(upStrand, mat2(0.8, -0.6, 0.6, 0.8) * w / ${TURF.cell[1].toFixed(2)} + 0.37);
+        float bs = b1.r * 0.55 + b2.g * 0.45 - 0.5;
+        diffuseColor.rgb *= 1.0 + bnear * (${(2 * TURF.speckle).toFixed(3)} * bs - ${TURF.shade.toFixed(3)} * smoothstep(0.7, 0.9, b2.b));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 0.86), bnear * ${TURF.tips.toFixed(3)} * smoothstep(0.72, 0.92, b1.g));
+        float bl = dot(diffuseColor.rgb, UPLUM);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(bl), diffuseColor.rgb, ${TURF.sat.toFixed(3)}) * ${f3(TURF.tint)}, onT); }` : ""}
       ${wearK ? `{ // the turf where the field has galloped over it (and a scatter of older marks): hoof prints pressed into
         // the grass, in patches. Two scatterings of prints of different spacing laid over each other, so no grid shows;
         // how many of them are there depends on how much the spot has been run over and on a patchiness of its own.
@@ -611,6 +637,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join(""), (sh) => {
     Object.assign(sh.uniforms, U);
+    if (blades) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };
       // (the layer stands this much above the ground: nothing at the bank's foot, nothing far from the camera)
@@ -1566,4 +1593,72 @@ function buildTable({ scene, LAYERS }) {
     if (cover && P.cover) lay(canvas(904, 720, (c, w, h) => c.drawImage(cover, 0, 0, w, h)), 640, 510, ...P.cover, 2);
     if (nm && P.board) lay(canvas(1448, 1086, (c, w, h) => c.drawImage(nm, 0, 0, w, h)), 1500, 1125, ...P.board, 2);
   });
+}
+
+// ---------- The turf's blades (30 Nov 2026, the graphics overhaul: "it's about getting better texture") ----------
+// Seen by a long lens low over the course, one dot of the screen covers a centimetre of turf across the view but
+// fifteen along it, so nothing painted flat on the ground can show as grass: it smears into streaks. Real blades show
+// because they stand up. So, over the turf the camera is looking at, a few clear sheets lie just above the ground, each
+// a few millimetres higher than the last, and on each the blades that reach that high are dabbed in: a blade is the same
+// dab on sheet after sheet, so from the side it stands as a little upright stroke. The sheets only tint what is behind
+// them (each blade a deeper green stroke against the paler turf, a little shade in the gaps), so the ground's own colour, its
+// mown lanes, the shadows and the weather all show through unchanged, and hooves stand in the grass, not on it.
+// Drawn only when the camera is close enough in for the blades to be more than a dot wide (the TV camera's long lens,
+// the finish); High four sheets, Medium three, Low and Lightest none. &blades=N to set, &upoff=blades for none.
+let BLADES = null;
+export function blades({ scene, LAYERS, quality, groundY }) {
+  if (!LOOK.brushed || !has("blades") || BLADES) return;
+  const n = Math.min(8, Math.max(0, Math.round(Number(q.get("blades") || ({ high: 4, medium: 3 }[quality] || 0)))));
+  if (!n) return;
+  const k_ = (q.get("bladek") || "").split(",").map(Number), v = (i, d) => (q.get("bladek") && Number.isFinite(k_[i]) ? k_[i] : d);
+  // height: the tallest blades (metres); cell: the picture's repeat (128 blades across it); tip, gap: how much deeper
+  // a blade is than the turf behind it, and the shade in the gaps; show: the width of turf a dot of the screen covers under which the blades show in full,
+  // and over which not at all
+  const P = { height: v(0, 0.04), cell: v(1, 2.2), tip: v(2, 0.2), gap: v(3, 0.08), show: [v(4, 0.022), v(5, 0.05)] };
+  const SIZE = 240, SEG = 24;
+  const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
+  const group = new THREE.Group(); group.visible = false; group.name = "turf_blades";
+  for (let k = 0; k <= n; k++) {
+    const lvl = k / n;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { upSite: U.upSite, upArea: U.upArea, upStrand: { value: strandTex() }, upBlade: { value: new THREE.Vector4(lvl, 0.004 + P.height * lvl, 0, 0) } },
+      vertexShader: "uniform vec4 upBlade; varying vec3 vW; void main() { vec4 wp = modelMatrix * vec4(position, 1.0); wp.y += upBlade.y; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }",
+      fragmentShader: `uniform sampler2D upSite, upStrand; uniform vec4 upArea, upBlade; varying vec3 vW;
+        void main() {
+          vec2 w = vW.xz, dx = dFdx(w), dy = dFdy(w);
+          float across = abs(dx.x * dy.y - dx.y * dy.x) / max(max(length(dx), length(dy)), 1e-6);    // the short side of what one dot covers
+          float near = 1.0 - smoothstep(${P.show[0].toFixed(4)}, ${P.show[1].toFixed(4)}, across);
+          if (near <= 0.0) discard;
+          if (texture2D(upSite, (w - upArea.xy) / (upArea.zw - upArea.xy)).b < 0.5) discard;       // only on the turf
+          vec4 s = texture2D(upStrand, w / ${P.cell.toFixed(3)});
+          float blade = smoothstep(0.56, 0.68, s.r), reach = 0.25 + 0.75 * s.g;                     // is there a blade here, and how tall
+          ${k === 0
+            ? `gl_FragColor = vec4(vec3(1.0 - ${P.gap.toFixed(3)} * near * (1.0 - blade) * smoothstep(0.35, 0.7, s.b)), 1.0);`
+            : `float up = blade * step(upBlade.x, reach) * near;
+          if (up <= 0.0) discard;
+          gl_FragColor = vec4(vec3(1.0) - vec3(1.0, 0.6, 1.1) * ${P.tip.toFixed(4)} * up * (1.15 - 0.4 * upBlade.x), 1.0);`}
+        }`,
+      transparent: true, depthWrite: false, toneMapped: false, fog: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
+      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    });
+    const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = -2; group.add(m);   // (before the shadows' clear sheet, which lies 3 cm up and would hide them)
+  }
+  scene.add(group); if (LAYERS && LAYERS.ground) LAYERS.ground.push(group);
+  BLADES = { group, geo, groundY, show: P.show[1], at: [1e9, 1e9], step: SIZE / SEG, _d: new THREE.Vector3() };
+}
+function bladesFollow(camera) {
+  const B = BLADES, d = camera.getWorldDirection(B._d), c = camera.position;
+  if (d.y > -0.004) { B.group.visible = false; return; }
+  const t = Math.min(-c.y / d.y, 600);
+  // the width of turf one dot of the screen covers where the camera is looking: too much, and no blade would show
+  const px = (2 * t * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, CTX.renderer.domElement.height);
+  B.group.visible = px < B.show;
+  if (!B.group.visible) return;
+  const x = Math.round((c.x + d.x * t) / B.step) * B.step, z = Math.round((c.z + d.z * t) / B.step) * B.step;
+  if (x === B.at[0] && z === B.at[1]) return;
+  B.at = [x, z]; B.group.position.set(x, 0, z);
+  if (B.groundY) { const p = B.geo.attributes.position; let any = false;                          // a course that rises and falls: the sheets follow it
+    for (let i = 0; i < p.count; i++) { const y = B.groundY(x + p.getX(i), z + p.getZ(i)) || 0; if (y !== p.getY(i)) { p.setY(i, y); any = true; } }
+    if (any) p.needsUpdate = true; }
 }
