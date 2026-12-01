@@ -60,3 +60,54 @@ if LEG:
 for v, p in zip(_me.vertices, _new): v.co = p
 _me.update()
 print("shape: furthest any vertex moved %.4f" % float(np.linalg.norm(_new - _co, axis=1).max()))
+
+# 4. the mane and tail: combed. They are modelled as rows of sharp spikes; the spikes are eased out (smoothing that
+# does not shrink the whole) so the hair reads as a flowing mass with soft locks, not thorns. Hair only: the skin it
+# grows from is held.
+COMB = int(CF("SH_COMB", 14))
+if COMB:
+    _co2 = np.array([v.co[:] for v in _me.vertices]); _pts = _w("__none__")
+    hairf = np.zeros(_n, bool); skinf = np.zeros(_n, bool)
+    col_layer = _me.color_attributes.get("Color")
+    for p in _me.polygons:
+        c_ = p.center; z_ = FACE_ZONE[p.index] if p.index < len(FACE_ZONE) else ""
+        is_hair = z_ == "points" and ((c_.z > 0.40 and c_.x > 0.10) or (c_.x < -0.265 and c_.z > 0.18))
+        for v in p.vertices:
+            if is_hair: hairf[v] = True
+            else: skinf[v] = True
+    free = hairf & ~skinf
+    nb = [[] for _ in range(_n)]
+    for e in _me.edges:
+        a_, b_ = e.vertices
+        if hairf[a_] and hairf[b_]: nb[a_].append(b_); nb[b_].append(a_)
+    idx = np.where(free)[0]; rows = np.repeat(idx, [len(nb[i]) for i in idx]); cols = np.concatenate([nb[i] for i in idx]) if len(idx) else np.array([], int)
+    P = _co2.copy(); deg_ = np.maximum(np.bincount(rows, minlength=_n), 1)[:, None]
+    for it in range(COMB):
+        for lam in (CF("SH_COMB_L", 0.55), -CF("SH_COMB_M", 0.50)):
+            avg = np.zeros_like(P); np.add.at(avg, rows, P[cols]); avg /= deg_
+            P[idx] = P[idx] + lam * (avg[idx] - P[idx])
+    for i in idx: _me.vertices[i].co = P[i]
+    _me.update(); print("hair combed: %d vertices, furthest moved %.4f" % (len(idx), float(np.linalg.norm(P - _co2, axis=1).max())))
+
+# 5. the pale patch round the root of the tail: the coat's and the tail's colour masks did not add up to one there, so
+# the grey texture showed through between them. The coat's mask is made up to the full.
+_ca = _me.color_attributes.get("Color")
+if _ca is not None and CF("SH_DOCK", 1):
+    fixed = 0
+    if _ca.domain == "CORNER":
+        for p in _me.polygons:
+            if FACE_ZONE[p.index] == "tack" and all(_me.vertices[vi].co.x < -0.14 and _me.vertices[vi].co.z > 0.28 for vi in p.vertices):
+                for li in p.loop_indices: _ca.data[li].color = (1.0, 0.0, 0.0, _ca.data[li].color[3])       # (faces behind the saddle cloth that had been left untinted)
+                fixed += len(p.loop_indices); continue
+            if FACE_ZONE[p.index] not in ("coat", "points"): continue
+            for li, vi in zip(p.loop_indices, p.vertices):
+                c_ = _me.vertices[vi].co
+                if c_.x < -0.14 and c_.z > 0.28:
+                    col = _ca.data[li].color
+                    if col[0] + col[1] < 0.995 and col[2] < 0.05: _ca.data[li].color = (1.0 - col[1], col[1], col[2], col[3]); fixed += 1
+    else:
+        for v in _me.vertices:
+            if v.co.x < -0.14 and v.co.z > 0.28:
+                col = _ca.data[v.index].color
+                if col[0] + col[1] < 0.995 and col[2] < 0.05: _ca.data[v.index].color = (1.0 - col[1], col[1], col[2], col[3]); fixed += 1
+    print("dock: %d colour entries made up (%s)" % (fixed, _ca.domain))

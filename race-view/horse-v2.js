@@ -74,6 +74,7 @@ function mainMaterial(src, maps, u, life) {
     Object.assign(shader.uniforms, u);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform vec3 coatCol; uniform vec3 pointsCol; uniform vec3 skinTone;")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n        roughnessFactor = max(roughnessFactor, 0.58);   // no wet-looking patches (the model's map has the root of the tail and bits of the quarters near mirror-smooth)")
       .replace("#include <color_fragment>", `
         {
           vec3 zm = vColor.rgb;

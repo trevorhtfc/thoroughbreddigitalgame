@@ -453,6 +453,9 @@ def spot(pred):
 class Want:
     def __init__(self, zn, want): self.zn, self.want = zn, want
     def __call__(self, p): return zone[p.index] == self.zn
+# (1 Dec 2026) a fleck of his jacket's colour sat on the seat of his breeches (a few faces sorted with the jacket)
+for p in me.polygons:
+    if zone[p.index] in ("body", "left", "right") and p.center.x < 0.035 and p.center.z < 0.505 and abs(p.center.y) < 0.06: zone[p.index] = "kit"
 DARK = spot(Want("kit", 0.05))
 LIGHT = spot(Want("kit", 0.92))
 for p in me.polygons:
