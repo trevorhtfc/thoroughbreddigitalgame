@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree
 from skimage import measure
 from h3lib import *
 d = np.load('horse2.npz'); V, tri, tz = d['co'], d['tri'], d['tz']
-H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.004; CLOSE = int(sys.argv[2]) if len(sys.argv) > 2 else 3; SIG = float(sys.argv[3]) if len(sys.argv) > 3 else 0.9; PLUG = float(sys.argv[5]) if len(sys.argv) > 5 else 0.012; EASE = int(sys.argv[6]) if len(sys.argv) > 6 else 3
+H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.004; CLOSE = int(sys.argv[2]) if len(sys.argv) > 2 else 3; SIG = float(sys.argv[3]) if len(sys.argv) > 3 else 0.9; PLUG = float(sys.argv[5]) if len(sys.argv) > 5 else 0.012; EASE = int(sys.argv[6]) if len(sys.argv) > 6 else 3; OPEN_B = int(sys.argv[7]) if len(sys.argv) > 7 else 2; OPEN_H = int(sys.argv[8]) if len(sys.argv) > 8 else 3; SLIDE = float(sys.argv[9]) if len(sys.argv) > 9 else 0.0
 c = V[tri].mean(1)
 mane = (tz == "points") & (c[:, 2] > 0.40) & (c[:, 0] > 0.10)
 tail = (tz == "points") & (c[:, 0] < -0.265) & (c[:, 2] > 0.18)
@@ -25,6 +25,19 @@ if MODE == "body":
 ball = lambda r: (lambda z: (z[0] ** 2 + z[1] ** 2 + z[2] ** 2) <= r * r + 0.5)(np.ogrid[-r:r + 1, -r:r + 1, -r:r + 1])
 shell = ndi.binary_dilation(g, ball(CLOSE)); solid = ndi.binary_fill_holes(shell); core = ndi.binary_erosion(solid, ball(CLOSE)) | g
 print("grid", shape, "skin cells %d, closed %d, solid %d, after shrinking back %d" % (g.sum(), shell.sum(), solid.sum(), core.sum()), "(a leak would leave 'solid' about equal to 'closed')")
+# (owner, 1 Dec: "loads of bumps and warts and lumps. The headgear / reins etc is a mess") Everything narrow that stands
+# proud of the skin is taken off: the solid is shrunk and grown back, which leaves broad shapes alone and removes straps,
+# reins, fins and warts. Harder on the head and neck, where the bridle and reins are; not at all on the ears or below
+# the knees and hocks, which are themselves narrow.
+gx = lo[0] + (np.arange(shape[0]) + 0.5) * H; gz = lo[2] + (np.arange(shape[2]) + 0.5) * H
+X3 = gx[:, None, None] * np.ones(shape); Z3 = gz[None, None, :] * np.ones(shape)
+opened = lambda m, r: ndi.binary_dilation(ndi.binary_erosion(m, ball(r)), ball(r))
+ztop = Z3[core & (X3 > 0.3)].max(); ears = (X3 > 0.33) & (Z3 > ztop - 0.052); low = Z3 < 0.135
+o_body, o_head = opened(core, OPEN_B), opened(core, OPEN_H)
+neck = (X3 > 0.215) | ((X3 > 0.10) & (Z3 > 0.47))
+clean = np.where(neck, o_head, o_body); clean = np.where(ears | low, core, clean)
+lab, nlab = ndi.label(clean); clean = lab == (np.bincount(lab.ravel())[1:].argmax() + 1)          # (anything the shrinking cut loose is dropped)
+print("taken off as narrow lumps and straps: %d cells of %d" % (core.sum() - clean.sum(), core.sum())); core = clean
 f = ndi.gaussian_filter(core.astype(np.float32), SIG)
 vs, fs, _, _ = measure.marching_cubes(f, 0.5); vs = lo + (vs + 0.5) * H; fs = fs[:, ::-1]
 # keep the one big piece
@@ -38,8 +51,8 @@ def vnormals(v, f):
     n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); out = np.zeros_like(v)
     for k in range(3): np.add.at(out, f[:, k], n)
     return out / (np.linalg.norm(out, axis=1)[:, None] + 1e-12)
-ptree = cKDTree(P); nrm = vnormals(vs, fs); dist, near_p = ptree.query(vs); off = ((P[near_p] - vs) * nrm).sum(1); okp = dist < 1.6 * H
-vs = vs + nrm * (off * okp)[:, None]
+ptree = cKDTree(P); nrm = vnormals(vs, fs); dist, near_p = ptree.query(vs); off = ((P[near_p] - vs) * nrm).sum(1); okp = dist < 0.75 * H
+vs = vs + nrm * (SLIDE * off * okp)[:, None]
 nb = sp.coo_matrix((np.ones(len(fs) * 6), (np.r_[fs[:, 0], fs[:, 1], fs[:, 2], fs[:, 1], fs[:, 2], fs[:, 0]], np.r_[fs[:, 1], fs[:, 2], fs[:, 0], fs[:, 0], fs[:, 1], fs[:, 2]])), shape=(len(vs), len(vs))).tocsr(); nb.data[:] = 1
 degn = np.asarray(nb.sum(1)).ravel()[:, None]
 for it in range(EASE):

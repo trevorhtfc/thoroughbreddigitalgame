@@ -19,6 +19,9 @@ rider |= seat_back | boot; tack &= ~rider
 other = span & (tz == "points") & (limb_tri < 0.5) & (z > 0.2)
 upper = other & (z > 0.47) & (np.abs(y) < 0.075)
 rider |= upper; tack |= other & ~upper
+# (owner, 1 Dec: "the jockey's hand I think has been left behind") whatever the old skeleton moved with his arms is his
+jk = [k for k, g in enumerate(gn) if g.startswith("jockey_")]
+arm_w = W[:, jk].sum(1)[tri].max(1); rider |= arm_w > 0.15; tack &= ~rider
 horse = ~(rider | tack)
 # keep only the horse's one big piece (drops scraps left floating where his hands and feet were)
 def pieces(mask):

@@ -12,7 +12,7 @@ Run in an empty working folder, in this order (plain Python with numpy, scipy, s
    stretch of the trunk afresh as a tube of rings (radius read from the skin where it exists, filled smoothly elsewhere).
 4. `step2.py` -> `horse2.npz`, `joints2.json`, `step2_check.png`. Stands the horse square: each leg a chain of joints,
    each vertex turning by its share of the nearest joint's turn; hind legs placed by two-bone reach.
-5. `step2c.py 0.003 5 0.8 body 0.016 3` -> `horse3.npz`, `step2c_check.png`. One clean closed skin (solid fill on a 3 mm
+5. `step2c.py 0.003 5 1.6 body 0.016 12 2 3 0.0` -> `horse3.npz`, `step2c_check.png`. One clean closed skin (solid fill on a 3 mm
    grid, re-skinned, slid back onto the old surface); mane and tail hair kept aside as separate pieces.
 
 See the project doc `claude/horse-rebuild-handover.md` for what is done, what is rough and what comes next.

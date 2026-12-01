@@ -14,7 +14,7 @@ def unit(a): a = np.asarray(a, float); return a / np.linalg.norm(a)
 def along(a_deg): return np.array([np.cos(deg(a_deg)), 0.0, np.sin(deg(a_deg))])     # a direction in the horse's side plane, degrees up from forward
 # how each bone lies when the horse stands square (degrees: -90 is straight down, -125 is down and back)
 STAND = {"F": [-125.0, -90.0, -90.0, -52.0, -52.0], "H": [None, None, -90.0, -54.0, -54.0]}
-BLEND = {"F": [0.0, 0.034, 0.020, 0.013, 0.008], "H": [0.0, 0.040, 0.022, 0.013, 0.008]}     # half-width of the bend at each joint (root, elbow/stifle, knee/hock, fetlock, coffin)
+BLEND = {"F": [0.0, 0.055, 0.022, 0.013, 0.008], "H": [0.0, 0.060, 0.026, 0.013, 0.008]}     # half-width of the bend at each joint (root, elbow/stifle, knee/hock, fetlock, coffin)
 legW = {L: np.stack([W[:, gn.index(p + str(k))] for k in range(5)], axis=1) for L, p in LEGS.items()}
 tot = {L: legW[L].sum(1) for L in LEGS}
 def joints(L):
