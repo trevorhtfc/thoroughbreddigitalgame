@@ -192,7 +192,7 @@ function toStud(S, before, rep) {
 }
 const use = (S) => { if (R.S !== S) R.use(S); studBook(S);
   if (S && S.horses) { const b = yardBoxes(S), p = yardPads(S); for (let t = 1; t < R.TIERS.length; t++) { R.TIERS[t].boxes = b; R.TIERS[t].pad = p; } }
-  if (S && S.horses) { for (const h of S.horses) if (!h.k.mat || !h.k.build || !h.k.temp) yardRead(h); for (const y of S.young || []) if (y.age >= 1 && y.k && (!y.k.mat || !y.k.build || !y.k.temp)) yardRead(y); }
+  if (S && S.horses) { for (const h of S.horses) if (!h.flex) flexOf(h); for (const h of S.horses) if (!h.k.mat || !h.k.build || !h.k.temp) yardRead(h); for (const y of S.young || []) if (y.age >= 1 && y.k && (!y.k.mat || !y.k.build || !y.k.temp)) yardRead(y); }
   if (S && S.horses && S.jk && !S.past1) { S.past1 = 1; for (const h of S.horses) pastRuns(S, h); }   // (a save from before the earlier runs were given races)
   if (S && S.horses && !S.byDay) { S.byDay = 1; for (const h of S.horses) { const e = h.entries || {}; h.entries = {}; for (const k of Object.keys(e)) { const r = RACES[e[k]]; if (r) h.entries[r.m.date] = r.id; } } }   // (a save from before day entries)
   if (S && S.week && !S.day) { S.day = weekInfo(S.week).a; S.wk = S.wk || { cash0: S.cash, rep0: S.rep, res: [] }; } return S; };   // (a save from before days: today is the week's first day)
@@ -1503,7 +1503,24 @@ const PACE3D = { slow: "slow", even: "even", strong: "fast", fast: "fast" };
 // a horse against its nature it costs (about 1.5 lb a step from its own way of running; a keen horse held up or a lazy
 // one sent on a little more); left to him he rides it as it likes.
 const STY = ["F", "P", "M", "H"];
-function instrCost(h, st) { if (!st || st === h.style) return 0; let c = 1.5 * Math.abs(STY.indexOf(st) - STY.indexOf(h.style)); if (h.temp === "hot" && st === "H") c += 1; return c; }
+// RUNNING STYLES THAT FLEX (owner, 24 Nov, the tracker #7: "running styles should flex: some horses are versatile;
+// training, or trying something in a race, could unlock it"). Each horse has its own way of racing (h.style) and a
+// flexibility: rigid (2 lb a step to ride it another way), adaptable (1.2 lb) or versatile (half a pound). A style it has
+// run well in (in the first three, or beaten under three lengths) is learned (h.styles): no cost from then on. Schooling
+// at home can teach a versatile or adaptable horse the next style along. A keen horse held up pays a pound more until it
+// has learned to settle.
+const FLEXW = { rigid: 2, adapt: 1.2, vers: 0.5 }, FLEXN = { rigid: "set in its ways", adapt: "adaptable", vers: "versatile" };
+function flexOf(h) { if (!h.flex) { const x = jhash(h.n, "flex"), hot = h.temp === "hot" ? 0.15 : 0; h.flex = x < 0.3 + hot ? "rigid" : x < 0.8 ? "adapt" : "vers"; } return h.flex; }
+const styleKnown = (h, st) => st === h.style || (h.styles || []).includes(st);
+function instrCost(h, st) { if (!st || styleKnown(h, st)) return 0; let c = FLEXW[flexOf(h)] * Math.abs(STY.indexOf(st) - STY.indexOf(h.style)); if (h.temp === "hot" && st === "H") c += 1; return Math.round(c * 10) / 10; }
+// after a run ridden another way: learned if it went well; the jockey says how it went
+function styleLesson(S, h, ins, m, btn) {
+  if (!ins || styleKnown(h, ins)) return ""; const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), good = m.pos <= 3 || btn < 3;
+  const way = { F: "making the running", P: "tracking the pace", M: "in midfield", H: "held up" }[ins];
+  h.k.flex = Math.max(h.k.flex || 0, 1);
+  if (good) { (h.styles = h.styles || []).push(ins); h.k.flex = 2; return ` ${He} took to it ${way}: ${he} can race that way now.`; }
+  return flexOf(h) === "rigid" ? ` ${He} didn't take to being ridden ${way}: ${he}'s set in ${h.sex === "f" ? "her" : "his"} ways.` : ` ${He} wasn't happy ${way} today. Another go might be different.`;
+}
 // how the race should be run, from the runners' known styles (the jockey's read of the field)
 function paceGuess(S, h, r) {
   const f = raceOf(S, r).field, st = f.map((x) => x.st).concat([h.instr && h.instr[r.m.date] || h.style]), n = st.length, fr = st.filter((x) => x === "F").length / n;
@@ -1570,7 +1587,7 @@ function engineFor(S, r, race, jx) {
   return { spec, decide(run) {
     // the draw: stalls in a seeded random order (spec.draw[stall] = the runner's place in `run`)
     const draw = run.map((x, i) => i); for (let i = draw.length - 1; i > 0; i--) { const j = Math.floor(R.rnd() * (i + 1)); [draw[i], draw[j]] = [draw[j], draw[i]]; }
-    const card = draw.map((i) => { const x = run[i], o = { name: x.n, rating: Math.round(x.mean * 10) / 10, style: STYLE3D[x.st] || "midfield", flex: "adaptable",
+    const card = draw.map((i) => { const x = run[i], o = { name: x.n, rating: Math.round(x.mean * 10) / 10, style: STYLE3D[x.st] || "midfield", flex: x.you ? ({ rigid: "set", adapt: "adaptable", vers: "versatile" }[flexOf(horse(S, x.hid))] || "adaptable") : "adaptable",
       temperament: x.you && horse(S, x.hid).temp === "hot" ? "keen" : "calm", trip: [H.TRIP_LADDER[rung], H.TRIP_LADDER[rung]] }; if (hc) o.mark = x.or;
       if (x.you && jx) o.jockey = jx.lv;                          // (his pounds are already in the rules' figure: h.jx)
       return o; });
@@ -1692,6 +1709,7 @@ function goRacing(S) {
     const secret = stableWord(S, h, r);
     let res; try { res = R.runRace(weighed(S, r, race), [h], eng ? { decide: eng.decide } : undefined); } finally { delete h.jx; h.style = own; } const m = res.mine[0];
     if (ins && m.rev) for (const x of m.rev) if (x[0] === "Style") x[1] = R.LAB.style[own];   // (what the run showed is its own way of racing)
+    { const me0 = res.run.find((y) => y.you) || {}, ls = styleLesson(S, h, ins, m, m.pos === 1 ? 0 : me0.btn || 0); if (ls && !m.inj) m.say += ls; }
     if (eng) { res.view = eng.spec; const w = eventWords(h, eng.spec.events, { pos: m.pos, btn: m.pos === 1 ? 0 : (res.run.find((y) => y.you) || {}).btn }); if (w && !m.inj) m.say += " " + w; }
     if (secret) { m.secret = secret; if (!m.inj && secret.kind === "up") m.say += m.pos <= 2 ? ` That's what ${h.sex === "f" ? "she" : "he"}'s been showing us at home.` : m.pos > 4 ? ` I can't explain that: ${h.sex === "f" ? "she" : "he"} works much better than this at home.` : ""; }
     // the jockey's word, and the run kept in the horse's record and the yard's results
@@ -1984,7 +2002,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, declsDue, declare, raceShape, yearShift, racePar, levelOf, levelRating, atLevel, finderList, canStage, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, flexOf, FLEXN, styleKnown, declsDue, declare, raceShape, yearShift, racePar, levelOf, levelRating, atLevel, finderList, canStage, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
