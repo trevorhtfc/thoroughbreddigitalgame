@@ -389,7 +389,12 @@ function gallop(h, type) {
 
 // ---------------------------------------------------------------- race day
 const lbPerL = f => f <= 6 ? 3 : f <= 8 ? 2.5 : f <= 12 ? 2 : 1.6;
-const LADDER = [[1, 5, '1/5'], [1, 3, '1/3'], [1, 2, '1/2'], [4, 6, '4/6'], [1, 1, 'Evens'], [6, 4, '6/4'], [2, 1, '2/1'], [5, 2, '5/2'], [3, 1, '3/1'], [4, 1, '4/1'], [5, 1, '5/1'], [6, 1, '6/1'], [8, 1, '8/1'], [10, 1, '10/1'], [12, 1, '12/1'], [16, 1, '16/1'], [20, 1, '20/1'], [25, 1, '25/1'], [33, 1, '33/1'], [50, 1, '50/1'], [100, 1, '100/1']];
+const LADDER = [[1, 5, '1/5'], [1, 3, '1/3'], [1, 2, '1/2'], [4, 6, '4/6'], [1, 1, 'Evens'], [6, 4, '6/4'], [2, 1, '2/1'], [5, 2, '5/2'], [3, 1, '3/1'], [7, 2, '7/2'], [4, 1, '4/1'], [9, 2, '9/2'], [5, 1, '5/1'], [11, 2, '11/2'], [6, 1, '6/1'], [7, 1, '7/1'], [8, 1, '8/1'], [9, 1, '9/1'], [10, 1, '10/1'], [12, 1, '12/1'], [14, 1, '14/1'], [16, 1, '16/1'], [20, 1, '20/1'], [25, 1, '25/1'], [33, 1, '33/1'], [40, 1, '40/1'], [50, 1, '50/1'], [66, 1, '66/1'], [100, 1, '100/1']];
+// THE MARKET (owner, 1 Dec: "my chap 1/5 and all the others 100/1? At Royal Ascot? Seems a bit unlikely"): the betting
+// read the form to the pound, so a horse clear on form left a big field all at 50/1 and 100/1. The public can't: it reads
+// each runner's chance with more doubt than the race has (MKT_T, was 4.4), and every runner draws some each-way and
+// sentimental money (1 - MKT_SURE of the book, shared out), so a big race has a spread of prices behind the favourite
+const MKT_T = 6, MKT_SURE = 0.9;
 function oddsOf(p) { const d = (1 - p) / Math.max(0.004, p) * 0.87; let b = LADDER[0]; for (const o of LADDER) if (Math.abs(Math.log(o[0] / o[1]) - Math.log(Math.max(0.15, d))) < Math.abs(Math.log(b[0] / b[1]) - Math.log(Math.max(0.15, d)))) b = o; return { t: b[2], d: b[0] / b[1] }; }
 // mine = your horses in the race. Returns the whole result: the field in finishing order, and for each of yours the prize, the new rating, the debrief and what was learned
 // opts.decide (optional): a host's own race, such as the 3D race view's engine. It is handed `run` (every runner with
@@ -415,7 +420,7 @@ function runRace(r, mine, opts) {
     x.mean = ability(h) + m.trip + m.gr + m.tr + m.green + m.fresh + m.pace + m.temp + m.q + (h.jx || 0);
   }
   { let tot = 0; for (const x of run) { let v = x.mean; if (x.you) { const pf = pubFig(horse(x.hid)); v = (pf == null ? x.mean : pf + 0.25 * (x.mean - pf)) + gauss() * 2; }
-    x.pm = Math.exp((v - (hc ? x.or : 0)) / (4.4 * LUCK)); tot += x.pm; } for (const x of run) x.od = oddsOf(x.pm / tot); }
+    x.pm = Math.exp((v - (hc ? x.or : 0)) / (MKT_T * LUCK)); tot += x.pm; } for (const x of run) x.od = oddsOf(MKT_SURE * x.pm / tot + (1 - MKT_SURE) / n); }
   if (decide) {
     const d = decide(run, r); pace = d.pace;
     run.forEach((x, i) => { const o = d.out[i]; x.fig = x.mean + o.form; x.pos = o.pos; x.btn = Math.min(40, o.btn); x.sc = -o.btn; });
