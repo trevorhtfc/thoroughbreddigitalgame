@@ -84,6 +84,10 @@ function mainMaterial(src, maps, u, life) {
           vec3 pts = pointsCol * mix(0.75, 1.2, smoothstep(0.0, 0.035, l));
           float hk = zm.r + zm.g;                       // coat and points share the blend at the mane's edge,
           vec3 hc = (coat * zm.r + pts * zm.g) / max(hk, 1e-4);   // with none of the grey texture showing through
+          // tack painted in leather on the texture (bridle, reins, neck strap) shows as painted, not in the coat's colour
+          float mxc = max(tex.r, max(tex.g, tex.b)), mnc = min(tex.r, min(tex.g, tex.b));
+          float leather = smoothstep(0.28, 0.50, (mxc - mnc) / max(mxc, 0.004)) * step(0.006, mxc) * zm.r * (1.0 - zm.b);
+          hc = mix(hc, tex, leather);
           c = mix(c, hc, clamp(hk, 0.0, 1.0)); c = mix(c, tex * skinTone, zm.b);${life ? "\n/*LIFE*/" : ""}${debug.zones ? "\n          c = zm;" : ""}
           diffuseColor.rgb = c;
         }`);

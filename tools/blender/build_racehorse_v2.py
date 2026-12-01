@@ -804,7 +804,27 @@ key = (((hue > 15) & (hue < 50) & (sat > 0.65) & (mx > 0.55)) | ((hue > 260) & (
 fo[key] = (0.13, 0.11, 0.10)
 print("face texels darkened from jacket or helmet colours:", int(key.sum()))
 orig_s = Image.fromarray((fo * 255).astype(np.uint8), "RGB")
-Image.composite(orig_s, base, mask).save(OUT_TEX, quality=90)
+main_tex = Image.composite(orig_s, base, mask)
+if os.environ.get("LEATHER", "1") != "0":
+    # (1 Dec 2026) Tack that reads as tack. The bridle, reins and neck strap are painted on the grey texture as thin
+    # darker lines inside the coat's zone, so they took every horse's coat colour (a chestnut bridle on a chestnut, a
+    # grey one on a grey). Here those lines are found (thin and darker than the coat around them, on the head, neck
+    # and chest) and painted leather brown; the game's shader shows any coloured texel in the coat's zone as it is.
+    exec(open(os.path.join(ROOT, "tools/blender/leather_tack.py")).read())
+    t_uv, t_pos = [], []
+    for p in me.polygons:
+        c_ = p.center
+        if zone[p.index] == "coat" and c_.x > 0.12 and c_.z > 0.27 and len(p.vertices) == 3:
+            t_uv.append([uv[l].uv[:] for l in p.loop_indices]); t_pos.append([me.vertices[v].co[:] for v in p.vertices])
+    rr, cc_, pp = texel_places(np.array(t_uv), np.array(t_pos), S_)
+    A_ = np.asarray(main_tex, dtype=np.float32) / 255.0; L_ = (A_ @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32))[rr, cc_]
+    if os.environ.get("LEATHER_DUMP"): np.savez(os.environ["LEATHER_DUMP"], pos=pp, lum=L_, rr=rr, cc=cc_)
+    is_tack = tack_texels(pp, L_)
+    leather = np.array([0.215, 0.115, 0.06], dtype=np.float32)[None, :] * (0.6 + 0.45 * L_[is_tack])[:, None]      # dark havana, keeping a little of the painted light and shade
+    A_ = A_.copy(); A_[rr[is_tack], cc_[is_tack]] = leather
+    main_tex = Image.fromarray((np.clip(A_, 0, 1) * 255).astype(np.uint8), "RGB")
+    print("tack painted leather: %d of %d texels on the head, neck and chest" % (int(is_tack.sum()), len(rr)))
+main_tex.save(OUT_TEX, quality=92, subsampling=0)
 print("main texture with the face painted back:", OUT_TEX)
 fa = np.asarray(orig_s, dtype=np.float32)[np.asarray(mask) > 128] / 255.0
 fa = fa[fa @ np.array([0.2126, 0.7152, 0.0722]) > 0.3]       # skin, not goggles or strap
@@ -1420,8 +1440,8 @@ if V4:
         # the head and neck: riding level with the saddle, reaching as the fore legs reach; under pressure carried
         # lower and further out (owner, 1 Dec: "the extension of the neck increases with the speed")
         exec(open(os.path.join(ROOT, "tools/blender/gallop_head.py")).read())
-        gallop_head(bpy.data.actions["gallop_v2"], reach=E("G_REACH", 0.040), lift=E("G_HLIFT", 0.004), tuck=E("G_TUCK5", 5.5), fwd=E("G_HFWD", 0.022), low=E("G_HLOW", 0.022), nose=E("G_NOSE", 4.0))
-        gallop_head(bpy.data.actions["gallop_v2_drive"], reach=E("G_REACH", 0.040) + 0.010, lift=E("G_HLIFT", 0.004), tuck=E("G_TUCK5", 5.5), fwd=E("G_HFWD", 0.022) + E("G_DFWD", 0.018), low=E("G_HLOW", 0.022) + E("G_DLOW", 0.022), nose=E("G_NOSE", 4.0) + E("G_DNOSE", 4.0))
+        gallop_head(bpy.data.actions["gallop_v2"], reach=E("G_REACH", 0.040), lift=E("G_HLIFT", 0.004), tuck=E("G_TUCK5", 5.5), fwd=E("G_HFWD", 0.022), low=E("G_HLOW", 0.012), nose=E("G_NOSE", 4.0))
+        gallop_head(bpy.data.actions["gallop_v2_drive"], reach=E("G_REACH", 0.040) + 0.010, lift=E("G_HLIFT", 0.004), tuck=E("G_TUCK5", 5.5), fwd=E("G_HFWD", 0.022) + E("G_DFWD", 0.018), low=E("G_HLOW", 0.012) + E("G_DLOW", 0.022), nose=E("G_NOSE", 4.0) + E("G_DNOSE", 4.0))
 elif V3:
     for a_ in ("gallop_v2", "gallop_v2_drive"):
         gb_refine(bpy.data.actions[a_], point=E("G_POINT", 14.0))
@@ -1476,6 +1496,10 @@ arm.animation_data.action = None
 for pbn in arm.pose.bones:
     pbn.rotation_quaternion = (1, 0, 0, 0); pbn.location = (0, 0, 0)
 arm.data.pose_position = "REST"
+# (1 Dec 2026) the shape drawn towards a racehorse's: longer face, belly tucked up, finer legs (conformation.py). SHAPE=0: as it was.
+if os.environ.get("SHAPE", "1") != "0":
+    bpy.context.view_layer.update()
+    exec(open(os.path.join(ROOT, "tools/blender/conformation.py")).read())
 def lod_copy(name):
     o = obj.copy(); o.data = obj.data.copy(); o.name = name; o.data.name = name
     scene.collection.objects.link(o); return o
