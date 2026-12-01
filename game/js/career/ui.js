@@ -1447,6 +1447,17 @@ SCREEN.more = () => {
 };
 SCREEN.news = () => (S.news.length ? S.news.map((n) => `<button class="post ${n.read ? "read" : ""}" type="button" ${n.go ? `data-act="open" data-sheet="${n.go}"` : ""}><span class="u"></span><span class="t"><b>${esc(n.title)}</b><span>${esc(n.body)}</span><i>${weekName(n.w)}${n.s !== S.yr ? ", season " + n.s : ""}</i></span></button>`).join("") : `<div class="empty">Nothing in the post.</div>`);
 
+// the jockey's word and the riding orders (the talk sheet, and the declarations brief)
+function talkParts(h, r, brief) {
+  let head = "", body = "";
+    const jk = C.bookedFor(S, h, r), t = C.preRace(S, h, r), cur = (h.instr || {})[r.m.date] || "";
+    head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>${jk ? `${esc(jk.n)} on ${esc(h.n)}` : `${esc(h.n)}: no jockey yet`}</b><span>${jk ? (t.rode ? `Has ridden ${him(h)} ${t.rode === 1 ? "once" : t.rode + " times"}` : `A first ride on ${him(h)}`) : "Book one first"}</span>`;
+    const opt = [["", "Leave it to me", "Ride the race as it comes"], ["F", "Make the running", "Lead from the start"], ["P", "Track the pace", "Sit just behind the leaders"], ["M", "Midfield", "Settle in the middle of the pack"], ["H", "Hold up", "Drop in at the back, one late run"]];
+    body = `<p class="quote">“${esc(t.lines.join(" "))}”</p>${t.secret ? `<p class="quote">“${esc(t.secret.text)}”<br><small>Your trainer</small></p>` : ""}${jk ? `<div class="kday">How should ${esc(jk.n.split(" ").slice(1).join(" "))} ride ${him(h)}?</div><div class="rows">${opt.map(([k, n, w]) => { const c = k && h.k.style ? C.instrCost(h, k) : 0;
+      return `<button class="kopt ${cur === k ? "cur" : ""}" type="button" data-act="instr" data-h="${h.id}" data-r="${r.id}" data-k="${k}"><span class="t"><b>${n}${t.adv === k && k ? ` <span class="ktg">He suggests this</span>` : ""}${k && h.k.style && k === h.style ? ` <span class="ktg">${his(h)} usual way</span>` : ""}</b><i>${w}${c ? ` · against ${his(h)} nature (about ${Math.round(c)} lb)` : ""}</i></span><span class="r"><small>${cur === k ? "Chosen" : ""}</small></span></button>`; }).join("")}</div>` : ""}
+      <div class="rows" style="margin-top:10px"><button class="btn line" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? "A different jockey" : "Book a jockey"}</button>${brief ? "" : `<button class=\"btn\" type=\"button\" data-act=\"unpick\">Done</button>`}</div>`;
+  return { head, body };
+}
 // ---------------------------------------------------------------- choices that slide up over a screen
 function drawPicker() {
   let p = UI.picker; const wrap = $("pickerWrap");
@@ -1524,12 +1535,23 @@ function drawPicker() {
     head = `<i>${b.kind === "s" ? "Stallion" : "Broodmare"}</i><b>${esc(p.n)}</b>`;
     body = bloodCard(b) + bloodFacts(b) + `<div class="rows"><button class="btn line" type="button" data-act="bloodBack">${p.back ? "Back" : "Close"}</button></div>`;
   } else if (p.kind === "talk") {
-    const h = C.horse(S, p.hid), r = C.RACES[p.rid], jk = C.bookedFor(S, h, r), t = C.preRace(S, h, r), cur = (h.instr || {})[r.m.date] || "";
-    head = `<i>${day(r.m.date)} · ${esc(trackOf(r.m))} · ${esc(r.name)}</i><b>${jk ? `${esc(jk.n)} on ${esc(h.n)}` : `${esc(h.n)}: no jockey yet`}</b><span>${jk ? (t.rode ? `Has ridden ${him(h)} ${t.rode === 1 ? "once" : t.rode + " times"}` : `A first ride on ${him(h)}`) : "Book one first"}</span>`;
-    const opt = [["", "Leave it to me", "Ride the race as it comes"], ["F", "Make the running", "Lead from the start"], ["P", "Track the pace", "Sit just behind the leaders"], ["M", "Midfield", "Settle in the middle of the pack"], ["H", "Hold up", "Drop in at the back, one late run"]];
-    body = `<p class="quote">“${esc(t.lines.join(" "))}”</p>${t.secret ? `<p class="quote">“${esc(t.secret.text)}”<br><small>Your trainer</small></p>` : ""}${jk ? `<div class="kday">How should ${esc(jk.n.split(" ").slice(1).join(" "))} ride ${him(h)}?</div><div class="rows">${opt.map(([k, n, w]) => { const c = k && h.k.style ? C.instrCost(h, k) : 0;
-      return `<button class="kopt ${cur === k ? "cur" : ""}" type="button" data-act="instr" data-h="${h.id}" data-r="${r.id}" data-k="${k}"><span class="t"><b>${n}${t.adv === k && k ? ` <span class="ktg">He suggests this</span>` : ""}${k && h.k.style && k === h.style ? ` <span class="ktg">${his(h)} usual way</span>` : ""}</b><i>${w}${c ? ` · against ${his(h)} nature (about ${Math.round(c)} lb)` : ""}</i></span><span class="r"><small>${cur === k ? "Chosen" : ""}</small></span></button>`; }).join("")}</div>` : ""}
-      <div class="rows" style="margin-top:10px"><button class="btn line" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? "A different jockey" : "Book a jockey"}</button><button class="btn" type="button" data-act="unpick">Done</button></div>`;
+    const h = C.horse(S, p.hid), r = C.RACES[p.rid], tp = talkParts(h, r); head = tp.head; body = tp.body;
+  } else if (p.kind === "brief") {
+    // DECLARATIONS: the race as it will be run, his chance, a word with the jockey, then declare or take him out
+    const h = C.horse(S, p.hid), r = C.RACES[p.rid]; if (!h || !r || h.entries[r.m.date] !== r.id) { UI.picker = null; return drawPicker(); }
+    const sh = C.raceShape(S, h, r), v = C.view(S, h, r), w = C.carried(S, r, sh.race, h, true), tp = talkParts(h, r, true);
+    head = `<i>Declarations · ${day(r.m.date)} · ${esc(trackOf(r.m))}</i><b>${esc(h.n)}: ${esc(r.name)}</b><span>${cond(r)} · ${money(r.prize)} to the winner · declarations close today</span>`;
+    const fld = sh.race.field.slice().sort((a, b) => (b.ab - (sh.hc ? b.or : 0)) - (a.ab - (sh.hc ? a.or : 0)) + ((hash(a.n) % 7) - (hash(b.n) % 7)) * 0.9);
+    body = `<div class="kday">The race</div><div class="panel brf">
+        <p><b>Runners</b><span>${sh.n}, with ${him(h)}</span></p>
+        <p><b>Going</b><span>${esc(sh.going)}</span></p>
+        <p><b>Pace</b><span>${PACE[sh.pace] ? esc(PACE[sh.pace]) : esc(sh.pace)}${sh.leaders.length ? ` Likely to lead: ${sh.leaders.slice(0, 3).map(esc).join(", ")}${h.k.style && h.style === "F" ? `, and ${him(h)}: a fight for the lead` : ""}.` : h.k.style && h.style === "F" ? ` Nobody else wants to lead: ${he(h)} could get an easy time of it in front.` : " Nobody keen to lead."}</span></p>
+        <p><b>Weight</b><span>${esc(h.n)} carries ${w.text}${w.why.length ? `: ${esc(w.why.join(", "))}` : ""}</span></p></div>
+      <div class="kday">${his(h)[0].toUpperCase() + his(h).slice(1)} chance</div><div class="kopt" style="cursor:default"><span class="t"><b>Your trainer's view</b><span class="ln">${fitRow(v)}${freshHtml(h)}</span></span><span class="r">${chipHtml(v)}</span></div>
+      <div class="kday">The opposition · ${fld.length}</div><div class="panel rc">${fld.slice(0, 8).map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${x.star ? stl(x.n) : esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st] || ""}${sh.hc && x.or != null ? " · rated " + x.or : ""}</span></span></div>`).join("")}</div>
+      <div class="kday">The jockey</div>${tp.body}
+      <div class="rows" style="margin-top:12px"><button class="btn" type="button" data-act="declare" data-h="${h.id}" data-r="${r.id}">Declare ${esc(h.n)} to run</button><button class="btn line" type="button" data-act="declOut" data-h="${h.id}" data-r="${r.id}">Take ${him(h)} out</button></div>
+      <p class="pk-note">Declared, ${he(h)} runs: from here only the trainer can pull ${him(h)} out (lame, or on ground ${he(h)} can't handle). Left alone, the trainer declares ${him(h)} today.</p>`;
   } else if (p.kind === "msg") {
     head = `<i>${esc(p.k)}</i><b>${esc(p.title)}</b>`;
     body = `<p class="quote">“${esc(p.say)}”</p>${revs(p.rev)}<div class="rows" style="margin-top:14px"><button class="btn" type="button" data-act="unpick">Carry on</button></div>`;
@@ -1694,6 +1716,9 @@ const ACT = {
     UI.picker = err ? null : { kind: "jock", hid: h.id, rid: r.id, entered: 1 }; drawPicker(); const dv = !err && R.devState(h), lots = dv && dv.cap && dv.runs + Object.keys(h.entries || {}).length > dv.cap;
     toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${lots ? ` Careful: that's more than the ${dv.cap} runs a season ${he(h)} should have, and it will cost ${him(h)} for good.` : jk ? " " + jk.n + " is booked: keep him or choose another." : ""}`, !!err || lots); },
   talk: (d) => { UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
+  brief: (d) => { UI.picker = { kind: "brief", hid: +d.h, rid: +d.r }; drawPicker(); },
+  declare: (d) => { const r = C.RACES[+d.r]; C.declare(S, +d.h, r.m.date); UI.picker = null; save(); drawPicker(); render(); toast("Declared to run."); },
+  declOut: (d) => { const r = C.RACES[+d.r], h = C.horse(S, +d.h); act(() => C.withdraw(S, +d.h, r.m.date)); C.declare(S, +d.h, r.m.date); UI.picker = null; drawPicker(); render(); toast(`${h.n} is out: the entry fee is back.`); },
   instr: (d) => { act(() => C.setInstr(S, +d.h, +d.r, d.k || null)); UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
   withdraw: (d) => { const r = C.RACES[+d.r]; if (C.declared(S, r)) { toast("Declared to run: it's too late to withdraw.", true); return; } if (!confirmTwice(d)) return;
     act(() => C.withdraw(S, +d.h, r.m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },

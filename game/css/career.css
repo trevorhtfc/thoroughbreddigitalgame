@@ -1094,3 +1094,9 @@ html.lite .auc-img{animation:none}
 .tripb .akey .k.now{background:var(--tb-green,#1f3a2c)}.tripb .akey .k.pot{background:#a9cfb4}
 .tripb .akey .k.pd{background:repeating-linear-gradient(135deg,rgba(176,138,60,.45) 0 3px,rgba(176,138,60,.12) 3px 6px)}
 .tripb .tnote{margin:8px 0 0;font-size:13px;line-height:1.45;color:#5d584c}
+
+/* the declarations brief (1 Dec) */
+.panel.brf{padding:6px 16px}
+.panel.brf p{display:flex;gap:14px;margin:0;padding:9px 0;border-bottom:1px solid rgba(31,58,44,.08);font-size:14.5px;line-height:1.45}
+.panel.brf p:last-child{border-bottom:0}
+.panel.brf p b{flex:0 0 74px}

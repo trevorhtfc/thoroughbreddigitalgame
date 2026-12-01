@@ -1853,8 +1853,26 @@ function monthlyBill(S) {
 }
 const C_MONTH = (S) => dateOf(S.day, S.yr).toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
 const monthKey = (S) => dateOf(S.day || weekInfo(S.week).a, S.yr).toISOString().slice(0, 7);
+// DECLARATIONS (owner, 24 Nov, the tracker #9: "a declarations step: see the shape of the race and confirm the entry,
+// with a deeper look at the chance: ground, competition, pace"; #6: "jockey conversations before the race, not in the
+// preview: discuss tactics with the race set-up"): on declaration day (two days before the race, as British racing
+// declares at 10am two days out) each of your entries comes up: the field as it will be, the going, the pace, your
+// trainer's word and the jockey's, and you declare him to run or take him out. Left alone, the trainer declares.
+function declsDue(S) { use(S); const out = []; if (!S.day) return out;
+  for (const h of S.horses) for (const [d, rid] of entryList(h)) { const r = RACES[rid]; if (!r || r.m.week < S.week) continue; const gap = dayNo(d) - dayNo(S.day);
+    if (gap === DECL && !(S.decl || {})[S.yr + "|" + h.id + "|" + d]) out.push({ h, r }); }
+  return out; }
+function declare(S, hid, date) { S.decl = S.decl || {}; S.decl[S.yr + "|" + hid + "|" + date] = 1;
+  const keep = Object.keys(S.decl).filter((k) => +k.split("|")[0] >= S.yr - 1); if (keep.length < Object.keys(S.decl).length) { const n = {}; for (const k of keep) n[k] = 1; S.decl = n; } }
+// the race as it will be run: the going, the pace and who makes it, the field by the betting
+function raceShape(S, h, r) {
+  use(S); const race = raceOf(S, r), hc = race.cap != null, g = goingOf(S, r), pace = paceGuess(S, h, r), leaders = race.field.filter((x) => x.st === "F").map((x) => x.n);
+  const mo = +r.m.date.slice(5, 7), gw = r.m.aw ? "Standard (all-weather)" : g || `not known till race week: in ${MONTHN[mo]} it's most often ${R.GOINGS[(GOING_ODDS[mo] || [0, 0, 1]).indexOf(Math.max(...(GOING_ODDS[mo] || [0, 0, 1])))].toLowerCase()}`;
+  return { race, hc, going: gw, pace, leaders, n: race.field.length + 1 };
+}
 function todos(S) {
   use(S); const t = [], T = R.T();
+  for (const x of declsDue(S)) t.push({ k: "decl", act: "brief", hid: x.h.id, rid: x.r.id, n: 1, text: `Declare ${x.h.n} for ${theRace(x.r)}?`, sub: `Declarations close today (${x.r.m.course}, ${fmtDay(x.r.m.date, S.yr)}): the field, the going, the pace and a word with the jockey.` });
   if (S.cash < 0) t.push({ k: "bank", go: "palace", text: "The bank is overdrawn", sub: "Sell a horse or win a race: you can't bid until it's cleared." });
   const idle = S.horses.filter((h) => !h.inj && h.fresh >= 75 && !onPlan(S, h) && !nextEntry(S, h) && options(S, h, 0).some((o) => o.v.lv >= 2 || h.or == null));
   if (idle.length) t.push({ k: "enter", go: "stables", n: idle.length, text: idle.length === 1 ? `Find a race for ${idle[0].n}` : `${idle.length} horses are ready to run`, sub: "Fresh, with races to suit this week." });
@@ -1966,7 +1984,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, yearShift, racePar, levelOf, levelRating, atLevel, finderList, canStage, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { use, declsDue, declare, raceShape, yearShift, racePar, levelOf, levelRating, atLevel, finderList, canStage, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);
