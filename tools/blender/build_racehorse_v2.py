@@ -1401,7 +1401,7 @@ def soften_quarters(ob, top=E_Q[0], bottom=E_Q[1]):
     print("quarters' skin: %d points shared with the pelvis" % moved)
 if V4: soften_quarters(obj)
 
-def ease_flank(ob, rounds=int(os.environ.get("G_FLANK", 14)), x0=-0.235, x1=-0.035, z0=0.20, z1=0.445):
+def ease_flank(ob, rounds=int(os.environ.get("G_FLANK", 14)), x0=-0.235, x1=-0.035, z0=0.20, z1=0.445, ymin=0.02, zones=("coat",), what="flank"):
     """(1 Dec 2026, from close stills of the time in the air) As a hind leg comes forward its thigh rode over the flank
     as a hard-edged pleat behind the saddle cloth: the skin there changed from 'all thigh' to 'all body' across one
     row of points. The weights are eased across the flank (each point takes its neighbours' average, several times
@@ -1409,11 +1409,11 @@ def ease_flank(ob, rounds=int(os.environ.get("G_FLANK", 14)), x0=-0.235, x1=-0.0
     me_ = ob.data; n = len(me_.vertices); G = len(ob.vertex_groups)
     co_ = np.array([v.co[:] for v in me_.vertices]); tackv = np.zeros(n, bool)
     for p in me_.polygons:
-        if FACE_ZONE[p.index] != "coat":
+        if FACE_ZONE[p.index] not in zones:
             for v in p.vertices: tackv[v] = True
     sm_ = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
     x, y, z = co_.T
-    m = sm_((x - x0) / 0.03) * sm_((x1 - x) / 0.03) * sm_((z - z0) / 0.03) * sm_((z1 - z) / 0.03) * sm_((np.abs(y) - 0.02) / 0.02) * (~tackv)
+    m = sm_((x - x0) / 0.03) * sm_((x1 - x) / 0.03) * sm_((z - z0) / 0.03) * sm_((z1 - z) / 0.03) * (sm_((np.abs(y) - ymin) / 0.02) if ymin is not None else 1.0) * (~tackv)
     zone = np.where(m > 0.01)[0]; ring = set(zone.tolist())
     nb = {int(i): [] for i in zone}
     for e in me_.edges:
@@ -1438,8 +1438,12 @@ def ease_flank(ob, rounds=int(os.environ.get("G_FLANK", 14)), x0=-0.235, x1=-0.0
             else:
                 try: g.remove([int(v)])
                 except RuntimeError: pass
-    print("flank eased: %d points" % len(zone))
+    print("%s eased: %d points" % (what, len(zone)))
 if V5 and float(os.environ.get("G_FLANK", 14)) > 0: ease_flank(obj)
+# (1 Dec 2026, 22:40) Under the root of the tail a single row of faces joined the tail's hair to the skin between the
+# quarters; as the tail lifted they were drawn out into a dark strand hanging below it. The weights are eased there
+# so the stretch is shared by the skin around and no strand shows.
+if float(os.environ.get("G_DOCK", 10)) > 0: ease_flank(obj, rounds=int(float(os.environ.get("G_DOCK", 10))), x0=-0.32, x1=-0.17, z0=0.27, z1=0.43, ymin=None, zones=("coat", "points"), what="under the tail")
 
 def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6, bob=0.0, tail_phase=0.30, nod_peak=None):
     act = bpy.data.actions[src].copy(); act.name = name; act.use_fake_user = True
@@ -1487,8 +1491,9 @@ if V5:
     horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 2.6) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=E("G_TAILUP", -6.0) + 2.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 1.2) + 0.3, bob=0.0, tail_phase=E("G_TAILPH", 0.18), nod_peak=E("G_NODPH", 0.02))
 elif V4:
     # carried lower and reaching, a deeper nod; the back held nearly level
-    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=9.0, tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 0.8), bob=0.0)
-    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 3.4) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=12.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 0.8) + 0.3, bob=0.0)
+    # (G_TAILUP4: how high the tail is carried; owner's film of a galloping chestnut, 1 Dec 22:34: it streams out level)
+    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=E("G_TAILUP4", 1.0), tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 0.8), bob=0.0)
+    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 3.4) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=E("G_TAILUP4", 1.0) + 1.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 0.8) + 0.3, bob=0.0)
 elif V3:
     # carried lower and reaching, a deeper nod, more flex through the loin, a little rise and fall
     horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=9.0, tail_swing=4.0, reach=7.0, back=E("G_BACK", 2.0), bob=E("G_BOB", 0.004))
@@ -1564,7 +1569,8 @@ def horse_ramp(name, degs):
         arm.pose.bones[bn].rotation_quaternion = (1, 0, 0, 0)
 horse_ramp("horse_head_high", {"tripo::Spine_7": -4, "tripo::Spine_8": -5, "tripo::Head_0": -4, "tripo::Head_2": 3, "tripo::Head_3": 4})
 horse_ramp("horse_head_low", {"tripo::Spine_7": 4, "tripo::Spine_8": 5, "tripo::Head_0": 4, "tripo::Head_2": -3, "tripo::Head_3": -4})
-horse_ramp("horse_tail_high", {"bone_34": 14, "bone_35": 6, "bone_36": 3})
+# (1 Dec 2026, 22:50: in a race the high-tailed horses flew their tails like flags, 50 degrees up; the film's horse streams its tail level)
+horse_ramp("horse_tail_high", {"bone_34": E("G_TAILVAR", 5), "bone_35": 2, "bone_36": 1})
 for name in ("gallop", "gallop_drive"):                   # v2 has its own; v1's stay in v1
     bpy.data.actions.remove(bpy.data.actions[name])
 arm.animation_data.action = bpy.data.actions["gallop_v2"]
