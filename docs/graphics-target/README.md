@@ -6,3 +6,7 @@
 - `turf-game-and-target.jpg`: the game beside the target after the turf work (30 Nov).
 
 How it was rendered: the project docs `claude/graphics-target-handover.md` and `claude/target-render/`.
+- `people-now-and-new.jpg`: the game's ten racegoers (above) and the new, more natural ten (below) that the target
+  uses. The owner said of the new ones "They're probably for this iteration". Built by `claude/target-render/people.py`.
+- `ascot-straight-before-target.jpg`: the game as it was on 30 Nov beside the first target, for the stands' and
+  crowd's light and colour before any of the work.
