@@ -216,7 +216,7 @@ R.on.money = (amt, why, h) => {
 };
 function pay(S, cat, text, amt, hid) { if (!amt) return; use(S); NOTE = { cat, text, hid: hid || 0 }; try { R.cash(amt, "hub"); } finally { NOTE = null; } }
 function noted(note, fn) { NOTE = note; try { return fn(); } finally { NOTE = null; } }
-function news(S, kind, title, body, go) { S.news.unshift({ s: S.yr, w: S.week, kind, title, body, go: go || null, read: false }); if (S.news.length > 80) S.news.length = 80; }
+function news(S, kind, title, body, go, hid) { S.news.unshift({ s: S.yr, w: S.week, kind, title, body, go: go || null, hid: hid || null, read: false }); if (S.news.length > 80) S.news.length = 80; }
 
 // ---------------------------------------------------------------- a new career
 // A horse that joins you with runs behind it (the gift, horses in training from the sales) has only its form figures
@@ -281,7 +281,7 @@ function nameCheck(S, id, n) { use(S); const h = youngOrHorse(S, id); if (!h || 
 function rename(S, id, n) {
   use(S); const h = youngOrHorse(S, id); if (!nameable(S, h)) return "A horse can be renamed only before it first runs, and not while it's entered.";
   const c = nameCheck(S, id, n); if (!c.ok) return c.why;
-  if (c.name !== h.n) { const was = h.n; delete S.used[was]; S.used[c.name] = 1; h.n = c.name; news(S, "note", `${was} is now ${c.name}`, `Your ${h.age < 1 ? "foal" : h.age === 1 ? "yearling" : h.age + "-year-old"} by ${h.sire} out of ${h.dam} has a new name.`); }
+  if (c.name !== h.n) { const was = h.n; delete S.used[was]; S.used[c.name] = 1; h.n = c.name; news(S, "note", `${was} is now ${c.name}`, `Your ${h.age < 1 ? "foal" : h.age === 1 ? "yearling" : h.age + "-year-old"} by ${h.sire} out of ${h.dam} has a new name.`, "stables", h.id); }
   h.nm = 1; return null;
 }
 function keepName(S, id) { use(S); const h = youngOrHorse(S, id); if (h) h.nm = 1; }
@@ -410,9 +410,9 @@ function vetNote(h) {
 // how it will develop, from what is known so far (a guess is said as a guess)
 function firstRead(h, l) {
   const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", k = h.k, out = [];
-  const lo = R.potWord(R.potStar(k.pe - k.pw)), hi = R.potWord(R.potStar(k.pe + k.pw));
+  const lo = R.potWord(R.potStar(k.pe + R.SUIT - k.pw)), hi = R.potWord(R.potStar(k.pe + R.SUIT + k.pw));
   out.push(`${k.trip >= 2 ? "A" : "Looks a"} ${R.tripLabel(h.gs.trip)} horse${k.trip >= 2 ? "" : ", I think"}.`);
-  if (h.or != null) { const d = R.estAb(h) - h.or; out.push(l && l.gem ? `I think ${he}'s better than ${his(h)} mark of ${h.or}. Lightly raced, and still learning.` : d >= 4 ? `Could be ahead of ${his(h)} mark.` : d <= -4 ? `${He} has to find a bit to win off ${h.or}.` : `Fairly rated on ${h.or}. ${He} should win a race or two at ${his(h)} level.`); }
+  if (h.or != null) { const d = R.dayAb(h) - h.or; out.push(l && l.gem ? `I think ${he}'s better than ${his(h)} mark of ${h.or}. Lightly raced, and still learning.` : d >= 4 ? `Could be ahead of ${his(h)} mark.` : d <= -4 ? `${He} has to find a bit to win off ${h.or}.` : `Fairly rated on ${h.or}. ${He} should win a race or two at ${his(h)} level.`); }
   else out.push(lo === hi ? `${lo}, I'd say.` : `Somewhere between ${lo.toLowerCase()} and ${hi.toLowerCase()}.`);
   if (h.age <= 2 && k.mat >= 1) { out.shift(); out.push(twoPlan(h)); }
   else if (h.age === 3 && k.mat >= 1) out.push(h.gs.mat === "e" ? `Maturity: forward, near ${his(h)} best now.` : h.gs.mat === "l" ? `Maturity: backward. A big frame to fill: ${he}'ll be better next year.` : `Maturity: normal. Should keep improving through the season.`);
@@ -425,7 +425,9 @@ function firstRead(h, l) {
 // August). The later of the two is when it runs. From the trainer's read of both, never the hidden figures.
 const MAT_FROM = { e: [4, "April"], n: [7, "July"], l: [9, "September"] };
 const TRIP_FROM = [[3, "March", "five furlongs"], [5, "May", "six furlongs"], [6, "June", "seven furlongs"], [6, "June", "seven furlongs or a mile"]];
-const BEST_AT = { e: "three", n: "four", l: "five" };
+// when a horse is at its best, by its maturity, as the rules have it (GAP): every screen says it the same way
+const BEST_AT = { e: "four, and close to it at three", n: "four and five", l: "five and six, and still improving at four" };
+const CON_SAY = { tough: "over a race in a week, and four or five runs close together before a break", sound: "over a race in a week or two, and three or four runs a fortnight apart before a break", del: "over one race in a week, but two runs close together take a lot out of ~: longer breaks than most" };
 function twoPlan(h) {
   const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), his = h.sex === "f" ? "her" : "his", k = h.k || {}, g = h.gs || {};
   const mat = k.mat ? g.mat : null, trip = g.trip != null ? g.trip : h.trip, guess = k.mat && k.mat < 2 ? " (a first impression)" : "", bred = k.trip >= 2 ? "best over" : "bred for";
@@ -487,7 +489,7 @@ function agentRead(S, l) {
   // pedigree and the look of a horse, or its form); the agent reads the horse itself, closer the better he is. On a horse
   // in training, whose form already says most of it, he only ever narrows what the trainer sees
   const hit = l.kind === "hit", est = hit ? h.k.pe + (h.pot - h.k.pe) * 0.6 + (jhash(h.n, "agentH" + S.agent) - 0.5) * 6 * a.noise : mean + z * 9.5, w = hit ? Math.max(2, Math.round(Math.min(h.k.pw, 4 * a.noise))) : Math.round(9.5 * a.noise * 1.2);
-  const lo = Math.round(est - w), hi = Math.round(est + w), He = h.sex === "f" ? "She" : "He";
+  const lo = Math.round(est - w + R.SUIT), hi = Math.round(est + w + R.SUIT), He = h.sex === "f" ? "She" : "He";   // (said on the ratings' scale: rules SUIT)
   const worth = R.nice(R.yearlingValue(Object.assign({}, h, { looks: 1 })) * Math.exp((est - mean) / 9)), cheap = worth > l.guide * 1.6, dear = worth < l.guide * 0.6;
   const say = (z > 1.2 ? `${He}'s the real thing.` : z > 0.4 ? `I like ${h.sex === "f" ? "her" : "him"} a lot.` : z > -0.4 ? `Nothing wrong with ${h.sex === "f" ? "her" : "him"}.` : `Not for us.`)
     + ` I'd have ${h.sex === "f" ? "her" : "him"} rated about ${lo}–${hi}${l.kind === "hit" ? " at best" : " when fully grown"}.` + (cheap ? " The others are bidding on the pedigree: there's value here." : dear ? " You're paying for the pedigree, not the horse." : "");
@@ -689,7 +691,7 @@ function takeLot(S, l, p) {
   // horse could become moves to the agent's, and is as sure as the agent was, and the horse's page keeps the agent's read
   // until it has run
   const rd = agentRead(S, l), h = l.h; h.cost = p; extras(S, h, { fromSale: l.kind !== "hit" }); pastRuns(S, h);
-  if (rd) { const mid = (rd.lo + rd.hi) / 2; h.k.pe += (mid - h.k.pe) * 0.85; h.k.pw = Math.max(3, Math.min(h.k.pw, (rd.hi - rd.lo) / 2 + 1)); h.agentRd = { lo: rd.lo, hi: rd.hi, who: rd.who }; }
+  if (rd) { const mid = (rd.lo + rd.hi) / 2 - R.SUIT; h.k.pe += (mid - h.k.pe) * 0.85; h.k.pw = Math.max(3, Math.min(h.k.pw, (rd.hi - rd.lo) / 2 + 1)); h.agentRd = { lo: rd.lo, hi: rd.hi, who: rd.who }; }
   if (toStud) { h.stage = l.kind; S.young.push(h); } else S.horses.push(h);
   if (l.read) h.read = l.read;
   const a = agentOf(S); if (a) { if (!rd) R.evid(h, a.learn); pay(S, "Sales", `${a.n}'s commission on ${h.n} (${Math.round(a.com * 100)}%)`, -Math.round(p * a.com)); }
@@ -712,12 +714,15 @@ function startWeek(S, first) {
   S.gallops = 0; for (const h of S.horses) h.galloped = false;
   S.day = weekInfo(S.week).a; S.raced = null; S.wk = { cash0: S.cash, rep0: S.rep, res: [] };
   S.sale = SALES[S.week] ? makeSale(S, SALES[S.week]) : null; S.saleSeen = false;
-  if (S.sale && !first) news(S, "sale", S.sale.name, S.sale.blurb + " On at Tattersalls this week.", "tatts");
+  // sale notices: only this week's sale and next week's stay in the post; the old ones go once a sale is over (results stay)
+  const ads = S.news.filter((n) => n.ad), ad = (title, body) => { const was = ads.find((n) => n.title === title); S.news = S.news.filter((n) => !(n.ad && n.title === title)); news(S, "sale", title, body, "tatts"); S.news[0].ad = 1; if (was) S.news[0].read = was.read; };
+  S.news = S.news.filter((n) => !n.ad);
+  if (S.sale && !first) ad("On this week: " + S.sale.name, S.sale.blurb + " On at Tattersalls now.");
   ringConsigned(S);
-  const nx = SALES[S.week + 1]; if (nx) news(S, "sale", "Next week: " + nx.name, nx.blurb + (SALE_KINDS(nx).has("hit") || SALE_KINDS(nx).has("yearling") || SALE_KINDS(nx).has("mare") ? " You can sell your own there too: look over what you might send." : ""), "tatts");
+  const nx = SALES[S.week + 1]; if (nx) ad("Next week: " + nx.name, nx.blurb + (SALE_KINDS(nx).has("hit") || SALE_KINDS(nx).has("yearling") || SALE_KINDS(nx).has("mare") ? " You can sell your own there too: look over what you might send." : ""));
   // an entry made weeks ago may no longer be allowed (a win since, a new rating, a birthday)
   for (const h of S.horses) for (const [d, rid] of entriesIn(h, S.week)) { const why = whyNot(S, h, RACES[rid]);
-    if (why) { withdraw(S, h.id, d); news(S, "note", `${h.n} is out of the ${RACES[rid].name}`, `${why}. The entry fee is back in the bank.`, "stables"); } }
+    if (why) { withdraw(S, h.id, d); news(S, "note", `${h.n} is out of the ${RACES[rid].name}`, `${why}. The entry fee is back in the bank.`, "stables", h.id); } }
   if (S.week === 1 && !first) futureTurns(S);   // (a new season: last year's future targets become this year's)
   planGoing(S); for (const h of S.horses) planEntries(S, h, true);
 }
@@ -857,7 +862,7 @@ function options(S, h, weeksAhead) {
 const PAR = { "Group 1": 116, "Group 1 handicap": 104, "Group 2": 111, "Group 3": 107, Listed: 102 };
 function racePar(r) { if (hcapLike(r) || r.type === "Nursery" || r.type === "Heritage handicap") return r.top - 6; const p = PAR[r.type]; if (p) return p - (r.ages === "2yo" ? 10 : 0); return standard(r).hi - 8; }
 // what a horse can run to as the trainer sees it: his estimate, or his last run's figure (less 2 lb), the better
-function levelRating(S, h) { use(S); const last = (h.perfs || []).length && h.runs ? h.perfs[h.perfs.length - 1] - 2 : -Infinity; return Math.round(Math.max(R.estAb(h), last)); }
+function levelRating(S, h) { use(S); const last = (h.perfs || []).length && h.runs ? h.perfs[h.perfs.length - 1] - 2 : -Infinity; return Math.round(Math.max(R.dayAb(h), last)); }
 const LEVELS = [[116, "Group 1 races"], [110, "Group 2 and Group 3 races"], [105, "Group 3 and Listed races"], [99, "Listed races and the top handicaps (0-105)"],
   [88, "the better handicaps (0-95 to 0-105)"], [76, "mid-grade handicaps (0-80 to 0-90)"], [0, "the lower handicaps (0-75 and below)"]];
 // the trainer's word on where the horse should run next, and why, from his rating and how his last run went
@@ -938,7 +943,7 @@ function groundSuit(h, month) { const gh = (h.k && h.k.gh) || [1, 3]; let avg = 
 const groundWant = (h) => { const gh = (h.k && h.k.gh) || [1, 3], mid = (gh[0] + gh[1]) / 2; return gh[1] - gh[0] >= 3 ? "any" : mid <= 1.5 ? "soft" : mid >= 2.8 ? "fast" : "good"; };
 // what the trainer thinks it can run to in week w (its mark and his view of it today, plus the growing still to come)
 function planRating(S, h, w) {
-  const g = (h.gs && h.gs.mat) || "n", hh = Object.assign({}, h, { mat: g }), est = R.estAb(h), base = h.or != null ? (h.or + est) / 2 : est;
+  const g = (h.gs && h.gs.mat) || "n", hh = Object.assign({}, h, { mat: g }), est = R.dayAb(h), base = h.or != null ? (h.or + est) / 2 : est;
   return base + Math.max(0, R.ability(hh, progOfWeek(w)) - R.ability(hh, progOfWeek(S.week)));
 }
 function planStart(S, h) {
@@ -1200,7 +1205,7 @@ function futureOf(S, h) { return mainOf(routeRaces(S, h, S.yr + 1)); }
 // (next season: the big races only, for the horse a year older, rated on what the trainer expects by then)
 const ageNext = (S, h) => h.age + (S.week < 36 ? 1 : 0);
 function futureRating(S, h, w) {
-  const g = (h.gs && h.gs.mat) || "n", hh = Object.assign({}, h, { mat: g }), est = R.estAb(h), base = h.or != null ? (h.or + est) / 2 : est;
+  const g = (h.gs && h.gs.mat) || "n", hh = Object.assign({}, h, { mat: g }), est = R.dayAb(h), base = h.or != null ? (h.or + est) / 2 : est;
   return base + Math.max(0, R.ability(Object.assign({}, hh, { age: ageNext(S, h) }), progOfWeek(w)) - R.ability(hh, progOfWeek(S.week)));
 }
 function targetOptions(S, h, future) {
@@ -1226,7 +1231,7 @@ function setFuture(S, hid, rid) { return rid == null ? null : routeAdd(S, hid, r
 function futureTurns(S) {
   for (const h of S.horses) {
     const k = h.plan && h.plan.yr === S.yr - 1 ? h.plan.k : null, now = routeRaces(S, h, S.yr), main = mainOf(now);
-    if (main) news(S, "note", `${h.n}'s year: ${theRace(main)}`, `On ${h.sex === "f" ? "her" : "his"} route: ${now.map((r) => r.name).join(", ")}. ${k ? "The trainer has planned the year around it." : "Choose a plan on " + (h.sex === "f" ? "her" : "his") + " page and it will be built around it."}`, "stables");
+    if (main) news(S, "note", `${h.n}'s year: ${theRace(main)}`, `On ${h.sex === "f" ? "her" : "his"} route: ${now.map((r) => r.name).join(", ")}. ${k ? "The trainer has planned the year around it." : "Choose a plan on " + (h.sex === "f" ? "her" : "his") + " page and it will be built around it."}`, "stables", h.id);
     if (k || main) followPlan(S, h.id, k || "plan");
   }
 }
@@ -1247,9 +1252,9 @@ function planEntries(S, h, quiet) {
       if (h.entries[r.m.date] != null) withdraw(S, h.id, r.m.date);
       const err = enter(S, h.id, rid); if (err) { bad = { r, err }; break; } }
     if (!bad) return;
-    if (h.route && h.route.stages.some((x) => x.rid === bad.r.id && x.yr === S.yr)) { h.route.stages = h.route.stages.filter((x) => !(x.rid === bad.r.id && x.yr === S.yr)); news(S, "note", `${theRace(bad.r).replace(/^t/, "T")} is off ${h.n}'s route`, `${bad.err}. The trainer has planned the rest of the year without it.`, "stables"); }
+    if (h.route && h.route.stages.some((x) => x.rid === bad.r.id && x.yr === S.yr)) { h.route.stages = h.route.stages.filter((x) => !(x.rid === bad.r.id && x.yr === S.yr)); news(S, "note", `${theRace(bad.r).replace(/^t/, "T")} is off ${h.n}'s route`, `${bad.err}. The trainer has planned the rest of the year without it.`, "stables", h.id); }
     replan(S, h, bad.r.id);
-    if (!quiet || tries === 0) news(S, "note", `A change of plan for ${h.n}`, `${bad.err} for the ${bad.r.name}, so the trainer has re-planned the rest of ${h.sex === "f" ? "her" : "his"} year.`, "stables");
+    if (!quiet || tries === 0) news(S, "note", `A change of plan for ${h.n}`, `${bad.err} for the ${bad.r.name}, so the trainer has re-planned the rest of ${h.sex === "f" ? "her" : "his"} year.`, "stables", h.id);
     if (++tries > 3) return;
   }
 }
@@ -1266,7 +1271,7 @@ function planGoing(S) {
     for (const [d, rid] of entriesIn(h, S.week)) { const r = RACES[rid], g = GOINGS.indexOf(S.going[r.m.i]); if (r.m.aw || g < 0 || d < S.day || !h.plan.rids.includes(rid)) continue;
       if (R.groundMod((h.k && h.k.gh) || [1, 3], g) > -5) continue;
       withdraw(S, h.id, d); replan(S, h, rid);
-      news(S, "note", `${h.n} won't run at ${r.m.course}`, `The going is ${S.going[r.m.i].toLowerCase()}: too ${g < 2 ? "soft" : "quick"} for ${h.sex === "f" ? "her" : "him"}. The trainer has taken ${h.sex === "f" ? "her" : "him"} out of the ${r.name} (fee back) and moved the plan on.`, "stables"); } }
+      news(S, "note", `${h.n} won't run at ${r.m.course}`, `The going is ${S.going[r.m.i].toLowerCase()}: too ${g < 2 ? "soft" : "quick"} for ${h.sex === "f" ? "her" : "him"}. The trainer has taken ${h.sex === "f" ? "her" : "him"} out of the ${r.name} (fee back) and moved the plan on.`, "stables", h.id); } }
 }
 // "Trainer's picks": every fresh horse without a race this week goes where the trainer would send it (the rules'
 // autoPick), from the races the hub allows: never a seller or claimer with a horse worth more than the race's price
@@ -1533,7 +1538,7 @@ function paceGuess(S, h, r) {
 // he reads it. Seven pounds or more apart, he says so, to you only.
 function stableWord(S, h, r) {
   use(S); const pf = R.pubFig(h); if (pf == null || !h.k) return null;
-  const tNow = R.tripAt(h.k.trip ? h.gs.trip : h.trip, h.age, S.prog), today = R.estAb(h) + R.tripMod(tNow, r.f), d = today - pf, hc = hcapLike(r);
+  const tNow = R.tripAt(h.k.trip ? h.gs.trip : h.trip, h.age, S.prog), today = R.dayAb(h) + R.tripMod(tNow, r.f), d = today - pf, hc = hcapLike(r);
   const He = h.sex === "f" ? "She" : "He", he = He.toLowerCase(), him = h.sex === "f" ? "her" : "him", st = formStory(S, h);
   if (d >= 7) return { kind: "up", d: Math.round(d), text: `Between ourselves: ${he}'s working at home like a horse rated about ${Math.round(today)}, and the form book has ${him} at about ${Math.round(pf)}${hc && h.or != null ? `, racing off ${h.or}` : ""}.${st && st.main ? ` ${st.main}` : ""} The market goes on the form, so ${he}'ll be a bigger price than ${he} should be. I'm quietly confident of a good run.` };
   if (d <= -7) return { kind: "down", d: Math.round(d), text: `Between ourselves: ${he}'s not working as well as ${his0(h)} form says. I'd not expect too much today.` };
@@ -1737,7 +1742,7 @@ function goRacing(S) {
     if (!first.you) { const o = S.rivals[first.s]; if (o) { o.pts += Math.round(base * 0.5); const tw = trainerOf(S, first); hub.winner = { horse: first.n, owner: o.name, pic: o.pic, trainer: tw.n };
       const a = (tw.s[S.yr] = tw.s[S.yr] || [0, 0, 0]); a[1]++; a[2] += r.prize; } }
     for (const y of res.run) if (!y.you) { const ty = trainerOf(S, y), a = (ty.s[S.yr] = ty.s[S.yr] || [0, 0, 0]); a[0]++; }
-    if (m.inj) news(S, "vet", `${h.n} is on the easy list`, m.say, "stables");
+    if (m.inj) news(S, "vet", `${h.n} is on the easy list`, m.say, "stables", h.id);
     // a seller's winner goes to auction, and any claimer runner can be claimed: a horse worth more than the price usually goes
     if (isClaim(r) && (r.type === "Claimer" || m.pos === 1)) { const cp = claimPrice(r), v = R.valueOf(h);
       if (rnd(S) < clamp(0.1 + (v / cp - 0.8) * 0.9, 0.04, 0.95)) { const to = pick(S, S.rivals.filter((x) => x.tier >= 3)).name;
@@ -1777,7 +1782,7 @@ function autoTrain(S) {
       if (g) { row.text = g.text.replace("An easy fortnight", "An easy week"); row.rev = g.rev; if (row.kind === "work") h.lw = S.wn;
         // (owner, 29 Nov: "the training reports tell us very little, usually random words not related to the horses"): what
         // the work showed about this horse, in figures the trainer stands by
-        if (row.kind === "work") { const lo = Math.round(h.k.pe - h.k.pw * 0.6), hi = Math.round(h.k.pe + h.k.pw * 0.6), d = h.k.pe - pe0;
+        if (row.kind === "work") { const lo = Math.round(h.k.pe + R.SUIT - h.k.pw * 0.6), hi = Math.round(h.k.pe + R.SUIT + h.k.pw * 0.6), d = h.k.pe - pe0;
           row.text += ` ${d >= 2 ? "Better than I thought" : d <= -2 ? "Not quite what I'd hoped" : "About what I expected"}: I'd put ${h.sex === "f" ? "her" : "him"} at ${lo}–${hi} in time${pw0 - h.k.pw >= 1 ? ", and I'm surer of it now" : ""}.`; } }
       else row.kind = "quiet";
     }
@@ -1970,7 +1975,7 @@ function newYear(S, rep) {
   const before = S.mares.slice(), stars0 = (S.stars || []).slice(); R.newYear(); toStud(S, stars0, rep); firmSires(S, rep); studBook(S);
   // the season's handling paid off: horses that came on for a good year (rules: devGain)
   for (const x of S.grew || []) { rep.events.push({ kind: "yard", text: `${x.n} came on for a well-handled season: about ${x.g} lb better for good.` });
-    news(S, "note", `${x.n} has come on`, `A sound season, with the right amount of racing and work, has made ${x.n} about ${x.g} lb better for good. It shows in ${x.n}'s ability bar.`, "stables"); }
+    news(S, "note", `${x.n} has come on`, `A sound season, with the right amount of racing and work, has made ${x.n} about ${x.g} lb better for good. It shows in ${x.n}'s ability bar.`, "stables", x.id); }
   S.grew = [];
   for (const m of before) if (!S.mares.includes(m)) { rep.events.push({ kind: "stud", text: `${m.n} has been retired from the paddocks at ${m.age}.` }); news(S, "stud", `${m.n} is retired`, `At ${m.age} her breeding days are over. A paddock is free.`, "stud"); }
   for (const y of S.young) { y.age++; y.stage = y.age >= 2 ? "ready" : "yearling"; }
@@ -1978,7 +1983,7 @@ function newYear(S, rep) {
   rep.events.push({ kind: "year", text: "1 January: every horse is a year older." });
   for (const h of S.horses.slice()) {
     if (h.age >= 13) { retireHome(S, h.id, true); rep.events.push({ kind: "yard", text: `${h.n} has retired from racing at ${h.age}, to a new life with a riding home.` }); }
-    else if (h.age === (h.sex === "g" ? 10 : 9)) news(S, "note", `${h.n} is ${h.age} now`, `Few horses improve at ${h.age}. ${h.sex === "f" ? "She could go to the stud, or" : h.sex === "c" && R.canStud(h) ? "He could go to stud, or" : "He could"} retire to a new home, or race on a little longer. Every horse retires from racing at 13.`, "stables");
+    else if (h.age === (h.sex === "g" ? 10 : 9)) news(S, "note", `${h.n} is ${h.age} now`, `Few horses improve at ${h.age}. ${h.sex === "f" ? "She could go to the stud, or" : h.sex === "c" && R.canStud(h) ? "He could go to stud, or" : "He could"} retire to a new home, or race on a little longer. Every horse retires from racing at 13.`, "stables", h.id);
   }
   // your stallions' book of outside mares this spring: more mares, and a higher fee, the bigger your name
   const t = R.tier();
@@ -2014,7 +2019,7 @@ function setStable(S, name, spec) {
 // the owners' table: you among the rival stables
 function table(S) { return [...S.rivals.map((r) => ({ name: r.name, pts: r.pts, tier: r.tier, pic: r.pic })), { name: S.stable, pts: S.rep, you: true }].sort((a, b) => b.pts - a.pts); }
 
-root.CAREER = { use, courseSuit, flexOf, FLEXN, styleKnown, declsDue, declare, raceShape, yearShift, racePar, levelOf, levelRating, atLevel, finderList, canStage, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
+root.CAREER = { BEST_AT, CON_SAY, use, courseSuit, flexOf, FLEXN, styleKnown, declsDue, declare, raceShape, yearShift, racePar, levelOf, levelRating, atLevel, finderList, canStage, STARTS, freeCover, FREE_COVER, nameable, nameIdeas, nameCheck, rename, keepName, toName, makeSale, stableWord, formStory, jhash, twoPlan, saleCandidates, mareQuick, sellMareNow, giveMare, ringSeats, ringInc, ringOpen, ringNext, ringCan, ringStart, ringFinish, ringEnd, ringLost, ringAuto, RING_ME, catOrder, lotName, damOf, run1Of, lotKind, salesFor, consign, unconsign, consignedFor, preRace, setInstr, instrCost, declared, pastRuns, weightOf, carried, wfa3, wfa2, PEN, courseKey, coursesSoon, abroadOf, travelOf, inviteWhy, REGION, ageNext, PLANS, planFor, targetOf, targetOptions, setTarget, futureOf, setFuture, routesFor, routeOf, followRoute, routePrompts, nextStage, theRace, routeSwap, routeDrop, routeAdd, routeClear, stageEdge, edgeWord, canStage, followPlan, dropPlan, onPlan, worldRank, RANK_TRIPS, setStable, retireHome, studAge, pensionAt, AGENTS, agentOf, hireAgent, lotTags, breezeRank, agentRead, agentPick, sellable, sellAtSale, trainers, trainerOf, trainerForm, trainersTable, TSPEC, strike, JREG, jocks, jockOf, jockOptions, bookJockey, bookedFor, retainJockey, autoBook, JFEE, JRET, JWORD, firstRead, vetNote, formFigs, entryList, entriesIn, nextEntry, tooClose, todayRunners, nextDay, skip, finishDay, nextMoment, lastDay, fitWords, addDays, isClaim, claimPrice, TIERS, TRIPN, GOINGS, CHIPS, COST, SALES, MEET, RACES, WEEKS, NW, MEETS_OF, weekInfo, isWinter, fmtDay, fmtSpan, yearOf, dateOf, money, newGame, tierOf, horse,
   barred, whyNot, raceOf, goingOf, view, options, entryFee, weekRaces, enter, withdraw, trainerPicks, runners, goRacing, endWeek, advance, gallop, boxesFree, paddocksFree, youngRoom, bid, pass, sell, valueOf, youngValue, retire,
   coveringOpen, cover, monthlyBill, FAC, fac, buyFacility, yardBoxes, yardPads, todos, moveToYard, table, goalState, sexWord, rnd };
 })(typeof window !== "undefined" ? window : globalThis);

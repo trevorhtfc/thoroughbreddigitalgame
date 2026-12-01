@@ -61,7 +61,7 @@ const PEAKAGE = { e: 4, n: 5, l: 6 }, AGEING = { tough: 0.6, sound: 1, del: 1.4 
 //    the New Year a horse still before its peak, sound all season and not over-raced, comes on a pound or two for good
 //    (4 good runs a pound, 7 two, a serious gallop counting a tenth; up to DEVMAX in all). A backward two-year-old given time (three runs or fewer) comes on a pound for it.
 // the age a horse is at its best by (within a couple of pounds of its potential: GAP): forward 3, normal 4, backward 5
-const BESTAGE = { e: 3, n: 4, l: 5 };
+const BESTAGE = { e: 4, n: 4, l: 5 };   // (the first age with no ground left to make up: GAP)
 const RUNCAP = { 2: { e: 7, n: 5, l: 3 }, 3: { e: 10, n: 9, l: 7 } }, DEVMAX = 3, DEVGOOD = [4, 7];
 const runCap = h => (RUNCAP[h.age] || {})[h.mat] || null;           // (the real one: screens show the trainer's guess of it)
 const dvs = h => h.dvs || (h.dvs = { r: 0, g: 0, over: 0, hurt: 0 });
@@ -125,6 +125,11 @@ const tier = () => { let t = 1; for (let i = 2; i <= 5; i++) if (S.rep >= TIERS[
 const T = () => TIERS[tier()];
 function ability(h, p) { if (p == null) p = S.prog; const g = GAP[h.mat][Math.min(9, Math.max(2, h.age))], k = h.age > PEAKAGE[h.mat] ? AGEING[h.con] || 1 : 1; return h.pot - h.trim - k * (g[0] + (g[1] - g[0]) * p); }
 const estAb = h => ability(h) + (h.k.pe - h.pot) * 0.8;       // what the trainer thinks the horse can run to today
+// ON THE RATINGS' SCALE (owner, 1 Dec: "the notes under Ability are confusing and contradictory"): a rating is what a
+// horse runs to when things suit, and its own ground is worth 5 lb on the day (groundMod), so a seasoned horse's mark
+// settled about 5 lb above estAb, and every screen that set the two side by side contradicted itself (rated 90, "can
+// run to 77 now", "the handicapper has him in his grip"). What the screens and the plans show is estAb on its going
+const SUIT = 5, dayAb = h => estAb(h) + SUIT;
 // what the public can see (owner, 29 Nov: "he probably wouldn't be favourite, but we would secretly be confident of a good
 // run"): the form book, the best two of a horse's last four runs. The betting goes on that, and only a little on what
 // the yard knows (a whisper from the gallops); null for a horse with fewer than two runs, priced on its pedigree and looks
@@ -663,7 +668,7 @@ function forecast(h) {
   const k = h.k, m = k.mat ? h.gs.mat : 'n', unsureM = !k.mat ? 1 : k.mat < 2 ? 0.5 : 0, pk = PEAKAGE[m], ba = BESTAGE[m];
   const at = (age, p) => { const g = GAP[m][Math.min(9, Math.max(2, age))], a = age > pk ? AGEING[k.con ? h.gs.con : 'sound'] || 1 : 1; return k.pe - h.trim - a * (g[0] + (g[1] - g[0]) * p); };
   const w = (age) => Math.max(1.5, k.pw * 0.9) + unsureM * Math.abs(GAP.l[Math.min(9, Math.max(2, age))][0] - GAP.e[Math.min(9, Math.max(2, age))][0]) * 0.35;
-  const pts = [], add = (key, age, p) => { if (age < 2 || age > 9) return; const v = at(age, p); pts.push({ k: key, age, p, v: Math.round(v), lo: Math.round(v - w(age)), hi: Math.round(v + w(age)) }); };
+  const pts = [], add = (key, age, p) => { if (age < 2 || age > 9) return; const v = at(age, p) + SUIT; pts.push({ k: key, age, p, v: Math.round(v), lo: Math.round(v - w(age)), hi: Math.round(v + w(age)) }); };
   if (h.age < 2) { add('two', 2, 1); add('three', 3, 1); add('best', Math.max(3, ba), 1); return { pts, mat: m, sureMat: k.mat >= 2, peak: ba }; }
   const now = S.prog; add('now', h.age, now);
   if (now < 0.95) add('end', h.age, 1);
@@ -701,7 +706,7 @@ function newYear() {
 
 const R = { guess, CFG, on: ON, setData, get D() { return D; }, TRIPS, GOINGS, COURSE, TYPE, TIERS, CLS, CLASSICS, QUIRKS, QDESC, LAB, GREEN, COST, SD, BUYERS,
   use, init, get S() { return S; }, clearViews: () => VC.clear(), luck, newSeasonStats, cash, addRep, rnd, mk, gauss, ri, pick, clamp, wpick, nice,
-  pubFig, fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, potStar, potWord, orStars,
+  pubFig, fIdx, fLabel, tripOff, tripMod, tripLabel, groundMod, tripAt, groundLabel, trackMod, ctype, isAW, freshMod, floorOf, tier, T, ability, estAb, SUIT, dayAb, potStar, potWord, orStars,
   rname, nameMine, foal, evid, starters, genStars, starAb, std, genField, prepRace, eligible, view, options, picks, autoPick, horse, gallop, runRace, rest,
   pairProblem, lotMatch, lineNote, valueOf, studStars, mareStars, starsAt, mPeak, canStud, studFee, sell, retire, yearlingValue, sireOf, sires, setCover, guideOf, genSale, forecast, devState, REC, LOAD, LOAD_REC, LOAD_FREE, loadCap, EASY_REC, recOf, BESTAGE, RUNCAP, DEVMAX, DEVGOOD, PEAKAGE, GAP, saleYearling, saleHit, saleMare, newMare, mareValue, MAREV, arriving, boxesFree, nextBid, bid, pass, newYear };
 root.TBRULES = R; if (typeof module !== 'undefined') module.exports = R;
