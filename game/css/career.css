@@ -1113,3 +1113,51 @@ html.lite .auc-img{animation:none}
 .crs .cn b{display:block;font-size:15px}.crs .cn i{font-style:normal;font-size:12.5px;color:#7a7466}
 .crs .cv{text-align:right}.crs .cv small{display:block;font-size:12px;color:#7a7466;margin-top:3px}
 .crs .crow p{grid-column:1/-1;margin:2px 0 0;font-size:13.5px;line-height:1.4;color:#4a463d}
+
+/* the catalogue as cards (owner: "slide through each lot like a carousel") */
+.cbsep{flex:none;width:1px;margin:4px 4px;background:#d7ccb4}
+.lcarw{margin:4px -4px 18px}
+.lcnav{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--tb-muted)}
+.lcb{width:36px;height:36px;border-radius:50%;border:1px solid #d7ccb4;background:#fff;font-size:22px;line-height:1;color:var(--tb-green);cursor:pointer}
+.lcb:disabled{opacity:.35;cursor:default}
+.lcar{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 7% 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.lcar::-webkit-scrollbar{display:none}
+.lcard{flex:0 0 86%;max-width:440px;scroll-snap-align:center;background:#fffdf8;border-radius:16px;box-shadow:0 0 0 1px #e3d8bf,0 6px 18px rgba(40,30,10,.12);padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.lcard.gone{opacity:.62}.lcard.mine{box-shadow:0 0 0 2px var(--tb-green),0 6px 18px rgba(40,30,10,.12)}
+.lcard header{display:flex;align-items:flex-start;gap:10px}
+.lcno{display:flex;flex-direction:column;align-items:center;min-width:46px;padding:4px 6px;border-radius:10px;background:var(--tb-green);color:#fff}
+.lcno i{font-style:normal;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}.lcno b{font-family:var(--tb-serif,Georgia,serif);font-size:24px;line-height:1}
+.lctg{flex:1;display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+.lcg{text-align:right}.lcg i{display:block;font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tb-muted)}.lcg b{font-size:18px;color:var(--tb-gold-d,#8a6514)}
+.lcid{display:flex;gap:14px;align-items:center}
+.lcid h3{margin:0 0 3px;font-family:var(--tb-serif,Georgia,serif);font-size:23px;line-height:1.1}
+.lcid p{margin:0;font-size:13.5px;color:var(--tb-muted)}.lcid p.lcped{margin-top:6px;line-height:1.35;color:#3a372f}
+.hpic.mare{display:flex;align-items:center;justify-content:center}.hpic.mare svg{width:40px;height:40px;fill:var(--tb-gold)}
+.lckeys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lck{background:#f4eedf;border-radius:10px;padding:8px 10px;min-width:0}
+.lck i{display:block;font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tb-muted)}
+.lck b{display:block;font-family:var(--tb-serif,Georgia,serif);font-size:30px;line-height:1.1;color:var(--tb-green)}
+.lck b.sm{font-size:19px;padding:5px 0 2px}.lck b em{font-style:normal;font-size:16px}.lck b.fm{letter-spacing:.06em}
+.lck small{display:block;font-size:12px;color:var(--tb-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lck .pips{display:block;margin:6px 0 4px}
+.lcab .lcabh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.lcab .lcabh i{font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tb-muted)}.lcab .lcabh b{font-size:14.5px;color:var(--tb-green)}
+.lcab .abar{width:100%;display:block}.lcab .ascale{font-size:10px}
+.lcag{display:block;margin-top:6px;font-size:12px;color:var(--tb-gold-d,#8a6514);font-weight:700}
+.lctg2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lctg2>div{border:1px solid #e6dcc4;border-radius:10px;padding:7px 10px}
+.lctg2 i{display:block;font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--tb-muted)}
+.lctg2 b{font-size:15px}.lctg2 .gp{display:flex;gap:3px;margin-top:4px}
+.lcsay{margin:0;font-family:var(--tb-serif,Georgia,serif);font-style:italic;font-size:15px;line-height:1.4;color:#3a372f}
+.lcgo{display:flex;gap:8px;margin-top:auto}.lcgo .btn{flex:1}
+.lpnav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lpnav .back{margin:0}.lpnav>span{display:flex;align-items:center;gap:8px}.lpnav>span i{font-style:normal;font-size:13px;font-weight:700;color:var(--tb-muted)}
+@media (min-width:900px){.lcard{flex-basis:380px}}
+/* (cards on a phone: the whole card, its buttons included, on one screen) */
+.lcard{gap:10px;padding:12px 14px 14px}
+.lcard .hpic.big{width:84px;height:100px}
+.lcid h3{font-size:21px}
+.lck{padding:7px 9px}.lck b{font-size:26px}.lck b.sm{font-size:17px}
+.lck .pips svg{width:17px;height:17px}.lck .pips{white-space:nowrap;display:flex;flex-wrap:nowrap;margin:5px 0 3px}
+.lck .hc-vary{display:none}
+.lcsay{font-size:14px}

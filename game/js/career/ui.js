@@ -434,6 +434,19 @@ function drawSheet() {
   for (const el of $("main").querySelectorAll("[data-pic]")) { const q = B.placeOf(el.dataset.pic); B.paintPic(el, (q && q.pic) || WHOLE, 0.5); }
   if (UI.scrollTo) { const el = $("main").querySelector(UI.scrollTo); if (el) el.scrollIntoView({ block: "center" }); UI.scrollTo = null; }
   if (UI.after) { const f = UI.after; UI.after = null; f(); }
+  wireLots();
+}
+function wireLots() {
+  const lc = $("lcar");
+  if (lc) { const step = () => (lc.children[0] ? lc.children[0].offsetWidth + 12 : 1), i0 = +lc.dataset.i || 0;
+    lc.scrollLeft = i0 * step();
+    lc.addEventListener("scroll", () => { const i = Math.max(0, Math.min(lc.children.length - 1, Math.round(lc.scrollLeft / step()))), n = $("lcN"); if (n) n.textContent = `${i + 1} of ${lc.children.length}`; UI.carI = +lc.children[i].dataset.l; }, { passive: true }); }
+  const pg = $("main").querySelector(".catpg");
+  if (pg && UI.lot) { let x0 = null, y0 = 0;
+    pg.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    pg.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || e.target.closest(".abar,.tripb,.ctabs")) return;
+      const b = $("main").querySelector(`.lpnav .lcb[aria-label="${dx < 0 ? "The next lot" : "The lot before"}"]`); if (b && !b.disabled) ACT.lot({ l: b.dataset.l }); }, { passive: true }); }
 }
 function footer(html) { const f = $("shFoot"); f.hidden = false; f.innerHTML = html; }
 const SCREEN = {};
@@ -937,7 +950,7 @@ function lotRow(l) {
 }
 // sort and filter, kept while the sale is on
 const CSORT = { lot: "Lot", lo: "Cheapest", hi: "Dearest", fast: "Fastest", or: "Highest rated", ped: "Best bred", st: "Most stars" };
-function catList() {
+function catOrder() {
   const L = S.sale.lots, k = L[0] && L[0].kind, c = UI.cat || (UI.cat = { s: "lot", f: "all" });
   const own = k === "breeze" ? "fast" : k === "hit" ? "or" : k === "mare" ? "st" : "ped", sorts = ["lot", "lo", "hi", own];
   if (!sorts.includes(c.s)) c.s = "lot";
@@ -946,16 +959,53 @@ function catList() {
   const fl = [["all", "All"], ...(k === "mare" ? [] : [["c", "Colts"], ["f", "Fillies"]]), ["reach", "In reach"], ["left", "To come"]];
   if (!F[c.f] || (k === "mare" && (c.f === "c" || c.f === "f"))) c.f = "all";
   const key = { lot: (l) => l.id, lo: (l) => l.guide, hi: (l) => -l.guide, fast: (l) => l.secs, or: (l) => -l.h.or, ped: (l) => -((l.h.ss || 1) + (l.h.ds || 1)) * 1e7 - l.guide, st: (l) => -l.m.stars * 1e7 - l.guide }[c.s];
-  const list = L.filter(F[c.f]).sort((a, b) => key(a) - key(b) || a.id - b.id);
+  return { list: L.filter(F[c.f]).sort((a, b) => key(a) - key(b) || a.id - b.id), sorts, fl, c };
+}
+function catList() {
+  const { list, sorts, fl, c } = catOrder(), cards = c.v !== "list";
   const chips = (arr, cur, act) => arr.map(([v, t]) => `<button type="button" data-act="${act}" data-k="${v}" class="${cur === v ? "on" : ""}">${t}</button>`).join("");
-  return `<div class="catbar"><div class="ctabs mini">${chips(sorts.map((v) => [v, CSORT[v]]), c.s, "catSort")}</div><div class="ctabs mini">${chips(fl, c.f, "catFilt")}</div></div>
-    <div class="catlist">${list.map(lotRow).join("") || `<div class="empty">No lots to show.</div>`}</div>`;
+  return `<div class="catbar"><div class="ctabs mini">${chips([["cards", "Cards"], ["list", "List"]], cards ? "cards" : "list", "catView")}<span class="cbsep"></span>${chips(sorts.map((v) => [v, CSORT[v]]), c.s, "catSort")}</div><div class="ctabs mini">${chips(fl, c.f, "catFilt")}</div></div>
+    ${!list.length ? `<div class="empty">No lots to show.</div>` : cards ? lotCarousel(list) : `<div class="catlist">${list.map(lotRow).join("")}</div>`}`;
+}
+// THE CATALOGUE AS CARDS (owner: "slide through each lot like a carousel; a more graphic way to show each horse's
+// information"): one big card a lot, swiped across (or the arrows), with what matters at a glance: the picture, the
+// sale's own key figure (the rating, the breeze, the pedigree, the mare's class), the trainer's bar, trip and ground,
+// and the agent's and trainer's word. The full page is a tap away, and it slides on lot to lot too
+function lotCarousel(list) {
+  if (UI.carS !== S.sale.name + S.yr) { UI.carS = S.sale.name + S.yr; UI.carI = null; }
+  const i = Math.max(0, list.findIndex((l) => l.id === UI.carI));
+  return `<div class="lcarw"><div class="lcnav"><button type="button" class="lcb" data-act="carGo" data-d="-1" aria-label="The lot before">‹</button><span id="lcN">${i + 1} of ${list.length}</span><button type="button" class="lcb" data-act="carGo" data-d="1" aria-label="The next lot">›</button></div>
+    <div class="lcar" id="lcar" data-i="${i}">${list.map(lotCard).join("")}</div></div>`;
+}
+function lotCard(l) {
+  const h = l.h, m = l.m, pick = C.agentPick(S) === l, ag = h && C.agentRead(S, l), can = !l.done && C.ringCan(S, l);
+  const tags = [pick ? `<span class="ctg ag">Agent's pick</span>` : "", h && l.wh === 3 && !l.done ? `<span class="ctg tr">Trainer loves</span>` : "", l.gem && !l.done ? `<span class="ctg tr">Trainer's eye</span>` : "", l.top && !l.done ? `<span class="ctg ag">Headline lot</span>` : ""].join("");
+  const st = l.done === "you" ? `<span class="cst you">Yours · ${money(l.price)}</span>` : l.done === "riv" ? `<span class="cst">Sold · ${money(l.price)}</span>` : l.done === "out" ? `<span class="cst">Not sold</span>` : "";
+  // the sale's own key figure, big
+  let key = "";
+  if (m) key = `<div class="lck"><i>Class</i><b>${m.stars}★</b><small>${pips(m.stars).replace('class="pips"', 'class="pips sm"')}</small></div><div class="lck"><i>Her stock</i><b class="sm">${esc(R.tripLabel(Math.min(6, m.opt)))}</b><small>${esc(R.groundLabel(m.gr).toLowerCase())}</small></div>`;
+  else if (l.kind === "hit") key = `<div class="lck"><i>Rating</i><b>${h.or}</b><small>${h.runs} runs · ${h.wins} win${h.wins === 1 ? "" : "s"}</small></div><div class="lck"><i>Form</i><b class="sm fm">${esc(C.formFigs(h, 6)) || "–"}</b><small>latest on the right</small></div>`;
+  else if (l.kind === "breeze") { const bz = C.breezeRank(S, l); key = `<div class="lck"><i>The breeze</i><b>${l.secs.toFixed(2)}<em>s</em></b><small>two furlongs</small></div><div class="lck"><i>Of ${bz ? bz.of : "?"}</i><b class="sm">${bz ? (bz.pos === 1 ? "Fastest" : bz.pos + ordinal(bz.pos)) : "–"}</b><small>${bz && bz.pos > 1 ? bz.off.toFixed(2) + "s off the best" : "the quickest of the sale"}</small></div>`; }
+  else key = `<div class="lck"><i>Sire</i>${sirePips(h.sire, h.ss)}<small>${esc(h.sire)}${(R.sireOf(h.sire) || {}).vary ? " · unproven" : ""}</small></div><div class="lck"><i>Dam</i>${pips(h.ds)}<small>${["", "a modest family", "a winning family", "a good family", "a black-type family", "a top-class family"][h.ds]}</small></div>`;
+  const gr = h && h.k.gh ? `<span class="gp">${["H", "S", "G", "Qr", "Qk"].map((x, i) => { const kn = h.k.gr[i], gu = R.groundMod(h.k.gh, i) > 0 ? 2 : R.groundMod(h.k.gh, i) === 0 ? 1 : 0; return `<u class="${kn != null ? "g" + kn : "h" + gu}">${x}</u>`; }).join("")}</span>` : "";
+  const tr = h && tripRead(h);
+  const say = h ? (l.kind === "hit" ? l.read : `${WH[l.wh]}${h.looks != null ? " " + looksOf(l) + "." : ""}`) : "";
+  return `<article class="lcard${l.done ? " gone" : ""}${l.done === "you" ? " mine" : ""}" data-l="${l.id}">
+    <header><span class="lcno"><i>Lot</i><b>${l.id}</b></span><span class="lctg">${st}${tags}</span><span class="lcg"><i>Guide</i><b>${money(l.guide)}</b></span></header>
+    <div class="lcid">${hpic(h || { id: Math.floor(C.jhash(m.n, "port") * 97), colour: ["bay", "bay", "brown", "chestnut", "grey"][Math.floor(C.jhash(m.n, "coat") * 5)] }, true)}<div><h3>${esc(C.lotName(l))}</h3>
+      <p>${m ? `${m.age}-year-old broodmare${m.peakOR ? `, raced to ${m.peakOR}` : ""}</p><p class="lcped">${m.inFoal ? `In foal to <b>${esc(m.inFoal.sire)}</b>` : "Not in foal"}` : `${esc(COATW[h.colour] || "bay")} ${lotSexW(l)}${l.kind === "hit" ? `, ${h.age}` : ""}`}</p>${h ? `<p class="lcped">by <b>${esc(h.sire)}</b><br>out of <b>${esc(h.dam)}</b></p>` : ""}</div></div>
+    <div class="lckeys">${key}</div>
+    ${h ? `<div class="lcab"><div class="lcabh"><i>${l.kind === "hit" ? "Ability" : "Could become"}</i><b>${pword(h)}</b></div>${abilityBar(h, false, true, !h.runs, ag)}${ag ? `<small class="lcag">${esc(ag.who)}: ${ag.lo}–${ag.hi}${ag.cheap ? " · value here" : ag.dear ? " · paying for the pedigree" : ""}</small>` : ""}</div>
+    <div class="lctg2"><div><i>Trip</i><b>${readTxt(tr, "?")}</b></div><div><i>Ground</i>${gr || "<b><em>?</em></b>"}</div></div>` : ""}
+    ${say ? `<p class="lcsay">“${esc(say)}”</p>` : ""}
+    <div class="lcgo"><button class="btn sm line" type="button" data-act="lot" data-l="${l.id}">The full page</button>${l.done ? "" : `<button class="btn sm ring" type="button" data-act="ring2" data-l="${l.id}" ${can && can.full ? "disabled" : ""}>${ico("gavel")}Into the ring</button>`}</div></article>`;
 }
 // a lot's page in the catalogue
 function lotPage(l) {
   const h = l.h, m = l.m, n = C.lotName(l), box = 100 + Math.floor(C.jhash(n, "box") * 380), barn = "ABCDEFGH"[Math.floor(C.jhash(n, "barn") * 8)];
   const can = C.ringCan(S, l), sire = h ? R.sireOf(h.sire) : null, ag = C.agentRead(S, l), pick = C.agentPick(S) === l, yr = 2025 + S.yr;
-  let b = `<button class="back" type="button" data-act="lot" data-l="">${BACK}Back to the catalogue</button>
+  const ord = catOrder().list, oi = ord.indexOf(l), prv = oi > 0 ? ord[oi - 1] : null, nxt = oi >= 0 && oi < ord.length - 1 ? ord[oi + 1] : null;
+  let b = `<div class="lpnav"><button class="back" type="button" data-act="lot" data-l="">${BACK}The catalogue</button><span>${oi >= 0 ? `<button type="button" class="lcb" data-act="lot" data-l="${prv ? prv.id : ""}" ${prv ? "" : "disabled"} aria-label="The lot before">‹</button><i>${oi + 1} of ${ord.length}</i><button type="button" class="lcb" data-act="lot" data-l="${nxt ? nxt.id : ""}" ${nxt ? "" : "disabled"} aria-label="The next lot">›</button>` : ""}</span></div>
     <article class="catpg"><header class="cp-top"><span class="cp-lot"><i>Lot</i><b>${l.id}</b></span><span class="cp-con">Consigned by <b>${esc(consignor(l))}</b><br>Barn ${barn}, box ${box} · ${esc(S.sale.name)}</span></header>
     <div class="cp-id">${h ? hpic(h, true) : ""}<div><h3>${esc(n)}</h3><p>${m ? `${[8, 11, 18].includes(m.age) ? "An" : "A"} ${m.age}-year-old broodmare${m.inFoal ? `, in foal to ${bl(m.inFoal.sire)}` : ", not in foal"}` : `A ${esc(COATW[h.colour] || "bay")} ${lotSexW(l)}${l.kind === "hit" ? `, ${h.age} years old` : `, foaled ${yr - h.age}`}`}</p>${l.done ? "" : `<p class="cp-quick"><span>Guide <b>${money(l.guide)}</b></span><button class="btn sm ring" type="button" data-act="ring2" data-l="${l.id}">Into the ring</button></p>`}</div></div>`;
   // the pedigree: sire over dam, as the catalogue sets it out
@@ -1677,7 +1727,7 @@ const ACT = {
   horse: (d) => { UI.horse = +d.h || null; UI.lot = null; UI.planK = null; UI.routeLook = null; UI.planAll = false; UI.htab = d.t || "profile"; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
   htab: (d) => { UI.htab = d.k; UI.planAll = false; render(); },
   planAll: () => { UI.planAll = true; render(); },
-  lot: (d) => { UI.lot = +d.l || null; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
+  lot: (d) => { if (!d.l && UI.lot) UI.carI = UI.lot; UI.lot = +d.l || null; if (UI.lot) UI.carI = UI.lot; UI.tile = "trip"; render(); $("shBody").scrollTop = 0; },
   tile: (d) => { UI.tile = d.k; render(); },
   pickRace: (d) => { UI.picker = { kind: "race", rid: +d.r }; save(); drawPicker(); },
   pickHorse: (d) => { UI.picker = { kind: "horse", hid: +d.h }; save(); drawPicker(); },
@@ -1768,6 +1818,8 @@ const ACT = {
     act(() => C.withdraw(S, +d.h, r.m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
   picks: () => { const made = act(() => C.trainerPicks(S)); toast(made.length ? (made.length === 1 ? `The trainer has entered ${made[0].h.n} at ${made[0].r.m.course}.` : `The trainer has entered ${made.length} horses.`) : "The trainer sees nothing worth running for this week."); },
   ring2: (d) => aucOpen(+d.l),
+  catView: (d) => { (UI.cat = UI.cat || { s: "lot", f: "all" }).v = d.k; render(); },
+  carGo: (d) => { const lc = $("lcar"); if (!lc || !lc.children.length) return; const w = lc.children[0].offsetWidth + 12; lc.scrollBy({ left: +d.d * w, behavior: "smooth" }); },
   catSort: (d) => { (UI.cat = UI.cat || { s: "lot", f: "all" }).s = d.k; render(); },
   catFilt: (d) => { (UI.cat = UI.cat || { s: "lot", f: "all" }).f = d.k; render(); },
   sell: (d) => { UI.picker = null; UI.horse = null; const v = act(() => C.sell(S, +d.h)); toast(`Sold for ${money(v)}.`); },
