@@ -93,7 +93,8 @@ function mainMaterial(src, maps, u, life) {
           // the saddle cloth (marked in the vertex colours' fourth channel): navy, keeping the cloth's own light and shade
           float clothM = 0.0, numM = 1.0;
           #ifdef USE_COLOR_ALPHA
-            clothM = (1.0 - smoothstep(0.3, 0.7, vColor.a)) * (1.0 - clamp(hk + zm.b, 0.0, 1.0)); numM = clothM;
+            // (only where the texture is the cloth's own white: his boots and the saddle's leather touch the cloth and share its corners)
+            clothM = (1.0 - smoothstep(0.80, 0.97, vColor.a)) * (1.0 - clamp(hk + zm.b, 0.0, 1.0)) * smoothstep(0.30, 0.50, l); numM = clothM;
             c = mix(c, vec3(0.0065, 0.012, 0.048) * (0.5 + 0.75 * l), clothM);
           #endif${life ? "\n/*LIFE*/" : ""}${debug.zones ? "\n          c = zm;" : ""}
           diffuseColor.rgb = c;

@@ -186,6 +186,9 @@ ${NOISE}`,
             }` : ""}
             ${has("number") ? `
             { vec2 nuv = (P.xy - vec2(${NUM.at[0].toFixed(4)}, ${NUM.at[1].toFixed(4)})) / vec2(${NUM.size[0].toFixed(4)}, ${NUM.size[1].toFixed(4)});     // its number, on the cloth, the right way round on both sides
+              // scraps of the cloth beside his boot that the model's marking misses: anything white and untinted within the cloth's own bounds
+              float scrap = step(-0.09, P.x) * step(P.x, 0.17) * step(0.293, P.y) * step(P.y, 0.418) * step(0.035, abs(P.z)) * (1.0 - clamp(zm.r + zm.g + zm.b, 0.0, 1.0)) * smoothstep(0.30, 0.50, l);
+              c = mix(c, vec3(0.0065, 0.012, 0.048) * (0.5 + 0.75 * l), scrap * (1.0 - clothM)); numM = max(numM, scrap);
               float on = lifeNum.z * numM * (1.0 - clamp(zm.r + zm.g + zm.b, 0.0, 1.0)) * step(0.05, abs(P.z)) * step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
               if ((P.z < 0.0) != (lifeFlip > 0.5)) nuv.x = 1.0 - nuv.x;
               float ink = texture2D(lifeNumTex, lifeNum.xy + vec2(clamp(nuv.x, 0.0, 1.0), 1.0 - clamp(nuv.y, 0.0, 1.0)) * ${(1 / NUM.grid).toFixed(5)}).r;
