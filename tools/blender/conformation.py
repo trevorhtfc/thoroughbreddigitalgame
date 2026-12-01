@@ -68,6 +68,8 @@ print("shape: furthest any vertex moved %.4f" % float(np.linalg.norm(_new - _co,
 # does not shrink the whole) so the hair reads as a flowing mass with soft locks, not thorns. Hair only: the skin it
 # grows from is held.
 COMB = int(CF("SH_COMB", 14))
+# (owner, 1 Dec, 22:27: "the tails also look a little odd still") the tail is left as the model has it; only the mane is combed
+COMB_TAIL = CF("SH_COMB_TAIL", 0) > 0
 if COMB:
     _co2 = np.array([v.co[:] for v in _me.vertices]); _pts = _w("__none__")
     hairf = np.zeros(_n, bool); skinf = np.zeros(_n, bool)
@@ -76,7 +78,7 @@ if COMB:
     for p in _me.polygons:
         c_ = p.center; z_ = FACE_ZONE[p.index] if p.index < len(FACE_ZONE) else ""
         # (only the mane, the forelock and the tail itself: not the dark of the muzzle, the ears or the hind legs)
-        is_hair = z_ == "points" and ((c_.z > 0.40 and 0.10 < c_.x < 0.365) or (c_.z > 0.535 and 0.365 <= c_.x < 0.41 and abs(c_.y) < 0.018) or all(_tailw[v] > 0.5 for v in p.vertices))
+        is_hair = z_ == "points" and ((c_.z > 0.40 and 0.10 < c_.x < 0.365) or (c_.z > 0.535 and 0.365 <= c_.x < 0.41 and abs(c_.y) < 0.018) or (COMB_TAIL and all(_tailw[v] > 0.5 for v in p.vertices)))
         for v in p.vertices:
             if is_hair: hairf[v] = True
             else: skinf[v] = True

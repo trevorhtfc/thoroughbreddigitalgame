@@ -1247,27 +1247,24 @@ def give(P, k_, back=0.0):
     the saddle's own movement (measured on the owner's film: the rider's helmet rose and fell 2 cm through the stride
     while the saddle under him rose and fell 16)."""
     if not RIDER5: return
-    dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + (RIDE_GIVE[0] * max(RIDE_HZ) * 0.5 if HINGE else 0.0)     # (carried that much clear of the saddle, so it comes up to him without going through him)
-    dx_ = -RIDE_GIVE[1] * RIDE_HX[k_]; dr_ = RIDE_GIVE[2] * RIDE_ROCK[k_]
-    # (owner, 1 Dec, 11:57: "Trousers.. what is going on?": his seat rose straight up over a fixed knee, so his thigh was
-    # stretched like elastic, a fifth longer at the top of each stride.) A thigh keeps its length: as his seat rises it
-    # swings about the knee, so his hips come forward over his knees as they come up.
-    # (all of his seat's height counts: the lift of his cruising seat and his crouch as well as the give)
+    # (owner, 1 Dec, 22:27: "The jockey movement is also created a loss of smoothness between the edges ... jagged edges
+    # where there are colours meeting".) Moving or tipping his seat sheared the narrow band where his breeches meet
+    # the saddle and cloth. His seat and hips now move exactly as they always did; only his back (from the chest up)
+    # and his arms do the new work. (R_HINGE=1: the old experiment with a lifting seat.)
     if HINGE:
+        dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + RIDE_GIVE[0] * max(RIDE_HZ) * 0.5
+        dx_ = -RIDE_GIVE[1] * RIDE_HX[k_]; dr_ = RIDE_GIVE[2] * RIDE_ROCK[k_]
         th_len = math.hypot(TH_H[0] - TH_K[0], TH_H[1] - TH_K[1]); up_ = max(0.1 * th_len, min(TH_H[1] + P["hz"] + dz_ - TH_K[1], 0.98 * th_len))
         dx_ += (TH_K[0] - math.sqrt(th_len ** 2 - up_ ** 2)) - (TH_H[0] + P["hx"] + dx_)
-    P["hz"] += dz_; P["hx"] += dx_; P["hp"] += dr_
-    # (owner, 1 Dec, of the second v5 film: "Look at the arms. This is really disappointing": his hands had stayed
-    # nailed to the horse's neck while his body floated, so his elbows locked straight and folded again every stride.)
-    # His hands go with him for most of it: the elbows take up only the rest, as gently as they did before.
-    D_ = Matrix.Translation(Vector((dx_, 0, dz_))) @ about(J["jky_hips"][0], (0, 1, 0), dr_)
-    for sd in ("L", "R"):
-        S0 = ARMP[sd][0]; P["w" + sd] = tuple(Vector(P["w" + sd]) + RIDE_HANDS * ((D_ @ S0) - S0))
+        P["hz"] += dz_; P["hx"] += dx_; P["hp"] += dr_
+        D_ = Matrix.Translation(Vector((dx_, 0, dz_))) @ about(J["jky_hips"][0], (0, 1, 0), dr_)
+        for sd in ("L", "R"):
+            S0 = ARMP[sd][0]; P["w" + sd] = tuple(Vector(P["w" + sd]) + RIDE_HANDS * ((D_ @ S0) - S0))
     # and his back is not held like a board: he folds down over the withers as the horse comes up under him and sits
     # taller as it sinks, so his head travels less than the horse does (on the owner's film the rider's back worked
     # through 8 degrees and his helmet stayed all but level). His back and shoulders do this cleanly; his seat cannot.
     w_ = RIDE_BACK * (0.4 + 0.6 * back) * RIDE_HZ[k_] / max(RIDE_HZ)
-    P["cp"] += w_; P["dp"] -= 0.75 * w_; P["hp"] += 0.35 * w_
+    P["cp"] += w_; P["dp"] -= 0.75 * w_
     for sd in ("L", "R"):                                 # his hands give half of what his shoulders do, so the elbows work without snatching
         S0 = ARMP[sd][0]; P["w" + sd] = tuple(Vector(P["w" + sd]) + 0.5 * ((about(J["jky_chest"][0], (0, 1, 0), w_) @ S0) - S0))
 FLAT_BACK = float(os.environ.get("FLAT_BACK", "16"))       # degrees his back is tipped level while cruising
