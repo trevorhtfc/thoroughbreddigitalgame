@@ -1198,8 +1198,15 @@ def give(P, k_, back=0.0):
     the saddle's own movement (measured on the owner's film: the rider's helmet rose and fell 2 cm through the stride
     while the saddle under him rose and fell 16)."""
     if not V5: return
-    P["hz"] -= RIDE_GIVE[0] * RIDE_HZ[k_]; P["hx"] -= RIDE_GIVE[1] * RIDE_HX[k_]; P["hp"] += RIDE_GIVE[2] * RIDE_ROCK[k_]
-    P["hz"] += RIDE_GIVE[0] * max(RIDE_HZ) * 0.8          # carried that much clear of the saddle, so it comes up to him without going through him
+    dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + RIDE_GIVE[0] * max(RIDE_HZ) * 0.8     # (carried that much clear of the saddle, so it comes up to him without going through him)
+    dx_ = -RIDE_GIVE[1] * RIDE_HX[k_]; dr_ = RIDE_GIVE[2] * RIDE_ROCK[k_]
+    P["hz"] += dz_; P["hx"] += dx_; P["hp"] += dr_
+    # (owner, 1 Dec, of the second v5 film: "Look at the arms. This is really disappointing": his hands had stayed
+    # nailed to the horse's neck while his body floated, so his elbows locked straight and folded again every stride.)
+    # His hands go with him for most of it: the elbows take up only the rest, as gently as they did before.
+    D_ = Matrix.Translation(Vector((dx_, 0, dz_))) @ about(J["jky_hips"][0], (0, 1, 0), dr_)
+    for sd in ("L", "R"):
+        S0 = ARMP[sd][0]; P["w" + sd] = tuple(Vector(P["w" + sd]) + RIDE_HANDS * ((D_ @ S0) - S0))
     # and his back is not held like a board: it folds a little as the fore legs take the weight and comes up as the
     # hind feet land (on the film: 8 degrees between the two)
     w_ = RIDE_BACK * back * math.cos(2 * math.pi * (k_ / N - 5.0 / 48))
@@ -1435,7 +1442,7 @@ for f in range(N):
     q_ = arm.pose.bones["tripo::Spine_4"].matrix @ arm.data.bones["tripo::Spine_4"].matrix_local.inverted() @ Vector(J["jky_hips"][0])
     _hx.append(q_.x); _hz.append(q_.z)
 RIDE_HX = [v - sum(_hx) / N for v in _hx]; RIDE_HZ = [v - sum(_hz) / N for v in _hz]
-RIDE_GIVE = (E("R_GIVEZ", 0.7), E("R_GIVEX", 0.5), E("R_GIVER", 0.8)); RIDE_BACK = E("R_BACK", 1.2)
+RIDE_GIVE = (E("R_GIVEZ", 0.7), E("R_GIVEX", 0.5), E("R_GIVER", 0.8)); RIDE_BACK = E("R_BACK", 1.2); RIDE_HANDS = E("R_HANDS", 0.8)
 print("seat: carried %.3f up and down, %.3f to and fro" % (max(RIDE_HZ) - min(RIDE_HZ), max(RIDE_HX) - min(RIDE_HX)))
 print("saddle: rise and fall %.3f, rocking %.1f degrees" % (max(RIDE_BOB) - min(RIDE_BOB), max(RIDE_ROCK) - min(RIDE_ROCK)))
 arm.animation_data.action = None
