@@ -6,9 +6,9 @@
   "racehorse_v2_far": "beyond about 80 m"
  },
  "triangles": {
-  "racehorse_v2_close": 42505,
+  "racehorse_v2_close": 42506,
   "racehorse_v2": 17273,
-  "racehorse_v2_far": 6628
+  "racehorse_v2_far": 6627
  },
  "horse": {
   "gallop_v2": "normal galloping (rebalanced 13 Nov: forehand up as the hind legs push, hooves planted at 14.6 m/s)",
