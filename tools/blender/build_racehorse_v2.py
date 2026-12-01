@@ -1035,6 +1035,16 @@ for sd in ("L", "R"):
 any_arm = armw["L"][0] | armw["R"][0]
 torso = jockey_v & ~any_arm & ~headish & ~whip_v
 legs = sm(0.462, 0.482, z_) * (1 - sm(0.115, 0.14, x_) * (z_ < 0.49))        # thighs and knees stay with the irons
+if os.environ.get("GALLOP", "v5") == "v5":
+    # (v5) His seat now rises and sinks over the saddle while his feet stay in the irons, so the thigh has to hinge
+    # at the knee: its share of the seat's movement grows from nothing at the knee to all of it at the hip.
+    TH_K = (float(os.environ.get("TH_KX", 0.125)), float(os.environ.get("TH_KZ", 0.455))); TH_H = (float(os.environ.get("TH_HX", 0.005)), float(os.environ.get("TH_HZ", 0.500)))
+    th_d = (TH_H[0] - TH_K[0], TH_H[1] - TH_K[1]); th_l = math.hypot(*th_d)
+    th_t = np.clip(((x_ - TH_K[0]) * th_d[0] + (z_ - TH_K[1]) * th_d[1]) / th_l ** 2, 0, 1)
+    th_below = -((x_ - TH_K[0]) * th_d[1] - (z_ - TH_K[1]) * th_d[0]) / th_l
+    thigh = sm(0.05, 0.95, th_t) * (1 - sm(0.030, 0.055, th_below))
+    th_zone = sm(0.0, 0.04, x_) * (1 - sm(0.497, 0.512, z_))
+    legs = legs * (1 - th_zone) + thigh * th_zone
 hips_chest = sm(0.03, 0.11, x_)
 W["jky_chest"][torso] += (legs * hips_chest)[torso]
 W["jky_hips"][torso] += (legs * (1 - hips_chest))[torso]
@@ -1061,7 +1071,12 @@ for n, w in W.items():
 spine4.add([int(i) for i in ids[tot[ids] < 1e-6]], 1.0, "REPLACE")
 
 # ------------------------------------------------------------------ 6. riding clips and variety poses
-PEAK = 0.12                                            # matches the horse's head nod (lowest)
+G5 = os.environ.get("GALLOP", "v5") == "v5"
+# (v5) his back's pumping now falls in step with the horse's own rise and fall (he is lowest when it is), so it is
+# taken down: the two together would have his head travelling a quarter of a metre
+PUMP5 = float(os.environ.get("R_PUMP", 0.65)) if G5 else 1.0
+PEAK = float(os.environ.get("R_PEAK", 0.90)) if G5 else 0.12   # when his hands are furthest forward and he is lowest: v5, while the fore feet are down and the horse is at full stretch
+                                                       # (he comes up and back as it gathers itself in the air); before, at the head nod's lowest
 pb = arm.pose.bones
 REST = {n: arm.data.bones[n].matrix_local.copy() for n in J}
 def about(p, axis, deg):
@@ -1136,8 +1151,8 @@ def ride(name, push, pump, lower, head_drop, float_=0.0, rock=0.0, whip=False, s
         # tall: standing in his irons with a straighter back, his hands sitting back on the withers (cruising)
         P["hz"] = -lower + 0.014 * tall - 0.0030 * pump * (1 + late) - max(-0.009, min(0.009, float_ * RIDE_BOB[k_]))
         P["hx"] = 0.004 * pump * c - 0.4 * lower - 0.006 * tall
-        P["hp"] = 2.4 * pump * late + float_ * 0.75 * RIDE_ROCK[k_] - 7.0 * tall      # (+ tips him forward: against the horse's forehand coming up)
-        P["cp"] = 4.0 * lower / 0.006 + 5.5 * pump * late - 13.0 * tall      # the back pumps with the push
+        P["hp"] = 2.4 * pump * late * PUMP5 + float_ * 0.75 * RIDE_ROCK[k_] - 7.0 * tall      # (+ tips him forward: against the horse's forehand coming up)
+        P["cp"] = 4.0 * lower / 0.006 + 5.5 * pump * late * PUMP5 - 13.0 * tall      # the back pumps with the push
         P["cr"] = rock * s_                                     # the shoulders roll through the push
         P["cy"] = 0.5 * rock * math.sin(2 * math.pi * (ph - PEAK - 0.2))
         P["dp"] = -0.72 * P["cp"] - 0.6 * (P["hp"]) + head_drop + 1.2 * pump * math.cos(2 * math.pi * (ph - PEAK - 0.2))   # head kept looking forward, with a little nod
@@ -1166,7 +1181,17 @@ def ride(name, push, pump, lower, head_drop, float_=0.0, rock=0.0, whip=False, s
             P["cr"] = P["cr"] + 4.0 * hit
             P["dy"] = P["dy"] + 7.0 * lift + 11.0 * hit       # but he keeps looking where he is going
             P["wL"] = tuple(Vector(P["wL"]) + NECK * (0.006 * away))   # the rein hand takes both reins a touch shorter
-        set_pose(P); key_all(f)
+        give(P, k_); set_pose(P); key_all(f)
+def give(P, k_, back=0.0):
+    """(v5) The rider travels level while the horse rises, sinks, surges and rocks under him: his seat gives against
+    the saddle's own movement (measured on the owner's film: the rider's helmet rose and fell 2 cm through the stride
+    while the saddle under him rose and fell 16)."""
+    if not V5: return
+    P["hz"] -= RIDE_GIVE[0] * RIDE_HZ[k_]; P["hx"] -= RIDE_GIVE[1] * RIDE_HX[k_]; P["hp"] += RIDE_GIVE[2] * RIDE_ROCK[k_]
+    # and his back is not held like a board: it folds a little as the fore legs take the weight and comes up as the
+    # hind feet land (on the film: 8 degrees between the two)
+    w_ = RIDE_BACK * back * math.cos(2 * math.pi * (k_ / N - 5.0 / 48))
+    P["cp"] += w_; P["dp"] -= 0.7 * w_
 FLAT_BACK = float(os.environ.get("FLAT_BACK", "16"))       # degrees his back is tipped level while cruising
 FLAT_LIFT = float(os.environ.get("FLAT_LIFT", "0.030"))    # how far his seat comes up to do it (model units)
 def ride_as_before(name, push, pump, lower, head_drop, flat=0.0):
@@ -1181,15 +1206,15 @@ def ride_as_before(name, push, pump, lower, head_drop, flat=0.0):
         P = dict(BASE)
         P["hz"] = -lower - 0.0025 * pump * (1 + math.cos(2 * math.pi * (ph - PEAK - 0.08)))
         P["hx"] = 0.003 * pump * c
-        P["hp"] = 2.0 * pump * c
-        P["cp"] = 4.0 * lower / 0.006 + 5.0 * pump * c     # the back pumps with the push
+        P["hp"] = 2.0 * pump * c * PUMP5
+        P["cp"] = 4.0 * lower / 0.006 + 5.0 * pump * c * PUMP5     # the back pumps with the push
         P["dp"] = -0.7 * P["cp"] + head_drop              # head kept looking forward
         hand = NECK * (push * c) + Vector((0, 0, -0.004 * pump * (1 - c)))
         P["wL"] = tuple(hand); P["wR"] = tuple(hand)
         P["eoL"] = P["eoR"] = 0.006 * pump * (1 - c)
         if flat:
             P["hz"] += FLAT_LIFT * flat; P["hp"] += FLAT_BACK * flat; P["dp"] -= 0.85 * FLAT_BACK * flat
-        set_pose(P); key_all(f)
+        give(P, f % N, back=max(0.0, 1.0 - 0.5 * pump)); set_pose(P); key_all(f)
 # Owner, 13 Nov (midday), on the film: "the previous horse and jockey shape were better"; asked which, he chose the
 # jockey back as he was and the new gallop kept. So the jockey's seat and riding are as before ("before"); the
 # tall-then-low seat he had asked for overnight is kept here, switched off ("story"), in case it is wanted again.
@@ -1273,9 +1298,9 @@ def rot_about(pbn, axis, deg):
 TAILB = ["bone_%d" % k for k in range(34, 41)]
 NECKB = ["tripo::Spine_7", "tripo::Spine_8", "tripo::Head_0", "tripo::Head_1", "tripo::Head_2", "tripo::Head_3"]
 BACKB = ["tripo::Spine_0", "tripo::Spine_1", "tripo::Spine_2", "tripo::Spine_3"]
-GALLOP = os.environ.get("GALLOP", "v4")                 # (30 Nov 2026) v4: the legs drawn afresh (gallop_legs.py); v3: the generated clip repaired; v2: as it was
+GALLOP = os.environ.get("GALLOP", "v5")                 # (30 Nov 2026) v4: the legs drawn afresh (gallop_legs.py); v3: the generated clip repaired; v2: as it was
 E_Q = [float(x) for x in os.environ.get("G_QUARTERS", "0.415,0.30").split(",")]
-V3 = GALLOP in ("v3", "v4"); V4 = GALLOP == "v4"
+V3 = GALLOP in ("v3", "v4", "v5"); V4 = GALLOP in ("v4", "v5"); V5 = GALLOP == "v5"   # (1 Dec 2026) v5: the whole horse and its rider moving as a real pair does (gallop_head.py, GB_BOB, the rider's give)
 # (v4) The quarters' skin. The thigh bone now swings about the horse's own hip joint (gallop_legs.py: GL_HIP), up under
 # the croup, so skin that follows it rigidly is carried a long way: with the leg out behind, the rump went square.
 # From the stifle's height up to the croup the skin is now shared between the thigh and the pelvis, all thigh at the
@@ -1298,7 +1323,7 @@ def soften_quarters(ob, top=E_Q[0], bottom=E_Q[1]):
     print("quarters' skin: %d points shared with the pelvis" % moved)
 if V4: soften_quarters(obj)
 
-def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6, bob=0.0):
+def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6, bob=0.0, tail_phase=0.30):
     act = bpy.data.actions[src].copy(); act.name = name; act.use_fake_user = True
     arm.animation_data.action = act
     for f in range(N + 1):
@@ -1329,14 +1354,20 @@ def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6,
                 p_.keyframe_insert("rotation_quaternion", frame=f)
         for k, bn in enumerate(TAILB):                         # tail: carried up off the quarters, swinging behind the stride
             lag = 0.07 * k
-            up = tail_lift * (1.0 if k < 2 else 0.35) + tail_swing * (0.4 + 0.25 * k) * math.sin(2 * math.pi * (ph - 0.30 - lag))
+            up = tail_lift * (1.0 if k < 2 else 0.35) + tail_swing * (0.4 + 0.25 * k) * math.sin(2 * math.pi * (ph - tail_phase - lag))
             sway = 2.2 * (0.3 + 0.2 * k) * math.sin(2 * math.pi * (ph * 1.0 - 0.1 - lag))
             p_ = arm.pose.bones[bn]
             p_.rotation_quaternion = p_.rotation_quaternion @ rot_about(p_, (0, 1, 0), up) @ rot_about(p_, (0, 0, 1), sway)
             p_.keyframe_insert("rotation_quaternion", frame=f)
     return act
 E = lambda k, d: float(os.environ.get(k, d))
-if V4:
+if V5:
+    # the head and neck are solved afterwards (gallop_head.py), so no nod here; the tail is carried lower, streaming behind
+    # as the real horse's does, and swings sooner (the real tail lags the croup: highest as the hind feet land, lowest
+    # as the fore legs throw the body up)
+    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 0.0), neck_low=E("G_NECK", 5.5), tail_lift=E("G_TAILUP", -6.0), tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 1.2), bob=0.0, tail_phase=E("G_TAILPH", 0.18))
+    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 0.0), neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=E("G_TAILUP", -6.0) + 2.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 1.2) + 0.3, bob=0.0, tail_phase=E("G_TAILPH", 0.18))
+elif V4:
     # carried lower and reaching, a deeper nod; the back held nearly level
     horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=9.0, tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 0.8), bob=0.0)
     horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 3.4) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=12.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 0.8) + 0.3, bob=0.0)
@@ -1351,8 +1382,13 @@ else:
 # looks to be tipping onto its front). Under pressure it runs a little flatter and rocks a little more.
 exec(open(os.path.join(ROOT, "tools/blender/gallop_balance.py")).read())
 if V3 and not V4: GB_WARP.update({"F": E("G_WARP_F", 0.4), "H": E("G_WARP_H", 0.45)})
-rebalance(bpy.data.actions["gallop_v2"], level=E("G_LEVEL", 1.5), swing=E("G_SWING", 2.8), rise=E("G_RISE", 0.6) if V4 else 1.0, lift=E("G_LIFT", 0.02) if V4 else 0.0)
-rebalance(bpy.data.actions["gallop_v2_drive"], level=E("G_LEVEL", 1.5) - 0.4, swing=E("G_SWING", 2.8) + 0.5, rise=E("G_RISE", 0.6) if V4 else 1.0, lift=E("G_LIFT", 0.02) if V4 else 0.0)
+if V5:
+    # the body's rise and fall and its rocking, as measured on the real horse (GB_BOB, GB_PITCH_V5)
+    rebalance(bpy.data.actions["gallop_v2"], level=E("G_LEVEL", 1.5), swing=E("G_SWING", 3.6), rise=E("G_RISE", 0.0), lift=E("G_LIFT", 0.02), bob=E("G_BOB5", 0.038), keys=GB_PITCH_V5)
+    rebalance(bpy.data.actions["gallop_v2_drive"], level=E("G_LEVEL", 1.5) - 0.4, swing=E("G_SWING", 3.6) + 0.4, rise=E("G_RISE", 0.0), lift=E("G_LIFT", 0.02), bob=E("G_BOB5", 0.038), keys=GB_PITCH_V5)
+else:
+    rebalance(bpy.data.actions["gallop_v2"], level=E("G_LEVEL", 1.5), swing=E("G_SWING", 2.8), rise=E("G_RISE", 0.6) if V4 else 1.0, lift=E("G_LIFT", 0.02) if V4 else 0.0)
+    rebalance(bpy.data.actions["gallop_v2_drive"], level=E("G_LEVEL", 1.5) - 0.4, swing=E("G_SWING", 2.8) + 0.5, rise=E("G_RISE", 0.6) if V4 else 1.0, lift=E("G_LIFT", 0.02) if V4 else 0.0)
 if V4:
     # the legs drawn afresh from the horse's anatomy (owner, 30 Nov: "the feet / lower legs look spaghetti")
     exec(open(os.path.join(ROOT, "tools/blender/gallop_legs.py")).read())
@@ -1361,6 +1397,12 @@ if V4:
     for a_, more in (("gallop_v2", 0.0), ("gallop_v2_drive", 1.0)):
         gallop_pelvis(bpy.data.actions[a_], amp=E("G_TUCK", 5.0) + more, tail=E("G_TAIL", 1.3))
         gallop_legs(bpy.data.actions[a_])
+    if V5:
+        # the head and neck: riding level with the saddle, reaching as the fore legs reach; under pressure carried
+        # lower and further out (owner, 1 Dec: "the extension of the neck increases with the speed")
+        exec(open(os.path.join(ROOT, "tools/blender/gallop_head.py")).read())
+        gallop_head(bpy.data.actions["gallop_v2"], reach=E("G_REACH", 0.040), lift=E("G_HLIFT", 0.004), tuck=E("G_TUCK5", 5.5), fwd=E("G_HFWD", 0.022), low=E("G_HLOW", 0.022), nose=E("G_NOSE", 4.0))
+        gallop_head(bpy.data.actions["gallop_v2_drive"], reach=E("G_REACH", 0.040) + 0.010, lift=E("G_HLIFT", 0.004), tuck=E("G_TUCK5", 5.5), fwd=E("G_HFWD", 0.022) + E("G_DFWD", 0.018), low=E("G_HLOW", 0.022) + E("G_DLOW", 0.022), nose=E("G_NOSE", 4.0) + E("G_DNOSE", 4.0))
 elif V3:
     for a_ in ("gallop_v2", "gallop_v2_drive"):
         gb_refine(bpy.data.actions[a_], point=E("G_POINT", 14.0))
@@ -1374,6 +1416,15 @@ for f in range(N):
     d_ = m_.to_3x3() @ Vector((0, 1, 0))
     _z.append(m_.translation.z); _r.append(math.degrees(math.atan2(d_.z, d_.x)))
 RIDE_BOB = [z_ - sum(_z) / N for z_ in _z]; RIDE_ROCK = [r_ - sum(_r) / N for r_ in _r]
+# (v5) where his seat would be carried if he sat like a sack: the riding clips give against it (give())
+_hx, _hz = [], []
+for f in range(N):
+    scene.frame_set(f)
+    q_ = arm.pose.bones["tripo::Spine_4"].matrix @ arm.data.bones["tripo::Spine_4"].matrix_local.inverted() @ Vector(J["jky_hips"][0])
+    _hx.append(q_.x); _hz.append(q_.z)
+RIDE_HX = [v - sum(_hx) / N for v in _hx]; RIDE_HZ = [v - sum(_hz) / N for v in _hz]
+RIDE_GIVE = (E("R_GIVEZ", 0.85), E("R_GIVEX", 0.5), E("R_GIVER", 0.8)); RIDE_BACK = E("R_BACK", 1.2)
+print("seat: carried %.3f up and down, %.3f to and fro" % (max(RIDE_HZ) - min(RIDE_HZ), max(RIDE_HX) - min(RIDE_HX)))
 print("saddle: rise and fall %.3f, rocking %.1f degrees" % (max(RIDE_BOB) - min(RIDE_BOB), max(RIDE_ROCK) - min(RIDE_ROCK)))
 arm.animation_data.action = None
 for pbn in pb:
