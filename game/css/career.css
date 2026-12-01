@@ -1100,3 +1100,11 @@ html.lite .auc-img{animation:none}
 .panel.brf p{display:flex;gap:14px;margin:0;padding:9px 0;border-bottom:1px solid rgba(31,58,44,.08);font-size:14.5px;line-height:1.45}
 .panel.brf p:last-child{border-bottom:0}
 .panel.brf p b{flex:0 0 74px}
+
+/* courses that suit (1 Dec) */
+.panel.crs{padding:8px 16px 12px}
+.crs .crow{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid rgba(31,58,44,.08)}
+.crs .crow:last-of-type{border-bottom:0}
+.crs .cn b{display:block;font-size:15px}.crs .cn i{font-style:normal;font-size:12.5px;color:#7a7466}
+.crs .cv{text-align:right}.crs .cv small{display:block;font-size:12px;color:#7a7466;margin-top:3px}
+.crs .crow p{grid-column:1/-1;margin:2px 0 0;font-size:13.5px;line-height:1.4;color:#4a463d}

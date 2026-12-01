@@ -638,6 +638,13 @@ function tripBar(h) {
     <div class="akey"><span><i class="k now"></i>Suits now</span><span><i class="k pot"></i>In the end${sure ? "" : " (a guess)"}</span>${ped != null ? `<span><i class="k pd"></i>The pedigree</span>` : ""}</div>
     <p class="tnote">${esc(notes.join(" "))}</p></div>`;
 }
+// the kinds of course, as the horse's page shows them
+function courseHtml(h) {
+  const L = C.courseSuit(S, h), mark = { y: ["ok", "Suits"], f: ["ok", "Fine"], m: ["so", "A little against"], n: ["no", "Doesn't suit"], q: ["q", "Not known"] };
+  return `<div class="sec"><h2>Courses</h2><span>which kinds of track suit ${him(h)}</span></div><div class="panel crs">${L.map((x) => `<div class="crow"><span class="cn"><b>${x.name}</b><i>${x.eg.join(", ")}</i></span>
+      <span class="cv"><span class="tk ${mark[x.v][0]}"><i>${{ y: "✓", f: "✓", m: "~", n: "✕", q: "?" }[x.v]}</i>${mark[x.v][1]}</span><small>${x.runs ? `${x.runs} run${x.runs > 1 ? "s" : ""}: ${x.w} win${x.w === 1 ? "" : "s"}, ${x.pl} in the first three` : "Not run on one yet"}</small></span>
+      <p>${esc(x.text)}</p></div>`).join("")}<p class="pk-note" style="margin:6px 0 0">The race picker and the finder count it: the Track dot on every race is this.</p></div>`;
+}
 function tileInfo(h, key) {
   const k = h.k, g = h.gs, H = He(h), unk = "Not known yet. Gallops give a first idea; racing settles it.";
   switch (key) {
@@ -767,7 +774,7 @@ function horseView(h, kind, lot) {
   if (!tab || tab === "profile") b += `
     ${h.runs ? `<div class="big3"><div><b>${h.or == null ? "–" : h.or}</b><i>Rating</i></div><div><b>${h.runs}·${h.wins}·${h.pl}</b><i>Runs·wins·places</i></div><div><b>${money(h.earn)}</b><i>Prize money</i></div></div>` : ""}
     <div class="panel pot"><div><i>Ability</i><b>${pword(h)}</b></div>${(() => { const ag = kind !== "lot" && h.agentRd && !h.runs ? h.agentRd : null; return abilityBar(h, true, false, false, ag) + (ag ? `<p class="fcw">The gold bracket is ${esc(ag.who)}'s read at the sale: ${ag.lo}–${ag.hi} when fully grown. Your trainer has taken it on.${h.age >= 2 ? ` The solid green is what ${he(h)} can run to now: a young horse is some way short of what ${he(h)}'ll become, and fills out to it by about ${({ e: 3, n: 4, l: 5 })[h.gs.mat || "n"]}.` : ""}</p>` : ""); })()}${h.age < 2 ? tip("potY", "What this shows", `What ${he(h)} could become, as far as anyone can tell from ${his(h)} pedigree and looks. A ${h.age ? "yearling" : "foal"} can't run to anything yet: that starts in training.`, "x") : tip("potH", "How the bar works", `Your trainer's estimate. The solid green is what ${he(h)} can run to now, the lighter green how far ${he(h)} could go. The shaded edges are what your trainer isn't sure of yet: gallops and runs close them up. The black line is the official rating.`, "x")}</div>
-    ${h.read && mine && h.runs < 3 && !(h.runs === 0 && h.age <= 2) ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>${UI.tile === "trip" ? tripBar(h) : ""}`;
+    ${h.read && mine && h.runs < 3 && !(h.runs === 0 && h.age <= 2) ? `<p class="quote">“${esc(h.read)}”<br><small>Your trainer's first read</small></p>` : ""}${primaryBig(h)}${tiles(h)}<p class="explain">${tileInfo(h, UI.tile)}</p>${UI.tile === "trip" ? tripBar(h) : ""}${kind !== "lot" && h.age >= 2 ? courseHtml(h) : ""}`;
   if ((!tab || tab === "profile") && mine) { const st = C.formStory(S, h); if (st) b += `<div class="sec"><h2>Form against home work</h2><p>why ${his(h)} runs fall short</p></div><div class="panel"><p style="margin:0 0 6px">${esc(st.main)}</p><p class="dsl" style="margin:0">${esc(st.fix)}${h.or != null && h.or <= R.estAb(h) - 5 ? ` The handicapper only sees the runs, so ${his(h)} mark (${h.or}) has come down: put it right and ${he(h)}'s well treated.` : ""}</p></div>`; }
   if ((!tab || tab === "profile") && kind !== "lot") b += devPanel(h);
   if (mine && (!tab || tab === "profile")) b += studWay(h);
@@ -1495,7 +1502,7 @@ function drawPicker() {
   } else if (p.kind === "finder") {
     // THE RACE FINDER: every race open to him to the end of the season, filtered by when, level, trip and course
     const h = C.horse(S, p.hid); if (!h) { UI.picker = null; return drawPicker(); }
-    const F = UI.fd = UI.fd || { w: "month", lv: "level", trip: "suits", co: "" }, L = C.levelOf(S, h), W = { "3w": 2, month: 4, season: C.NW };
+    const F = UI.fd = UI.fd || { w: "month", lv: "level", trip: "suits", ct: "suits", co: "" }, L = C.levelOf(S, h), W = { "3w": 2, month: 4, season: C.NW };
     let list = C.finderList(S, h, W[F.w] || 4);
     const courses = [...new Set(list.map((o) => o.r.m.course))].sort();
     if (F.lv === "level") list = list.filter((o) => C.atLevel(S, h, o.r, L));
@@ -1503,12 +1510,13 @@ function drawPicker() {
     else if (F.lv === "hcap") list = list.filter((o) => /andicap|Nursery|Classified/.test(o.r.type));
     else if (F.lv === "nov") list = list.filter((o) => /^(Novice|Maiden)/.test(o.r.type));
     if (F.trip === "suits") list = list.filter((o) => o.v.fit.trip !== "n");
+    if (F.ct === "suits") list = list.filter((o) => o.v.fit.tr !== "n");
     if (F.co) list = list.filter((o) => o.r.m.course === F.co);
     const chips = (k, opts) => `<div class="fdc">${opts.map(([v, t]) => `<button type="button" class="${F[k] === v ? "on" : ""}" data-act="fdSet" data-k="${k}" data-v="${v}">${t}</button>`).join("")}</div>`;
     head = `<i>${h.or == null ? "No rating yet" : "Rated " + h.or} · ${esc(R.tripLabel(h.gs.trip))}</i><b>Every race for ${esc(h.n)}</b><span>${esc(L.text)}</span>`;
     const shown = list.slice(0, 60); let wk = -1;
     body = chips("w", [["3w", "3 weeks"], ["month", "A month"], ["season", "The season"]]) + chips("lv", [["level", "His level"], ["big", "Group & Listed"], ["hcap", "Handicaps"], ["nov", "Novice & maiden"], ["all", "All"]])
-      + chips("trip", [["suits", "Trip suits"], ["any", "Any trip"]])
+      + chips("trip", [["suits", "Trip suits"], ["any", "Any trip"]]) + chips("ct", [["suits", "Track suits"], ["any", "Any track"]])
       + `<div class="fdc"><select data-act="fdCourse" aria-label="Course"><option value="">Every course</option>${courses.map((c) => `<option ${F.co === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>`
       + `<div class="kday">${list.length} race${list.length === 1 ? "" : "s"}${list.length > shown.length ? `: the first ${shown.length}` : ""}</div>`
       + (shown.map((o) => { const w = o.r.m.week, hd = w !== wk ? (wk = w, `<div class="kday sub">${esc(weekPhrase(w))}</div>`) : "", big = /^(Group|Listed)/.test(o.r.type) || o.r.prize >= 25000;
