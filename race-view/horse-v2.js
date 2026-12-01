@@ -74,6 +74,7 @@ function mainMaterial(src, maps, u, life) {
     Object.assign(shader.uniforms, u);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform vec3 coatCol; uniform vec3 pointsCol; uniform vec3 skinTone;")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n        roughnessFactor = max(roughnessFactor, 0.58);   // no wet-looking patches (the model's map has the root of the tail and bits of the quarters near mirror-smooth)")
       .replace("#include <color_fragment>", `
         {
           vec3 zm = vColor.rgb;
@@ -84,7 +85,18 @@ function mainMaterial(src, maps, u, life) {
           vec3 pts = pointsCol * mix(0.75, 1.2, smoothstep(0.0, 0.035, l));
           float hk = zm.r + zm.g;                       // coat and points share the blend at the mane's edge,
           vec3 hc = (coat * zm.r + pts * zm.g) / max(hk, 1e-4);   // with none of the grey texture showing through
-          c = mix(c, hc, clamp(hk, 0.0, 1.0)); c = mix(c, tex * skinTone, zm.b);${life ? "\n/*LIFE*/" : ""}${debug.zones ? "\n          c = zm;" : ""}
+          // tack painted in leather on the texture (bridle, reins, neck strap) shows as painted, not in the coat's colour
+          float mxc = max(tex.r, max(tex.g, tex.b)), mnc = min(tex.r, min(tex.g, tex.b));
+          float leather = smoothstep(0.28, 0.50, (mxc - mnc) / max(mxc, 0.004)) * step(0.006, mxc) * zm.r * (1.0 - zm.b);
+          hc = mix(hc, tex, leather);
+          c = mix(c, hc, clamp(hk, 0.0, 1.0)); c = mix(c, tex * skinTone, zm.b);
+          // the saddle cloth (marked in the vertex colours' fourth channel): navy, keeping the cloth's own light and shade
+          float clothM = 0.0, numM = 1.0;
+          #ifdef USE_COLOR_ALPHA
+            // (only where the texture is the cloth's own white: his boots and the saddle's leather touch the cloth and share its corners)
+            clothM = (1.0 - smoothstep(0.80, 0.97, vColor.a)) * (1.0 - clamp(hk + zm.b, 0.0, 1.0)) * smoothstep(0.30, 0.50, l); numM = clothM;
+            c = mix(c, vec3(0.0065, 0.012, 0.048) * (0.5 + 0.75 * l), clothM);
+          #endif${life ? "\n/*LIFE*/" : ""}${debug.zones ? "\n          c = zm;" : ""}
           diffuseColor.rgb = c;
         }`);
     if (life) Life.patch(shader, life, "main", u);

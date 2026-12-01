@@ -26,7 +26,8 @@ const LEGS = [["tripo1_Left_Limb_2", "tripo1_Left_Limb_3", "tripo1_Left_Limb_4"]
   ["tripo0_Left_Limb_2", "tripo0_Left_Limb_3", "tripo0_Left_Limb_4"], ["tripo0_Right_Limb_2", "tripo0_Right_Limb_3", "tripo0_Right_Limb_4"]];
 // the number on the saddle cloth: where it sits on the model (the cloth behind the jockey's boot), and the sheet of
 // numbers it is cut from
-const NUM = { at: [-0.060, 0.303], size: [0.058, 0.058], grid: 8, cell: 64 };
+// (owner, 1 Dec 2026: "the number is too small and in the corner": now filling the middle of the cloth's open panel, white on navy)
+const NUM = { at: [-0.051, 0.333], size: [0.078, 0.078], grid: 8, cell: 128 };
 const HOODS = ["#b3242a", "#1f3f8f", "#16181c", "#e9e6dc", "#d9b21c", "#1f6b3a", "#6a2a7a"];
 const FLIP = ((v) => (v === null ? null : v !== "0"))(new URLSearchParams(globalThis.location ? location.search : "").get("flip"));   // checking aid: ?flip=1 every horse mirrored, 0 none
 const SHEEN = Number(new URLSearchParams(globalThis.location ? location.search : "").get("sheen") || 1.4);   // checking aid: ?sheen=0..2
@@ -73,13 +74,13 @@ export function prepare(proto) {
     });
     proto.clips.gallop_mean = new THREE.AnimationClip("gallop_mean", STRIDE, tracks);
   }
-  // the numbers, 1 to 64, black on clear
+  // the numbers, 1 to 64, as a mask (drawn white on the navy cloth)
   if (typeof document !== "undefined") {
     const c = document.createElement("canvas"); c.width = c.height = NUM.grid * NUM.cell;
     const x = c.getContext("2d"); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle";
     for (let i = 0; i < NUM.grid * NUM.grid; i++) {
-      const s = String(i + 1); x.font = `700 ${s.length > 1 ? 44 : 54}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
+      const s = String(i + 1); x.font = `700 ${s.length > 1 ? 92 : 112}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
       x.fillText(s, (i % NUM.grid + 0.5) * NUM.cell, (Math.floor(i / NUM.grid) + 0.54) * NUM.cell);
     }
     const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace;
@@ -185,10 +186,13 @@ ${NOISE}`,
             }` : ""}
             ${has("number") ? `
             { vec2 nuv = (P.xy - vec2(${NUM.at[0].toFixed(4)}, ${NUM.at[1].toFixed(4)})) / vec2(${NUM.size[0].toFixed(4)}, ${NUM.size[1].toFixed(4)});     // its number, on the cloth, the right way round on both sides
-              float on = lifeNum.z * (1.0 - clamp(zm.r + zm.g + zm.b, 0.0, 1.0)) * step(0.05, abs(P.z)) * step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
+              // scraps of the cloth beside his boot that the model's marking misses: anything white and untinted within the cloth's own bounds
+              float scrap = step(-0.09, P.x) * step(P.x, 0.17) * step(0.293, P.y) * step(P.y, 0.418) * step(0.035, abs(P.z)) * (1.0 - clamp(zm.r + zm.g + zm.b, 0.0, 1.0)) * smoothstep(0.30, 0.50, l);
+              c = mix(c, vec3(0.0065, 0.012, 0.048) * (0.5 + 0.75 * l), scrap * (1.0 - clothM)); numM = max(numM, scrap);
+              float on = lifeNum.z * numM * (1.0 - clamp(zm.r + zm.g + zm.b, 0.0, 1.0)) * step(0.05, abs(P.z)) * step(0.0, nuv.x) * step(nuv.x, 1.0) * step(0.0, nuv.y) * step(nuv.y, 1.0);
               if ((P.z < 0.0) != (lifeFlip > 0.5)) nuv.x = 1.0 - nuv.x;
               float ink = texture2D(lifeNumTex, lifeNum.xy + vec2(clamp(nuv.x, 0.0, 1.0), 1.0 - clamp(nuv.y, 0.0, 1.0)) * ${(1 / NUM.grid).toFixed(5)}).r;
-              c = mix(c, vec3(0.035), ink * on); }` : ""}
+              c = mix(c, vec3(0.90), ink * on); }` : ""}
             ${has("mud") ? `c = mix(c, mix(vec3(${new THREE.Color(MUD).toArray().map((x) => x.toFixed(4)).join(", ")}), vec3(${new THREE.Color(MUD_DRY).toArray().map((x) => x.toFixed(4)).join(", ")}), smoothstep(0.35, 0.75, lifeNoise(P * 60.0 + 4.0))), lifeMudAt(P, Nb, lifeMud, lifeFlow.z) * 0.9);` : ""}
           }`,
   };

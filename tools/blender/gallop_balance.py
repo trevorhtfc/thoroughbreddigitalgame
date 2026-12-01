@@ -59,10 +59,20 @@ def gb_periodic(points):
     return f
 
 
-def gb_pitch_curve(level=1.5, swing=2.8):
+GB_PITCH = [(0.06, -1.0), (0.30, -0.40), (0.50, 0.40), (0.69, 1.0), (0.88, 0.10)]
+# (v5, 1 Dec 2026, measured from the owner's film of a real horse) The forehand is highest just after the hind feet
+# land and lowest as the last fore foot leaves the ground: it comes up through the time in the air.
+GB_PITCH_V5 = [(0.20, -1.0), (0.33, -0.62), (0.47, 0.10), (0.60, 0.80), (0.70, 1.0), (0.82, 0.62), (0.96, 0.0), (0.09, -0.66)]
+def gb_pitch_curve(level=1.5, swing=2.8, keys=None):
     """The body's rock, degrees, nose up positive, against the model's rest pose."""
-    c = gb_periodic([(0.06, -1.0), (0.30, -0.40), (0.50, 0.40), (0.69, 1.0), (0.88, 0.10)])
+    c = gb_periodic(keys or GB_PITCH)
     return lambda ph: level + swing * float(c(ph))
+
+
+# (v5) The whole horse's rise and fall through the stride, 0..1: thrown up by the fore legs, level across the time in
+# the air (only the 3 cm that gravity allows in a sixth of a second), sinking through the hind legs' stance and
+# lowest between the two fore feet landing. Measured on the real horse: 13 to 16 cm at the saddle.
+GB_BOB = [(10 / 48, 0.76), (14 / 48, 0.94), (18.5 / 48, 1.0), (23 / 48, 0.94), (26.5 / 48, 0.78), (31 / 48, 0.52), (36 / 48, 0.28), (41 / 48, 0.09), (46 / 48, 0.0), (2.5 / 48, 0.10), (6 / 48, 0.38)]
 
 
 def gb_roty(p, deg):
@@ -155,7 +165,7 @@ def gb_paths(at, n):
     return out
 
 
-def rebalance(act, level=1.5, swing=2.8, neck=1.0, report=True, rise=1.0, lift=0.0):
+def rebalance(act, level=1.5, swing=2.8, neck=1.0, report=True, rise=1.0, lift=0.0, bob=0.0, keys=None):
     arm.animation_data.action = act
     pbs = arm.pose.bones
     soles = gb_soles()
@@ -177,7 +187,8 @@ def rebalance(act, level=1.5, swing=2.8, neck=1.0, report=True, rise=1.0, lift=0
         return (s.x, s.z)
     paths = gb_paths(clip_sole, N)
     pose = {leg: [clip_leg(leg, gb_clip_time(leg, f, N)) for f in range(N)] for leg in GB_LEGS}
-    want = gb_pitch_curve(level, swing)
+    want = gb_pitch_curve(level, swing, keys)
+    bobc = gb_periodic(GB_BOB); bob_mean = float(np.mean([bobc(i / 200) for i in range(200)]))
     worst = 0.0
     log = []
     for f in range(N + 1):
@@ -187,7 +198,8 @@ def rebalance(act, level=1.5, swing=2.8, neck=1.0, report=True, rise=1.0, lift=0
         # rise: how much of the clip's own rise and fall the whole horse keeps (v4: it bounded 11 cm into the air each
         # stride, where a racehorse's body travels nearly level). lift: the whole horse carried this much higher (v4: it
         # ran so low that its legs had no room to straighten under it).
-        root.matrix = Matrix.Translation((0, 0, lift + (rise - 1.0) * (own_z[k] - float(own_z.mean())))) @ gb_roty(GB_PIVOT, turn) @ root.matrix
+        # bob (v5): the rise and fall drawn from the real horse (GB_BOB), in model units, in place of the clip's own
+        root.matrix = Matrix.Translation((0, 0, lift + (rise - 1.0) * (own_z[k] - float(own_z.mean())) + bob * (float(bobc(k / N)) - bob_mean))) @ gb_roty(GB_PIVOT, turn) @ root.matrix
         bpy.context.view_layer.update()
         root.keyframe_insert("rotation_quaternion", frame=f); root.keyframe_insert("location", frame=f)
         for bn, share in GB_NECK.items():                     # the neck gives back part of the body's turn
