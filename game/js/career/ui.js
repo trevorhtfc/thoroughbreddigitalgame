@@ -1279,7 +1279,7 @@ SCREEN.races = () => {
     return `<div class="hcard rn"><div class="top" style="cursor:default">${hpic(h)}<span class="id"><b>${esc(h.n)}</b><i>${now ? "" : day(r.m.date) + " · "}${r.time} · ${esc(trackOf(r.m))}${lastRan(h, r.m.date)}</i></span>${chipHtml(v)}</div>
       <div class="kfacts">${typeChip(r)}${bigChip(r.m)}<span class="tk">${esc(r.name)} · ${r.dist} · ${money(r.prize)}</span></div>
       <div class="kfacts">${fitRow(v)}${freshHtml(h)}</div>
-      <div class="rnf"><span class="rnb"><button class="btn sm" type="button" data-act="talk" data-h="${h.id}" data-r="${r.id}">${(() => { const jk = C.bookedFor(S, h, r); return jk ? `Talk to ${esc(jk.n.split(" ").slice(1).join(" "))}` : "Book a jockey"; })()}</button><button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button></span>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
+      <div class="rnf"><span class="rnb">${(() => { const jk = C.bookedFor(S, h, r), today = r.m.date <= S.day; return today && jk ? `<button class="btn sm" type="button" data-act="talk" data-h="${h.id}" data-r="${r.id}">Riding orders for ${esc(jk.n.split(" ").slice(1).join(" "))}</button>` : `<button class="btn sm" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? `${esc(jk.n)} rides` : "Book a jockey"}</button>`; })()}<button class="btn sm line" type="button" data-act="pickRace" data-r="${r.id}">See the field</button></span>${now ? "" : dec ? `<span class="declt">Declared to run</span>` : `<button class="lnk" type="button" data-act="withdraw" data-h="${h.id}" data-r="${r.id}">Withdraw</button>`}</div></div>`; };
   return `${today.length ? `<div class="sec"><h2>Racing today</h2><span>${esc(day(S.day))} · ${esc([...new Set(today.map(({ r }) => trackOf(r.m)))].join(" and "))}</span></div>
       <div class="rows">${today.map((x) => card(x, true)).join("")}</div>` : ""}
     ${later.length ? `<div class="sec"><h2>${today.length ? "Later this week" : "This week"}</h2></div><div class="rows">${later.map((x) => card(x, false)).join("")}</div>` : ""}
@@ -1627,6 +1627,13 @@ function drawPicker() {
     body = bloodCard(b) + bloodFacts(b) + `<div class="rows"><button class="btn line" type="button" data-act="bloodBack">${p.back ? "Back" : "Close"}</button></div>`;
   } else if (p.kind === "talk") {
     const h = C.horse(S, p.hid), r = C.RACES[p.rid], tp = talkParts(h, r); head = tp.head; body = tp.body;
+  } else if (p.kind === "orders") {
+    // RIDING ORDERS (owner, 1 Dec: "jockey instructions are given out on the day of the race"): in the paddock, before
+    // the off, a word with each of today's jockeys and how to ride; then to the races
+    const L = C.todayRunners(S); if (!L.length) { UI.picker = null; return drawPicker(); }
+    const i = Math.min(p.i || 0, L.length - 1), { h, r } = L[i], tp = talkParts(h, r, true), last = i === L.length - 1;
+    head = `<i>In the paddock${L.length > 1 ? ` · runner ${i + 1} of ${L.length}` : ""}</i>` + tp.head.replace(/^<i>[^<]*<\/i>/, "");
+    body = tp.body + `<div class="rows" style="margin-top:12px">${last ? `<button class="btn" type="button" data-act="ordersGo">Off to the races</button>` : `<button class="btn" type="button" data-act="ordersNext">Next: ${esc(L[i + 1].h.n)}</button>`}${L.length > 1 && !last ? `<button class="btn line" type="button" data-act="ordersGo">Leave the rest to the jockeys</button>` : ""}</div>`;
   } else if (p.kind === "brief") {
     // DECLARATIONS: the race as it will be run, his chance, a word with the jockey, then declare or take him out
     const h = C.horse(S, p.hid), r = C.RACES[p.rid]; if (!h || !r || h.entries[r.m.date] !== r.id) { UI.picker = null; return drawPicker(); }
@@ -1640,7 +1647,7 @@ function drawPicker() {
         <p><b>Weight</b><span>${esc(h.n)} carries ${w.text}${w.why.length ? `: ${esc(w.why.join(", "))}` : ""}</span></p></div>
       <div class="kday">${his(h)[0].toUpperCase() + his(h).slice(1)} chance</div><div class="kopt" style="cursor:default"><span class="t"><b>Your trainer's view</b><span class="ln">${fitRow(v)}${freshHtml(h)}</span></span><span class="r">${chipHtml(v)}</span></div>
       <div class="kday">The opposition · ${fld.length}</div><div class="panel rc">${fld.slice(0, 8).map((x) => `<div class="rcl">${slk(x, 26)}<span class="t"><b>${x.star ? stl(x.n) : esc(x.n)}${x.star ? ` <span class="ktg">Star</span>` : ""}</b><span>${trainerTag(x)} · ${x.fm ? "form " + esc(String(x.fm).slice(-6)) : "unraced"} · ${LAB.style[x.st] || ""}${sh.hc && x.or != null ? " · rated " + x.or : ""}</span></span></div>`).join("")}</div>
-      <div class="kday">The jockey</div>${tp.body}
+      <div class="kday">The jockey</div>${(() => { const jk = C.bookedFor(S, h, r); return `<div class="kopt" style="cursor:default"><span class="t"><b>${jk ? esc(jk.n) : "No jockey booked yet"}</b><span>${jk ? `You'll give ${esc(jk.n.split(" ").slice(1).join(" "))} ${his(h)} riding orders on the day.` : "Book one now, or the trainer books one before the race."}</span></span></div><div class="rows" style="margin-top:8px"><button class="btn line" type="button" data-act="pickJock" data-h="${h.id}" data-r="${r.id}">${jk ? "A different jockey" : "Book a jockey"}</button></div>`; })()}
       <div class="rows" style="margin-top:12px"><button class="btn" type="button" data-act="declare" data-h="${h.id}" data-r="${r.id}">Declare ${esc(h.n)} to run</button><button class="btn line" type="button" data-act="declOut" data-h="${h.id}" data-r="${r.id}">Take ${him(h)} out</button></div>
       <p class="pk-note">Declared, ${he(h)} runs: from here only the trainer can pull ${him(h)} out (lame, or on ground ${he(h)} can't handle). Left alone, the trainer declares ${him(h)} today.</p>`;
   } else if (p.kind === "msg") {
@@ -1802,18 +1809,20 @@ const ACT = {
   ring: (d) => { const r = act(() => C.sellAtSale(S, d.k, +d.id)); if (!r) return; if (r.out === "sold") { toast(`${r.x.n} sold to ${r.by} for ${money(r.price)}${r.home ? " (a homebred from a yard with a name)" : ""}.`); if (B.Sound.gavel) B.Sound.gavel(); } else toast(`${r.x.n} didn't make ${money(Math.round(r.est * 0.7))} and is bought back in.`, true); },
   retireHome: (d) => { const h = C.horse(S, +d.h); if (!h) return; if (!confirmTwice(d)) return; act(() => C.retireHome(S, +d.h)); UI.horse = null; render(); toast(`${h.n} retires from racing.`); },
   jsort: (d) => { UI.jsort = d.k; render(); },
-  pickJock: (d) => { UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
-  bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
+  pickJock: (d) => { UI.ordersBack = UI.picker && UI.picker.kind === "orders" ? UI.picker : null; UI.picker = { kind: "jock", hid: +d.h, rid: +d.r }; drawPicker(); },
+  bookJock: (d) => { const err = act(() => C.bookJockey(S, +d.h, +d.r, +d.j)); UI.picker = UI.ordersBack || null; UI.ordersBack = null; drawPicker(); toast(err || `${C.jockOf(S, +d.j).n} will ride ${C.horse(S, +d.h).n}.`, !!err); },
   retainJock: (d) => { const J = C.jocks(S), was = J.ret, err = act(() => C.retainJockey(S, d.j ? +d.j : null)); toast(err || (J.ret ? `${C.jockOf(S, J.ret).n} is your jockey: first call on all your horses.` : `${C.jockOf(S, was).n} is released.`), !!err); },
   enter: (d) => { const h = C.horse(S, +d.h), r = C.RACES[+d.r]; const err = act(() => C.enter(S, +d.h, +d.r)); const jk = !err && C.bookedFor(S, h, r);
     // (owner, 24 Nov: "we were not able to choose our jockey when entering a race"): on to who rides, the trainer's booking ready
     UI.picker = err ? null : { kind: "jock", hid: h.id, rid: r.id, entered: 1 }; drawPicker(); const dv = !err && R.devState(h), lots = dv && dv.cap && dv.runs + Object.keys(h.entries || {}).length > dv.cap;
     toast(err || `${h.n} is entered: ${r.name}, ${day(r.m.date)}.${lots ? ` Careful: that's more than the ${dv.cap} runs a season ${he(h)} should have, and it will cost ${him(h)} for good.` : jk ? " " + jk.n + " is booked: keep him or choose another." : ""}`, !!err || lots); },
+  ordersNext: () => { UI.picker = { kind: "orders", i: (UI.picker.i || 0) + 1 }; drawPicker(); },
+  ordersGo: () => { S.ordered = S.day; UI.picker = null; drawPicker(); ACT.advance(); },
   talk: (d) => { UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
   brief: (d) => { let rid = +d.r; if (!rid) { const x = C.declsDue(S).find((q) => q.h.id === +d.h); rid = x ? x.r.id : 0; } UI.picker = { kind: "brief", hid: +d.h, rid }; drawPicker(); },
   declare: (d) => { const r = C.RACES[+d.r]; C.declare(S, +d.h, r.m.date); UI.picker = null; save(); drawPicker(); render(); toast("Declared to run."); },
   declOut: (d) => { const r = C.RACES[+d.r], h = C.horse(S, +d.h); act(() => C.withdraw(S, +d.h, r.m.date)); C.declare(S, +d.h, r.m.date); UI.picker = null; drawPicker(); render(); toast(`${h.n} is out: the entry fee is back.`); },
-  instr: (d) => { act(() => C.setInstr(S, +d.h, +d.r, d.k || null)); UI.picker = { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
+  instr: (d) => { act(() => C.setInstr(S, +d.h, +d.r, d.k || null)); UI.picker = UI.picker && UI.picker.kind === "orders" ? UI.picker : { kind: "talk", hid: +d.h, rid: +d.r }; drawPicker(); },
   withdraw: (d) => { const r = C.RACES[+d.r]; if (C.declared(S, r)) { toast("Declared to run: it's too late to withdraw.", true); return; } if (!confirmTwice(d)) return;
     act(() => C.withdraw(S, +d.h, r.m.date)); UI.picker = null; drawPicker(); toast("Withdrawn. The entry fee is back in the bank."); },
   picks: () => { const made = act(() => C.trainerPicks(S)); toast(made.length ? (made.length === 1 ? `The trainer has entered ${made[0].h.n} at ${made[0].r.m.course}.` : `The trainer has entered ${made.length} horses.`) : "The trainer sees nothing worth running for this week."); },
@@ -1831,6 +1840,7 @@ const ACT = {
     // wait for the race engine (a moment after the page opens), so the race run is the race the 3D view shows
     if (!window.ENGINE_DONE && !UI.waiting) { UI.waiting = 1; const go = () => { UI.waiting = 0; ACT.advance(); }; addEventListener("engine-ready", go, { once: true }); setTimeout(() => { if (UI.waiting) { removeEventListener("engine-ready", go); window.ENGINE_DONE = 1; go(); } }, 8000); return; }
     if (UI.waiting) return;
+    if (C.todayRunners(S).length && !(S.ordered && S.ordered === S.day)) { for (const { h, r } of C.todayRunners(S)) if (!C.bookedFor(S, h, r)) C.autoBook(S, h, r); save(); UI.picker = { kind: "orders", i: 0 }; drawPicker(); return; }
     if (C.todayRunners(S).length) { const rd = C.goRacing(S); save(); if (rd) { UI.rd = { stage: "card" }; open("raceday"); } else finishDay(); return; }
     const before = S.cash; moved(C.nextDay(S), before); },
   // straight on to the next thing that matters: your next race day, or the end of the week and its report
