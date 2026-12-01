@@ -1365,13 +1365,13 @@ def soften_quarters(ob, top=E_Q[0], bottom=E_Q[1]):
     print("quarters' skin: %d points shared with the pelvis" % moved)
 if V4: soften_quarters(obj)
 
-def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6, bob=0.0, tail_phase=0.30):
+def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6, bob=0.0, tail_phase=0.30, nod_peak=None):
     act = bpy.data.actions[src].copy(); act.name = name; act.use_fake_user = True
     arm.animation_data.action = act
     for f in range(N + 1):
         scene.frame_set(f)
         ph = f / N
-        c = math.cos(2 * math.pi * (ph - PEAK))
+        c = math.cos(2 * math.pi * (ph - (PEAK if nod_peak is None else nod_peak)))
         rots = {}
         for k, bn in enumerate(NECKB):                         # head and neck: a fuller nod, carried a little lower
             w = (0.6, 0.8, 1.0, 1.0, -0.6, -0.9)[k]
@@ -1404,11 +1404,11 @@ def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6,
     return act
 E = lambda k, d: float(os.environ.get(k, d))
 if V5:
-    # the head and neck are solved afterwards (gallop_head.py), so no nod here; the tail is carried lower, streaming behind
+    # the old smooth nod (a little less of it, as the body under it now rises and falls); the tail is carried lower, streaming behind
     # as the real horse's does, and swings sooner (the real tail lags the croup: highest as the hind feet land, lowest
     # as the fore legs throw the body up)
-    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 0.0), neck_low=E("G_NECK", 5.5), tail_lift=E("G_TAILUP", -6.0), tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 1.2), bob=0.0, tail_phase=E("G_TAILPH", 0.18))
-    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 0.0), neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=E("G_TAILUP", -6.0) + 2.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 1.2) + 0.3, bob=0.0, tail_phase=E("G_TAILPH", 0.18))
+    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 2.6), neck_low=E("G_NECK", 5.5), tail_lift=E("G_TAILUP", -6.0), tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 1.2), bob=0.0, tail_phase=E("G_TAILPH", 0.18), nod_peak=E("G_NODPH", 0.02))
+    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 2.6) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=E("G_TAILUP", -6.0) + 2.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 1.2) + 0.3, bob=0.0, tail_phase=E("G_TAILPH", 0.18), nod_peak=E("G_NODPH", 0.02))
 elif V4:
     # carried lower and reaching, a deeper nod; the back held nearly level
     horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=9.0, tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 0.8), bob=0.0)
@@ -1439,7 +1439,9 @@ if V4:
     for a_, more in (("gallop_v2", 0.0), ("gallop_v2_drive", 1.0)):
         gallop_pelvis(bpy.data.actions[a_], amp=E("G_TUCK", 5.0) + more, tail=E("G_TAIL", 1.3))
         gallop_legs(bpy.data.actions[a_])
-    if V5:
+    # (owner, 1 Dec, 11:52: "the nodding of the head is too jolty. The older nodding was better": the solved head and its
+    # sudden reach are switched off, and the old smooth nod is back in horse_clip, timed to the body's own rise and fall)
+    if V5 and E("G_HEAD", 0):
         # the head and neck: riding level with the saddle, reaching as the fore legs reach; under pressure carried
         # lower and further out (owner, 1 Dec: "the extension of the neck increases with the speed")
         exec(open(os.path.join(ROOT, "tools/blender/gallop_head.py")).read())

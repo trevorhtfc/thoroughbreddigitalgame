@@ -19,7 +19,7 @@ _bone = lambda n: (np.array(arm.data.bones[n].head_local), np.array(arm.data.bon
 _new = _co.copy()
 
 # 1. the face: longer from the eye forward
-FACE = CF("SH_FACE", 0.27)                               # how much longer the face is made beyond the eye (0.30: the head a fifth longer)
+FACE = CF("SH_FACE", 0.11)                               # how much longer the face is made beyond the eye (owner, 1 Dec: at 0.27 "the head is too long now")
 if FACE:
     P = _bone("tripo::Head_5")[0]; N = np.array([0.488, 0.0, 0.405]); a = (N - P) / np.linalg.norm(N - P)
     rel = _co - P; s = rel @ a; off = np.linalg.norm(rel - np.outer(s, a), axis=1)
