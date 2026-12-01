@@ -1023,7 +1023,7 @@ sm = lambda e0, e1, x: np.clip((x - e0) / (e1 - e0), 0, 1) ** 2 * (3 - 2 * np.cl
 jockey_v = np.array([bool(z_ & {"body", "left", "right", "cap", "collar", "natural", "glove"}) or
                      (("kit" in z_) and v_ok) for z_, v_ok in zip(vzones, (co[:, 2] > 0.43) & (co[:, 0] > -0.06) & (co[:, 0] < 0.25) & (np.abs(co[:, 1]) < 0.12))])
 seat_back = np.zeros(len(co), dtype=bool)
-if os.environ.get("GALLOP", "v5") == "v5":
+if os.environ.get("GALLOP", "v5") == "v5" and os.environ.get("R_HINGE", "0") == "1":
     # (v5) the back of his seat was sorted with the tack (it was modelled against the saddle): it is his, and now that
     # his seat lifts clear of the saddle it has to go with him
     seat_back = np.array([("tack" in z_) for z_ in vzones]) & (co[:, 0] > float(os.environ.get("SB_X0", -0.05))) & (co[:, 0] < float(os.environ.get("SB_X1", 0.02))) & (co[:, 2] > float(os.environ.get("SB_Z0", 0.447))) & (co[:, 2] < 0.53) & (np.abs(co[:, 1]) < 0.048)
@@ -1064,7 +1064,7 @@ for sd in ("L", "R"):
 any_arm = armw["L"][0] | armw["R"][0]
 torso = jockey_v & ~any_arm & ~headish & ~whip_v
 legs = sm(0.462, 0.482, z_) * (1 - sm(0.115, 0.14, x_) * (z_ < 0.49))        # thighs and knees stay with the irons
-if os.environ.get("GALLOP", "v5") == "v5":
+if os.environ.get("GALLOP", "v5") == "v5" and os.environ.get("R_HINGE", "0") == "1":
     # (v5) His seat now rises and sinks over the saddle while his feet stay in the irons, so the thigh has to hinge
     # at the knee: its share of the seat's movement grows from nothing at the knee to all of it at the hip.
     TH_K = (float(os.environ.get("TH_KX", 0.125)), float(os.environ.get("TH_KZ", 0.455))); TH_H = (float(os.environ.get("TH_HX", 0.005)), float(os.environ.get("TH_HZ", 0.500)))
@@ -1106,6 +1106,13 @@ spine4.add([int(i) for i in ids[tot[ids] < 1e-6]], 1.0, "REPLACE")
 
 # ------------------------------------------------------------------ 6. riding clips and variety poses
 G5 = os.environ.get("GALLOP", "v5") == "v5"
+# (owner, 1 Dec, 12:07, after the bloating, the locked arms and the stretched trousers: "it's consistently just poor
+# that you are not picking up on some of these items ... Just make it better".) Seen close, lifting his seat off a
+# saddle he was modelled as one piece with tore the underside of his breeches and crumpled his inner thigh, however
+# the weights were drawn. So his seat stays where the model has it (R_HINGE=1 brings the lifting seat back): he is
+# brought to life by what his rig does cleanly: his back gives against the horse's rocking, his elbows work, his
+# seat moves no more than it does in the live game.
+HINGE = os.environ.get("R_HINGE", "0") == "1"
 # (v5) his back's pumping now falls in step with the horse's own rise and fall (he is lowest when it is), so it is
 # taken down: the two together would have his head travelling a quarter of a metre
 PUMP5 = float(os.environ.get("R_PUMP", 0.65)) if G5 else 1.0
@@ -1221,14 +1228,15 @@ def give(P, k_, back=0.0):
     the saddle's own movement (measured on the owner's film: the rider's helmet rose and fell 2 cm through the stride
     while the saddle under him rose and fell 16)."""
     if not V5: return
-    dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + RIDE_GIVE[0] * max(RIDE_HZ) * 0.5     # (carried that much clear of the saddle, so it comes up to him without going through him)
+    dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + (RIDE_GIVE[0] * max(RIDE_HZ) * 0.5 if HINGE else 0.0)     # (carried that much clear of the saddle, so it comes up to him without going through him)
     dx_ = -RIDE_GIVE[1] * RIDE_HX[k_]; dr_ = RIDE_GIVE[2] * RIDE_ROCK[k_]
     # (owner, 1 Dec, 11:57: "Trousers.. what is going on?": his seat rose straight up over a fixed knee, so his thigh was
     # stretched like elastic, a fifth longer at the top of each stride.) A thigh keeps its length: as his seat rises it
     # swings about the knee, so his hips come forward over his knees as they come up.
     # (all of his seat's height counts: the lift of his cruising seat and his crouch as well as the give)
-    th_len = math.hypot(TH_H[0] - TH_K[0], TH_H[1] - TH_K[1]); up_ = max(0.1 * th_len, min(TH_H[1] + P["hz"] + dz_ - TH_K[1], 0.98 * th_len))
-    dx_ += (TH_K[0] - math.sqrt(th_len ** 2 - up_ ** 2)) - (TH_H[0] + P["hx"] + dx_)
+    if HINGE:
+        th_len = math.hypot(TH_H[0] - TH_K[0], TH_H[1] - TH_K[1]); up_ = max(0.1 * th_len, min(TH_H[1] + P["hz"] + dz_ - TH_K[1], 0.98 * th_len))
+        dx_ += (TH_K[0] - math.sqrt(th_len ** 2 - up_ ** 2)) - (TH_H[0] + P["hx"] + dx_)
     P["hz"] += dz_; P["hx"] += dx_; P["hp"] += dr_
     # (owner, 1 Dec, of the second v5 film: "Look at the arms. This is really disappointing": his hands had stayed
     # nailed to the horse's neck while his body floated, so his elbows locked straight and folded again every stride.)
@@ -1236,10 +1244,13 @@ def give(P, k_, back=0.0):
     D_ = Matrix.Translation(Vector((dx_, 0, dz_))) @ about(J["jky_hips"][0], (0, 1, 0), dr_)
     for sd in ("L", "R"):
         S0 = ARMP[sd][0]; P["w" + sd] = tuple(Vector(P["w" + sd]) + RIDE_HANDS * ((D_ @ S0) - S0))
-    # and his back is not held like a board: it folds a little as the fore legs take the weight and comes up as the
-    # hind feet land (on the film: 8 degrees between the two)
-    w_ = RIDE_BACK * back * math.cos(2 * math.pi * (k_ / N - 5.0 / 48))
-    P["cp"] += w_; P["dp"] -= 0.7 * w_
+    # and his back is not held like a board: he folds down over the withers as the horse comes up under him and sits
+    # taller as it sinks, so his head travels less than the horse does (on the owner's film the rider's back worked
+    # through 8 degrees and his helmet stayed all but level). His back and shoulders do this cleanly; his seat cannot.
+    w_ = RIDE_BACK * (0.4 + 0.6 * back) * RIDE_HZ[k_] / max(RIDE_HZ)
+    P["cp"] += w_; P["dp"] -= 0.75 * w_; P["hp"] += 0.35 * w_
+    for sd in ("L", "R"):                                 # his hands give half of what his shoulders do, so the elbows work without snatching
+        S0 = ARMP[sd][0]; P["w" + sd] = tuple(Vector(P["w" + sd]) + 0.5 * ((about(J["jky_chest"][0], (0, 1, 0), w_) @ S0) - S0))
 FLAT_BACK = float(os.environ.get("FLAT_BACK", "16"))       # degrees his back is tipped level while cruising
 FLAT_LIFT = float(os.environ.get("FLAT_LIFT", "0.030"))    # how far his seat comes up to do it (model units)
 def ride_as_before(name, push, pump, lower, head_drop, flat=0.0):
@@ -1371,6 +1382,46 @@ def soften_quarters(ob, top=E_Q[0], bottom=E_Q[1]):
     print("quarters' skin: %d points shared with the pelvis" % moved)
 if V4: soften_quarters(obj)
 
+def ease_flank(ob, rounds=int(os.environ.get("G_FLANK", 14)), x0=-0.235, x1=-0.035, z0=0.20, z1=0.445):
+    """(1 Dec 2026, from close stills of the time in the air) As a hind leg comes forward its thigh rode over the flank
+    as a hard-edged pleat behind the saddle cloth: the skin there changed from 'all thigh' to 'all body' across one
+    row of points. The weights are eased across the flank (each point takes its neighbours' average, several times
+    over), so the skin stretches between the two instead of folding. The horse's coat only, the sides only."""
+    me_ = ob.data; n = len(me_.vertices); G = len(ob.vertex_groups)
+    co_ = np.array([v.co[:] for v in me_.vertices]); tackv = np.zeros(n, bool)
+    for p in me_.polygons:
+        if FACE_ZONE[p.index] != "coat":
+            for v in p.vertices: tackv[v] = True
+    sm_ = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    x, y, z = co_.T
+    m = sm_((x - x0) / 0.03) * sm_((x1 - x) / 0.03) * sm_((z - z0) / 0.03) * sm_((z1 - z) / 0.03) * sm_((np.abs(y) - 0.02) / 0.02) * (~tackv)
+    zone = np.where(m > 0.01)[0]; ring = set(zone.tolist())
+    nb = {int(i): [] for i in zone}
+    for e in me_.edges:
+        a_, b_ = e.vertices
+        if a_ in nb and not tackv[b_]: nb[a_].append(b_)
+        if b_ in nb and not tackv[a_]: nb[b_].append(a_)
+    for i in list(nb): ring.update(nb[i])
+    ring = sorted(ring); idx = {v: k for k, v in enumerate(ring)}
+    Wm = np.zeros((len(ring), G))
+    for v in ring:
+        for g in me_.vertices[v].groups: Wm[idx[v], g.group] = g.weight
+    rows = np.array([idx[i] for i in zone]); nbi = [np.array([idx[j] for j in nb[int(i)]]) for i in zone]; lam = (0.6 * m[zone])[:, None]
+    for it in range(rounds):
+        avg = np.stack([Wm[j].mean(0) if len(j) else Wm[r] for r, j in zip(rows, nbi)])
+        Wm[rows] = Wm[rows] * (1 - lam) + avg * lam
+    Wm[rows] /= np.maximum(Wm[rows].sum(1, keepdims=True), 1e-9)
+    groups = list(ob.vertex_groups)
+    for r, v in zip(rows, zone):
+        for g in groups:
+            w_ = float(Wm[r, g.index])
+            if w_ > 0.004: g.add([int(v)], w_, "REPLACE")
+            else:
+                try: g.remove([int(v)])
+                except RuntimeError: pass
+    print("flank eased: %d points" % len(zone))
+if V5 and float(os.environ.get("G_FLANK", 14)) > 0: ease_flank(obj)
+
 def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6, bob=0.0, tail_phase=0.30, nod_peak=None):
     act = bpy.data.actions[src].copy(); act.name = name; act.use_fake_user = True
     arm.animation_data.action = act
@@ -1473,7 +1524,7 @@ for f in range(N):
     q_ = arm.pose.bones["tripo::Spine_4"].matrix @ arm.data.bones["tripo::Spine_4"].matrix_local.inverted() @ Vector(J["jky_hips"][0])
     _hx.append(q_.x); _hz.append(q_.z)
 RIDE_HX = [v - sum(_hx) / N for v in _hx]; RIDE_HZ = [v - sum(_hz) / N for v in _hz]
-RIDE_GIVE = (E("R_GIVEZ", 0.4), E("R_GIVEX", 0.3), E("R_GIVER", 0.8)); RIDE_BACK = E("R_BACK", 1.2); RIDE_HANDS = E("R_HANDS", 0.8)
+RIDE_GIVE = (E("R_GIVEZ", 0.4 if HINGE else 0.12), E("R_GIVEX", 0.3 if HINGE else 0.12), E("R_GIVER", 0.8)); RIDE_BACK = E("R_BACK", 4.0); RIDE_HANDS = E("R_HANDS", 0.8)
 print("seat: carried %.3f up and down, %.3f to and fro" % (max(RIDE_HZ) - min(RIDE_HZ), max(RIDE_HX) - min(RIDE_HX)))
 print("saddle: rise and fall %.3f, rocking %.1f degrees" % (max(RIDE_BOB) - min(RIDE_BOB), max(RIDE_ROCK) - min(RIDE_ROCK)))
 arm.animation_data.action = None
