@@ -60,6 +60,34 @@ if LEG:
             wk = _w(pre + str(k)); _new += rad * (LEG * f * wk)[:, None]; moved = np.maximum(moved, np.abs(f) * wk)
     print("legs: %d vertices moved" % int((moved > 1e-3).sum()))
 
+# 3b. the hind legs: a proper second thigh. (owner, 1 Dec, 22:27: "the horses back legs still look odd to me it might be the
+# front legs are so much more powerful looking"; then his film of a galloping chestnut, "try to match it".) On the film
+# the hind leg is deep from front to back all the way from the stifle to just above the hock; the model's was a thin
+# post from the stifle down. Deeper front to back only (a horse's second thigh is flat from side to side), fullest
+# just below the stifle and running out before the hock; the lower end of the thigh is filled to meet it.
+GASKIN = CF("SH_GASKIN", 0.42)
+if GASKIN:
+    moved = 0
+    for pre in ("tripo::1_Left_Limb_", "tripo::1_Right_Limb_"):
+        h0, t0 = _bone(pre + "0"); h1, t1 = _bone(pre + "1")
+        for (h, t, prof, k) in ((h1, t1, lambda u: _sm(u / 0.12) ** 0.5 * (1 - _sm((u - 0.30) / 0.62)), 1), (h0, t0, lambda u: CF("SH_GASKIN_TH", 0.45) * _sm((u - 0.45) / 0.5), 0)):
+            ax = (t - h) / np.linalg.norm(t - h); L = np.linalg.norm(t - h)
+            rel = _co - h; u = np.clip((rel @ ax) / L, 0, 1); rad = rel - np.outer(rel @ ax, ax)
+            fa = np.cross(ax, np.array([0.0, 1.0, 0.0])); fa /= np.linalg.norm(fa)                 # across the bone, in the horse's side plane
+            wk = _w(pre + str(k)); amt = GASKIN * prof(u) * wk
+            _new += np.outer((rad @ fa) * amt, fa); moved += int((amt > 0.01).sum())
+    print("second thighs: %d vertices moved" % moved)
+
+# 3c. the tail: a long plume. On the owner's film the tail streams out about half as long again as the model's short
+# fan, and is slimmer for its length. The hair is drawn out along the tail's own line and drawn in a little across it.
+TAIL_LONG = CF("SH_TAIL_LONG", 0.45); TAIL_SLIM = CF("SH_TAIL_SLIM", 0.18)
+if TAIL_LONG or TAIL_SLIM:
+    tw_ = sum(_w("bone_%d" % k) for k in range(34, 41)); d0 = _bone("bone_34")[0]; d1 = _bone("bone_40")[1]; ax = (d1 - d0) / np.linalg.norm(d1 - d0); Lt = np.linalg.norm(d1 - d0)
+    rel = _co - d0; s_ = rel @ ax; perp = rel - np.outer(s_, ax); u = np.clip(s_ / Lt, 0, 1.3)
+    on = _sm((tw_ - 0.35) / 0.4) * (s_ > 0)
+    _new += np.outer(on * TAIL_LONG * s_ * _sm(u / 0.5), ax) - perp * (on * TAIL_SLIM * _sm(u / 0.3))[:, None]
+    print("tail: %d vertices drawn out" % int((on > 0.01).sum()))
+
 for v, p in zip(_me.vertices, _new): v.co = p
 _me.update()
 print("shape: furthest any vertex moved %.4f" % float(np.linalg.norm(_new - _co, axis=1).max()))
@@ -68,6 +96,8 @@ print("shape: furthest any vertex moved %.4f" % float(np.linalg.norm(_new - _co,
 # does not shrink the whole) so the hair reads as a flowing mass with soft locks, not thorns. Hair only: the skin it
 # grows from is held.
 COMB = int(CF("SH_COMB", 14))
+# (owner, 1 Dec, 22:27: "the tails also look a little odd still") the tail is left as the model has it; only the mane is combed
+COMB_TAIL = CF("SH_COMB_TAIL", 1) > 0
 if COMB:
     _co2 = np.array([v.co[:] for v in _me.vertices]); _pts = _w("__none__")
     hairf = np.zeros(_n, bool); skinf = np.zeros(_n, bool)
@@ -76,7 +106,7 @@ if COMB:
     for p in _me.polygons:
         c_ = p.center; z_ = FACE_ZONE[p.index] if p.index < len(FACE_ZONE) else ""
         # (only the mane, the forelock and the tail itself: not the dark of the muzzle, the ears or the hind legs)
-        is_hair = z_ == "points" and ((c_.z > 0.40 and 0.10 < c_.x < 0.365) or (c_.z > 0.535 and 0.365 <= c_.x < 0.41 and abs(c_.y) < 0.018) or all(_tailw[v] > 0.5 for v in p.vertices))
+        is_hair = z_ == "points" and ((c_.z > 0.40 and 0.10 < c_.x < 0.365) or (c_.z > 0.535 and 0.365 <= c_.x < 0.41 and abs(c_.y) < 0.018) or (COMB_TAIL and all(_tailw[v] > 0.5 for v in p.vertices)))
         for v in p.vertices:
             if is_hair: hairf[v] = True
             else: skinf[v] = True

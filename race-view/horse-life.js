@@ -336,9 +336,10 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
         const sw = t - swishAt, flick = sw >= 0 && sw < 0.7 ? Math.sin(sw / 0.7 * Math.PI) : 0;
         tail.forEach((x, i) => {
           const k = i / (tail.length - 1);
-          const carry = -(2 + 5 * me.tailCarry) * go * (1 - k * 0.5) + tire * 5 * k;                              // carried out behind at speed; a tired horse's tail drops
-          const wave = (2.2 + 5.5 * k) * go * Math.sin(ph - k * 2.6 + me.a) + (1 - go) * 1.5 * drift(t, 0.8, me.a + k);   // the stride whipping down it
-          const side = (1.5 + 6 * k) * (go * Math.sin(ph * 0.5 - k * 2.0 + me.b) * 0.7 + drift(t, 0.55, me.b + k * 0.8) * 0.6) + flick * (6 + 16 * k) * Math.sin(sw * 16 - k * 3);
+          // (1 Dec 2026: the high carriers flew their tails like flags, 50 degrees up; a galloping horse's tail streams out about level)
+          const carry = -(0.5 + 1.8 * me.tailCarry) * go * (1 - k * 0.5) + tire * 5 * k;                              // carried out behind at speed; a tired horse's tail drops
+          const wave = (1.0 + 2.2 * k) * go * Math.sin(ph - k * 2.6 + me.a) + (1 - go) * 1.5 * drift(t, 0.8, me.a + k);   // the stride whipping down it
+          const side = (0.7 + 2.4 * k) * (go * Math.sin(ph * 0.5 - k * 2.0 + me.b) * 0.7 + drift(t, 0.55, me.b + k * 0.8) * 0.6) + flick * (4 + 9 * k) * Math.sin(sw * 16 - k * 3);   // (1 Dec: less sideways; with the longer tail the old sway swung it right out to one side)
           turn(x.b, x.saved, x.ax.side, (carry + wave) * deg);
           turn(x.b, x.saved, x.ax.up, side * deg);
         });
