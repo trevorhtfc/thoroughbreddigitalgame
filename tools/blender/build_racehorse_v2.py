@@ -1484,7 +1484,9 @@ def horse_clip(src, name, nod, neck_low, tail_lift, tail_swing, reach, back=1.6,
         for k, bn in enumerate(TAILB):                         # tail: carried up off the quarters, swinging behind the stride
             lag = 0.07 * k
             up = tail_lift * (1.0 if k < 2 else 0.35) + tail_swing * (0.4 + 0.25 * k) * math.sin(2 * math.pi * (ph - tail_phase - lag))
-            sway = 2.2 * (0.3 + 0.2 * k) * math.sin(2 * math.pi * (ph * 1.0 - 0.1 - lag))
+            # (owner, 3 Dec: the tails "wagging like a dog", still so after the live sway in horse-life.js was taken out:
+            # this was the wag, a sideways swing once a stride, adding up down the bones) TAIL_SWAY 0: none
+            sway = E("TAIL_SWAY", 0.0) * (0.3 + 0.2 * k) * math.sin(2 * math.pi * (ph * 1.0 - 0.1 - lag))
             p_ = arm.pose.bones[bn]
             p_.rotation_quaternion = p_.rotation_quaternion @ rot_about(p_, (0, 1, 0), up) @ rot_about(p_, (0, 0, 1), sway)
             p_.keyframe_insert("rotation_quaternion", frame=f)
@@ -1499,8 +1501,11 @@ if V5:
 elif V4:
     # carried lower and reaching, a deeper nod; the back held nearly level
     # (G_TAILUP4: how high the tail is carried; owner's film of a galloping chestnut, 1 Dec 22:34: it streams out level)
-    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=E("G_TAILUP4", 1.0), tail_swing=E("G_TAILWAVE", 6.0), reach=0.0, back=E("G_BACK", 0.8), bob=0.0)
-    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 3.4) + 0.9, neck_low=E("G_NECK", 5.5) + 2.0, tail_lift=E("G_TAILUP4", 1.0) + 1.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=0.0, back=E("G_BACK", 0.8) + 0.3, bob=0.0)
+    # (owner, 3 Dec 22:56: "the horses heads are coming too far down and legs are not quite extending far enough") the
+    # head carried higher and nodding less (G_NECK 5.5 -> 4.0, G_NOD 3.4 -> 3.0; "very minor"), and the fore legs reaching a little further
+    # out before they land (G_REACH 0 -> 3 degrees, the drive 1 more)
+    horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.0), neck_low=E("G_NECK", 4.0), tail_lift=E("G_TAILUP4", 1.0), tail_swing=E("G_TAILWAVE", 6.0), reach=E("G_REACH", 3.0), back=E("G_BACK", 0.8), bob=0.0)
+    horse_clip("gallop_drive", "gallop_v2_drive", nod=E("G_NOD", 3.0) + 0.9, neck_low=E("G_NECK", 4.0) + 2.0, tail_lift=E("G_TAILUP4", 1.0) + 1.0, tail_swing=E("G_TAILWAVE", 6.0) + 2.0, reach=E("G_REACH", 3.0) + 1.0, back=E("G_BACK", 0.8) + 0.3, bob=0.0)
 elif V3:
     # carried lower and reaching, a deeper nod, more flex through the loin, a little rise and fall
     horse_clip("gallop", "gallop_v2", nod=E("G_NOD", 3.4), neck_low=E("G_NECK", 5.5), tail_lift=9.0, tail_swing=4.0, reach=7.0, back=E("G_BACK", 2.0), bob=E("G_BOB", 0.004))
