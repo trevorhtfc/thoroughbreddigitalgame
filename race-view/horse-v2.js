@@ -134,7 +134,7 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
     skinTone: { value: new THREE.Vector3(...SKIN[(() => { const k = Math.floor(rnd() * SKIN.length); return skin == null ? k : skin; })()]) },
   };
   // life (horse-life.js): its own build, shade, markings and number, and the uniforms its shaders read
-  const life = proto.life ? Life.runner(proto, obj, { coat, seed, number, rnd: seeded((lookSeed == null ? seed : lookSeed) + 101), uniforms: u }) : null;
+  const life = proto.life ? Life.runner(proto, obj, { coat, seed, number, rnd: seeded((lookSeed == null ? seed : lookSeed) + 101), uniforms: u, hood: silk && silk.colour }) : null;
   const mats = new Map();
   const levels = [[], [], []];
   const sized = [];

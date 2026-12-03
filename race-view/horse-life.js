@@ -28,6 +28,8 @@ const LEGS = [["tripo1_Left_Limb_2", "tripo1_Left_Limb_3", "tripo1_Left_Limb_4"]
 // numbers it is cut from
 // (owner, 1 Dec 2026: "the number is too small and in the corner": now filling the middle of the cloth's open panel, white on navy)
 const NUM = { at: [-0.051, 0.333], size: [0.078, 0.078], grid: 8, cell: 128 };
+const GEAR = new URLSearchParams(globalThis.location ? location.search : "").get("gear");
+const GREY_DAPPLE = +(new URLSearchParams(globalThis.location ? location.search : "").get("dapple") || 0.4);
 const HOODS = ["#b3242a", "#1f3f8f", "#16181c", "#e9e6dc", "#d9b21c", "#1f6b3a", "#6a2a7a"];
 const FLIP = ((v) => (v === null ? null : v !== "0"))(new URLSearchParams(globalThis.location ? location.search : "").get("flip"));   // checking aid: ?flip=1 every horse mirrored, 0 none
 const SHEEN = Number(new URLSearchParams(globalThis.location ? location.search : "").get("sheen") || 1.4);   // checking aid: ?sheen=0..2
@@ -126,7 +128,7 @@ function vertexMain(L) {
                        0.012 * go * sin(ph * 1.0 - along * 5.0 + sd * 1.7) + 0.006 * (1.0 - go) * sin(lifeFlow.w * 1.3 + along * 4.0 + sd));` : ""}
       ${has("tail") ? `// the tail's hair beyond its bones: a finer flutter, more towards the end
       float tl = color.g * smoothstep(-0.25, -0.31, P.x) * step(0.2, P.y); float tk = clamp((-0.25 - P.x) / 0.22, 0.0, 1.0);
-      d += tl * tk * tk * go * vec3(0.0, 0.010 * sin(ph * 2.0 - tk * 7.0 + sd * 2.0), 0.016 * sin(ph * 1.5 - tk * 6.0 + sd));` : ""}
+      d += tl * tk * tk * go * vec3(0.0, 0.007 * sin(ph * 2.0 - tk * 7.0 + sd * 2.0), 0.004 * sin(ph * 0.7 - tk * 4.0 + sd));   // (3 Dec) hardly any sideways flutter` : ""}
       transformed += d / ${qs.toExponential(8)};
     }`,
   };
@@ -154,7 +156,7 @@ ${NOISE}`,
               vec2 g = vec2(P.x + P.z * 0.35, P.y + abs(P.z) * 0.8) * lifeGrey.y; vec2 gi = floor(g), gf = fract(g); float f1 = 9.0;
               for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j));
                 vec2 r = o + vec2(lifeHash(vec3(gi + o, 3.1)), lifeHash(vec3(gi + o, 7.7))) * 0.8 + 0.1 - gf; f1 = min(f1, dot(r, r)); }
-              float ring = smoothstep(0.05, 0.42, sqrt(f1));     // 0 in the middle of a dapple, 1 on the darker net between
+              float ring = smoothstep(0.0, 0.62, sqrt(f1));     // 0 in the middle of a dapple, 1 on the darker net between
               float where = smoothstep(0.16, 0.26, P.y) * (1.0 - smoothstep(0.30, 0.40, P.x)) * (0.55 + 0.45 * lifeNoise(P * 9.0 + 2.0));
               c *= mix(1.0, mix(1.0 + 0.24 * lifeGrey.x, 1.0 - 0.44 * lifeGrey.x, mix(ring, 0.45, smoothstep(0.012, 0.03, px))), where * coatZ);
               c *= 1.0 - lifeGrey.z * coatZ * mix(smoothstep(0.7, 0.8, lifeNoise(P * 260.0)) * 0.55, 0.07, smoothstep(0.0025, 0.007, px));       // flea-bitten: fine dark flecks
@@ -246,7 +248,7 @@ const sm = THREE.MathUtils.smoothstep, clamp = THREE.MathUtils.clamp;
 // a slow, smooth wander between -1 and 1 that never repeats in a race
 const drift = (t, a, b) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 2.31 + b * 1.7) * 0.4;
 
-export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
+export function runner(proto, obj, { coat, seed, number, rnd, uniforms, hood = null }) {
   const L = proto.life;
   const r = rnd;
   // --- chosen once ---
@@ -268,12 +270,17 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
   const U = uniforms;
   U.lifeSocks = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeFace = { value: new THREE.Vector4(0, 0, 0, 0) };
   U.lifeGrey = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeGear = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeGearCol = { value: new THREE.Color(HOODS[Math.floor(r() * HOODS.length)]) };
+  // (owner, 3 Dec: "The boomers also should match the primary colour of the jockey") the hood, visor or blinkers in the
+  // main colour of the silks (the colour is still drawn above, so every other choice about the horse stays the same)
+  if (hood) { try { U.lifeGearCol.value.set(hood); } catch (e) {} }
   U.lifeNum = { value: new THREE.Vector4(0, 0, 0, 0) }; U.lifeNumTex = { value: L.numbers || null };
   U.lifeFlip = { value: flip ? 1 : 0 }; U.lifeMud = { value: 0 }; U.lifeFlow = { value: new THREE.Vector4(1, 0, r() * 6.283, 0) };
   const flashy = (chestnut ? 0.62 : 0.4) + (r() - 0.5) * 0.3;
   if (grey) {
     const k = 1 - sm(body.getHSL(_col, S).l, 0.5, 0.76);            // the darker the grey, the stronger the dapples
-    U.lifeGrey.value.set(Math.min(1, 0.25 + k) * (0.65 + 0.35 * r()), 20 + r() * 9, r() < 0.3 ? 0.5 + 0.5 * r() : 0, k * r());
+    // (owner, 3 Dec: "The dappled greys are also too spotty, it's not subtle enough they look like dalmatians") the dapples
+    // at GREY_DAPPLE of their old strength, the flea-bitten flecks at half, and the rings' edges softer (in the shader)
+    U.lifeGrey.value.set(Math.min(1, 0.25 + k) * (0.65 + 0.35 * r()) * GREY_DAPPLE, 20 + r() * 9, (r() < 0.3 ? 0.5 + 0.5 * r() : 0) * 0.5, k * r());
   } else {
     const face = r();
     if (face < flashy) {
@@ -291,6 +298,7 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
   { const g = r(), k = r();                                       // headgear: most go without
     if (g < 0.09) U.lifeGear.value.x = 1; else if (g < 0.2) U.lifeGear.value.y = 1; else if (g < 0.28) U.lifeGear.value.z = 1;
     if (k < 0) U.lifeGear.value.w = 1; }
+  if (GEAR === "hood") U.lifeGear.value.set(1, 0, 0, 0);                  // checking aid: ?gear=hood, every horse in a hood
   if (number && number <= NUM.grid * NUM.grid && L.numbers) U.lifeNum.value.set(((number - 1) % NUM.grid) / NUM.grid, Math.floor((number - 1) / NUM.grid) / NUM.grid, 1, 0);
 
   // --- the bones it turns itself, after the clips have had their say ---
@@ -332,14 +340,17 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms }) {
       if (has("tail") && tail.length) {
         // under the whip, and now and then for no reason, a swish: a quick sideways flick that runs down the tail
         if (e > 2.5 && t - lastWhip > 1.2) { lastWhip = t; swishAt = t; }
-        if (t > swishAt + 9 + me.tailCarry * 14) swishAt = t;
+        if (go < 0.2 && t > swishAt + 9 + me.tailCarry * 14) swishAt = t;     // (3 Dec) the odd swish only when standing or walking
         const sw = t - swishAt, flick = sw >= 0 && sw < 0.7 ? Math.sin(sw / 0.7 * Math.PI) : 0;
         tail.forEach((x, i) => {
           const k = i / (tail.length - 1);
           // (1 Dec 2026: the high carriers flew their tails like flags, 50 degrees up; a galloping horse's tail streams out about level)
           const carry = -(0.5 + 1.8 * me.tailCarry) * go * (1 - k * 0.5) + tire * 5 * k;                              // carried out behind at speed; a tired horse's tail drops
-          const wave = (1.0 + 2.2 * k) * go * Math.sin(ph - k * 2.6 + me.a) + (1 - go) * 1.5 * drift(t, 0.8, me.a + k);   // the stride whipping down it
-          const side = (0.7 + 2.4 * k) * (go * Math.sin(ph * 0.5 - k * 2.0 + me.b) * 0.7 + drift(t, 0.55, me.b + k * 0.8) * 0.6) + flick * (4 + 9 * k) * Math.sin(sw * 16 - k * 3);   // (1 Dec: less sideways; with the longer tail the old sway swung it right out to one side)
+          const wave = (0.6 + 1.4 * k) * go * Math.sin(ph - k * 2.2 + me.a) + (1 - go) * 1.5 * drift(t, 0.8, me.a + k);   // lifting and falling a little with the stride, lagging down it (3 Dec: gentler)
+          // (owner, 3 Dec: "The horses tails are now flicking around like they're muscles are moving them rather than the
+          // sort of natural blowing as they run its wagging like a dog") no sway with the stride and no swishes for no
+          // reason: at a gallop the tail is blown out behind and only drifts slowly in the air; under the stick, one soft swish
+          const side = (0.4 + 1.2 * k) * drift(t, 0.3, me.b + k * 0.8) * 0.6 * (0.4 + 0.6 * (1 - go)) + flick * (1.5 + 3.5 * k) * Math.sin(sw / 0.7 * Math.PI * 0.5 - k * 1.2);
           turn(x.b, x.saved, x.ax.side, (carry + wave) * deg);
           turn(x.b, x.saved, x.ax.up, side * deg);
         });
