@@ -402,7 +402,7 @@ export function runRace(race, runners, data, options = {}) {
   const xcap = new Float64Array(n), vcap = new Float64Array(n), effort = new Uint8Array(n), vNew = new Float64Array(n), arrive = new Float64Array(n), projected = new Int32Array(n), spare = new Float64Array(n), holdV = new Float64Array(n);
   const order = Array.from({ length: n }, (_, i) => i);
   const events = [], kickedAt = new Float64Array(n).fill(NaN);
-  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), wideS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
+  const nSw = new Int32Array(n), nRev = new Int32Array(n), heldS = new Float64Array(n), bumpS = new Float64Array(n), wideM = new Float64Array(n), easeS = new Float64Array(n), wideS = new Float64Array(n), coverS = new Float64Array(n);   // seconds spent easing to tuck in / drop in off wide   // switches, changes of side, seconds held up (for the result)
   const ev = { leader: -1, cand: -1, candT: 0, lastSwitch: new Float64Array(n).fill(-99), room: new Float64Array(n), roomFrom: new Float64Array(n).fill(NaN), roomGo: new Float64Array(n), roomLast: [], spells: [], weak: new Uint8Array(n) };
   const pushFrame = () => keepFrames && frames.push(Array.from({ length: n }, (_, i) => [
     +x[i].toFixed(3), +(z[i] - MID).toFixed(3), +v[i].toFixed(3), effort[i], +atan2(vz[i], Math.max(v[i], 1)).toFixed(4)]));
@@ -449,7 +449,7 @@ export function runRace(race, runners, data, options = {}) {
     for (let i = 0; i < n; i++) {
       if (!live[i]) continue;
       const toGo = D - x[i];
-      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, occOutS = false, occInS = false, nearOut = 9, nearIn = 9, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = 0;
+      let vRunOut = Infinity, vRunIn = Infinity, inDx = -Infinity, zWall = -Infinity, vf = Infinity, vSee = Infinity, occOut = false, occIn = false, inLaneDx = -Infinity, occOutS = false, occInS = false, nearOut = 9, nearIn = 9, trouble = false, rep = 0, crowdOut = 0, crowdIn = 0, inlane = false, sideOut = false, sideIn = false, alongside = false, outside = false, covered = 0;
       const zo = z[i] + P.LANE_STEP, zi = z[i] - P.LANE_STEP;
       for (let j = 0; j < n; j++) {
         if (j === i || !live[j]) continue;
@@ -458,7 +458,7 @@ export function runRace(race, runners, data, options = {}) {
         // easing up behind a slower one before reaching it (owner, 15 Nov: horses seemed to get physically stuck on
         // others): from TRACK_GAP metres off its quarters, closing no faster than CLOSE_RATE m/s a metre of gap
         if (P.TRACK_GAP && dx >= BL && dx < BL + P.TRACK_GAP && adz < BW) { const cap = v[j] + P.CLOSE_RATE * (dx - BL); if (cap < vf) vf = cap; }
-        if (dx > -P.GAP_BEHIND && dx < P.GAP_AHEAD) { if (Math.abs(z[j] - zo) < BW) occOut = true; if (Math.abs(z[j] - zi) < BW) occIn = true; }
+        if (dx > -P.GAP_BEHIND && dx < P.GAP_AHEAD) { if (Math.abs(z[j] - zo) < BW) occOut = true; if (Math.abs(z[j] - zi) < BW) { occIn = true; if (dx > inLaneDx) inLaneDx = dx; } }
         if (dx > -BL && dx < P.SEE_AHEAD) { if (dz > 0 && dz < nearOut) nearOut = dz; if (dz < 0 && -dz < nearIn) nearIn = -dz; }
         if (P.SQUEEZE_W && dx > -P.GAP_BEHIND * P.SQUEEZE_W && dx < P.GAP_AHEAD * P.SQUEEZE_W) { if (Math.abs(z[j] - zo) < BW * P.SQUEEZE_W) occOutS = true; if (Math.abs(z[j] - zi) < BW * P.SQUEEZE_W) occInS = true; }
         // the room a switch would lead to: the slowest horse within RUNWAY metres ahead in each neighbouring lane
@@ -516,6 +516,9 @@ export function runRace(race, runners, data, options = {}) {
         const anyRoom = squeeze || (desperate > 0.5 && P.DESPERATE_ANY_GAP);
         const roomOut = cOut && (anyRoom || !kick[i] || !P.RUNWAY || vRunOut >= freeWant[i] - P.SLOW_AHEAD), roomIn = cIn && (anyRoom || !kick[i] || !P.RUNWAY || vRunIn >= freeWant[i] - P.SLOW_AHEAD);
         let dirn = pref > 0 ? (roomOut ? 1 : roomIn ? -1 : 0) : (roomIn ? -1 : roomOut ? 1 : 0);
+        // (owner, 3 Dec: whole races run 4 wide) before the run for home on the round course a jockey held up sits and waits
+        // rather than pull out beyond COVER_AT m off the rail: pulling out of a slow lane is what built a wall 4 or 5 abreast
+        if (P.COVER_AT && !kick[i] && !straight && dirn > 0 && zo > Z0 + P.COVER_AT) dirn = 0;
         if (dirn !== 0 && nSw[i] && dirn !== switchDir[i] && (nRev[i] >= (P.MAX_SIDE_CHANGES ?? 2) || (P.SIDE_CHANGE != null && desperate < 0.5 && rnd.next() >= P.SIDE_CHANGE))) dirn = 0;
         if (dirn !== 0) { if (nSw[i] && dirn !== switchDir[i]) nRev[i]++; nSw[i]++; switchDir[i] = dirn; switchT[i] = P.SWITCH_TIME; started = true; lineT[i] = t + (P.HOLD_LINE_S || 0); }
       }
@@ -612,6 +615,19 @@ export function runRace(race, runners, data, options = {}) {
           if (card[i].ridden <= 1 && inDx < -P.WIDE_CROSS) want[i] *= 1 + P.TUCK_PUSH;
           else if (!outside && !(P.WIDE_MAX_S != null && wideS[i] >= byPace(P.WIDE_MAX_S))) { want[i] *= 1 - P.WIDE_EASE; wideS[i] += dt; }
           if (why) why[i] += "W";
+          if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
+        }
+        // finding cover (owner, 3 Dec: "my horse is running the whole race 4 wide … when they easily could tuck inside and save
+        // ground"; his hot favourite ran so wide it came second last). The drop-in rules above work only near a bend and give up
+        // after a few seconds, so a horse caught 3 or more wide with the lane inside it taken stayed out there all the way to the
+        // home turn (1m2f at Ascot: 1 runner in 28 spent most of the race 4+ wide, almost never with room inside). Now, anywhere on
+        // the round course before the run for home, a horse more than COVER_AT m off the rail whose inside lane is taken drops in:
+        // the outermost first, easing COVER_EASE until the one inside is a length clear, then the steering takes it in behind;
+        // a front-runner or prominent horse already clear of the one inside pushes on to cross instead. COVER_MAX_S s at most.
+        if (P.COVER_AT && !kick[i] && x[i] > Math.max(P.EARLY, P.TUCK_AFTER ?? 0) && toGo > home + (P.SWING_FROM || 0) && z[i] > Z0 + P.COVER_AT && occIn && !outside && coverS[i] < P.COVER_MAX_S) {
+          if (card[i].ridden <= 1 && inLaneDx < -P.WIDE_CROSS) want[i] *= 1 + P.TUCK_PUSH;
+          else if (inLaneDx > -P.GAP_BEHIND * 0.5) { want[i] *= 1 - P.COVER_EASE; coverS[i] += dt; }
+          if (why) why[i] += "C";
           if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
         }
         if (blocked[i]) want[i] = Math.min(want[i], vfront[i]);
