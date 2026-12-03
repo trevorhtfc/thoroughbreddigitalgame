@@ -813,6 +813,7 @@ function shareText(wins, losses) {
 /* ================= Watching a race: the 3D race view (Final Furlong) ================= */
 // The view runs the race engine on exactly the racecards and race it's handed here, so it shows the result Sim gives.
 let watching = null;
+const WATCH_GAP = /[?&]watchgap=(\d+)/.test(location.search) ? +RegExp.$1 : 5000;   // ms (see watch)
 function watch(i) {
   const race = RACES[i], C = CARD.races[i], box = document.createElement("div");
   if (!window.ENGINE) { toast("The race engine is still loading. Try again in a moment."); return; }
@@ -821,16 +822,23 @@ function watch(i) {
   // the race view's diagnostics: the game opened as …#debug (or ?debug=1) opens every race with them showing
   const dbg = location.hash === "#debug" || /[?&]debug=1\b/.test(location.search) ? "&debug=1" : "";
   // (the day's going is on the address too: the race view's weather is chosen from it as the page opens, before the race arrives)
-  box.innerHTML = `<iframe src="final-furlong.html?game=1&going=${encodeURIComponent(CARD.going[race.day])}${dbg}${window.__watchQuery || ""}" title="${esc2(race.name)}" allow="fullscreen"></iframe><button class="tb-btn ghost x" id="closeWatch"><span class="lg">Back to the racecard</span><span class="sh">Racecard</span></button>`;
+  // (owner, 3 Dec 22:54: "I played a race to test and it crashed". The crash log: his iPad played one race through, went
+  // back to the racecard, and 4 s later "Watch in 3D" on the next closed the page while it was building the course: the
+  // last race view's memory had not yet been given back.) A race view opened within WATCH_GAP ms of the last one closing
+  // waits out the rest of that time first, behind a note.
+  const src = `final-furlong.html?game=1&going=${encodeURIComponent(CARD.going[race.day])}${dbg}${window.__watchQuery || ""}`;
+  const wait = Math.max(0, (window.__watchClosedAt || 0) + WATCH_GAP - Date.now());
+  box.innerHTML = `<iframe src="${wait ? "about:blank" : src}" title="${esc2(race.name)}" allow="fullscreen"></iframe>${wait ? `<div class="msg" id="watchWait"><p style="margin:0">Getting the course ready…</p></div>` : ""}<button class="tb-btn ghost x" id="closeWatch"><span class="lg">Back to the racecard</span><span class="sh">Racecard</span></button>`;
   document.body.appendChild(box); document.body.style.overflow = "hidden";
   document.body.classList.add("watching");      // everything under the race is hidden and the board's loop rests (css/game.css)
   if (window.BOARD) BOARD.Sound.hush(true);     // and its sounds: the race view has its own crowd and horses
   const frame = box.querySelector("iframe");
   watching = { i, box, frame, sent: false };
+  if (wait) { const me = watching; setTimeout(() => { if (watching !== me) return; const n = box.querySelector("#watchWait"); if (n) n.remove(); frame.src = src; }, wait); }
   watching.timer = setTimeout(() => { if (watching && !watching.sent) {
     const m = document.createElement("div"); m.className = "msg";
     m.innerHTML = `<p style="margin:0 0 12px">The race view didn't load here. You can sim the race instead.</p><button class="tb-btn" id="simInstead">Sim the race</button>`;
-    box.appendChild(m); } }, 15000);
+    box.appendChild(m); } }, 15000 + wait);
   const er = engineRace(i), mkt = marketFor(i);
   // the race's own course (the Newmarket season races on the Rowley Mile and the July Course); at Newmarket the panels
   // name the meeting and the course rather than a day
@@ -849,6 +857,7 @@ function closeWatch() {
   // (25 Nov: an iPad closed the page on its second 3D race) the race view gives its graphics memory back at once
   const fr = watching.frame, bx = watching.box; try { fr.contentWindow.__teardown && fr.contentWindow.__teardown(); } catch (e) {}
   try { fr.src = "about:blank"; } catch (e) {} bx.style.display = "none"; setTimeout(() => bx.remove(), 60);
+  window.__watchClosedAt = Date.now();
   watching = null; document.body.style.overflow = ""; document.body.classList.remove("watching"); render(); }
 // D shows or hides the race view's diagnostics (frame rate, draw calls, triangles, pixel ratio) while a race is on
 addEventListener("keydown", e => {
