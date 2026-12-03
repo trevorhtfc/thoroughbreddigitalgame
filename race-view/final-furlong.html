@@ -418,6 +418,26 @@ import { randomField } from "./assets/engine/field.js";
 window.__started = true;
 window.__stage = "the course files (layout, view, silks catalogue, standards, stalls)";
 const params = new URLSearchParams(location.search);
+// (3 Dec) the game's crash log (game/js/crashlog.js) keeps what the page was doing; the race view now adds its own
+// steps to it (loading stages, the phases of the race, the quality level), so a crash on a phone says where it came
+const PLOG = (m) => { try { if (parent !== window && parent.TBLOG) parent.TBLOG("3D " + m); } catch (e) {} };
+try { let st_ = ""; Object.defineProperty(window, "__stage", { configurable: true, get: () => st_, set: (v) => { st_ = v; PLOG(String(v).slice(0, 40)); } }); } catch (e) {}
+// (3 Dec) on a touch screen every picture is made smaller as it arrives, before it reaches the graphics chip (see
+// shrinkPictures, which also catches any made another way)
+const TEX_CAP = params.has("texcap") ? +params.get("texcap") : (matchMedia("(pointer: coarse)").matches ? 2048 : 0);
+const texCapFor = (name) => (/silks-3d|silk-|own:/i.test(name) ? Math.min(TEX_CAP, 512) : /racehorse/i.test(name) ? Math.min(TEX_CAP, 1024) : TEX_CAP);   // silks 512 (a jockey is a few hundred pixels tall at most), the horse 1024
+function smaller(im, cap) {
+  let w = im.width, h = im.height; if (!w || !h || Math.max(w, h) <= cap) return im;
+  while (Math.max(w, h) > cap) { w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); }
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, w, h);
+  c.__smaller = 1; return c;
+}
+if (TEX_CAP) {
+  const load0 = THREE.ImageLoader.prototype.load;
+  THREE.ImageLoader.prototype.load = function (url, onLoad, onProgress, onError) {
+    return load0.call(this, url, (im) => { let out = im; try { out = smaller(im, texCapFor(String(url))); } catch (e) {} if (onLoad) onLoad(out); }, onProgress, onError);
+  };
+}
 // In the game (Thoroughbred Ascot opens this page with ?game=1): ask the game for the race and wait for it. The game
 // sends the race (a key of courses/ascot-view.json -> races), the going, the seed and every runner's racecard in stall
 // order, plus names, 3D silks and coats; the view runs the race engine on exactly those, so it gives the game's result.
@@ -3120,6 +3140,13 @@ try {
   if (UPLIFT) UPLIFT.afterBuild({ scene, LAYERS, shadowCatcher, crowd: CROWD.figs, crowdShare: QUALITY[qLevel].crowd, sunOffset: SUN_OFFSET, renderer, quality: qLevel });
   if (UPLIFT && UPLIFT.blades) UPLIFT.blades({ scene, LAYERS, quality: qLevel, groundY });      // (the turf's blades, close to)
   setGrade(GRADE.on);
+  // (owner, 3 Dec: "My iPad crashes at the start of almost every race as well". The crash log has his iPad closing
+  // the page 2 to 290 s after "Watch in 3D".) The race view held about 345 MB of pictures in graphics memory: the
+  // stands' baked light alone is 4096 x 4096 (90 MB), the ground 5120 wide, the horse's maps 2048 and each runner's
+  // silks 1024. Safari on an iPad or phone closes a page that holds too much. On a touch screen (or &texcap=N) each
+  // picture is halved until it is no bigger than TEX_CAP (2048; the horse's maps 1024, silks 512), before any of
+  // them goes to the graphics chip: about a quarter of the memory, a little softer close to. &texcap=0: off.
+  shrinkPictures(scene);
   window.__stage = "preparing the graphics (shaders)";
   // (never wait more than 12 s for the graphics chip to prepare its shaders: some drivers never report back)
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { console.warn("compile", e); }
@@ -3128,6 +3155,22 @@ try {
 } catch (err) {
   console.error(err);
   document.getElementById("loading").textContent = "The course didn't load (" + ((err && err.message) || err) + "). Refresh to try again. Browser: " + navigator.userAgent;
+}
+
+// ---------- Smaller pictures on a touch screen (see where it is called) ----------
+function shrinkPictures(root) {
+  if (!TEX_CAP) return;
+  const seen = new Set(); let before = 0, after = 0, n = 0;
+  const one = (t) => {
+    if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isDataTexture || t.isCompressedTexture || t.isVideoTexture) return; seen.add(t);
+    const im = t.image; if (!im || !im.width || !im.height) return;
+    const out = smaller(im, texCapFor((t.name || "") + " " + (im.src || im.currentSrc || "")));
+    after += out.width * out.height * 4;
+    if (out !== im) { if (im.close) im.close(); t.image = out; t.needsUpdate = true; n++; }
+  };
+  root.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) one(m[k]); if (m.uniforms) for (const u of Object.values(m.uniforms)) one(u && u.value); } });
+  window.__texShrink = { late: n, MB: Math.round(after / 1e6) };
+  console.log(`pictures for a touch screen: ${n} more made smaller; ${(after / 1e6).toFixed(0)} MB of pictures in the scene`);
 }
 
 // ---------- Contact shadows under the horses ----------
@@ -3793,6 +3836,7 @@ function frame() {
   const step = state.paused ? 0 : dt * slow;
   if (!state.paused) {
     state.pt += dt;
+    if (state.phase !== plogPhase) { plogPhase = state.phase; PLOG(state.phase + " " + qLevel + (perf && perf.fps ? " " + Math.round(perf.fps) + "fps" : "")); }
     if (state.phase === "prelude") { if (state.pt > SET.prelude.seconds) { state.phase = "stalls"; state.pt = 0; state.t = 0; snap = true; } }
     else if (state.phase === "stalls") { if (state.pt > PRE.standSeconds) { state.phase = "race"; state.pt = 0; state.t = 0; } }   // the off: no cut
     else if (state.phase === "race") { state.t += dt; if (GAME && !sentFinish && state.t > T_FINISH) { sentFinish = true; toGame({ type: "finished", order: RESULT.placed.map((p) => CARD[p.runner].id) }); } if (state.t > T_END) { state.phase = "replay"; state.pt = 0; state.t = REPLAY[0]; snap = true; live.length = 0; if (qMode === "auto" && !params.has("still")) perf.remember(qLevel); } }
@@ -3940,7 +3984,7 @@ if (MINI) MINI.init({
 // Shutting down (the game closes the view after a race, or the page goes): stop drawing and give back the graphics
 // memory at once. A phone (Safari above all) can otherwise hold the last race's pictures until it runs out of memory
 // as the next race loads.
-var TORN = false;
+var TORN = false; var plogPhase = "";
 window.__teardown = () => { if (TORN) return; TORN = true;
   try { scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); } }); } catch (e) {}
   try { renderer.renderLists.dispose(); renderer.dispose(); renderer.forceContextLoss(); } catch (e) {} };
