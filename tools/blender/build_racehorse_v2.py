@@ -1132,6 +1132,7 @@ RIDER5 = os.environ.get("RIDER", "v5") == "v5"
 # brought to life by what his rig does cleanly: his back gives against the horse's rocking, his elbows work, his
 # seat moves no more than it does in the live game.
 HINGE = os.environ.get("R_HINGE", "0") == "1"
+SEAT = os.environ.get("R_SEAT", "1") == "1" and not HINGE   # (3 Dec) his seat gives again, clear of the saddle
 # (v5) his back's pumping now falls in step with the horse's own rise and fall (he is lowest when it is), so it is
 # taken down: the two together would have his head travelling a quarter of a metre
 PUMP5 = float(os.environ.get("R_PUMP", 0.65)) if RIDER5 else 1.0
@@ -1251,11 +1252,16 @@ def give(P, k_, back=0.0):
     # where there are colours meeting".) Moving or tipping his seat sheared the narrow band where his breeches meet
     # the saddle and cloth. His seat and hips now move exactly as they always did; only his back (from the chest up)
     # and his arms do the new work. (R_HINGE=1: the old experiment with a lifting seat.)
-    if HINGE:
-        dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + RIDE_GIVE[0] * max(RIDE_HZ) * 0.5
+    # (owner, 3 Dec: "I also thought we agreed on some slight movement of the jockeys? But to just smooth out the silks
+    # at edges", "They're very stationary now".) His seat gives again, as it did when he said "The jockey movement is
+    # good" (1 Dec, 22:12), but exactly as then. The stepped edges he saw then (1 Dec, 22:27) were the silks' own, made by the decimation of the detail
+    # levels (fixed in section 8), not his seat. R_SEAT=0: his seat held, as 2 Dec.
+    if HINGE or SEAT:
+        dz_ = -RIDE_GIVE[0] * RIDE_HZ[k_] + (RIDE_GIVE[0] * max(RIDE_HZ) * 0.5 if HINGE else 0.0)
         dx_ = -RIDE_GIVE[1] * RIDE_HX[k_]; dr_ = RIDE_GIVE[2] * RIDE_ROCK[k_]
-        th_len = math.hypot(TH_H[0] - TH_K[0], TH_H[1] - TH_K[1]); up_ = max(0.1 * th_len, min(TH_H[1] + P["hz"] + dz_ - TH_K[1], 0.98 * th_len))
-        dx_ += (TH_K[0] - math.sqrt(th_len ** 2 - up_ ** 2)) - (TH_H[0] + P["hx"] + dx_)
+        if HINGE:
+            th_len = math.hypot(TH_H[0] - TH_K[0], TH_H[1] - TH_K[1]); up_ = max(0.1 * th_len, min(TH_H[1] + P["hz"] + dz_ - TH_K[1], 0.98 * th_len))
+            dx_ += (TH_K[0] - math.sqrt(th_len ** 2 - up_ ** 2)) - (TH_H[0] + P["hx"] + dx_)
         P["hz"] += dz_; P["hx"] += dx_; P["hp"] += dr_
         D_ = Matrix.Translation(Vector((dx_, 0, dz_))) @ about(J["jky_hips"][0], (0, 1, 0), dr_)
         for sd in ("L", "R"):
@@ -1265,6 +1271,7 @@ def give(P, k_, back=0.0):
     # through 8 degrees and his helmet stayed all but level). His back and shoulders do this cleanly; his seat cannot.
     w_ = RIDE_BACK * (0.4 + 0.6 * back) * RIDE_HZ[k_] / max(RIDE_HZ)
     P["cp"] += w_; P["dp"] -= 0.75 * w_
+    if SEAT: P["hp"] += 0.35 * w_
     for sd in ("L", "R"):                                 # his hands give half of what his shoulders do, so the elbows work without snatching
         S0 = ARMP[sd][0]; P["w" + sd] = tuple(Vector(P["w" + sd]) + 0.5 * ((about(J["jky_chest"][0], (0, 1, 0), w_) @ S0) - S0))
 FLAT_BACK = float(os.environ.get("FLAT_BACK", "16"))       # degrees his back is tipped level while cruising
@@ -1595,20 +1602,34 @@ def apply_first(o, mod):
     with bpy.context.temp_override(object=o, active_object=o):
         bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
         bpy.ops.object.modifier_apply(modifier=mod.name)
+# (owner, 3 Dec: jagged edges where the silks' colours meet, "the arms and shoulders in particular … even in higher
+# quality".) The silks were laid out with care in 4a, then each detail level's decimation collapsed their triangles
+# anyway, dragging the layout with them: a stripe's or a hoop's edge came out stepped. The jockey's silks are now kept
+# out of the close and race levels' decimation (vertex group "keep_silks"), and those levels' ratios raised so the horse
+# keeps the triangles it had (the far level, a few pixels tall, as before); KEEP_SILKS=0 decimates them as before.
+KEEP_SILKS = os.environ.get("KEEP_SILKS", "0") == "1"   # (tried 3 Dec: no clear gain, lumpier shoulders; off)
+if KEEP_SILKS:
+    _si = [k for k, m_ in enumerate(obj.data.materials) if m_ is mat_silk][0]
+    _vg = obj.vertex_groups.new(name="keep_silks")
+    _vg.add(sorted({v for p_ in obj.data.polygons if p_.material_index == _si for v in p_.vertices}), 1.0, "REPLACE")
+def keep(m_):
+    if KEEP_SILKS: m_.vertex_group = "keep_silks"; m_.invert_vertex_group = True; m_.vertex_group_factor = 1.0
 close = lod_copy("racehorse_v2_close")
 m = close.modifiers.new("smooth", "SUBSURF"); m.levels = 1; m.render_levels = 1; m.uv_smooth = "PRESERVE_BOUNDARIES"; m.quality = 3
 apply_first(close, m)
-m = close.modifiers.new("lighten", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = float(os.environ.get("CLOSE_RATIO", "0.36")); m.use_collapse_triangulate = True
+m = close.modifiers.new("lighten", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = float(os.environ.get("CLOSE_RATIO", "0.421" if KEEP_SILKS else "0.36")); m.use_collapse_triangulate = True; keep(m)
 apply_first(close, m)
 far = lod_copy("racehorse_v2_far")
 m = far.modifiers.new("lighten", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = float(os.environ.get("FAR_RATIO", "0.33")); m.use_collapse_triangulate = True
 apply_first(far, m)
 mt = obj.modifiers.new("tri", "TRIANGULATE"); apply_first(obj, mt)
 # the race level: a little lighter than v1's horse, which it replaces in a full field
-m = obj.modifiers.new("lighten", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = float(os.environ.get("RACE_RATIO", "0.86")); m.use_collapse_triangulate = True
+m = obj.modifiers.new("lighten", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = float(os.environ.get("RACE_RATIO", "0.886" if KEEP_SILKS else "0.86")); m.use_collapse_triangulate = True; keep(m)
 apply_first(obj, m)
 arm.data.pose_position = "POSE"
 LOD_OBJECTS = [close, obj, far]
+for o_ in LOD_OBJECTS:                                   # the helper group is not for export
+    if "keep_silks" in o_.vertex_groups: o_.vertex_groups.remove(o_.vertex_groups["keep_silks"])
 tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in LOD_OBJECTS}
 print("detail levels (triangles):", tris)
 
