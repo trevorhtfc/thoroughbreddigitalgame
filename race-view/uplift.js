@@ -1615,25 +1615,35 @@ export function blades({ scene, LAYERS, quality, groundY }) {
   // a blade is than the turf behind it, and the shade in the gaps; show: the width of turf a dot of the screen covers under which the blades show in full,
   // and over which not at all
   const P = { height: v(0, 0.04), cell: v(1, 2.2), tip: v(2, 0.2), gap: v(3, 0.08), show: [v(4, 0.022), v(5, 0.05)] };
+  const EDGE = (q.get("bladeedge") || "0.4,4.5").split(",").map(Number);   // (3 Dec) the blades thin out past the turf's edge between these distances (m)
   const SIZE = 240, SEG = 24;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG).rotateX(-Math.PI / 2);
   const group = new THREE.Group(); group.visible = false; group.name = "turf_blades";
   for (let k = 0; k <= n; k++) {
     const lvl = k / n;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { upSite: U.upSite, upArea: U.upArea, upStrand: { value: strandTex() }, upBlade: { value: new THREE.Vector4(lvl, 0.004 + P.height * lvl, 0, 0) } },
+      uniforms: { upSite: U.upSite, upArea: U.upArea, upNoise: U.upNoise, upStrand: { value: strandTex() }, upBlade: { value: new THREE.Vector4(lvl, 0.004 + P.height * lvl, 0, 0) } },
       vertexShader: "uniform vec4 upBlade; varying vec3 vW; void main() { vec4 wp = modelMatrix * vec4(position, 1.0); wp.y += upBlade.y; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }",
-      fragmentShader: `uniform sampler2D upSite, upStrand; uniform vec4 upArea, upBlade; varying vec3 vW;
+      fragmentShader: `uniform sampler2D upSite, upStrand, upNoise; uniform vec4 upArea, upBlade; varying vec3 vW;
         void main() {
           vec2 w = vW.xz, dx = dFdx(w), dy = dFdy(w);
           float across = abs(dx.x * dy.y - dx.y * dy.x) / max(max(length(dx), length(dy)), 1e-6);    // the short side of what one dot covers
           float near = 1.0 - smoothstep(${P.show[0].toFixed(4)}, ${P.show[1].toFixed(4)}, across);
           if (near <= 0.0) discard;
-          if (texture2D(upSite, (w - upArea.xy) / (upArea.zw - upArea.xy)).b < 0.5) discard;       // only on the turf
+          // (owner, 3 Dec: "we now have a really smooth straight line to the edge.. again unrealistic") the blades no longer stop
+          // dead at the edge of the turf: the grass goes on under the rail and out over the verge, thinning away in patches
+          // over a few metres, its edge wandering with the ground (EDGE: where it has thinned to nothing, metres)
+          vec4 st = texture2D(upSite, (w - upArea.xy) / (upArea.zw - upArea.xy));
+          float keep = 1.0;
+          if (st.b < 0.5) {
+            float nb = texture2D(upNoise, w / 7.0).b, nl = texture2D(upNoise, w / 31.0 + 0.3).g;
+            keep = 1.0 - smoothstep(${EDGE[0].toFixed(2)}, ${EDGE[1].toFixed(2)}, st.r * 64.0 + (nl - 0.5) * 3.2 + (nb - 0.5) * 1.4);
+            if (keep <= 0.02) discard;
+          }
           vec4 s = texture2D(upStrand, w / ${P.cell.toFixed(3)});
-          float blade = smoothstep(0.56, 0.68, s.r), reach = 0.25 + 0.75 * s.g;                     // is there a blade here, and how tall
+          float blade = smoothstep(0.56, 0.68, s.r) * step(1.0 - keep, fract(s.b * 7.0 + s.g * 3.0)), reach = (0.25 + 0.75 * s.g) * mix(1.15, 1.0, keep);   // is there a blade here, and how tall (past the edge, fewer, a touch longer)
           ${k === 0
-            ? `gl_FragColor = vec4(vec3(1.0 - ${P.gap.toFixed(3)} * near * (1.0 - blade) * smoothstep(0.35, 0.7, s.b)), 1.0);`
+            ? `gl_FragColor = vec4(vec3(1.0 - ${P.gap.toFixed(3)} * near * keep * (1.0 - blade) * smoothstep(0.35, 0.7, s.b)), 1.0);`
             : `float up = blade * step(upBlade.x, reach) * near;
           if (up <= 0.0) discard;
           gl_FragColor = vec4(vec3(1.0) - vec3(1.0, 0.6, 1.1) * ${P.tip.toFixed(4)} * up * (1.15 - 0.4 * upBlade.x), 1.0);`}
