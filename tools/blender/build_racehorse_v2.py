@@ -1602,6 +1602,44 @@ def apply_first(o, mod):
     with bpy.context.temp_override(object=o, active_object=o):
         bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
         bpy.ops.object.modifier_apply(modifier=mod.name)
+# (owner, 3 Dec, of the jockey film: "is he now clashing heads with the horse?") He was, and had been in the live game
+# too: the model has his chin and goggles resting in the mane, and through a stride his head comes within 2-5 mm of it
+# at every effort. A galloping horse's mane lies flat along the crest, so the hair under his head is laid down to
+# MANE_CLEAR below the lowest point of his head (smoothly, over MANE_R round it), never into the neck itself.
+# MANE_CLEAR=0: as before.
+MANE_CLEAR = float(os.environ.get("MANE_CLEAR", "0.025"))
+if MANE_CLEAR > 0:
+    _me = obj.data; _n = len(_me.vertices)
+    _ca = _me.color_attributes["Color"]; _vc = np.zeros((_n, 4)); _ct = np.zeros(_n)
+    if _ca.domain == "CORNER":
+        for _l in _me.loops: _vc[_l.vertex_index] += _ca.data[_l.index].color[:]; _ct[_l.vertex_index] += 1
+        _vc /= np.maximum(_ct, 1)[:, None]
+    else: _vc = np.array([c.color[:] for c in _ca.data])
+    _gn = {g.index: g.name for g in obj.vertex_groups}
+    _top = lambda v: _gn[max(v.groups, key=lambda g: g.weight).group] if v.groups else ""
+    _P = np.array([v.co[:] for v in _me.vertices])
+    _jk = np.array([_top(v).startswith("jky") for v in _me.vertices])
+    _hd = np.array([any(_gn[g.group] == "jky_head" and g.weight > 0.5 for g in v.groups) for v in _me.vertices])
+    _si = [k for k, m_ in enumerate(_me.materials) if m_ is mat_silk][0]; _sv = np.zeros(_n, bool)
+    for p_ in _me.polygons:
+        if p_.material_index == _si: _sv[list(p_.vertices)] = True
+    _mane = ~_jk & ~_sv & (_vc[:, 1] > 0.6) & (_vc[:, 0] < 0.4)
+    _coat = ~_jk & ~_sv & (_vc[:, 0] > 0.6)
+    H = _P[_hd]; MANE_R = float(os.environ.get("MANE_R", "0.05"))
+    _moved = 0
+    for i in np.nonzero(_mane)[0]:
+        x, y, z = _P[i]
+        dh = np.hypot(H[:, 0] - x, H[:, 1] - y)
+        near = dh < MANE_R
+        if not near.any(): continue
+        floor = H[near, 2].min() - MANE_CLEAR
+        if z <= floor: continue
+        cn = _coat & (np.hypot(_P[:, 0] - x, _P[:, 1] - y) < 0.008)
+        neck = _P[cn, 2].max() + 0.0015 if cn.any() else floor
+        fall = 1.0 - min(1.0, dh.min() / MANE_R) ** 2
+        _P[i, 2] = z - fall * (z - max(floor, neck)); _moved += 1
+    for i in np.nonzero(_mane)[0]: _me.vertices[i].co.z = _P[i, 2]
+    print("mane laid down under his head: %d hairs' points" % _moved)
 # (owner, 3 Dec: jagged edges where the silks' colours meet, "the arms and shoulders in particular … even in higher
 # quality".) The silks were laid out with care in 4a, then each detail level's decimation collapsed their triangles
 # anyway, dragging the layout with them: a stripe's or a hoop's edge came out stepped. The jockey's silks are now kept
