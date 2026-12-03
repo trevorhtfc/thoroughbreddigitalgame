@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <!-- a phone shows the page at its own width (without this it drew the desktop layout shrunk down: owner, 7 Nov) -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Thoroughbred Ascot</title>
+<title>Thoroughbred</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Nunito:wght@400;500;600;700;800&family=Crimson+Pro:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
@@ -162,10 +162,7 @@
   // remembered on the device as before, then taken off the address; links with it on still open that season
   window.SEASON_IN_URL = !!q;
   if (q) { try { const rest = location.search.replace(/([?&])season=[^&]*&?/, "$1").replace(/[?&]$/, ""); history.replaceState(history.state, "", location.pathname + rest + location.hash); } catch (e) {} }
-  if (window.MEETING_ID === "newmarket") document.title = "Thoroughbred Newmarket";
-  if (window.MEETING_ID === "york") document.title = "Thoroughbred York";
-  if (window.MEETING_ID === "goodwood") document.title = "Thoroughbred Goodwood";
-  if (window.MEETING_ID === "tour") document.title = "Thoroughbred Grand Tour";
+  // the browser tab is just the game's name, whatever the season (owner, 3 Dec: "this isn't an Ascot game")
 })();</script>
 <script src="js/meetings/royal-ascot.js?v=9f006872ec"></script>
 <script src="js/meetings/newmarket.js?v=76f6eba9ea"></script>
