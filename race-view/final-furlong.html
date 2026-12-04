@@ -720,10 +720,11 @@ const scene = new THREE.Scene();
 // Haze into the distance: up to 30% towards a soft, faintly cool pale grey, starting 120 m out
 // (the finish study's softer light, owner 6 Nov 2026). Three.js mixes fog after its colour handling,
 // so the haze colour is given as it should look on screen.
+const FORM_HAZE = (numList("form", 3) || [0, 0, 0.65])[2];   // (4 Dec) see FORM below: the haze a little thinner, as in the target still
 const HAZE = new THREE.Color().setRGB(...((LIGHT && LIGHT.haze) || [0.8, 0.82, 0.86]), THREE.LinearSRGBColorSpace);
 scene.fog = new THREE.Fog(HAZE, 120, 900);
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
-  float fogFactor = 0.3 * (1.0 - exp(-max(vFogDepth - fogNear, 0.0) / fogFar));
+  float fogFactor = ${(0.3 * FORM_HAZE).toFixed(3)} * (1.0 - exp(-max(vFogDepth - fogNear, 0.0) / fogFar));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
 #endif`;
 
@@ -784,9 +785,14 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 // Light, as baked: a big soft warm sun (strength 4.6, peach) raking in from the west, a little in front of
 // the stand, and the pastel sky all round, with a warm neutral bounce from the ground (no green cast).
 // Static scenery has this light baked in by Blender; horses, jockeys, crowd and rails get it live.
-const sky = new THREE.HemisphereLight(new THREE.Color((LIGHT && LIGHT.hemi[0]) || "#a9b8d0"), new THREE.Color((LIGHT && LIGHT.hemi[1]) || "#a29680"), (LIGHT && LIGHT.hemi[2]) || 2.2);
+// (owner, 4 Dec: the general uplift, light and shade first) FORM: against the target still, everything lit live (horses,
+// jockeys, crowd, rails) was lit almost as much by the sky as by the sun (sky fill 3.1 against sun 3.4 at Ascot), so it
+// had no lit side and no shaded side: flat and milky. FORM = [sky fill, sun, haze] multipliers; &form=a,b,c to try,
+// &form=1,1,1 as before. The baked scenery is not lit live and keeps its light.
+const FORM = numList("form", 3) || [0.6, 1.3, 0.65];
+const sky = new THREE.HemisphereLight(new THREE.Color((LIGHT && LIGHT.hemi[0]) || "#a9b8d0"), new THREE.Color((LIGHT && LIGHT.hemi[1]) || "#a29680"), ((LIGHT && LIGHT.hemi[2]) || 2.2) * FORM[0]);
 scene.add(sky);
-const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(...FRESH.sun, THREE.LinearSRGBColorSpace), (LIGHT && LIGHT.sun) || 4.6);   // was 1, .8, .62 (owner, 7 Nov: fresher)
+const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(...FRESH.sun, THREE.LinearSRGBColorSpace), ((LIGHT && LIGHT.sun) || 4.6) * FORM[1]);   // was 1, .8, .62 (owner, 7 Nov: fresher)
 sun.castShadow = QUALITY[qLevel].shadow > 0;          // Lightest: no sun shadows (the horses keep their soft contact shadows)
 sun.shadow.mapSize.set(QUALITY[qLevel].shadow || 1024, QUALITY[qLevel].shadow || 1024);
 sun.shadow.radius = 4;
@@ -2196,7 +2202,7 @@ function buildCrowd(gltf, data, pieceAt) {
       const inst = new THREE.InstancedMesh(geo, crowdMaterial(), n);
       inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       inst.count = 0; inst.frustumCulled = false;
-      inst.castShadow = false; inst.receiveShadow = false;   // nothing that casts reaches them; saves a shadow lookup per pixel
+      inst.castShadow = inst.receiveShadow = CROWD_SHADOW;   // (4 Dec, light and shade: &crowdshadow=1 to try) was off: saves a shadow lookup per pixel
       scene.add(inst);
       LAYERS.crowd.push(inst);
       return { inst, cs };
@@ -2215,6 +2221,8 @@ function buildCrowd(gltf, data, pieceAt) {
 // of the gents slowly lift their hats. Kept minimal on purpose (owner, 7 Nov). Who does what comes from where they stand.
 // (beyond thinFrom metres a person is a few pixels high: only 'thin' of them are drawn there; owner's Newmarket crowds,
 // 9 Nov, put 35,000 people in the racecard shot)
+const CROWD_SHADOW = params.get("crowdshadow") === "1";
+const CROWD_FOOT = Number(params.get("crowdfoot") || 0.6);
 const CROWD = { figs: [], share: 1, sig: "", uniforms: { uTime: { value: 0 }, uLeader: { value: new THREE.Vector2(0, MID_Z) } }, near: 90, thinFrom: 200, thin: 0.32 };
 function crowdMaterial() {
   const mat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
@@ -2223,9 +2231,10 @@ function crowdMaterial() {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         attribute float aPart; attribute vec3 aC0; attribute vec3 aC1; attribute vec3 aC2; attribute vec3 aC3; attribute vec3 aC4;
-        uniform float uTime; uniform vec2 uLeader; varying vec3 vPartCol;`)
+        uniform float uTime; uniform vec2 uLeader; varying vec3 vPartCol; varying float vFootH;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vPartCol = aPart < 0.5 ? aC0 : aPart < 1.5 ? aC1 : aPart < 2.5 ? aC2 : aPart < 3.5 ? aC3 : aC4;
+        vFootH = position.y;
         {
           vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
           float seed = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -2254,7 +2263,10 @@ function crowdMaterial() {
         gl_Position.z -= (aPart > 2.5 && aPart < 3.5 ? 1.5e-6 : aPart > 1.5 && aPart < 2.5 ? 0.7e-6 : 0.0) * gl_Position.w;`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vPartCol;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vPartCol;");
+      // (4 Dec, light and shade) each figure a little darker towards its feet, as the target still has them standing in
+      // their own shade and the grass, instead of evenly lit top to toe (&crowdfoot=0.6; 1 = as before)
+      .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= vPartCol * mix(${CROWD_FOOT.toFixed(3)}, 1.0, smoothstep(0.0, 1.0, vFootH));`)
+      .replace("#include <common>", "#include <common>\nvarying float vFootH;");
   };
   const ob = mat.onBeforeCompile; mat.onBeforeCompile = (sh) => { ob(sh); LOOKS.patchCrowd(sh); if (MINI) MINI.patchCrowd(sh); };
   mat.customProgramCacheKey = () => "crowd-life" + (LOOKS.lookId || "") + (MINI ? "-mini" : "");
