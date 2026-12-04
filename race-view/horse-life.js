@@ -28,7 +28,7 @@ const LEGS = [["tripo1_Left_Limb_2", "tripo1_Left_Limb_3", "tripo1_Left_Limb_4"]
 // numbers it is cut from
 // (owner, 1 Dec 2026: "the number is too small and in the corner": now filling the middle of the cloth's open panel, white on navy)
 const NUM = { at: [-0.051, 0.333], size: [0.078, 0.078], grid: 8, cell: 128 };
-const NARROW = +(new URLSearchParams(globalThis.location ? location.search : "").get("narrow") || 0.92);
+const NARROW = +(new URLSearchParams(globalThis.location ? location.search : "").get("narrow") || 0.86);   // (owner, 4 Dec, of 0.94 / 0.90 / 0.86: "Slimmest for sure")
 const GEAR = new URLSearchParams(globalThis.location ? location.search : "").get("gear");
 const GREY_DAPPLE = +(new URLSearchParams(globalThis.location ? location.search : "").get("dapple") || 0.4);
 const HOODS = ["#b3242a", "#1f3f8f", "#16181c", "#e9e6dc", "#d9b21c", "#1f6b3a", "#6a2a7a"];
