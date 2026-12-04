@@ -135,6 +135,40 @@
    },
    "mean": 472,
    "max": 574
+  },
+  "13": {
+   "style": "natural",
+   "figures": {
+    "gent_00_top": 2492,
+    "gent_01_top": 2404,
+    "gent_02_boater": 2280,
+    "gent_03_bowler": 2208,
+    "gent_04_trilby": 2256,
+    "lady_05_wide": 2352,
+    "lady_06_picture": 2256,
+    "lady_07_fascinator": 1996,
+    "lady_08_cloche": 1972,
+    "lady_09_boater": 2004
+   },
+   "mean": 2222,
+   "max": 2492
+  },
+  "13_far": {
+   "style": "natural (far)",
+   "figures": {
+    "gent_00_top": 658,
+    "gent_01_top": 658,
+    "gent_02_boater": 576,
+    "gent_03_bowler": 576,
+    "gent_04_trilby": 576,
+    "lady_05_wide": 628,
+    "lady_06_picture": 594,
+    "lady_07_fascinator": 612,
+    "lady_08_cloche": 552,
+    "lady_09_boater": 556
+   },
+   "mean": 599,
+   "max": 658
   }
  },
  "_about": "Crowd figure options: triangles per figure (build_crowd_figure_sets.py; 9 and 10 from build_crowd_clay.py)."

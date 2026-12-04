@@ -2016,6 +2016,7 @@ const CROWD_FULL = [-110, 220];
 // fewer sides). Same ten people, order and tint slots as the skittle figures they
 // replace (crowd_set_8, "1C", still on ?crowd=1c). Colours below (SK); shoes take the dark 'hair' colour.
 let SKITTLES = false, CLAY_CROWD = false;
+const CROWD_SET = params.get("crowd") === "12" ? "12" : "13";
 const CROWD_PARTS = ["clothes", "skin", "hat", "trim", "hair"];
 // The model look's colours (owner, 9 Nov 2026: as in the clay comparison, tools/blender/crowd_clay_review.py):
 // navy, camel, mustard, cream, rust, teal and soft pastels, the top-hat gents in grey morning dress with grey or
@@ -2174,6 +2175,9 @@ function buildCrowd(gltf, data, pieceAt) {
       g.setAttribute("normal", p.geometry.attributes.normal);
       g.setIndex(p.geometry.index);
       const mn = p.material.name;
+      // set 13's fixed parts: 5 shirt, 6 shoes, 7 morning trousers, 8 pale trousers and ladies' shoes, 9 suit trousers
+      const fixed = ["fig_shirt", "fig_shoe", "fig_grey", "fig_stone", "fig_suit"].findIndex((k) => mn.includes(k));
+      if (fixed >= 0) return [g, 5 + fixed];
       return [g, [["clothes", "fig_main"], ["skin"], ["hat"], ["trim"], ["hair"]].findIndex((ks) => ks.some((k) => mn.includes(k)))];
     });
     const parts = partsOf(fig);
@@ -2225,7 +2229,8 @@ function crowdMaterial() {
         attribute float aPart; attribute vec3 aC0; attribute vec3 aC1; attribute vec3 aC2; attribute vec3 aC3; attribute vec3 aC4;
         uniform float uTime; uniform vec2 uLeader; varying vec3 vPartCol;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
-        vPartCol = aPart < 0.5 ? aC0 : aPart < 1.5 ? aC1 : aPart < 2.5 ? aC2 : aPart < 3.5 ? aC3 : aC4;
+        vPartCol = aPart < 0.5 ? aC0 : aPart < 1.5 ? aC1 : aPart < 2.5 ? aC2 : aPart < 3.5 ? aC3 : aPart < 4.5 ? aC4
+          : aPart < 5.5 ? vec3(0.8879,0.8632,0.8070) : aPart < 6.5 ? vec3(0.0123,0.0110,0.0103) : aPart < 7.5 ? vec3(0.1620,0.1683,0.1946) : aPart < 8.5 ? vec3(0.6939,0.6308,0.4910) : aC0 * 0.72;   // set 13: shirt, shoes, morning grey, stone, suit (the coat, darker)
         {
           vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
           float seed = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -3056,7 +3061,9 @@ try {
     optional(loadModel("assets/course", "planting_belts"), "Planting belts"),
     params.get("crowd") === "old" ? optional(loadModel(ARCH, "crowd_people"), "Crowd")
       : (params.get("crowd") === "1c" ? Promise.resolve([null, null])
-        : Promise.all([optional(loadModel(ARCH, "crowd_set_12"), "Crowd"), optional(loadModel(ARCH, "crowd_set_12_far"), "Crowd (far)")]))
+        // (owner, 4 Dec: "Yeah" to the natural racegoers of the target still) set 13, tools/blender/build_crowd_natural.py;
+        // &crowd=12 for the plasticine set
+        : Promise.all([optional(loadModel(ARCH, "crowd_set_" + CROWD_SET), "Crowd"), optional(loadModel(ARCH, "crowd_set_" + CROWD_SET + "_far"), "Crowd (far)")]))
         .then(([g, far]) => (g ? ((SKITTLES = true), (CLAY_CROWD = true), (g.far = far), g)
           : optional(loadModel(ARCH, "crowd_set_8"), "Crowd").then((g8) => (g8 ? ((SKITTLES = true), g8) : optional(loadModel(ARCH, "crowd_people"), "Crowd"))))),
     SC ? null : json("assets/baked/bake.json"),
