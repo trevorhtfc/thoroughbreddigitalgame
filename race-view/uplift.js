@@ -894,6 +894,7 @@ export function placeThickets(kit, name, ts, { scene, LAYERS, groundY, treeMat }
 }
 // The belt hedge: the smooth bank stays as the hedge's dark heart, and tufts of leaves stand all over its top and
 // shoulders, so its outline is leaves against the trees behind and the dark shows between them as depth.
+const HEDGE_PER = 0.6, WALL_FROM = Number(q.get("hedgewall") || 0.5);   // (3 Dec) see dressHedge
 export function dressHedge(mesh, kit, { scene, LAYERS, distToRails, quality }) {
   if (!LOOK.trees || !has("low") || !kit) return;
   const tufts = ["tuft_a", "tuft_b", "tuft_c"].map((n) => firstGeo(kit, n)).filter(Boolean);
@@ -908,7 +909,11 @@ export function dressHedge(mesh, kit, { scene, LAYERS, distToRails, quality }) {
   mesh.material.userData.foliage = true;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
   // (tufts to the square metre; fewer on the lighter settings)
-  const per = Number(q.get("hedge") || 0.34) * ({ low: 0.5, lightest: 0.3 }[quality] || 1), LIFT = 5, spots = tufts.map(() => []);
+  // (owner, 3 Dec: "the low level bushes are still lumpy things rather than matching the graphics of the trees") the
+  // smooth bank showed through a thin scatter of tufts (0.34 to the square metre) as plain green lumps. Now HEDGE_PER
+  // to the square metre, a little larger and more varied, and the face towards the track dressed from WALL_FROM m up,
+  // so the bank is leaves all over, as the trees are, with the dark only as depth between them
+  const per = Number(q.get("hedge") || HEDGE_PER) * ({ low: 0.5, lightest: 0.3 }[quality] || 1), LIFT = 5, spots = tufts.map(() => []);
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const nTri = (idx ? idx.count : pos.count) / 3;
   for (let t = 0; t < nTri; t++) {
@@ -921,7 +926,7 @@ export function dressHedge(mesh, kit, { scene, LAYERS, distToRails, quality }) {
     const wall = n.y < 0.3;
     if (wall) {
       e.copy(a).add(b).add(c).multiplyScalar(1 / 3);
-      if (!distToRails || e.y < 1.2) continue;
+      if (!distToRails || e.y < WALL_FROM) continue;
       if (distToRails(e.x + n.x * 2, e.z + n.z * 2) > distToRails(e.x - n.x * 2, e.z - n.z * 2)) n.negate();   // (out of the hedge, towards the track)
       if (distToRails(e.x + n.x * 6, e.z + n.z * 6) > distToRails(e.x, e.z)) continue;
     }
@@ -937,7 +942,7 @@ export function dressHedge(mesh, kit, { scene, LAYERS, distToRails, quality }) {
   tufts.forEach((geo, gi) => {
     const list = spots[gi]; if (!list.length) return; count += list.length;
     const inst = new THREE.InstancedMesh(geo, cardMat(), list.length);
-    list.forEach(([x, y, z, r1, r2], i) => { const s = 0.85 + 0.45 * r2; inst.setMatrixAt(i, m4.compose(p.set(x, y - LIFT * s - 0.15, z), qt.setFromAxisAngle(up, r1 * 6.283), sc.set(s, s, s))); });
+    list.forEach(([x, y, z, r1, r2], i) => { const s = 0.9 + 0.8 * r2 * r2; inst.setMatrixAt(i, m4.compose(p.set(x, y - LIFT * s - 0.15, z), qt.setFromAxisAngle(up, r1 * 6.283), sc.set(s, s * (0.85 + 0.3 * r1), s))); });
     inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst);
   });
   console.log("uplift: hedge dressed with", count, "tufts");

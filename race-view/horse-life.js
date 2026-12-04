@@ -28,6 +28,7 @@ const LEGS = [["tripo1_Left_Limb_2", "tripo1_Left_Limb_3", "tripo1_Left_Limb_4"]
 // numbers it is cut from
 // (owner, 1 Dec 2026: "the number is too small and in the corner": now filling the middle of the cloth's open panel, white on navy)
 const NUM = { at: [-0.051, 0.333], size: [0.078, 0.078], grid: 8, cell: 128 };
+const NARROW = +(new URLSearchParams(globalThis.location ? location.search : "").get("narrow") || 0.92);
 const GEAR = new URLSearchParams(globalThis.location ? location.search : "").get("gear");
 const GREY_DAPPLE = +(new URLSearchParams(globalThis.location ? location.search : "").get("dapple") || 0.4);
 const HOODS = ["#b3242a", "#1f3f8f", "#16181c", "#e9e6dc", "#d9b21c", "#1f6b3a", "#6a2a7a"];
@@ -261,7 +262,9 @@ export function runner(proto, obj, { coat, seed, number, rnd, uniforms, hood = n
     else { body.setHSL(_col.h + (r() - 0.5) * 0.016, clamp(_col.s * (0.9 + 0.2 * r()), 0, 1), clamp(_col.l * (0.86 + 0.28 * r()), 0, 1), S); }
   }
   uniforms.coatCol.value.copy(body); uniforms.pointsCol.value.copy(pts);
-  const size = has("build") ? 0.965 + r() * 0.07 : 1, width = has("build") ? 0.96 + r() * 0.09 : 1;   // taller or smaller, lighter or stockier
+  // (owner, 3 Dec: "I also think the whole horse model could be narrowed widths wise.. just to reduce how stocky they
+  // are") every horse NARROW of the model's width, each still a little lighter or stockier than the next
+  const size = has("build") ? 0.965 + r() * 0.07 : 1, width = (has("build") ? 0.96 + r() * 0.09 : 1) * NARROW;   // taller or smaller, lighter or stockier
   // Two horses in five are the model's mirror image: they lead with the other leg, the mane falls on the other side,
   // and the jockey carries his stick in his left hand. (The silks and the number are un-mirrored in the shaders.)
   const flip = has("flip") && (FLIP === null ? r() < 0.4 : FLIP);
