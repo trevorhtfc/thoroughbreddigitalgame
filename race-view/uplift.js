@@ -161,6 +161,16 @@ WEATHER.summer = {
   haze: [0.28, 100, 800, 0.32], catcher: ["#33443c", 0.44],
   grass: { ...WEATHER.fine.grass, turf: "#8fb768", roughA: "#a6c676", roughB: "#c6d488", lawn: "#aecb7e" },
 };
+// A crisp day (TEST, 22 Dec 2026; only by &weather=crisp): the owner sent a clip of a more realistic racing game ("I'm keen we
+// don't go too far this way that we lose our stylistic take"). Measured on it: the turf is a third darker than ours, so the
+// horses and silks stand off it, and shade is deep and cool. Here: deeper turf, a clearer sun, real shade, soft clouds, less haze.
+WEATHER.crisp = {
+  ...WEATHER.fine, label: "Crisp", sunCol: [1.5, 1.3, 0.96], ambSky: [0.34, 0.41, 0.54], ambGnd: [0.36, 0.35, 0.25],
+  gndSun: [0.74, 0.74, 0.62], gndShade: [0.22, 0.26, 0.32], litTint: [1.06, 1.02, 0.94], shadeTint: [0.84, 0.9, 1.05], rim: 0.24,
+  sky: { horizon: "#eef0e6", mid: "#bcdcec", top: "#74aedb", glow: [0.6, 0.5, 0.34], puffs: true, cover: 0.44, edge: "#ffffff", base: "#dfe6ee", thick: 0.4 },
+  haze: [0.24, 140, 1000, 0.3], hazeCol: "#dfe8e6", hazeSun: "#f4ecd8", vivid: [1.12, 1.1], crowdShade: [0.36, 0.41, 0.54], catcher: ["#22332c", 0.55],
+  grass: { ...WEATHER.fine.grass, turf: "#84a562", roughA: "#98b56c", roughB: "#b4c480", lawn: "#a0ba76", sand: "#dfc08a", bank: ["#9ab274", "#90aa6a", "#a2b272", "#b8bf80", "#c4c488"] },
+};
 // WHICH DAY A RACE GETS: by its going (owner, 14 Nov: "heavy is obviously greyer and quick more summer weather"; and
 // the fair day as the default, which Good ground keeps). The going is on the race view's address (&going=...: the game
 // puts it there as it opens a race, game/js/ui-parts.js and lab.js); &weather=... on the address still names a day outright.
@@ -1289,6 +1299,10 @@ function newSky({ scene }) {
         vec2 p = d.xz / (h + 0.09) * vec2(0.035, 0.07) + upTime * vec2(0.0006, 0.00025);
         float n = texture2D(upNoise, p).r * 0.68 + texture2D(upNoise, p * 2.3 + 0.37).g * 0.32;
         float a = smoothstep(cover, cover + 0.05, n) * smoothstep(0.015, 0.11, h);
+        ${K.puffs ? `{ // small fair-weather clouds with soft broken edges, in rows towards the horizon
+          vec2 q = d.xz / (h + 0.16) * 0.055 + upTime * vec2(0.0005, 0.0002);
+          n = texture2D(upNoise, q).r * 0.5 + texture2D(upNoise, q * 2.1 + 0.37).g * 0.27 + texture2D(upNoise, q * 4.7 + 0.11).r * 0.15 + texture2D(upNoise, q * 10.3 + 0.7).g * 0.08;
+          a = smoothstep(cover, cover + 0.16, n) * smoothstep(0.02, 0.1, h) * 0.85; }` : ""}
         vec3 cl = mix(cEdge, cBase, smoothstep(0.0, 0.22, n - cover) * thick);
         cl += glow * 0.35 * pow(s, 4.0) * (1.0 - smoothstep(0.0, 0.2, n - cover));          // lit edges near the sun
         cl = mix(c0, cl, smoothstep(0.02, 0.16, h));                                            // sinking into the horizon
