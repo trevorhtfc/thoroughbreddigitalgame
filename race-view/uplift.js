@@ -167,7 +167,7 @@ WEATHER.summer = {
 WEATHER.crisp = {
   ...WEATHER.fine, label: "Crisp", tufts: true, sunCol: [1.5, 1.3, 0.96], ambSky: [0.34, 0.41, 0.54], ambGnd: [0.36, 0.35, 0.25],
   gndSun: [0.74, 0.74, 0.62], gndShade: [0.22, 0.26, 0.32], litTint: [1.06, 1.02, 0.94], shadeTint: [0.84, 0.9, 1.05], rim: 0.24,
-  sky: { horizon: "#eef0e6", mid: "#bcdcec", top: "#74aedb", glow: [0.6, 0.5, 0.34], puffs: true, cover: 0.44, edge: "#ffffff", base: "#dfe6ee", thick: 0.4 },
+  sky: { horizon: "#eef0e6", mid: "#bcdcec", top: "#74aedb", glow: [0.6, 0.5, 0.34], puffs: true, cover: 0.45, edge: "#ffffff", base: "#dfe6ee", thick: 0.4 },
   haze: [0.24, 140, 1000, 0.3], hazeCol: "#dfe8e6", hazeSun: "#f4ecd8", vivid: [1.12, 1.1], crowdShade: [0.36, 0.41, 0.54], catcher: ["#22332c", 0.55],
   grass: { ...WEATHER.fine.grass, turf: "#84a562", roughA: "#98b56c", roughB: "#b4c480", lawn: "#a0ba76", sand: "#dfc08a", bank: ["#9ab274", "#90aa6a", "#a2b272", "#b8bf80", "#c4c488"] },
 };
@@ -493,6 +493,7 @@ export function patchGround(mat, which) {
   const heath = has("heath") && which !== "turf" && !nap, turf = has("turf") && which !== "far" && !nap, crowd = has("crowd"), relight = has("relight");
   const wearK = nap && which !== "far" && !pileU ? WEARK : null;   // how the turf shows wear, on this going
   const blades = !!nap && which !== "far" && !pileU && has("blades");   // the turf's grass close to (&upoff=blades: as before)
+  const tufts = !!nap && !!LOOK.tufts && !pileU && !bank;       // grass that stands up (the crisp day), on the course and on the rough ground beyond its rails
   const lawn = (CTX.lawn || [0.5988, 0.7357, 0.4041]);
   const body = `
   { vec2 w = vUpP.xz; float upDbgL = 0.0;
@@ -584,7 +585,7 @@ export function patchGround(mat, which) {
       // (and far off, where the rough ground's clouds shrink to a repeating ripple, they ease off too)
       float upFarG = 1.0 - 0.6 * smoothstep(350.0, 900.0, distance(cameraPosition.xz, w));
       float k = ${(nap * (bank ? Number(q.get("banknap") || 0.45) : 1)).toFixed(3)} * mix(0.8 * mix(0.55, 1.0, upEdge) * upFarG * ${bank ? "1.0" : "mix(1.0, 0.6, upPlain)"}, 0.45 * mix(${Number(q.get("napfar") || 0.35).toFixed(2)}, 1.0, upEdge), onT), gk = mix(1.0, 0.5, onT);
-      ${LOOK.tufts ? "k *= mix(1.0, 0.45, onT); gk *= mix(1.0, 0.5, onT);" : ""}   // (tufts: grass shows as grass, so far less painted cloud)
+      ${tufts ? "k *= mix(mix(1.0, 0.6, hm), 0.45, onT); gk *= mix(1.0, 0.5, max(onT, hm));" : ""}   // (tufts: grass shows as grass, so far less painted cloud)
       float tone = mix(1.0 - k * ${Number(q.get("napdark") || 0.65).toFixed(2)}, 1.0 + k * 0.9, smoothstep(0.34, 0.66, a));
       tone *= 1.0 + k * 0.45 * (smoothstep(0.3, 0.7, b) * 2.0 - 1.0);
       tone *= 1.0 + k * 0.25 * (smoothstep(0.3, 0.7, st) * 2.0 - 1.0);
@@ -603,12 +604,13 @@ export function patchGround(mat, which) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 0.86), bnear * ${TURF.tips.toFixed(3)} * smoothstep(0.72, 0.92, b1.g));
         float bl = dot(diffuseColor.rgb, UPLUM);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(bl), diffuseColor.rgb, ${TURF.sat.toFixed(3)}) * ${f3(TURF.tint)}, onT); }` : ""}
-      ${blades && LOOK.tufts ? `{ // (test, 22-24 Dec) grass that stands up: the eye's line is followed down through the last few
+      ${tufts ? `{ // (test, 22-24 Dec) grass that stands up: the eye's line is followed down through the last few
         // centimetres above the ground, and stops at the first blade it meets. So from low down each blade is an upright
         // stroke, pale at the tip and dark at the foot, with no geometry at all. Fades to a fine grain further off.
         vec3 tv = cameraPosition - vec3(w.x, vUpP.y, w.y); float td = length(tv);
         vec2 lean = tv.xz / max(tv.y, 0.05); lean *= min(1.0, 14.0 / max(length(lean), 0.001));
-        float tw = max(onT, 0.75 * hm);
+        float upG = (1.0 - onT) * smoothstep(0.0, 0.05, diffuseColor.g - diffuseColor.r) * smoothstep(0.03, 0.1, diffuseColor.g - diffuseColor.b);   // any other grass, as green as it is
+        float tw = max(onT, 0.8 * max(hm, upG));
         float tn = tw * (1.0 - smoothstep(14.0, 42.0, td));
         float big = texture2D(upNoise, w / 1.7).b * 0.6 + texture2D(upNoise, w / 0.62 + 0.4).g * 0.4;                    // clumps
         if (tn > 0.01) {
@@ -669,7 +671,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join(""), (sh) => {
     Object.assign(sh.uniforms, U);
-    if (blades) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand;"); }
+    if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };
       // (the layer stands this much above the ground: nothing at the bank's foot, nothing far from the camera)
@@ -1322,9 +1324,9 @@ function newSky({ scene }) {
         float n = texture2D(upNoise, p).r * 0.68 + texture2D(upNoise, p * 2.3 + 0.37).g * 0.32;
         float a = smoothstep(cover, cover + 0.05, n) * smoothstep(0.015, 0.11, h);
         ${K.puffs ? `{ // small fair-weather clouds with soft broken edges, in rows towards the horizon
-          vec2 q = d.xz / (h + 0.16) * 0.055 + upTime * vec2(0.0005, 0.0002);
+          vec2 q = d.xz / (h + 0.16) * 0.085 + upTime * vec2(0.0005, 0.0002);
           n = texture2D(upNoise, q).r * 0.5 + texture2D(upNoise, q * 2.1 + 0.37).g * 0.27 + texture2D(upNoise, q * 4.7 + 0.11).r * 0.15 + texture2D(upNoise, q * 10.3 + 0.7).g * 0.08;
-          a = smoothstep(cover, cover + 0.16, n) * smoothstep(0.02, 0.1, h) * 0.85; }` : ""}
+          a = smoothstep(cover, cover + 0.12, n) * smoothstep(0.015, 0.09, h) * 0.96; }` : ""}
         vec3 cl = mix(cEdge, cBase, smoothstep(0.0, 0.22, n - cover) * thick);
         cl += glow * 0.35 * pow(s, 4.0) * (1.0 - smoothstep(0.0, 0.2, n - cover));          // lit edges near the sun
         cl = mix(c0, cl, smoothstep(0.02, 0.16, h));                                            // sinking into the horizon
@@ -1648,7 +1650,7 @@ function buildTable({ scene, LAYERS }) {
 // the finish); High four sheets, Medium three, Low and Lightest none. &blades=N to set, &upoff=blades for none.
 let BLADES = null;
 export function blades({ scene, LAYERS, quality, groundY }) {
-  if (!LOOK.brushed || !has("blades") || BLADES) return;
+  if (!LOOK.brushed || LOOK.tufts || !has("blades") || BLADES) return;     // (tufts: the ground draws its own standing grass)
   const n = Math.min(8, Math.max(0, Math.round(Number(q.get("blades") || ({ high: 4, medium: 3 }[quality] || 0)))));
   if (!n) return;
   const k_ = (q.get("bladek") || "").split(",").map(Number), v = (i, d) => (q.get("bladek") && Number.isFinite(k_[i]) ? k_[i] : d);

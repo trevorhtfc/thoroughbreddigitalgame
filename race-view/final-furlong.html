@@ -2473,6 +2473,10 @@ const RCAMS = VIEW.raceCameras, SET = VIEW.setPieces;
 // a race that finishes at its own post (Sandown's sprint course, owner 19 Nov): the view file's race names the cameras
 // that stand in for the stand camera, the head-on and the side-on replay there (races[id].cameraSwap {grandstand: id, ...})
 for (const [k, v] of Object.entries(RACE.cameraSwap || {})) if (RCAMS[v]) RCAMS[k] = RCAMS[v];
+// In the field (24 Dec 2026, from the owner's clip of another game): the camera rides at jockey height just behind your
+// horse (or, with no horse of yours in the race, one in the middle of the field). Picked by hand only, never by the director.
+//   back: metres behind the horse; side: metres to one side; height, look: the camera's height and how far up the course it looks
+RCAMS.field = Object.assign({ kind: "field", back: 5.2, side: 1.5, height: 2.45, look: 16, fov: [58, 58] }, RCAMS.field || {});
 // The runners' card shows for the prelude: long enough to read (setPieces.prelude.list: seconds, plus so many a runner).
 if (SET.prelude.list) SET.prelude.seconds = (SET.prelude.cardAfter || 0) + SET.prelude.list[0] + SET.prelude.list[1] * RUNNERS_N();
 // (setPieces.prelude.cardAfter: seconds of the view on its own before the runners' card comes up; owner, 9 Nov late)
@@ -2648,6 +2652,30 @@ function rangeFor(r) {
   const k = REF_ASPECT / camera.aspect, wide = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(r[1]) / 2) * k));
   return [r[0], Math.min(78, wide)];
 }
+const RIDE_WITH = () => { const m = CARD.findIndex((h) => h.mine); return m >= 0 ? m : Number(params.get("ride") || Math.floor(RUNNERS / 2)); };
+function fieldCam(now, c, R, id) {
+  const me = now[RIDE_WITH()] || now[0], u = me[0], dt = Math.min(0.1, state.dt || 0.016), e = me[0] - c.back;
+  // which side to ride: the nearest clear lane beside the horse, so the camera never sits inside another one. It keeps
+  // its lane while that stays clear, and drifts across, never jumps. Boxed in on every side, it lifts a little instead.
+  const S = state.ride && !snap ? state.ride : (state.ride = { v: null, y: c.height, side: 1 });
+  const edge = HALF_W - 0.9, room = (v) => { let g = 9; for (const h of now) if (h[0] > e - 3.4 && h[0] < e + 3.2) g = Math.min(g, Math.abs(h[1] - v)); return g; };
+  let best = null, bc = 1e9;
+  for (const off of [c.side, -c.side, c.side * 1.8, -c.side * 1.8, c.side * 2.7, -c.side * 2.7]) {
+    const v = THREE.MathUtils.clamp(me[1] + off, -edge, edge), g = room(v);
+    const cost = Math.abs(off) + (Math.sign(off) === S.side ? 0 : 1.2) + (g < 1.2 ? (1.2 - g) * 12 : 0);
+    if (cost < bc) { bc = cost; best = { v, g, side: Math.sign(off) }; }
+  }
+  S.side = best.side;
+  const y = c.height + 0.9 * THREE.MathUtils.clamp(1.3 - room(S.v === null ? best.v : S.v), 0, 1);
+  // and it looks a little towards the runners up ahead, so they sit in the picture and not at its edge
+  const up = now.filter((h) => h !== me && h[0] > u - 2 && h[0] < u + 30), tall = camera.aspect < 1;
+  const lv = up.length ? me[1] + (up.reduce((a, h) => a + h[1], 0) / up.length - me[1]) * 0.7 : me[1];
+  if (S.v === null) { S.v = best.v; S.y = y; S.lv = lv; }
+  S.lv += (lv - S.lv) * (1 - Math.exp(-dt * 0.8));
+  S.v += (best.v - S.v) * (1 - Math.exp(-dt * 1.1)); S.y += (y - S.y) * (1 - Math.exp(-dt * 2.0));
+  const [ex, ez] = toWorld(e, S.v, true), [lx, lz] = toWorld(u + c.look, S.lv * 0.8 + me[1] * 0.2, true);
+  return { eye: new THREE.Vector3(ex, S.y, ez), look: new THREE.Vector3(lx, tall ? -1.6 : 1.0, lz), fov: tall ? 64 : R[1], id };   // (held upright: tipped down, less sky)
+}
 function cameraTarget(now) {
   const still = (eye, look, fov, id) => ({ eye, look, fov, id });
   if (EYE && AT) return still(new THREE.Vector3(...EYE.split(",").map(Number)), new THREE.Vector3(...AT.split(",").map(Number)), Number(params.get("fov") || 40), "free");
@@ -2671,6 +2699,7 @@ function cameraTarget(now) {
   const leadU = leaderAt(now);
   const id = directorShot(DIST - leadU, leadU);
   const c = RCAMS[id], R = rangeFor(c.fov);
+  if (c.kind === "field") return fieldCam(now, c, R, id);
   // a moving camera on a phone held upright never goes wider than 58 degrees (owner, 21 Nov: random zooms out): the
   // ones at the back drop out of the picture first, as on a wide screen
   if ((c.kind === "track" || c.kind === "drone") && camera.aspect < 1) R[1] = Math.max(R[0], Math.min(R[1], 58));
@@ -2809,6 +2838,7 @@ const camChoices = VIEW.cameraMenu ? [["auto", "TV director"]].concat(VIEW.camer
   : [["auto", "TV director"]].concat(RACE.course === "straight" ? [["drone_straight", "Drone"], ["track_straight", "Tracking"]] : [["track_loop", "Tracking"]], [["grandstand", "Grandstand"]])
   .concat(RACE.course === "round" ? [["lookback", "Looking back"]] : [], RACE.course !== "straight" && RCAMS.bend ? [["bend", "Bend"]] : [],
     RCAMS.terraces ? [["terraces", "Terraces"]] : []);
+if (!camChoices.some(([id]) => id === "field")) camChoices.push(["field", "In the field"]);
 const camButtons = camChoices.map(([id, label]) => {
   const b = button(camsEl, label, () => { state.cam = id; snap = true; syncButtons(); }, "cam-" + id);
   b.dataset.cam = id; return b;
