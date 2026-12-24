@@ -165,7 +165,7 @@ WEATHER.summer = {
 // don't go too far this way that we lose our stylistic take"). Measured on it: the turf is a third darker than ours, so the
 // horses and silks stand off it, and shade is deep and cool. Here: deeper turf, a clearer sun, real shade, soft clouds, less haze.
 WEATHER.crisp = {
-  ...WEATHER.fine, label: "Crisp", sunCol: [1.5, 1.3, 0.96], ambSky: [0.34, 0.41, 0.54], ambGnd: [0.36, 0.35, 0.25],
+  ...WEATHER.fine, label: "Crisp", tufts: true, sunCol: [1.5, 1.3, 0.96], ambSky: [0.34, 0.41, 0.54], ambGnd: [0.36, 0.35, 0.25],
   gndSun: [0.74, 0.74, 0.62], gndShade: [0.22, 0.26, 0.32], litTint: [1.06, 1.02, 0.94], shadeTint: [0.84, 0.9, 1.05], rim: 0.24,
   sky: { horizon: "#eef0e6", mid: "#bcdcec", top: "#74aedb", glow: [0.6, 0.5, 0.34], puffs: true, cover: 0.44, edge: "#ffffff", base: "#dfe6ee", thick: 0.4 },
   haze: [0.24, 140, 1000, 0.3], hazeCol: "#dfe8e6", hazeSun: "#f4ecd8", vivid: [1.12, 1.1], crowdShade: [0.36, 0.41, 0.54], catcher: ["#22332c", 0.55],
@@ -584,6 +584,7 @@ export function patchGround(mat, which) {
       // (and far off, where the rough ground's clouds shrink to a repeating ripple, they ease off too)
       float upFarG = 1.0 - 0.6 * smoothstep(350.0, 900.0, distance(cameraPosition.xz, w));
       float k = ${(nap * (bank ? Number(q.get("banknap") || 0.45) : 1)).toFixed(3)} * mix(0.8 * mix(0.55, 1.0, upEdge) * upFarG * ${bank ? "1.0" : "mix(1.0, 0.6, upPlain)"}, 0.45 * mix(${Number(q.get("napfar") || 0.35).toFixed(2)}, 1.0, upEdge), onT), gk = mix(1.0, 0.5, onT);
+      ${LOOK.tufts ? "k *= mix(1.0, 0.45, onT); gk *= mix(1.0, 0.5, onT);" : ""}   // (tufts: grass shows as grass, so far less painted cloud)
       float tone = mix(1.0 - k * ${Number(q.get("napdark") || 0.65).toFixed(2)}, 1.0 + k * 0.9, smoothstep(0.34, 0.66, a));
       tone *= 1.0 + k * 0.45 * (smoothstep(0.3, 0.7, b) * 2.0 - 1.0);
       tone *= 1.0 + k * 0.25 * (smoothstep(0.3, 0.7, st) * 2.0 - 1.0);
@@ -602,6 +603,27 @@ export function patchGround(mat, which) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.12, 0.86), bnear * ${TURF.tips.toFixed(3)} * smoothstep(0.72, 0.92, b1.g));
         float bl = dot(diffuseColor.rgb, UPLUM);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(bl), diffuseColor.rgb, ${TURF.sat.toFixed(3)}) * ${f3(TURF.tint)}, onT); }` : ""}
+      ${blades && LOOK.tufts ? `{ // (test, 22-24 Dec) grass that stands up: the eye's line is followed down through the last few
+        // centimetres above the ground, and stops at the first blade it meets. So from low down each blade is an upright
+        // stroke, pale at the tip and dark at the foot, with no geometry at all. Fades to a fine grain further off.
+        vec3 tv = cameraPosition - vec3(w.x, vUpP.y, w.y); float td = length(tv);
+        vec2 lean = tv.xz / max(tv.y, 0.05); lean *= min(1.0, 14.0 / max(length(lean), 0.001));
+        float tw = max(onT, 0.75 * hm);
+        float tn = tw * (1.0 - smoothstep(14.0, 42.0, td));
+        float big = texture2D(upNoise, w / 1.7).b * 0.6 + texture2D(upNoise, w / 0.62 + 0.4).g * 0.4;                    // clumps
+        if (tn > 0.01) {
+          float H = 0.05 * mix(0.55, 1.35, smoothstep(0.3, 0.7, big)), lod = clamp(log2(td * 0.10), 0.0, 5.0), hit = 0.0, kind = 0.5;
+          for (int i = 0; i < 9; i++) {
+            float hh = 1.0 - (float(i) + 0.5) / 9.0;
+            vec4 g = textureLod(upStrand, (w + lean * hh * H) / 1.5, lod);
+            float bl = g.r * 0.7 + g.g * 0.3;
+            if (bl > 0.52 + 0.42 * hh) { hit = hh; kind = g.b; break; }
+          }
+          float shade = mix(0.62, 1.24, smoothstep(0.0, 0.75, hit)) * mix(0.86, 1.14, kind);
+          diffuseColor.rgb *= mix(vec3(1.0), shade * mix(vec3(0.92, 0.98, 0.9), vec3(1.1, 1.05, 0.82), hit * kind), tn);
+        }
+        float gr = texture2D(upStrand, w / 5.0).r * 0.5 + texture2D(upStrand, w.yx / 13.0).g * 0.5 - 0.5;                 // the grain further off
+        diffuseColor.rgb *= 1.0 + tw * (0.34 * gr + 0.22 * (big - 0.5)); }` : ""}
       ${wearK ? `{ // the turf where the field has galloped over it (and a scatter of older marks): hoof prints pressed into
         // the grass, in patches. Two scatterings of prints of different spacing laid over each other, so no grid shows;
         // how many of them are there depends on how much the spot has been run over and on a patchiness of its own.

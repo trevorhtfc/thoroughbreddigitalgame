@@ -60,6 +60,9 @@ function silkTexture(silk, load) {
   return silkCache.get(id);
 }
 
+// (test, 22-24 Dec, only with &weather=crisp) a groomed coat: it mirrors the sky along the top line and the quarters, and the
+// grass underneath, as a racehorse's does; that, not more light, is what shows the muscle.
+const GLOSS = Number(new URLSearchParams(globalThis.location ? location.search : "").get("gloss") || (new URLSearchParams(globalThis.location ? location.search : "").get("weather") === "crisp" ? 1 : 0));
 // Main material: the neutral grey texture, multiplied by the coat and points colours inside their zones; the
 // jockey's face keeps its painting (B zone), shifted to his skin tone. The zones are vertex colours (R coat,
 // G points, B face), so each colour stops exactly at its edge.
@@ -74,7 +77,7 @@ function mainMaterial(src, maps, u, life) {
     Object.assign(shader.uniforms, u);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform vec3 coatCol; uniform vec3 pointsCol; uniform vec3 skinTone;")
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n        roughnessFactor = max(roughnessFactor, 0.58);   // no wet-looking patches (the model's map has the root of the tail and bits of the quarters near mirror-smooth)")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n        roughnessFactor = max(roughnessFactor, " + (GLOSS ? "mix(0.58, 0.44, vColor.r)" : "0.58") + ");   // no wet-looking patches (the model's map has the root of the tail and bits of the quarters near mirror-smooth)")
       .replace("#include <color_fragment>", `
         {
           vec3 zm = vColor.rgb;
@@ -99,9 +102,18 @@ function mainMaterial(src, maps, u, life) {
           #endif${life ? "\n/*LIFE*/" : ""}${debug.zones ? "\n          c = zm;" : ""}
           diffuseColor.rgb = c;
         }`);
+    if (GLOSS) shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `{
+        vec3 gN = inverseTransformDirection(normalize(normal), viewMatrix), gV = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
+        vec3 gR = reflect(-gV, gN); float nv = clamp(dot(gN, gV), 0.0, 1.0), hide = clamp(vColor.r + vColor.g, 0.0, 1.0) * (1.0 - vColor.b);
+        vec3 sky = mix(vec3(0.03, 0.045, 0.015), vec3(0.62, 0.76, 0.95), smoothstep(0.25, 0.85, gR.y));   // dark trees and rail low down, open sky above: the edge between them draws the muscle
+        float f = 0.05 + 0.26 * pow(1.0 - nv, 4.0);
+        float body = smoothstep(-0.55, 0.75, gN.y);                                 // the belly and the insides of the legs in their own shade
+        outgoingLight *= mix(1.0, mix(0.46, 1.0, body), hide * ${GLOSS.toFixed(2)});
+        outgoingLight += sky * f * hide * mix(0.35, 1.0, body) * ${(1.0*1).toFixed(2)} * ${GLOSS.toFixed(2)}; }
+        #include <opaque_fragment>`);
     if (life) Life.patch(shader, life, "main", u);
   };
-  m.customProgramCacheKey = () => "horse-v2-main" + (debug.zones ? "-zones" : "") + (life ? Life.cacheKey() : "");
+  m.customProgramCacheKey = () => "horse-v2-main" + (GLOSS ? "-gloss" + GLOSS : "") + (debug.zones ? "-zones" : "") + (life ? Life.cacheKey() : "");
   return m;
 }
 // Silks: the owner's silks texture, times the fabric creases (vertex colours, jacket and sleeves) and the
