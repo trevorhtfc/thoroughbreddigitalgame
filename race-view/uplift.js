@@ -166,7 +166,7 @@ WEATHER.summer = {
 // horses and silks stand off it, and shade is deep and cool. Here: deeper turf, a clearer sun, real shade, soft clouds, less haze.
 WEATHER.crisp = {
   ...WEATHER.fine, label: "Crisp", tufts: true, sunCol: [1.5, 1.3, 0.96], ambSky: [0.34, 0.41, 0.54], ambGnd: [0.36, 0.35, 0.25],
-  gndSun: [0.74, 0.74, 0.62], gndShade: [0.22, 0.26, 0.32], litTint: [1.06, 1.02, 0.94], shadeTint: [0.84, 0.9, 1.05], rim: 0.24,
+  gndSun: [0.77, 0.80, 0.65], gndShade: [0.22, 0.26, 0.32], litTint: [1.06, 1.02, 0.94], shadeTint: [0.84, 0.9, 1.05], rim: 0.24,
   sky: { horizon: "#eef0e6", mid: "#bcdcec", top: "#74aedb", glow: [0.6, 0.5, 0.34], puffs: true, cover: 0.45, edge: "#ffffff", base: "#dfe6ee", thick: 0.4 },
   haze: [0.24, 140, 1000, 0.3], hazeCol: "#dfe8e6", hazeSun: "#f4ecd8", vivid: [1.12, 1.1], crowdShade: [0.36, 0.41, 0.54], catcher: ["#22332c", 0.55],
   grass: { ...WEATHER.fine.grass, turf: "#84a562", roughA: "#98b56c", roughB: "#b4c480", lawn: "#a0ba76", sand: "#dfc08a", bank: ["#9ab274", "#90aa6a", "#a2b272", "#b8bf80", "#c4c488"] },
@@ -611,10 +611,11 @@ export function patchGround(mat, which) {
         vec2 lean = tv.xz / max(tv.y, 0.05); lean *= min(1.0, 14.0 / max(length(lean), 0.001));
         float upG = (1.0 - onT) * smoothstep(0.0, 0.05, diffuseColor.g - diffuseColor.r) * smoothstep(0.03, 0.1, diffuseColor.g - diffuseColor.b);   // any other grass, as green as it is
         float tw = max(onT, 0.8 * max(hm, upG));
-        float tn = tw * (1.0 - smoothstep(14.0, 42.0, td));
+        vec2 tx = dFdx(w), ty = dFdy(w); float px = abs(tx.x * ty.y - tx.y * ty.x) / max(max(length(tx), length(ty)), 1e-6);   // the ground one dot of the screen covers, its short side: a long lens far off sees the blades too
+        float tn = tw * (1.0 - smoothstep(0.026, 0.078, px));
         float big = texture2D(upNoise, w / 1.7).b * 0.6 + texture2D(upNoise, w / 0.62 + 0.4).g * 0.4;                    // clumps
         if (tn > 0.01) {
-          float H = 0.05 * mix(0.55, 1.35, smoothstep(0.3, 0.7, big)), lod = clamp(log2(td * 0.10), 0.0, 5.0), hit = 0.0, kind = 0.5;
+          float H = 0.05 * mix(0.55, 1.35, smoothstep(0.3, 0.7, big)), lod = clamp(log2(px / 0.0117), 0.0, 5.0), hit = 0.0, kind = 0.5;
           for (int i = 0; i < 9; i++) {
             float hh = 1.0 - (float(i) + 0.5) / 9.0;
             vec4 g = textureLod(upStrand, (w + lean * hh * H) / 1.5, lod);
@@ -625,7 +626,7 @@ export function patchGround(mat, which) {
           diffuseColor.rgb *= mix(vec3(1.0), shade * mix(vec3(0.92, 0.98, 0.9), vec3(1.1, 1.05, 0.82), hit * kind), tn);
         }
         float gr = texture2D(upStrand, w / 5.0).r * 0.5 + texture2D(upStrand, w.yx / 13.0).g * 0.5 - 0.5;                 // the grain further off
-        diffuseColor.rgb *= 1.0 + tw * (0.34 * gr + 0.22 * (big - 0.5)); }` : ""}
+        diffuseColor.rgb *= 1.0 + tw * (mix(0.85, 0.34, tn / max(tw, 0.01)) * gr + mix(0.08, 0.22, tn / max(tw, 0.01)) * (big - 0.5));   /* (further off: grain, not cloud) */ }` : ""}
       ${wearK ? `{ // the turf where the field has galloped over it (and a scatter of older marks): hoof prints pressed into
         // the grass, in patches. Two scatterings of prints of different spacing laid over each other, so no grid shows;
         // how many of them are there depends on how much the spot has been run over and on a patchiness of its own.
