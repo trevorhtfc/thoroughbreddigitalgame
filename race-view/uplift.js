@@ -161,7 +161,7 @@ WEATHER.summer = {
   haze: [0.28, 100, 800, 0.32], catcher: ["#33443c", 0.44],
   grass: { ...WEATHER.fine.grass, turf: "#8fb768", roughA: "#a6c676", roughB: "#c6d488", lawn: "#aecb7e" },
 };
-// A crisp day (TEST, 22 Dec 2026; only by &weather=crisp): the owner sent a clip of a more realistic racing game ("I'm keen we
+// A crisp day (22 to 24 Dec 2026): the owner sent a clip of a more realistic racing game ("I'm keen we
 // don't go too far this way that we lose our stylistic take"). Measured on it: the turf is a third darker than ours, so the
 // horses and silks stand off it, and shade is deep and cool. Here: deeper turf, a clearer sun, real shade, soft clouds, less haze.
 WEATHER.crisp = {
@@ -174,9 +174,20 @@ WEATHER.crisp = {
 // WHICH DAY A RACE GETS: by its going (owner, 14 Nov: "heavy is obviously greyer and quick more summer weather"; and
 // the fair day as the default, which Good ground keeps). The going is on the race view's address (&going=...: the game
 // puts it there as it opens a race, game/js/ui-parts.js and lab.js); &weather=... on the address still names a day outright.
-const DAY_BY_GOING = { Heavy: "rain", Softer: "overcast", Good: "fair", Quicker: "fine", Quick: "summer" };
-const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : DAY_BY_GOING[q.get("going")] || "fair";
+// (24 Dec 2026, owner: "looks a bit crisper which is good": every dry day takes the crisp look; the old fair, fine and
+// summer days are still there by name)
+const DAY_BY_GOING = { Heavy: "rain", Softer: "overcast", Good: "crisp", Quicker: "crispfine", Quick: "crispsummer" };
+// quicker ground: a warmer sun; quick ground: a summer's day, bluer above, the grass a shade drier
+WEATHER.crispfine = { ...WEATHER.crisp, label: "Crisp, fine", sunCol: [1.54, 1.31, 0.93], litTint: [1.08, 1.03, 0.92], hazeSun: "#f6ead0",
+  sky: { ...WEATHER.crisp.sky, cover: 0.49, horizon: "#f3eddc", glow: [0.66, 0.53, 0.33] } };
+WEATHER.crispsummer = { ...WEATHER.crispfine, label: "Crisp, summer", sunCol: [1.6, 1.35, 0.94],
+  sky: { ...WEATHER.crispfine.sky, cover: 0.53, mid: "#b4d9ec", top: "#68a6d8" },
+  grass: { ...WEATHER.crisp.grass, turf: "#8fa864", roughA: "#a5b86e", roughB: "#c2c982", lawn: "#aabd78" } };
+// overcast and rain keep their own soft light and colours, with the same standing grass
+WEATHER.overcast.tufts = WEATHER.rain.tufts = true;
+const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : DAY_BY_GOING[q.get("going")] || "crisp";
 const LOOK = LOOK_ID === "soft" ? { ...LOOKSET.soft, ...WEATHER[WEATHER_ID] } : LOOKSET[LOOK_ID];
+export const gloss = LOOK_ID !== "soft" ? 0 : /^crisp/.test(WEATHER_ID) ? 1 : /overcast|rain/.test(WEATHER_ID) ? 0.55 : 0;   // how much of the sky the horses' coats mirror on this day
 export const weatherId = LOOK_ID === "soft" ? WEATHER_ID : null, weathers = Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.label]));
 // the colours of the grass and leaves (the other looks take the overcast day's, which were the soft look's own)
 const GC = LOOK.grass || WEATHER.overcast.grass;
@@ -206,7 +217,10 @@ const M = 3;                       // metres per pixel of the site map
 const RIDE = 5;                    // the mown verge beside the rail, metres
 const LOW = 24;                    // within this of the rail only low planting (the tracking car films from 12 m inside it)
 const v3 = (a) => new THREE.Vector3(...a), disp = (hex) => { const c = new THREE.Color(hex).convertLinearToSRGB(); return new THREE.Vector3(c.r, c.g, c.b); };
+const TUFT_STEPS = { high: 8, medium: 5, low: 0, lightest: 0 };      // how finely the standing grass is looked for, by picture quality (none: its grain only)
+export const setQuality = (level) => { U.upTuftN.value = Number(q.get("tuftn") || (TUFT_STEPS[level] ?? 5)); };
 const U = {
+  upTuftN: { value: 5 },
   upTime: { value: 0 }, upSite: { value: null }, upNoise: { value: null }, upCrowd: { value: null },
   upArea: { value: new THREE.Vector4() }, upCrowdArea: { value: new THREE.Vector4(0, 0, -1, -1) }, upOff: { value: new THREE.Vector2() },
   upSun: { value: v3(LOOK.sun).normalize() }, upSunCol: { value: v3(LOOK.sunCol) }, upAmbSky: { value: v3(LOOK.ambSky) }, upAmbGnd: { value: v3(LOOK.ambGnd) },
@@ -339,7 +353,7 @@ const fields = (x, z) => {
 };
 
 export function init(ctx) {
-  CTX = ctx;
+  CTX = ctx; setQuality(ctx.quality);
   WEARK = LOOK.brushed && has("wear") ? WEAR_BY_GOING[ctx.going] || WEAR_BY_GOING.Good : null;
   // A course whose stands face the other way (the July Course) keeps its own sun on the other side of the track:
   // the look's sun follows, so it still falls on the stands' fronts and their shadow lies behind them, off the course.
@@ -612,12 +626,13 @@ export function patchGround(mat, which) {
         float upG = (1.0 - onT) * smoothstep(0.0, 0.05, diffuseColor.g - diffuseColor.r) * smoothstep(0.03, 0.1, diffuseColor.g - diffuseColor.b);   // any other grass, as green as it is
         float tw = max(onT, 0.8 * max(hm, upG));
         vec2 tx = dFdx(w), ty = dFdy(w); float px = abs(tx.x * ty.y - tx.y * ty.x) / max(max(length(tx), length(ty)), 1e-6);   // the ground one dot of the screen covers, its short side: a long lens far off sees the blades too
-        float tn = tw * (1.0 - smoothstep(0.026, 0.078, px));
+        float tn = upTuftN < 1.0 ? 0.0 : tw * (1.0 - smoothstep(0.026, 0.078, px));
         float big = texture2D(upNoise, w / 1.7).b * 0.6 + texture2D(upNoise, w / 0.62 + 0.4).g * 0.4;                    // clumps
         if (tn > 0.01) {
           float H = 0.05 * mix(0.55, 1.35, smoothstep(0.3, 0.7, big)), lod = clamp(log2(px / 0.0117), 0.0, 5.0), hit = 0.0, kind = 0.5;
-          for (int i = 0; i < 9; i++) {
-            float hh = 1.0 - (float(i) + 0.5) / 9.0;
+          for (int i = 0; i < 8; i++) {
+            if (float(i) >= upTuftN) break;
+            float hh = 1.0 - (float(i) + 0.5) / upTuftN;
             vec4 g = textureLod(upStrand, (w + lean * hh * H) / 1.5, lod);
             float bl = g.r * 0.7 + g.g * 0.3;
             if (bl > 0.52 + 0.42 * hh) { hit = hh; kind = g.b; break; }
@@ -625,8 +640,16 @@ export function patchGround(mat, which) {
           float shade = mix(0.62, 1.24, smoothstep(0.0, 0.75, hit)) * mix(0.86, 1.14, kind);
           diffuseColor.rgb *= mix(vec3(1.0), shade * mix(vec3(0.92, 0.98, 0.9), vec3(1.1, 1.05, 0.82), hit * kind), tn);
         }
+        { // the grain as it is seen from above or through a long lens: the same speckle, drawn at whatever size a couple of
+          // dots of the screen cover, so it is never a blur and never too fine to hold still. Gone by the far distance.
+          float ga = tw * smoothstep(0.008, 0.022, px) * (1.0 - smoothstep(0.12, 0.45, px));
+          if (ga > 0.01) {
+            float oc = log2(max(px, 0.004) / 0.0117) + 1.15, o0 = floor(oc), c0 = 1.5 * exp2(o0), c1 = c0 * 2.0;
+            vec4 s0 = textureGrad(upStrand, w / c0, tx / c0, ty / c0), s1 = textureGrad(upStrand, w / c1 + 0.31, tx / c1, ty / c1);
+            float g = mix(s0.r * 0.6 + s0.g * 0.4, s1.r * 0.6 + s1.g * 0.4, oc - o0) - 0.5;
+            diffuseColor.rgb *= 1.0 + ga * 1.15 * g * mix(vec3(1.0), vec3(1.08, 1.0, 0.8), step(0.0, g)); } }
         float gr = texture2D(upStrand, w / 5.0).r * 0.5 + texture2D(upStrand, w.yx / 13.0).g * 0.5 - 0.5;                 // the grain further off
-        diffuseColor.rgb *= 1.0 + tw * (mix(0.85, 0.34, tn / max(tw, 0.01)) * gr + mix(0.08, 0.22, tn / max(tw, 0.01)) * (big - 0.5));   /* (further off: grain, not cloud) */ }` : ""}
+        diffuseColor.rgb *= 1.0 + tw * (mix(0.85, 0.34, tn / max(tw, 0.01)) * gr + 0.09 * (big - 0.5));   /* (further off: grain, not cloud) */ }` : ""}
       ${wearK ? `{ // the turf where the field has galloped over it (and a scatter of older marks): hoof prints pressed into
         // the grass, in patches. Two scatterings of prints of different spacing laid over each other, so no grid shows;
         // how many of them are there depends on how much the spot has been run over and on a patchiness of its own.
@@ -672,7 +695,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join(""), (sh) => {
     Object.assign(sh.uniforms, U);
-    if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand;"); }
+    if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand; uniform float upTuftN;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };
       // (the layer stands this much above the ground: nothing at the bank's foot, nothing far from the camera)

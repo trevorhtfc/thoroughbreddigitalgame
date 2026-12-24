@@ -60,9 +60,11 @@ function silkTexture(silk, load) {
   return silkCache.get(id);
 }
 
-// (test, 22-24 Dec, only with &weather=crisp) a groomed coat: it mirrors the sky along the top line and the quarters, and the
+// (24 Dec, on the days uplift.js -> gloss names) a groomed coat: it mirrors the sky along the top line and the quarters, and the
 // grass underneath, as a racehorse's does; that, not more light, is what shows the muscle.
-const GLOSS = Number(new URLSearchParams(globalThis.location ? location.search : "").get("gloss") || (new URLSearchParams(globalThis.location ? location.search : "").get("weather") === "crisp" ? 1 : 0));
+const GLOSS_Q = new URLSearchParams(globalThis.location ? location.search : "").get("gloss");   // checking aid: &gloss=0..1
+let GLOSS = Number(GLOSS_Q || 0);
+export const setGloss = (k) => { if (GLOSS_Q === null) GLOSS = k; };      // the day says how much (uplift.js -> gloss); before any horse is made
 // Main material: the neutral grey texture, multiplied by the coat and points colours inside their zones; the
 // jockey's face keeps its painting (B zone), shifted to his skin tone. The zones are vertex colours (R coat,
 // G points, B face), so each colour stops exactly at its edge.
@@ -109,7 +111,7 @@ function mainMaterial(src, maps, u, life) {
         float f = 0.05 + 0.26 * pow(1.0 - nv, 4.0);
         float body = smoothstep(-0.55, 0.75, gN.y);                                 // the belly and the insides of the legs in their own shade
         outgoingLight *= mix(1.0, mix(0.46, 1.0, body), hide * ${GLOSS.toFixed(2)});
-        outgoingLight += sky * f * hide * mix(0.35, 1.0, body) * ${(1.0*1).toFixed(2)} * ${GLOSS.toFixed(2)}; }
+        outgoingLight += sky * f * hide * mix(0.35, 1.0, body) * ${GLOSS.toFixed(2)}; }
         #include <opaque_fragment>`);
     if (life) Life.patch(shader, life, "main", u);
   };

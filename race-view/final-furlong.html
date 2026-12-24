@@ -411,6 +411,7 @@ const MINI = new URLSearchParams(location.search).has("mini") ? await import("./
 // look before it, exactly; ?uplift=afternoon|golden|storm|mist|table are the earlier tests.
 const UPLIFT = new URLSearchParams(location.search).get("uplift") === "off" ? null : await import("./uplift.js");
 const SOFT = !!UPLIFT && UPLIFT.lookId === "soft";
+if (SOFT) HorseV2.setGloss(UPLIFT.gloss);
 // The race engine (race-engine/ in the repo; a copy lives in assets/engine/): it decides the race, the view plays it back.
 import { runRace } from "./assets/engine/engine.js";
 import { randomField } from "./assets/engine/field.js";
@@ -2974,6 +2975,7 @@ syncQuality();
 
 function applyQuality(level) {
   qLevel = level;
+  if (UPLIFT) UPLIFT.setQuality(level);
   const Q = QUALITY[level];
   renderer.setPixelRatio(Q.scale);
   const shadowsOn = Q.shadow > 0 && diag.shadows !== false;
