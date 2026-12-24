@@ -184,7 +184,14 @@ WEATHER.crispsummer = { ...WEATHER.crispfine, label: "Crisp, summer", sunCol: [1
   sky: { ...WEATHER.crispfine.sky, cover: 0.53, mid: "#b4d9ec", top: "#68a6d8" },
   grass: { ...WEATHER.crisp.grass, turf: "#8fa864", roughA: "#a5b86e", roughB: "#c2c982", lawn: "#aabd78" } };
 // overcast and rain keep their own soft light and colours, with the same standing grass
-WEATHER.overcast.tufts = WEATHER.rain.tufts = true;
+// (24 Dec, after the owner on the live game: "It doesn't look much different": the soft days had been left too pale) A grey
+// sky still, but with cloud you can see, deeper wet grass and proper soft shade under the horses, people and trees
+Object.assign(WEATHER.overcast, { tufts: true, gndSun: [0.76, 0.79, 0.72], gndShade: [0.5, 0.55, 0.57], litTint: [1.02, 1.01, 0.98], shadeTint: [0.9, 0.94, 1.0], rim: 0.1,
+  vivid: [1.2, 1.14], crowdShade: [0.5, 0.54, 0.62], catcher: ["#26352e", 0.44], haze: [0.36, 90, 800, 0.05],
+  sky: { ...WEATHER.overcast.sky, horizon: "#e6e8e0", mid: "#cdd6d8", top: "#a9b9c1", puffs: true, cover: 0.4, edge: "#eef0ec", base: "#c9d1d4", thick: 0.5 },
+  grass: { ...WEATHER.overcast.grass, turf: "#7ca361", roughA: "#8bb16c", roughB: "#a6c07c", lawn: "#97b878" } });
+Object.assign(WEATHER.rain, { tufts: true, gndSun: [0.68, 0.71, 0.69], gndShade: [0.48, 0.53, 0.56], shadeTint: [0.9, 0.94, 1.0], crowdShade: [0.5, 0.55, 0.62], catcher: ["#26322f", 0.34],
+  haze: [0.6, 50, 480, 0.0], sky: { ...WEATHER.rain.sky, puffs: true, cover: 0.38, edge: "#c3cbcc", base: "#9aa5aa", thick: 0.5 } });
 const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : DAY_BY_GOING[q.get("going")] || "crisp";
 const LOOK = LOOK_ID === "soft" ? { ...LOOKSET.soft, ...WEATHER[WEATHER_ID] } : LOOKSET[LOOK_ID];
 export const gloss = LOOK_ID !== "soft" ? 0 : /^crisp/.test(WEATHER_ID) ? 1 : /overcast|rain/.test(WEATHER_ID) ? 0.55 : 0;   // how much of the sky the horses' coats mirror on this day

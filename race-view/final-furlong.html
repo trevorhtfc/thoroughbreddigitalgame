@@ -2040,8 +2040,8 @@ const FULLER = params.get("fuller") !== "0";
 // as a few eight-sided rings. About a quarter of its triangles, so a full stand costs what the thin one did.
 function tinyFigure(geo) {
   const P = geo.attributes.position, A = geo.attributes.aPart, N = 7, pos = [], nor = [], part = [], idx = [];
-  const loft = (k, levels, from) => {
-    const V = []; for (let i = 0; i < P.count; i++) if (Math.round(A.getX(i)) === k && P.getY(i) >= from) V.push([P.getX(i), P.getY(i), P.getZ(i)]);
+  const loft = (k, levels, from, to = 9, leg = 0) => {
+    const V = []; for (let i = 0; i < P.count; i++) if (Math.round(A.getX(i)) === k && P.getY(i) >= from && P.getY(i) <= to && P.getX(i) * leg >= 0) V.push([P.getX(i), P.getY(i), P.getZ(i)]);
     if (V.length < 6) return;
     const y0 = Math.min(...V.map((v) => v[1])), y1 = Math.max(...V.map((v) => v[1])), H = y1 - y0 || 0.01, base = pos.length / 3;
     const at = (t) => { const y = y0 + H * t; let w = H * 0.09, S = []; while (S.length < 4 && w < H * 2) { S = V.filter((v) => Math.abs(v[1] - y) <= w); w *= 1.5; }
@@ -2052,7 +2052,8 @@ function tinyFigure(geo) {
     for (let l = 0; l + 1 < R.length; l++) for (let a = 0; a < N; a++) { const p = base + l * N + a, q = base + l * N + (a + 1) % N; idx.push(p, p + N, q, q, p + N, q + N); }
     for (let a = 0; a < N; a++) idx.push(base + (R.length - 1) * N + a, top, base + (R.length - 1) * N + (a + 1) % N);
   };
-  loft(0, [0, 0.3, 0.62, 0.84, 1], -1); loft(1, [0, 0.5, 1], 1.25); loft(2, [0, 0.14, 0.3, 1], 1.25);
+  loft(0, [0, 0.3, 0.62, 0.84, 1], -1); loft(3, [0, 1], -1, 0.95, 1); loft(3, [0, 1], -1, 0.95, -1);      // (the gents' trousers, a leg each)
+  loft(1, [0, 0.5, 1], 1.25); loft(2, [0, 0.14, 0.3, 1], 1.25);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1)); g.setIndex(idx);
   return g;
@@ -2098,11 +2099,12 @@ function buildCrowd(gltf, data, pieceAt) {
   // the stand's verandas, balconies, galleries and steps (areas relative to the clock tower on the front line)
   for (const a of data.areas || []) {
     if (a.kind === "lawn_front_line" || (SKITTLES && a.kind === "steps")) continue;
-    const rows = a.z1 - a.z0 < 1.4 ? 1 : 2;
+    // (24 Dec 2026: the stand full: every floor three deep where there's room, its rows all but complete; the steps as they were)
+    const full = FULLER && a.kind !== "steps", rows = a.z1 - a.z0 < 1.4 ? 1 : full ? Math.min(3, 1 + Math.floor((a.z1 - a.z0 - 0.5) / 0.75)) : 2;
     for (let r = 0; r < rows; r++) {
       const lz = a.z0 + 0.15 + r * 0.75;
-      for (let x = a.x0; x < a.x1; x += 0.62) {
-        if (rnd() >= (a.kind === "steps" ? 0.35 : a.kind === "terrace" ? 0.85 : r === 0 ? 0.78 : 0.4)) continue;
+      for (let x = a.x0; x < a.x1; x += full ? 0.56 : 0.62) {
+        if (rnd() >= (full ? 0.95 : a.kind === "steps" ? 0.35 : a.kind === "terrace" ? 0.85 : r === 0 ? 0.78 : 0.4)) continue;
         let y = a.floor;
         if (a.kind === "steps") y = 3.0 * (lz - a.z0 + 0.3) / (a.z1 - a.z0 + 0.6);
         add(x + (rnd() - 0.5) * 0.2, y, FRONT + lz);
@@ -2333,7 +2335,7 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
     if (near) return 1;
     if (!FULLER) return dd < CROWD.thinFrom ? 2 : 3;
     // a person this small on the screen (a share of the picture's height) takes the turned figure, however long the lens
-    return 1.8 / (2 * Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)) < CROWD.tinyAt ? (dd < 420 ? 4 : 5) : 2;
+    return 1.8 / (2 * Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)) < (CROWD.share < 0.6 ? 1.7 : 1) * CROWD.tinyAt ? (dd < 420 ? 4 : 5) : 2;
   };
   const plan = CROWD.figs.map((F) => F.cells.map((c) => {
     const a = lod(c, cam, _fr), b = cam2 ? lod(c, cam2, _fr2) : 0;
@@ -2347,7 +2349,7 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
     F.cells.forEach((c, ci) => {
       const lod = plan[fi][ci];
       if (!lod) return;
-      const take = Math.round(c.count * (lod === 4 ? Math.min(1, CROWD.share * 1.4) : lod === 5 ? CROWD.share * 0.6 : CROWD.share * (lod === 3 ? CROWD.thin : 1)));
+      const take = Math.round(c.count * (FULLER ? Math.min(1, CROWD.share * 1.45) * (lod === 5 ? 0.6 : 1) : CROWD.share * (lod === 3 ? CROWD.thin : 1)));
       if (!take) return;
       const L = lod === 3 ? 2 : lod === 5 ? 4 : lod, T = L === 1 ? F.near : L === 4 ? F.tiny : F.far, at = k[L];
       T.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * at);

@@ -135,6 +135,21 @@ def _versioned(page):
         if not f.exists(): return m.group(0)
         return f'{m.group(1)}="{m.group(2)}?v={hashlib.sha1(f.read_bytes()).hexdigest()[:10]}"'
     page.write_text(re.sub(r'\b(href|src)="((?![a-z]+:|//)[\w./-]+\.(?:css|js))"', mark, t), encoding="ascii")
+# The race view's own parts are fetched by import, not by a script tag, so the marks above missed them (owner, 24 Dec: the new
+# look was live and "doesn't look much different"). Marked the same way, the inner files first, so a change in one carries out.
+_done = {}
+def _mark_modules(f, busy=()):
+    f = f.resolve()
+    if f in _done or f in busy: return
+    t = f.read_text(encoding="ascii")
+    def mark(m):
+        g = (f.parent / m.group(2)).resolve()
+        if not g.exists() or g in busy or g == f: return m.group(0)
+        _mark_modules(g, (*busy, f))
+        return f'{m.group(1)}{m.group(2)}?v={hashlib.sha1(g.read_bytes()).hexdigest()[:10]}"'
+    f.write_text(re.sub(r'(\bfrom\s*"|\bimport\s*\(\s*"|\bimport\s*")(\.{1,2}/[\w./-]+\.js)"', mark, t), encoding="ascii")
+    _done[f] = True
+if (out / "final-furlong.html").exists(): _mark_modules(out / "final-furlong.html")
 for _p in ["index.html", "final-furlong.html", "card.html", "lab.html"]:
     if (out / _p).exists(): _versioned(out / _p)
 size = sum(d.stat().st_size for _, d in take)
