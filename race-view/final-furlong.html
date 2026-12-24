@@ -289,6 +289,8 @@ body.pre .dock { display: none; }
   .in-game .plate .togo { padding-left: 8px; flex: none; }
   .in-game .plate .snd { flex: none; }
 }
+#cams { flex-wrap: wrap; }
+#cams button { white-space: nowrap; }   /* (24 Dec: seven cameras now; the names stay on one line) */
 </style>
 
 <canvas id="scene"></canvas>
@@ -2660,21 +2662,23 @@ function fieldCam(now, c, R, id) {
   // its lane while that stays clear, and drifts across, never jumps. Boxed in on every side, it lifts a little instead.
   const S = state.ride && !snap ? state.ride : (state.ride = { v: null, y: c.height, side: 1 });
   const edge = HALF_W - 0.9, room = (v) => { let g = 9; for (const h of now) if (h[0] > e - 3.4 && h[0] < e + 3.2) g = Math.min(g, Math.abs(h[1] - v)); return g; };
+  // (held upright the picture is too narrow to swing wide: there it rides higher, above the jockeys behind, and straight behind the horse)
+  const tall = camera.aspect < 1, base = tall ? c.height + 0.95 : c.height;
   let best = null, bc = 1e9;
-  for (const off of [c.side, -c.side, c.side * 1.8, -c.side * 1.8, c.side * 2.7, -c.side * 2.7]) {
+  for (const off of tall ? [0.5, -0.5] : [c.side, -c.side, c.side * 1.8, -c.side * 1.8, c.side * 2.7, -c.side * 2.7]) {
     const v = THREE.MathUtils.clamp(me[1] + off, -edge, edge), g = room(v);
     const cost = Math.abs(off) + (Math.sign(off) === S.side ? 0 : 1.2) + (g < 1.2 ? (1.2 - g) * 12 : 0);
     if (cost < bc) { bc = cost; best = { v, g, side: Math.sign(off) }; }
   }
   S.side = best.side;
-  const y = c.height + 0.9 * THREE.MathUtils.clamp(1.3 - room(S.v === null ? best.v : S.v), 0, 1);
+  const y = base + (tall ? 0.2 : 0.9) * THREE.MathUtils.clamp(1.3 - room(S.v === null ? best.v : S.v), 0, 1);
   // and it looks a little towards the runners up ahead, so they sit in the picture and not at its edge
-  const up = now.filter((h) => h !== me && h[0] > u - 2 && h[0] < u + 30), tall = camera.aspect < 1;
+  const up = now.filter((h) => h !== me && h[0] > u - 2 && h[0] < u + 30);
   const lv = up.length ? me[1] + (up.reduce((a, h) => a + h[1], 0) / up.length - me[1]) * 0.7 : me[1];
   if (S.v === null) { S.v = best.v; S.y = y; S.lv = lv; }
   S.lv += (lv - S.lv) * (1 - Math.exp(-dt * 0.8));
   S.v += (best.v - S.v) * (1 - Math.exp(-dt * 1.1)); S.y += (y - S.y) * (1 - Math.exp(-dt * 2.0));
-  const [ex, ez] = toWorld(e, S.v, true), [lx, lz] = toWorld(u + c.look, S.lv * 0.8 + me[1] * 0.2, true);
+  const [ex, ez] = toWorld(e, S.v, true), [lx, lz] = toWorld(u + c.look, tall ? S.lv * 0.35 + me[1] * 0.65 : S.lv * 0.8 + me[1] * 0.2, true);
   return { eye: new THREE.Vector3(ex, S.y, ez), look: new THREE.Vector3(lx, tall ? -1.6 : 1.0, lz), fov: tall ? 64 : R[1], id };   // (held upright: tipped down, less sky)
 }
 function cameraTarget(now) {
