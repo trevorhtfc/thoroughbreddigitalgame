@@ -193,11 +193,13 @@ WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0
 // and textures that just still doesnt feel of the high quality that im after"). Only by name: &surf=1&weather=goldmist and so on.
 // grade: saturation, warmth, hue, brightness, contrast. bounce: the light the sunny ground throws up on people and boards.
 // The day for the step-by-step test (&deep=...): a low sun ahead of the field, clear enough air to see the stands, real darks.
-WEATHER.deep = { ...WEATHER.real, label: "Step by step", sun: [-0.84, 0.36, -0.40], exposure: 1.04, sunCol: [3.0, 2.05, 1.12], ambSky: [0.20, 0.245, 0.35], ambGnd: [0.22, 0.19, 0.115],
-  gndSun: [1.06, 0.93, 0.56], gndShade: [0.175, 0.20, 0.165], litTint: [1.12, 1.02, 0.86], shadeTint: [0.80, 0.86, 1.05], rim: 1.25,
-  sky: { ...WEATHER.real.sky, horizon: "#ecd3ae", mid: "#a9bfca", top: "#4d81ae", glow: [0.75, 0.52, 0.27], cover: 0.40, edge: "#fff6e6", base: "#a9b3bd", thick: 0.8 },
-  haze: [0.42, 70, 460, 0.6], hazeTop: 0.9, hazeCol: "#bfcacb", hazeSun: "#f0d3a0", grass: { ...WEATHER.real.grass, turf: "#668f50" }, grade: [1.10, 0.02, -1, 1.05, 1.15], bounce: 1.0,
-  air: [0.22, 0.27, 0.34], sunny: [1.75, 1.25, 0.70], thick: 0.0022 };
+// (26 Dec, 21:19, the owner on the clip: "the light is a bit too yellow and could be a little crisper": whiter sun, clear blue-white
+// horizon, about half the haze and dust, less glow, tighter shadows)
+WEATHER.deep = { ...WEATHER.real, label: "Step by step", sun: [-0.84, 0.36, -0.40], exposure: 1.06, sunCol: [2.80, 2.42, 1.86], ambSky: [0.20, 0.25, 0.36], ambGnd: [0.205, 0.20, 0.155],
+  gndSun: [0.99, 0.965, 0.72], gndShade: [0.165, 0.20, 0.19], litTint: [1.06, 1.02, 0.95], shadeTint: [0.80, 0.87, 1.04], rim: 1.1,
+  sky: { ...WEATHER.real.sky, horizon: "#dbe5e8", mid: "#a3c3da", top: "#3f7cb6", glow: [0.62, 0.56, 0.45], cover: 0.40, edge: "#fffdf8", base: "#aab6c3", thick: 0.8 },
+  haze: [0.32, 90, 560, 0.4], hazeTop: 0.9, hazeCol: "#c2d2db", hazeSun: "#e3e6e2", grass: { ...WEATHER.real.grass, turf: "#668f50" }, grade: [1.10, 0.0, -1, 1.05, 1.15], bounce: 1.0,
+  air: [0.24, 0.28, 0.34], sunny: [1.42, 1.32, 1.14], thick: 0.0012 };
 WEATHER.goldmist = { ...WEATHER.real, label: "Golden haze", sun: [-0.86, 0.30, -0.40], exposure: 1.06, sunCol: [2.9, 1.85, 0.92], ambSky: [0.27, 0.275, 0.34], ambGnd: [0.27, 0.215, 0.135],
   gndSun: [1.0, 0.85, 0.50], gndShade: [0.235, 0.235, 0.185], litTint: [1.12, 1.0, 0.83], shadeTint: [0.90, 0.89, 0.99], rim: 1.2,
   sky: { ...WEATHER.real.sky, horizon: "#f5e5cb", mid: "#dcd6c8", top: "#93b0c6", glow: [0.85, 0.58, 0.32], cover: 0.42, edge: "#fff4e0", base: "#cfc6ba", thick: 0.6 },

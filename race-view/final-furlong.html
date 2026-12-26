@@ -2201,6 +2201,7 @@ function buildCrowd(gltf, data, pieceAt) {
     const e = TRACKSIDE.plan(RAIL_BAYS, spots, { groundY, inKit });
     if (e.gone.size) { let k = 0; for (const sp of spots) if (!e.gone.has(sp)) spots[k++] = sp; spots.length = k; }
     BUILDING.push(TRACKSIDE.build(e.units, { scene, groundY, texLoader, real: !!SFX, name: params.get("coursename") || COURSE_NAME }).then((o) => LAYERS.rails.push(...o)));
+    if (KIT) BUILDING.push(TRACKSIDE.winningLine(KIT, { scene, groundY, real: !!SFX, name: params.get("coursename") || COURSE_NAME }).then((o) => LAYERS.buildings.push(o)));
     console.log("trackside:", e.units.length, "hoardings,", e.moved, "people stood back,", e.gone.size, "left out");
   }
   // A fuller crowd (24 Dec 2026, from the owner's clip of another game, whose stand is packed solid; ?fuller=0 for the
@@ -2291,6 +2292,7 @@ function buildCrowd(gltf, data, pieceAt) {
       sphere.radius += 2.5; sphere.center.y += 0.9;
       F.cells.push({ start, count: list.length, sphere });
     }
+    const LIMB = (n) => (n.endsWith("_h") ? 0.25 : n.endsWith("_cr") ? 0.42 : n.endsWith("_cl") ? 0.44 : n.endsWith("_w") ? 0.47 : 0);      // (heads turn, hands clap, arms wave)
     // One mesh per figure for each level of detail, its parts merged and told apart by aPart (0 clothes,
     // 1 skin, 2 hat, 3 trim, 4 hair); the light one, for far off, has about a third of the triangles.
     const partsOf = (ob) => meshesOf(ob).map((p) => {
@@ -2301,9 +2303,9 @@ function buildCrowd(gltf, data, pieceAt) {
       const mn = p.material.name;
       // the natural racegoers' fixed parts: 5 shirt, 6 shoes, 7 morning trousers, 8 pale trousers and ladies' shoes, 9 suit trousers
       const fixed = ["fig_shirt", "fig_shoe", "fig_grey", "fig_stone", "fig_suit"].findIndex((k) => mn.includes(k));
-      if (fixed >= 0) return [g, 5 + fixed + (mn.endsWith("_h") ? 0.25 : 0)];
+      if (fixed >= 0) return [g, 5 + fixed + LIMB(mn)];
       // (set 14: 10 lips, 11 a dress, in the coat's colour but with its own prints; a quarter more on anything that turns with the head)
-      if (NATURAL) return [g, ["main", "skin", "hat", "trim", "hair", "", "", "", "", "", "lip", "frock"].findIndex((k) => k && mn.includes("fig_" + k)) + (mn.endsWith("_h") ? 0.25 : 0)];
+      if (NATURAL) return [g, ["main", "skin", "hat", "trim", "hair", "", "", "", "", "", "lip", "frock"].findIndex((k) => k && mn.includes("fig_" + k)) + LIMB(mn)];
       return [g, [["clothes", "fig_main"], ["skin"], ["hat"], ["trim"], ["hair"]].findIndex((ks) => ks.some((k) => mn.includes(k)))];
     });
     const parts = partsOf(fig);
@@ -2364,7 +2366,12 @@ function crowdMaterial() {
           turnA *= fract(aPart) > 0.1 && fract(aPart) < 0.4 ? 1.0 : 0.32 * smoothstep(0.85, 1.35, position.y); }
         float tC = cos(turnA), tS = sin(turnA); objectNormal.xz = mat2(tC, -tS, tS, tC) * objectNormal.xz;` : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
-        ${NATURAL ? "transformed.xz = mat2(tC, -tS, tS, tC) * transformed.xz;" : ""}
+        ${NATURAL ? `{ // (26 Dec 2026) as the field comes by, those with their hands together clap and those with an arm up wave; before and after, they hold still
+          float lm = fract(aPart), ls = fract(sin(dot(instanceMatrix[3].xz, vec2(27.17, 61.73))) * 15731.743), ax = instanceMatrix[3].x;
+          float ab = smoothstep(80.0, 25.0, abs(ax - clamp(ax, uPack.x, uPack.y))) * smoothstep(60.0, 30.0, abs(instanceMatrix[3].z - uLeader.y)) * step(0.12, ls);
+          if (lm > 0.405 && lm < 0.45) { float cl = 0.5 - 0.5 * cos(uTime * (17.0 + 6.0 * ls) + ls * 50.0); transformed.x += (lm < 0.43 ? 1.0 : -1.0) * ab * smoothstep(0.07, 0.25, -position.z) * (0.115 * pow(cl, 0.8)); transformed.y += ab * 0.02 * cl * smoothstep(0.07, 0.25, -position.z); }
+          if (lm > 0.45 && lm < 0.49) { float wv = smoothstep(1.32, 1.86, position.y), wa = uTime * (5.5 + 2.5 * ls) + ls * 40.0; transformed.x += ab * wv * 0.13 * sin(wa); transformed.y -= ab * wv * 0.035 * (1.0 - cos(2.0 * wa)) * 0.5; transformed.z -= ab * wv * 0.05 * sin(wa * 0.5); } }
+        transformed.xz = mat2(tC, -tS, tS, tC) * transformed.xz;` : ""}
         vManH = transformed.y;
         vPartCol = aPart < 0.5 ? aC0 : aPart < 1.5 ? aC1 : aPart < 2.5 ? aC2 : aPart < 3.5 ? aC3 : aPart < 4.5 ? aC4
           : aPart < 5.5 ? vec3(0.80, 0.78, 0.73) : aPart < 6.5 ? vec3(0.020, 0.017, 0.015) : aPart < 7.5 ? vec3(0.162, 0.168, 0.195) : aPart < 8.5 ? vec3(0.62, 0.56, 0.44) : aPart < 9.5 ? aC0 * 0.72 : aPart < 10.5 ? aC1 * vec3(0.74, 0.50, 0.47) : aC0;   // (shirt, shoes, morning grey, stone, suit)
@@ -4119,8 +4126,9 @@ function frame() {
   if (UPLIFT) UPLIFT.update(params.has("still") ? state.t : performance.now() / 1000, camera);
   BUNTING_T.value = CROWD.uniforms.uTime.value = params.has("still") ? state.t : performance.now() / 1000;   // (?still=1: the race clock, so stepped frames make a true film)
   CROWD.uniforms.uLeader.value.set(leaderXw, leaderZ);
+  if (runners.length) TRACKSIDE.raceTime(state.t, leader >= DIST, state.phase, () => { let a = Math.max(0, state.t - 60), b = state.t; for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (Math.max(...sample(m).map((o) => o[0])) >= DIST) b = m; else a = m; } return b; });      // (the clock on the board by the post: running, then stopped as the winner crosses)
   if (SFX && SFX.DEEP) { HOOVES.length = 0; for (const o of now) { const [x, z] = toWorld(o[0], o[1]), [x2, z2] = toWorld(o[0] + 2, o[1]), L = Math.hypot(x2 - x, z2 - z) || 1; HOOVES.push([x, z, (x2 - x) / L, (z2 - z) / L]); } }
-  if (NATURAL) { let a = 1e9, b = -1e9; for (const o of now) { a = Math.min(a, o[0]); b = Math.max(b, o[0]); } if (a <= b) CROWD.uniforms.uPack.value.set(a, b); }
+  if (NATURAL) { let a = 1e9, b = -1e9; for (const o of now) { const x = toWorld(o[0], o[1])[0]; a = Math.min(a, x); b = Math.max(b, x); } if (a <= b) CROWD.uniforms.uPack.value.set(a, b); }
   camera.updateMatrixWorld();
   const tCrowd = performance.now();
   updateCrowd(camera, TV.on ? TV.cam : null);

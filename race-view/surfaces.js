@@ -53,7 +53,7 @@ export function kindOf(mat, kind = "") {
   if (/glass/.test(n)) return "glass";
   if (/roof/.test(n)) return "roof";
   if (/iron|steel|metal|gilt|finial|tyre|hub|_dark|sp_frame/.test(n)) return "metal";
-  if (/canvas|stripe|flag$|skirt|balloon|acc_/.test(n)) return "canvas";
+  if (/canvas|stripe|skirt|balloon|acc_/.test(n)) return "canvas";
   if (/wall|podium/.test(n)) return "render";
   if (/steps|deck/.test(n)) return "stone";
   if (/rail_white/.test(n)) return "rail";

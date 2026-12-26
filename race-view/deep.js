@@ -18,7 +18,7 @@ export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { v
 export const SOFT = `
   float sfSoftSun(vec3 p, float jit) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; float dot1 = min(0.75 * length(fwidth(s.xy)), 0.003); if (s.x < 0.01 || s.x > 0.99 || s.y < 0.01 || s.y > 0.99 || s.z > 1.0) return 1.0;
     float zr = s.z - 0.0006, bz = 0.0, bn = 0.0; for (int i = 0; i < 20; i++) { float a = (float(i) + jit) * 2.39996, r = i < 9 ? sqrt((float(i) + 0.5) / 9.0) * 0.0013 : sqrt((float(i) - 8.0) / 11.0) * 0.0050; float d = unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r)); if (d < zr) { bz += d; bn += 1.0; } }
-    if (bn < 0.5) return 1.0; float far = (zr - bz / bn) * 399.0, w = clamp(far * 0.042 / 90.0, max(0.00060, dot1), 0.0050), l = 0.0;
+    if (bn < 0.5) return 1.0; float far = (zr - bz / bn) * 399.0, w = clamp(far * 0.026 / 90.0, max(0.00060, dot1), 0.0050), l = 0.0;
     for (int i = 0; i < 22; i++) { float a = (float(i) + jit) * 2.39996, r = sqrt((float(i) + 0.5) / 22.0) * w; l += step(zr, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r))); }
     float e = min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)); return mix(1.0, l / 22.0, smoothstep(0.01, 0.06, e) * smoothstep(0.0, 2.0, bn)); }`;
 export const JIT = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))";
@@ -35,8 +35,8 @@ export const TURF_HEAD = `uniform float sfK;
 export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, amt = mix(0.07, 1.0, 1.0 - smoothstep(0.008, 0.030, gd * sfK));      // (bold underfoot, gentler from a TV camera: a well-kept course, not camouflage)
     float mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r, sm1 = sfT(w, 0.37, gd).r, fin = sfT(w, 1.7, gd).r, stk = sfT(w * vec2(0.22, 1.0), 0.55, gd).r;
     vec3 g0 = diffuseColor.rgb, c = g0; float L0 = dot(c, UPLUM);
-    c *= mix(vec3(1.0), mix(vec3(0.68, 0.76, 0.64), vec3(1.20, 1.12, 0.92), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)), 0.18 + 0.67 * amt);                    // lush and tired ground, in big soft shapes
-    c = mix(c, L0 * vec3(1.75, 1.36, 0.62), 0.42 * amt * smoothstep(0.58, 0.78, mid * 0.45 + sm1 * 0.55));                               // dry, strawy patches
+    c *= mix(vec3(1.0), mix(vec3(0.68, 0.76, 0.64), vec3(1.15, 1.12, 0.98), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)), 0.18 + 0.67 * amt);                    // lush and tired ground, in big soft shapes
+    c = mix(c, L0 * vec3(1.62, 1.34, 0.72), 0.36 * amt * smoothstep(0.58, 0.78, mid * 0.45 + sm1 * 0.55));                               // dry, strawy patches
     c = mix(c, c * vec3(0.46, 0.66, 0.42), 0.45 * amt * smoothstep(0.58, 0.74, sfT(w + 37.0, 0.21, gd).r));                                // clover and thicker growth
     c *= mix(1.0, 0.74 + 0.52 * fin, amt);
     // worn most where they race: near either rail, in streaks along the course
@@ -71,7 +71,7 @@ export const WEAR = !D(1) ? {} : {
     c *= vec3(1.14, 1.25, 1.42) * mix(vec3(0.93, 0.92, 0.89), vec3(1.06, 1.05, 1.03), pt); c = mix(c, c * vec3(0.66, 0.64, 0.60), 0.34 * smoothstep(0.50, 0.76, rn * 0.6 + r2 * 0.4) * vert);
     }`,
   roof: `{ float rn = texture2D(sfTex, u * vec2(0.8, 0.06)).r, ru = texture2D(sfTex, u * 0.5 + 0.2).r * 0.6 + texture2D(sfTex, u * 2.4).r * 0.4; c *= mix(vec3(0.76, 0.76, 0.74), vec3(1.06), rn); c = mix(c, vec3(0.30, 0.15, 0.075) * (0.7 + 0.6 * ru), 0.16 * smoothstep(0.60, 0.75, ru)); }`,
-  canvas: `{ float st = texture2D(sfTex, u * 0.19 + 0.1).r * 0.6 + texture2D(sfTex, u * 0.8).r * 0.4, rn = texture2D(sfTex, u * vec2(1.4, 0.16)).r; c *= mix(vec3(0.74, 0.71, 0.63), vec3(1.05), st); c = mix(c, c * vec3(0.60, 0.55, 0.44), 0.5 * smoothstep(0.55, 0.78, rn)); }`,
+  canvas: `{ float st = texture2D(sfTex, u * 0.19 + 0.1).r * 0.6 + texture2D(sfTex, u * 0.8).r * 0.4, rn = texture2D(sfTex, u * vec2(1.4, 0.16)).r; c *= mix(vec3(0.88, 0.87, 0.84), vec3(1.04), st); c = mix(c, c * vec3(0.78, 0.75, 0.69), 0.35 * smoothstep(0.58, 0.80, rn)); }`,
   stone: `{ float st = texture2D(sfTex, u * 0.23).r, sp2 = texture2D(sfTex, u * 1.1 + 0.4).r; c *= mix(vec3(0.62, 0.60, 0.55), vec3(1.12, 1.10, 1.05), st); c = mix(c, c * 0.55, 0.5 * smoothstep(0.6, 0.72, sp2)); }`,
 };
 
@@ -94,8 +94,8 @@ export function finish(renderer, COMc, base) {
       for (int i = 0; i < 26; i++) { float k = (float(i) + 1.0) / 26.0, t1 = dist * k * k, t = mix(t0, t1, jit), dt = t1 - t0; t0 = t1; vec3 p = ro + dir * t; float y = max(p.y, 0.0);
         float n = texture2D(upNoise, p.xz * 0.011 + vec2(upTime * 0.004, y * 0.03)).r * 0.6 + texture2D(upNoise, p.xz * 0.043 + vec2(y * 0.11, upTime * 0.01)).g * 0.4;
         float den = thick * (exp(-y / 5.5) * (0.35 + 1.5 * smoothstep(0.30, 0.72, n)) + 0.16);
-        vec2 du = (p.xz - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) { vec4 d = texture2D(sfDust, du); den += d.r * 0.15 * exp(-y / (0.35 + 1.6 * d.g)) * (0.25 + 1.6 * smoothstep(0.32, 0.70, texture2D(upNoise, p.xz * 0.13 + vec2(y * 0.35, upTime * 0.03)).g)); }
-        float a = 1.0 - exp(-den * dt); L += T * a * (air + sunny * ph * vis(p) + (du.x > 0.0 && du.x < 1.0 ? vec3(0.06, 0.03, 0.0) : vec3(0.0))); T *= 1.0 - a; if (T < 0.02) break; }
+        vec2 du = (p.xz - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) { vec4 d = texture2D(sfDust, du); den += d.r * 0.10 * exp(-y / (0.35 + 1.6 * d.g)) * (0.25 + 1.6 * smoothstep(0.32, 0.70, texture2D(upNoise, p.xz * 0.13 + vec2(y * 0.35, upTime * 0.03)).g)); }
+        float a = 1.0 - exp(-den * dt); L += T * a * (air + sunny * ph * vis(p) + (du.x > 0.0 && du.x < 1.0 ? vec3(0.05, 0.035, 0.015) : vec3(0.0))); T *= 1.0 - a; if (T < 0.02) break; }
       gl_FragColor = vec4(L, T); }`, { ...base.u, ...X, sfDust: U.sfDust, sfDustR: U.sfDustR, air: { value: new THREE.Vector3(...(base.mood.air || [0.30, 0.34, 0.40])) }, sunny: { value: new THREE.Vector3(...(base.mood.sunny || [1.9, 1.45, 0.88])) }, thick: { value: num("fog", base.mood.thick || 0.0034) } });
   const H = mk(`uniform sampler2D tC, tA, tV; ${COMc}
     void main() { vec4 c = texture2D(tC, vUv); float z = lin(vUv), s = 0.0, w = 0.0; vec4 v = vec4(0.0); float vw = 0.0;
@@ -109,7 +109,7 @@ export function finish(renderer, COMc, base) {
     void main() { gl_FragColor = vec4(g(vec2(0.0)) * 0.25 + (g(vec2(1.0, 1.0)) + g(vec2(-1.0, 1.0)) + g(vec2(1.0, -1.0)) + g(vec2(-1.0, -1.0))) * 0.125 + (g(vec2(2.0, 0.0)) + g(vec2(-2.0, 0.0)) + g(vec2(0.0, 2.0)) + g(vec2(0.0, -2.0))) * 0.0625, 1.0); }`, { s: src, px: w, first: { value: 0 } });
   const s2 = { value: null }, up = mk(`uniform sampler2D s, t; uniform vec2 px; varying vec2 vUv; void main() { vec3 c = texture2D(s, vUv).rgb * 4.0; for (int i = 0; i < 4; i++) { vec2 d = vec2(i < 2 ? 1.0 : -1.0, i == 0 || i == 2 ? 1.0 : -1.0); c += texture2D(s, vUv + d * px).rgb * 2.0; c += texture2D(s, vUv + (i < 2 ? vec2(d.x * (i == 0 ? 1.4 : -1.4), 0.0) : vec2(0.0, i == 2 ? 1.4 : -1.4)) * px).rgb; } gl_FragColor = vec4(c / 16.0 + texture2D(t, vUv).rgb, 1.0); }`, { s: src, t: s2, px: w });
   const out = mk(`uniform sampler2D tH, tB; varying vec2 vUv; vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-    void main() { vec3 c = texture2D(tH, vUv).rgb; ${D(10) ? `c += texture2D(tB, vUv).rgb * ${num("glow", 0.040).toFixed(3)};` : ""}
+    void main() { vec3 c = texture2D(tH, vUv).rgb; ${D(10) ? `c += texture2D(tB, vUv).rgb * ${num("glow", 0.026).toFixed(3)};` : ""}
       ${D(11) ? `c = aces(c * ${num("exp", 0.56).toFixed(3)}); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, ${num("sat", 1.0).toFixed(3)});` : "c = c * 1.055 / (1.0 + c);"} c = pow(max(c, 0.0), vec3(1.0 / 2.2));
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }`, { tH: { value: hdr.texture }, tB: { value: ups[0].texture } });
   return { size(W, H_) { vol.setSize(max(1, W >> 1), max(1, H_ >> 1)); hdr.setSize(W, H_); mips.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); ups.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); },

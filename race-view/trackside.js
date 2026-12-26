@@ -103,3 +103,54 @@ export async function build(units, { scene, groundY, texLoader, real, name }) {
   if (title) { const m2 = mFace.clone(); m2.map = await courseArt(title); if (real) m2.userData.sf = "plain"; for (const k of [4, 5]) add(face(k - 4, 2), m2, of(k)); }
   return out;
 }
+
+// ---------- The winning line's own boards ----------
+// (26 Dec 2026) The five plain panels in the hedge by the post, printed: Thoroughbred's, the course's own, a crest either side of the
+// post and on its diamond, and a heading over the race time. Sizes from tools/blender/build_finish_line.py, metres from the foot of the post.
+const PX = 300, PANELS = [ // x0, x1, y0, y1, z (towards the track), then where it is on the sheet
+  [2.84, 9.06, 1.09, 2.51, -1.385, 0, 0, "club"], [-7.56, -2.94, 1.09, 2.51, -1.385, 0, 436, "course"], [-13.2, -8.8, 2.30, 2.76, -1.385, 0, 872, "time"],
+  [-1.96, -0.29, 1.04, 2.11, -1.385, 1400, 436, "crest"], [0.29, 1.96, 1.04, 2.11, -1.385, 1400, 436, "crest"], [-0.85, 0.85, 1.87, 2.83, 0.252, 1400, 768, "diamond"]];
+export async function winningLine(kit, { scene, groundY, real, name }) {
+  const title = courseTitle(name), W = 2048, HH = 1064, serif = '"Crimson Pro", Georgia, serif', sans = '"Jost", "Helvetica Neue", Arial, sans-serif';
+  try { await Promise.race([document.fonts.load('700 100px "Crimson Pro"', "THOROUGHBRED" + title), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* the fallback serif will do */ }
+  const c = document.createElement("canvas"); c.width = W; c.height = HH; const g = c.getContext("2d"), navy = "#1f2b46", green = "#1f5c39", cream = "#f3ead2", gold = "#c9a14e";
+  const put = (t, cx, y, size, track, fill, room, font = serif, weight = 700) => { const wide = (s) => { g.font = `${weight} ${s}px ${font}`; return [...t].reduce((a, ch) => a + g.measureText(ch).width, 0) + track * s * (t.length - 1); };
+    const s = size * Math.min(1, room / wide(size)), w = wide(s); g.font = `${weight} ${s}px ${font}`; g.fillStyle = fill; g.textBaseline = "alphabetic"; let at = cx - w / 2; for (const ch of t) { g.fillText(ch, at, y - (size - s) * 0.3); at += g.measureText(ch).width + track * s; } };
+  const crest = (x, y, r, ring, letter) => { g.strokeStyle = ring; g.lineWidth = r * 0.09; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.lineWidth = r * 0.035; g.strokeStyle = gold; g.beginPath(); g.arc(x, y, r * 0.84, 0, 7); g.stroke(); put("T", x, y + r * 0.42, r * 1.28, 0, letter, 1e4); };
+  const sheet = (u, v, w, h, col, line) => { g.fillStyle = col; g.fillRect(u, v, w, h); g.strokeStyle = line; g.lineWidth = 6; g.strokeRect(u + 15, v + 15, w - 30, h - 30); };
+  const size = (p) => [Math.round((p[1] - p[0]) * PX), Math.round((p[3] - p[2]) * PX)];
+  for (const p of PANELS) { const [w, h] = size(p), u = p[5], v = p[6], m = u + w / 2;
+    if (p[7] === "club") { sheet(u, v, w, h, navy, gold); crest(u + 205, v + h / 2, 118, cream, cream); put("THOROUGHBRED", m + 150, v + h / 2 + 34, 178, 0.10, cream, w - 480); put("RACING CLUB", m + 150, v + h / 2 + 122, 56, 0.42, gold, w - 480, sans, 500); }
+    if (p[7] === "course") { const own = title && (COLOURS[title.split(" ")[0].toLowerCase()] || SPARE[0]); sheet(u, v, w, h, own || green, gold); put(title || "THOROUGHBRED", m, v + h / 2 + 40, 210, 0.16, cream, w - 190); put(title ? "RACECOURSE" : "RACING CLUB", m, v + h / 2 + 132, 58, 0.42, gold, w - 190, sans, 500); }
+    if (p[7] === "time") { g.fillStyle = green; g.fillRect(u, v, w, h); put("RACE TIME", m, v + h / 2 + 27, 84, 0.34, cream, w - 120); }
+    if (p[7] === "crest" && p[0] < 0) { sheet(u, v, w, h, green, gold); }
+    if (p[7] === "diamond") { g.fillStyle = cream; g.fillRect(u, v, w, h); g.strokeStyle = navy; g.lineWidth = 9; g.beginPath(); g.moveTo(u + 34, v + h / 2); g.lineTo(m, v + 20); g.lineTo(u + w - 34, v + h / 2); g.lineTo(m, v + h - 20); g.closePath(); g.stroke(); crest(m, v + h / 2, 78, navy, navy); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
+  const parts = PANELS.map((p) => { const [w, h] = size(p), X = (a) => (p[5] + a * w) / W, Y = (a) => 1 - (p[6] + (1 - a) * h) / HH, ge = new THREE.BufferGeometry();
+    const uv = p[7] === "diamond" ? [[0, 0.5], [0.5, 0], [1, 0.5], [0.5, 1]] : [[0.004, 0.01], [0.996, 0.01], [0.996, 0.99], [0.004, 0.99]];
+    ge.setAttribute("position", new THREE.Float32BufferAttribute(uv.flatMap(([a, b]) => [p[0] + (p[1] - p[0]) * a, p[2] + (p[3] - p[2]) * b, p[4]]), 3));
+    ge.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); ge.setAttribute("uv", new THREE.Float32BufferAttribute(uv.flatMap(([a, b]) => [X(a), Y(b)]), 2)); ge.setIndex([0, 1, 2, 0, 2, 3]); return ge; });
+  const mat = new THREE.MeshLambertMaterial({ map: t }); mat.name = "edge_face"; if (real) mat.userData.sf = "plain";
+  const o = new THREE.Mesh(mergeGeometries(parts), mat); o.name = "winning_line_boards"; o.receiveShadow = true;
+  o.position.set(kit.at[0], groundY(kit.at[0], kit.at[1]), kit.at[1]); o.rotation.y = kit.turn * Math.PI / 180;
+  // the race time, lit, in front of the board's fixed figures
+  const cc = document.createElement("canvas"); cc.width = 880; cc.height = 208; const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace; ct.anisotropy = 8; ct.generateMipmaps = true;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.04).translate(-11, 1.675, -1.325), new THREE.MeshBasicMaterial({ map: ct, toneMapped: true })); face.name = "race_time"; o.add(face);
+  CLOCKS.push({ g: cc.getContext("2d"), t: ct, was: "" }); raceTime(0, false, "");
+  scene.add(o); return o;
+}
+// Lit figures of seven bars each, as on the course's own board: minutes, seconds and hundredths, stopped when the winner crosses
+const CLOCKS = [], BARS = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg" }; let stopped = null;
+export function raceTime(t, home, phase, when) {
+  if (!CLOCKS.length) return;
+  if (phase !== "race") { if (phase === "prelude" || phase === "stalls" || phase === "") { stopped = null; t = 0; } else if (stopped !== null) t = stopped; }
+  else if (!home) stopped = null; else if (stopped === null) stopped = when ? when() : t;
+  if (stopped !== null) t = stopped;
+  const m = Math.floor(t / 60), s = t - m * 60, text = m + ":" + (s < 10 ? "0" : "") + (stopped === null ? s.toFixed(2).slice(0, -1) + "0" : s.toFixed(2)).slice(0);      // (running, it counts in tenths)
+  for (const c of CLOCKS) { if (c.was === text) continue; c.was = text; const g = c.g, W = 880, H = 208, h = 142, w = 76, b = 17, y = 33; g.fillStyle = "#14171b"; g.fillRect(0, 0, W, H);
+    const wide = [...text].reduce((a, ch) => a + (/\d/.test(ch) ? w + 28 : 42), -28); let x = (W - wide) / 2;
+    for (const ch of text) { if (!/\d/.test(ch)) { g.fillStyle = "#ffe9a8"; for (const d of ch === ":" ? [0.3, 0.7] : [0.94]) g.fillRect(x - 5, y + h * d - b / 2, b, b); x += 42; continue; }
+      const box = { a: [b * 0.6, 0, w - b * 1.2, b], g: [b * 0.6, (h - b) / 2, w - b * 1.2, b], d: [b * 0.6, h - b, w - b * 1.2, b], f: [0, b * 0.6, b, h / 2 - b * 0.9], b: [w - b, b * 0.6, b, h / 2 - b * 0.9], e: [0, h / 2 + b * 0.3, b, h / 2 - b * 0.9], c: [w - b, h / 2 + b * 0.3, b, h / 2 - b * 0.9] };
+      for (const k of "abcdefg") { g.fillStyle = BARS[ch].includes(k) ? "#ffe9a8" : "#22262b"; const r = box[k]; g.fillRect(x + r[0], y + r[1], r[2], r[3]); } x += w + 28; }
+    c.t.needsUpdate = true; }
+}

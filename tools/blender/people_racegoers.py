@@ -14,11 +14,12 @@ for n_, h_ in EXTRA.items():
     m_.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = srgb(h_)
     m_.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
     MAT[n_] = m_
+# _h: on the head. _cr, _cl: the right and left arm of somebody clapping. _w: an arm waving. The race view moves each by its name.
 for n_ in list(MATS):
-    MATS.append(n_ + "_h"); m_ = MAT[n_].copy(); m_.name = n_ + "_h"; MAT[n_ + "_h"] = m_
-Fig.hd = False
+    for x_ in ("_h", "_cr", "_cl", "_w"): MATS.append(n_ + x_); m_ = MAT[n_].copy(); m_.name = n_ + x_; MAT[n_ + x_] = m_
+Fig.hd = False; Fig.sfx = ""
 _F = Fig.F
-Fig.F = lambda self, vs, mat: _F(self, vs, mat + "_h" if self.hd else mat)
+Fig.F = lambda self, vs, mat: _F(self, vs, mat + ("_h" if self.hd else self.sfx))
 
 
 def tube(F, ctrl, n, mat, per=3, cap0=True, cap1=True, ref=(0, 1, 0)):
@@ -234,6 +235,7 @@ def person(var):
     poses = var.get("arms", ("down", "down"))
     pa = 1 if far else PER
     for side, pose in ((1, poses[0]), (-1, poses[1])):
+        F.sfx = {"clap": "_cr" if side > 0 else "_cl", "wave": "_w"}.get(pose, "")
         Sh = Vector((side * sh + lean * 0.012, 0.0, shz))
         e, w = (Vector((side * x * ak, y * ak, z * ak)) + Sh for x, y, z in ARMS[pose])
         if pose == "clasp": w.x = side * 0.035 + lean * 0.012
@@ -277,6 +279,7 @@ def person(var):
             F.pop()
 
     # neck and head
+    F.sfx = ""
     cxh = lean * 0.012
     tube(F, [(cxh, 0.0, neck0 - 0.03, 0.05 * hs, 0.052 * hs), (cxh, 0.008, chin + 0.03, 0.047 * hs, 0.05 * hs)], nl, K, per=1)
     tilt, turn = var.get("tilt", (0.0, 0.0)), var.get("turn", 0.0)
