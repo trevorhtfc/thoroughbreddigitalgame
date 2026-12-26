@@ -47,13 +47,13 @@ export const GROUND_HEAD = (sun) => (!ON ? "" : `uniform sampler2D sfPC, sfPN;\n
 // water there (the owner: "that muddy one is way ott youd never race with that"). The course on heavy ground is dark, damp turf, cut up a little
 const LOW = `float sfLow(vec2 w) { return textureLod(sfTex, w * 0.043, 1.0).r * 0.52 + textureLod(sfTex, w * vec2(0.13, 0.24) + 0.4, 1.0).r * 0.34 + textureLod(sfTex, w * 0.9, 1.0).r * 0.14; }\n`;
 export const LOWFN = WET ? LOW : "";
-const TH = () => f(0.69 - 0.065 * WET);
+const TH = () => f(0.715);                 // (the owner, 23:35: "dont make the ground where the crowd is too puddly though": damp earth, and only a rare small pool)
 export const bladeWet = WET ? `H *= ${f(1 - 0.18 * WET)};` : "";      // (beaten down a little)
 export const wetGround = (blade) => (!WET ? "" : `
     { float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), lo = sfLow(w), th = ${TH("onW")}; vec3 c = diffuseColor.rgb; float L0 = dot(c, UPLUM);
       c = mix(vec3(L0), c, ${f(1 - 0.16 * WET)}) * mix(vec3(1.0), mix(vec3(0.62, 0.60, 0.58), vec3(0.74, 0.74, 0.80), onW), ${f(WET)});
       ${blade ? "" : `vec3 pm = texture2D(sfPM, w / 2.1).rgb; float ml = pm.r * 2.0, near = 1.0 - smoothstep(30.0, 120.0, gd), hoof = 0.0;
-      float mud = smoothstep(th - 0.15, th - 0.015, lo + (pm.r - 0.5) * 0.10) * ${f(0.35 + 0.3 * WET)} * (1.0 - onW); vec2 mn = (pm.gb * 2.0 - 1.0); vec3 mc = vec3(0.092, 0.068, 0.040) * ml * ml * clamp(1.0 + dot(vec2(mn.x, -mn.y), normalize(upSun.xz)) * 0.8, 0.4, 1.7);
+      float mud = smoothstep(th - 0.15, th - 0.015, lo + (pm.r - 0.5) * 0.10) * ${f(0.20 + 0.15 * WET)} * (1.0 - onW); vec2 mn = (pm.gb * 2.0 - 1.0); vec3 mc = vec3(0.092, 0.068, 0.040) * ml * ml * clamp(1.0 + dot(vec2(mn.x, -mn.y), normalize(upSun.xz)) * 0.8, 0.4, 1.7);
       c = mix(c, mc, mud);
       sfPud = smoothstep(th - 0.012, th + 0.030, lo + (pm.r - 0.5) * 0.03) * (1.0 - onW);
       // rings where drops land, each its own time and place, and a shiver of wind
@@ -62,7 +62,7 @@ export const wetGround = (blade) => (!WET ? "" : `
       vec3 vd = normalize(vec3(w.x, vUpP.y, w.y) - cameraPosition), nn = normalize(vec3(rn.x * 0.16, 1.0, rn.y * 0.16)), rr = reflect(vd, nn); rr.y = abs(rr.y); float fz = 0.03 + 0.97 * pow(1.0 - max(dot(-vd, nn), 0.0), 4.0);
       sfPudC = mix(mc * 0.30, sfSkyP(rr, 1.0) * 0.80, clamp(fz * 1.25, 0.0, 1.0));
       // a film of water over trodden mud, catching the sky low down
-      sfPud = max(sfPud, mud * 0.55 * pow(1.0 - max(-vd.y, 0.0), 6.0));`}
+      sfPud = max(sfPud, mud * 0.25 * pow(1.0 - max(-vd.y, 0.0), 6.0));`}
       diffuseColor.rgb = c; }`);
 export const PUDDLE = WET ? "outgoingLight = mix(outgoingLight, sfPudC, sfPud);\n#include <opaque_fragment>" : "#include <opaque_fragment>";
 
