@@ -30,7 +30,7 @@ def lin(hexc):
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c) + (1.0,)
 
 
-CLAY = {"gs_wall": "#ecdcc0", "gs_podium": "#dccaa8", "gs_trim": "#f6eee0", "gs_roof": "#7c7e86", "gs_iron": "#2f4236",
+CLAY = {"gs_wall": "#ecdcc0", "gs_podium": "#dccaa8", "gs_trim": "#f6eee0", "gs_roof": "#a7abb0", "gs_iron": "#2f4236",
         "gs_glass": "#34323f", "gs_door": "#3a5545", "gs_gilt": "#c8a466", "gs_steps": "#dccfb3",
         "gs_clock_face": "#fbf5ea", "gs_clock_dark": "#25262a"}
 PAL = {"sage": "#8db58c", "powder": "#8eb0d6", "blush": "#e6998b", "butter": "#eccd7c", "lilac": "#b49fd2"}
@@ -101,7 +101,8 @@ def dress(src, dst, far):
         bcol[m["xEast"]] = STRIPES[k % len(STRIPES)]
     stripe_at = lambda x: bcol[module_at(x)["xEast"]] if module_at(x) else "blush"
     DOOR_COL = {"clock_centre": "sage", "three_storey_block": "butter", "grand_pavilion": "powder", "ironwork_bay": "blush",
-                "pavilion": "lilac", "window_block": "butter", "link": "blush", "end_pavilion": "sage", "stair_bay": "butter"}
+                "pavilion": "lilac", "window_block": "butter", "link": "blush", "end_pavilion": "sage", "stair_bay": "butter",
+                "terrace_stand": "sage", "long_canopy": "powder", "clock_stand": "sage", "royal_stand": "blush", "shoulder_link": "butter"}
     front_y = lambda lo, hi: hi.y > -0.6           # faces the track (front at y = 0, the track at +y)
     openings = []
     for o in by_mat("gs_door"):
@@ -115,7 +116,7 @@ def dress(src, dst, far):
             x = (lo.x + hi.x) / 2
             if front_y(lo, hi) and hi.z < 3.4 and lo.z > 0.2 and hi.x - lo.x > 0.8 and module_at(x):
                 openings.append((lo, hi, stripe_at(x)))
-    BAL = {"clock_centre": "sage", "grand_pavilion": "powder", "pavilion": "blush"}
+    BAL = {"clock_centre": "sage", "grand_pavilion": "powder", "pavilion": "blush", "clock_stand": "sage"}
     nb = 0
     for o in by_mat("gs_trim"):
         for comp, lo, hi in islands(o):
@@ -159,11 +160,11 @@ def dress(src, dst, far):
     TFLAG = [("blush", "blush"), ("sage", "sage"), ("butter", "butter"), ("powder", "powder"), ("lilac", "lilac")]
     nf = 0
     # along the open terraces' back walls, one every five bays
-    wall = [p for p in pts if p.z < 20.5]
+    wall = [p for p in pts if p.z < 22.5]
     x = max(m["xEast"] for m in MODS) - 1.75
     while x > min(m["xWest"] for m in MODS):
         m = module_at(x)
-        if m and m["module"] == "terrace_stand" and not m.get("roof"):
+        if m and m["module"] in ("terrace_stand", "clock_stand") and not m.get("roof") and abs(x) > 6:
             near = [p for p in wall if abs(p.x - x) < 2.0]
             if near:
                 b = max(near, key=lambda p: p.z)
@@ -173,7 +174,7 @@ def dress(src, dst, far):
     FLAG_COL = [("blush", "blush"), ("powder", "powder"), ("sage", "butter"), ("lilac", "lilac"), ("butter", "blush"), ("powder", "sage")]
     kk = 0
     for m in MODS:
-        if m["module"] in ("grand_pavilion", "pavilion", "end_pavilion"):
+        if m["module"] in ("grand_pavilion", "pavilion", "end_pavilion"):   # (none in the stand as it is since 26 Dec 2026)
             near = [p for p in roofs if m["xWest"] + 1 < p.x < m["xEast"] - 1]
             if near:
                 r = max(near, key=lambda p: p.z)
@@ -181,22 +182,22 @@ def dress(src, dst, far):
     # along the ridges of the roof extensions, every three bays
     spans = []
     for m in sorted(MODS, key=lambda m: -m["xEast"]):
-        if not m.get("roof"): continue
+        if not (m.get("roof") or m["module"] in ("long_canopy", "royal_stand")): continue
         if spans and abs(spans[-1][1] - m["xEast"]) < 0.01: spans[-1][1] = m["xWest"]
         else: spans.append([m["xEast"], m["xWest"]])
     nr = 0
     for xe, xw in spans:
-        near = [p for p in roofs if xw - 0.5 < p.x < xe + 0.5 and p.z < 26.0]
+        near = [p for p in roofs if xw - 0.9 < p.x < xe + 0.9 and p.z < 26.0]
         if not near: continue
         r = max(near, key=lambda p: p.z)
         x = xe - 3.5
         while x > xw + 1.0:
             flag(Vector((x, r.y, r.z)), 3.2, TFLAG[nr % 5], w=2.0, fh=1.25, phase=nr * 1.1); nr += 1
-            x -= 10.5
+            x -= 17.5
     # striped awnings over the openings in the base, one per opening
     def awning(lo, hi, col):
         x0, x1 = lo.x - 0.5, hi.x + 0.5; yw = hi.y + 0.02; zt = hi.z + 0.55
-        out, drop, n = 1.9, 0.85, max(4, round((x1 - x0) / 0.36))
+        out, drop, n = 1.9, 0.85, max(4, round((x1 - x0) / (0.36 if x1 - x0 < 10 else 0.55)))
         vs, fs, fm = [], [], []
         for i in range(n + 1):
             xx = x0 + (x1 - x0) * i / n
@@ -207,6 +208,12 @@ def dress(src, dst, far):
         add_mesh("awning", vs, fs, [canvas, AM[col]], fm, 0.03)
     # none where the standing terraces come down to the lawn in front (owner, 9 Nov 2026): those doors are under the steps
     openings = [d for d in openings if not (module_at((d[0].x + d[1].x) / 2) or {}).get("groundTerrace")]
+    for m in MODS:                                   # the ironwork stand: one awning unbroken from end to end (26 Dec 2026)
+        if m["module"] != "royal_stand": continue
+        mine = [d for d in openings if m["xWest"] < d[0].x < m["xEast"]]
+        if mine:
+            lo, hi, col = mine[0]; openings = [d for d in openings if d not in mine]
+            openings.append((Vector((m["xWest"] + 0.7, lo.y, lo.z)), Vector((m["xEast"] - 0.7, hi.y, max(d[1].z for d in mine))), col))
     openings.sort(key=lambda d: d[0].x)
     placed = []
     for lo, hi, col in openings:

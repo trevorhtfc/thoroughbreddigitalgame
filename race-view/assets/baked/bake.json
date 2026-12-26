@@ -4,12 +4,12 @@
  "finish": {
   "mesh": "finish",
   "lightMap": "finish_light.jpg",
-  "scale": 1.6872
+  "scale": 1.6934
  },
  "site": {
   "mesh": null,
   "lightMap": "site_light.jpg",
-  "scale": 1.8678,
+  "scale": 1.8808,
   "kit": {
    "balloon_pod_q2": "kit_balloon_pod_q2",
    "banner_flag_q0": "kit_banner_flag_q0",
@@ -59,12 +59,12 @@
  "stand": {
   "mesh": "stand",
   "lightMap": "stand_light.jpg",
-  "scale": 1.6953
+  "scale": 1.7082
  },
  "ground": {
   "mesh": "ground",
   "map": "ground.jpg",
-  "scale": 0.9108,
+  "scale": 0.9191,
   "area": {
    "x0": -260.0,
    "x1": 700.0,
@@ -72,14 +72,14 @@
    "z1": 140.0
   },
   "outside": [
-   0.5989,
-   0.7359,
-   0.4042
+   0.5965,
+   0.7329,
+   0.4027
   ],
   "turf": [
-   0.2394,
-   0.4825,
-   0.116
+   0.2419,
+   0.4867,
+   0.117
   ]
  }
 }

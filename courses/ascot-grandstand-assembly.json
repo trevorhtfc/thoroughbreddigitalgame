@@ -1,103 +1,41 @@
 {
- "_about": "Ascot's main stand, assembled from the modules in assets/models/architecture/stand_modules.json. Order runs LEFT to RIGHT as seen from the track, which at Ascot is EAST (upstream) to WEST (past the post). 'repeat' places the same module that many times in a row. The stand is anchored so the clock tower faces the winning post; its front line is 'setback' metres behind the near (outer) rail of the home straight. Change the list and re-run tools/course/build_ascot_layout.py; the Blender build reads the same list. Since 6 Nov 2026 the long runs are the terrace stand from the owner's archive photos (the earlier order is kept as _previousOrder); an item's own 'bays' overrides the catalogue width (owner: no slivers; stair halls 2 bays, short terrace stretches at least 5, pavilions slimmed to pay for it). Owner's elevation markup (6 Nov 2026): the centrepiece is a 6-bay gallery block, the 8-bay iron lace bay with the tower in its centre, and a 6-bay gallery block; the west grand roof runs on over the iron bay and the last terrace.",
+ "_about": "Ascot's main stand, assembled from the modules in assets/models/architecture/stand_modules.json. Order runs LEFT to RIGHT as seen from the track, which at Ascot is EAST (upstream) to WEST (past the post). 'repeat' places the same module that many times in a row. The stand is anchored so the clock tower faces the winning post; its front line is 'setback' metres behind the near (outer) rail of the home straight. Change the list and re-run tools/course/build_ascot_layout.py; the Blender build reads the same list. Since 6 Nov 2026 the long runs are the terrace stand from the owner's archive photos (the earlier order is kept as _previousOrder); an item's own 'bays' overrides the catalogue width (owner: no slivers; stair halls 2 bays, short terrace stretches at least 5, pavilions slimmed to pay for it). Owner's elevation markup (6 Nov 2026): the centrepiece is a 6-bay gallery block, the 8-bay iron lace bay with the tower in its centre, and a 6-bay gallery block; the west grand roof runs on over the iron bay and the last terrace. Since 26 Dec 2026 (owner: 'rationalise some of the grandstands so its a bit less bitty', with four archive photos) the stand is four big stands joined by three low links, on top of a sloping bank ('bank'); the earlier order is kept as _order_6Nov2026.",
  "catalogue": "assets/models/architecture/stand_modules.json",
  "anchor": {
-  "module": "clock_centre",
+  "module": "clock_stand",
   "point": "tower",
   "alignTo": "winningPost"
  },
- "setback": 21.4,
+ "setback": 30.0,
  "order": [
   {
-   "module": "end_pavilion",
-   "mirror": true
-  },
-  {
-   "module": "porch"
-  },
-  {
-   "module": "veranda_low"
-  },
-  {
    "module": "terrace_stand",
-   "repeat": 20
+   "repeat": 44
   },
   {
-   "module": "stair_bay",
-   "bays": 2
+   "module": "shoulder_link",
+   "bays": 3
   },
   {
-   "module": "terrace_stand",
-   "repeat": 22
+   "module": "long_canopy",
+   "bays": 40
   },
   {
-   "module": "stair_bay",
-   "bays": 2
+   "module": "shoulder_link",
+   "bays": 3
   },
   {
-   "module": "pavilion",
-   "bays": 5
+   "module": "clock_stand",
+   "bays": 29,
+   "towerFromLeft": 91.0
   },
   {
-   "module": "ironwork_bay",
-   "groundTerrace": true
+   "module": "shoulder_link",
+   "bays": 4
   },
   {
-   "module": "grand_pavilion",
-   "bays": 6,
-   "groundTerrace": true
-  },
-  {
-   "module": "terrace_stand",
-   "repeat": 6,
-   "roof": true
-  },
-  {
-   "module": "ironwork_bay",
-   "roof": true
-  },
-  {
-   "module": "terrace_stand",
-   "repeat": 6,
-   "roof": true
-  },
-  {
-   "module": "stair_bay",
-   "bays": 2
-  },
-  {
-   "module": "terrace_stand",
-   "repeat": 19
-  },
-  {
-   "module": "stair_bay",
-   "bays": 6
-  },
-  {
-   "module": "clock_centre",
-   "groundTerrace": true
-  },
-  {
-   "module": "stair_bay",
-   "bays": 6
-  },
-  {
-   "module": "grand_pavilion",
-   "bays": 6,
-   "groundTerrace": true
-  },
-  {
-   "module": "ironwork_bay",
-   "roof": true,
-   "groundTerrace": true
-  },
-  {
-   "module": "terrace_stand",
-   "repeat": 5,
-   "roof": true
-  },
-  {
-   "module": "end_pavilion"
+   "module": "royal_stand",
+   "bays": 22
   }
  ],
  "_previousOrder": [
@@ -197,5 +135,110 @@
   "tread": 0.95,
   "rise": 0.3,
   "_about": "Owner, 9 Nov 2026: the stand moved back 6 m (setback 15.4 -> 21.4) and standing terraces stepping down to the lawn in front of the traditional pieces only (items with groundTerrace: the clock tower centre, and each iron lace bay with its grand canopy). rows x tread metres deep (7.6 m), each row rise higher, people on every row."
+ },
+ "_order_6Nov2026": [
+  {
+   "module": "end_pavilion",
+   "mirror": true
+  },
+  {
+   "module": "porch"
+  },
+  {
+   "module": "veranda_low"
+  },
+  {
+   "module": "terrace_stand",
+   "repeat": 20
+  },
+  {
+   "module": "stair_bay",
+   "bays": 2
+  },
+  {
+   "module": "terrace_stand",
+   "repeat": 22
+  },
+  {
+   "module": "stair_bay",
+   "bays": 2
+  },
+  {
+   "module": "pavilion",
+   "bays": 5
+  },
+  {
+   "module": "ironwork_bay",
+   "groundTerrace": true
+  },
+  {
+   "module": "grand_pavilion",
+   "bays": 6,
+   "groundTerrace": true
+  },
+  {
+   "module": "terrace_stand",
+   "repeat": 6,
+   "roof": true
+  },
+  {
+   "module": "ironwork_bay",
+   "roof": true
+  },
+  {
+   "module": "terrace_stand",
+   "repeat": 6,
+   "roof": true
+  },
+  {
+   "module": "stair_bay",
+   "bays": 2
+  },
+  {
+   "module": "terrace_stand",
+   "repeat": 19
+  },
+  {
+   "module": "stair_bay",
+   "bays": 6
+  },
+  {
+   "module": "clock_centre",
+   "groundTerrace": true
+  },
+  {
+   "module": "stair_bay",
+   "bays": 6
+  },
+  {
+   "module": "grand_pavilion",
+   "bays": 6,
+   "groundTerrace": true
+  },
+  {
+   "module": "ironwork_bay",
+   "roof": true,
+   "groundTerrace": true
+  },
+  {
+   "module": "terrace_stand",
+   "repeat": 5,
+   "roof": true
+  },
+  {
+   "module": "end_pavilion"
+  }
+ ],
+ "bank": {
+  "toe": 4.5,
+  "top": 26.0,
+  "rise": 3.8,
+  "ends": 10.0,
+  "_about": "The sloping lawn in front of the stands (owner, 26 Dec 2026: 'introduce a sloping bank infront of the stands for the crowd'). Metres behind the near rail line: level until 'toe', up to 'rise' high by 'top', level from there to the stands' front, which stand on it; it eases down to nothing over 'ends' metres past each end of the stands."
+ },
+ "royalBox": {
+  "x": -60.0,
+  "inFront": 7.5,
+  "_about": "The royal box on the lawn (archive photos): x along the course, metres in front of the stands' front line."
  }
 }

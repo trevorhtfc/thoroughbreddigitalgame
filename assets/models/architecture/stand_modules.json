@@ -181,6 +181,61 @@
     "right": "finished or party"
    },
    "source": "Owner's archive photos of the old Ascot stand (6 Nov 2026): glazed boxes, standing terrace behind a plain parapet, columned gallery under a deep plain frieze, packed roof terrace stepping up"
+  },
+  "long_canopy": {
+   "bays": 12,
+   "depth": 18,
+   "repeatable": false,
+   "ends": {
+    "left": "finished",
+    "right": "finished"
+   },
+   "tiers": 3,
+   "height": 21.5,
+   "roof": "one light seamed roof from end to end over the roof terrace",
+   "source": "Owner's archive photos of old Ascot (26 Dec 2026): the long stand under a pale roof, left of the clock tower"
+  },
+  "clock_stand": {
+   "bays": 16,
+   "depth": 18,
+   "repeatable": false,
+   "ends": {
+    "left": "finished",
+    "right": "finished"
+   },
+   "tiers": 3,
+   "height": 37.0,
+   "roof": "packed roof terrace, belfry clock tower rising through it",
+   "towerFromLeft": 45.5,
+   "towerWidth": 7.0,
+   "centrepiece": true,
+   "source": "Owner's archive photos of old Ascot (26 Dec 2026): the clock tower block: three unbroken balcony floors, the crowd on its roof, the tower at its right-hand end"
+  },
+  "royal_stand": {
+   "bays": 12,
+   "depth": 18,
+   "repeatable": false,
+   "ends": {
+    "left": "finished",
+    "right": "finished"
+   },
+   "tiers": 3,
+   "height": 22.5,
+   "roof": "one light seamed roof over an open terrace",
+   "source": "Owner's archive photos of old Ascot (26 Dec 2026): the ironwork stands past the tower, made one"
+  },
+  "shoulder_link": {
+   "bays": 3,
+   "depth": 18,
+   "tiers": 2,
+   "height": 12.5,
+   "roof": "flat deck",
+   "ends": {
+    "left": "party",
+    "right": "party"
+   },
+   "frontProjection": 4.0,
+   "source": "The low link between two big stands (26 Dec 2026): the terrace stand's lower lines carried on, with steps up from the lawn"
   }
  }
 }

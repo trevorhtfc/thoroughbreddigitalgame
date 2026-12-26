@@ -1,8 +1,33 @@
 {
-  "engine": {
-    "_about": "Owner, 22 Nov 2026: at an even pace hold-up and midfield horses won too few races at Ascot (short home straight; round mile, 1m2f and the sprints), 22 / 22 winners per 100 against 29 / 28 for front-runners and prominent horses, in the game\u2019s own cards. RUN_BOOST (rating points by pace as run, rows slow / even / strong / fast, columns front, prominent, midfield, hold-up) evens the even pace and softens the extremes a little. After (3,000 races): even 26 / 25 / 26 / 24, in the front half of the field 50 / 50 / 49 / 44%; slow 35 / 38 / 21 / 10; strong 20 / 26 / 29 / 27; fast 16 / 15 / 34 / 47.",
-    "RUN_BOOST": [[0, 0, 0.5, 1.5], [-0.8, -0.6, 1.1, 1.8], [0, 0, 0, 0.3], [0.5, 0.5, -0.5, -1]]
-  },
+ "engine": {
+  "_about": "Owner, 22 Nov 2026: at an even pace hold-up and midfield horses won too few races at Ascot (short home straight; round mile, 1m2f and the sprints), 22 / 22 winners per 100 against 29 / 28 for front-runners and prominent horses, in the game\u2019s own cards. RUN_BOOST (rating points by pace as run, rows slow / even / strong / fast, columns front, prominent, midfield, hold-up) evens the even pace and softens the extremes a little. After (3,000 races): even 26 / 25 / 26 / 24, in the front half of the field 50 / 50 / 49 / 44%; slow 35 / 38 / 21 / 10; strong 20 / 26 / 29 / 27; fast 16 / 15 / 34 / 47.",
+  "RUN_BOOST": [
+   [
+    0,
+    0,
+    0.5,
+    1.5
+   ],
+   [
+    -0.8,
+    -0.6,
+    1.1,
+    1.8
+   ],
+   [
+    0,
+    0,
+    0,
+    0.3
+   ],
+   [
+    0.5,
+    0.5,
+    -0.5,
+    -1
+   ]
+  ]
+ },
  "id": "ascot",
  "name": "Ascot",
  "_about": "Built by tools/course/build_ascot_layout.py from courses/ascot-trace.json. Do not edit by hand; edit the trace or the assembly and re-run.",
@@ -4686,36 +4711,121 @@
   "bays": 145,
   "towerAt": [
    0,
-   51.4
+   60.0
   ],
-  "frontLine": 51.4,
+  "frontLine": 60.0,
+  "bank": {
+   "z0": 34.5,
+   "z1": 56.0,
+   "h": 3.8,
+   "xWest": -101.5,
+   "xEast": 406.0,
+   "ends": 10.0,
+   "back": 66.0
+  },
+  "floor": 3.8,
+  "royalBox": [
+   -60.0,
+   52.5
+  ],
+  "clear": [
+   [
+    243.15,
+    55.4,
+    250.35,
+    62.0
+   ],
+   [
+    92.65,
+    55.4,
+    99.85,
+    62.0
+   ],
+   [
+    -21.1,
+    55.4,
+    -13.9,
+    62.0
+   ],
+   [
+    -69.2,
+    48.3,
+    -55.6,
+    56.7
+   ]
+  ],
   "modules": [
    {
-    "module": "end_pavilion",
-    "mirror": true,
-    "bays": 4,
+    "module": "terrace_stand",
+    "mirror": false,
+    "bays": 1,
     "xEast": 406.0,
+    "xWest": 402.5,
+    "front": 60.0,
+    "back": 78.0
+   },
+   {
+    "module": "terrace_stand",
+    "mirror": false,
+    "bays": 1,
+    "xEast": 402.5,
+    "xWest": 399.0,
+    "front": 60.0,
+    "back": 78.0
+   },
+   {
+    "module": "terrace_stand",
+    "mirror": false,
+    "bays": 1,
+    "xEast": 399.0,
+    "xWest": 395.5,
+    "front": 60.0,
+    "back": 78.0
+   },
+   {
+    "module": "terrace_stand",
+    "mirror": false,
+    "bays": 1,
+    "xEast": 395.5,
     "xWest": 392.0,
-    "front": 51.4,
-    "back": 67.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "porch",
+    "module": "terrace_stand",
     "mirror": false,
-    "bays": 2,
+    "bays": 1,
     "xEast": 392.0,
-    "xWest": 385.0,
-    "front": 51.4,
-    "back": 60.4
+    "xWest": 388.5,
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "veranda_low",
+    "module": "terrace_stand",
     "mirror": false,
-    "bays": 2,
+    "bays": 1,
+    "xEast": 388.5,
+    "xWest": 385.0,
+    "front": 60.0,
+    "back": 78.0
+   },
+   {
+    "module": "terrace_stand",
+    "mirror": false,
+    "bays": 1,
     "xEast": 385.0,
+    "xWest": 381.5,
+    "front": 60.0,
+    "back": 78.0
+   },
+   {
+    "module": "terrace_stand",
+    "mirror": false,
+    "bays": 1,
+    "xEast": 381.5,
     "xWest": 378.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4723,8 +4833,8 @@
     "bays": 1,
     "xEast": 378.0,
     "xWest": 374.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4732,8 +4842,8 @@
     "bays": 1,
     "xEast": 374.5,
     "xWest": 371.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4741,8 +4851,8 @@
     "bays": 1,
     "xEast": 371.0,
     "xWest": 367.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4750,8 +4860,8 @@
     "bays": 1,
     "xEast": 367.5,
     "xWest": 364.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4759,8 +4869,8 @@
     "bays": 1,
     "xEast": 364.0,
     "xWest": 360.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4768,8 +4878,8 @@
     "bays": 1,
     "xEast": 360.5,
     "xWest": 357.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4777,8 +4887,8 @@
     "bays": 1,
     "xEast": 357.0,
     "xWest": 353.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4786,8 +4896,8 @@
     "bays": 1,
     "xEast": 353.5,
     "xWest": 350.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4795,8 +4905,8 @@
     "bays": 1,
     "xEast": 350.0,
     "xWest": 346.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4804,8 +4914,8 @@
     "bays": 1,
     "xEast": 346.5,
     "xWest": 343.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4813,8 +4923,8 @@
     "bays": 1,
     "xEast": 343.0,
     "xWest": 339.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4822,8 +4932,8 @@
     "bays": 1,
     "xEast": 339.5,
     "xWest": 336.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4831,8 +4941,8 @@
     "bays": 1,
     "xEast": 336.0,
     "xWest": 332.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4840,8 +4950,8 @@
     "bays": 1,
     "xEast": 332.5,
     "xWest": 329.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4849,8 +4959,8 @@
     "bays": 1,
     "xEast": 329.0,
     "xWest": 325.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4858,8 +4968,8 @@
     "bays": 1,
     "xEast": 325.5,
     "xWest": 322.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4867,8 +4977,8 @@
     "bays": 1,
     "xEast": 322.0,
     "xWest": 318.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4876,8 +4986,8 @@
     "bays": 1,
     "xEast": 318.5,
     "xWest": 315.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4885,8 +4995,8 @@
     "bays": 1,
     "xEast": 315.0,
     "xWest": 311.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4894,17 +5004,26 @@
     "bays": 1,
     "xEast": 311.5,
     "xWest": 308.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "stair_bay",
+    "module": "terrace_stand",
     "mirror": false,
-    "bays": 2,
+    "bays": 1,
     "xEast": 308.0,
+    "xWest": 304.5,
+    "front": 60.0,
+    "back": 78.0
+   },
+   {
+    "module": "terrace_stand",
+    "mirror": false,
+    "bays": 1,
+    "xEast": 304.5,
     "xWest": 301.0,
-    "front": 51.4,
-    "back": 71.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4912,8 +5031,8 @@
     "bays": 1,
     "xEast": 301.0,
     "xWest": 297.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4921,8 +5040,8 @@
     "bays": 1,
     "xEast": 297.5,
     "xWest": 294.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4930,8 +5049,8 @@
     "bays": 1,
     "xEast": 294.0,
     "xWest": 290.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4939,8 +5058,8 @@
     "bays": 1,
     "xEast": 290.5,
     "xWest": 287.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4948,8 +5067,8 @@
     "bays": 1,
     "xEast": 287.0,
     "xWest": 283.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4957,8 +5076,8 @@
     "bays": 1,
     "xEast": 283.5,
     "xWest": 280.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4966,8 +5085,8 @@
     "bays": 1,
     "xEast": 280.0,
     "xWest": 276.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4975,8 +5094,8 @@
     "bays": 1,
     "xEast": 276.5,
     "xWest": 273.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4984,8 +5103,8 @@
     "bays": 1,
     "xEast": 273.0,
     "xWest": 269.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -4993,8 +5112,8 @@
     "bays": 1,
     "xEast": 269.5,
     "xWest": 266.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -5002,8 +5121,8 @@
     "bays": 1,
     "xEast": 266.0,
     "xWest": 262.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -5011,8 +5130,8 @@
     "bays": 1,
     "xEast": 262.5,
     "xWest": 259.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -5020,8 +5139,8 @@
     "bays": 1,
     "xEast": 259.0,
     "xWest": 255.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
     "module": "terrace_stand",
@@ -5029,536 +5148,62 @@
     "bays": 1,
     "xEast": 255.5,
     "xWest": 252.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "terrace_stand",
+    "module": "shoulder_link",
     "mirror": false,
-    "bays": 1,
+    "bays": 3,
     "xEast": 252.0,
-    "xWest": 248.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 248.5,
-    "xWest": 245.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 245.0,
     "xWest": 241.5,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "terrace_stand",
+    "module": "long_canopy",
     "mirror": false,
-    "bays": 1,
+    "bays": 40,
     "xEast": 241.5,
-    "xWest": 238.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 238.0,
-    "xWest": 234.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 234.5,
-    "xWest": 231.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 231.0,
-    "xWest": 227.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 227.5,
-    "xWest": 224.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "stair_bay",
-    "mirror": false,
-    "bays": 2,
-    "xEast": 224.0,
-    "xWest": 217.0,
-    "front": 51.4,
-    "back": 71.4
-   },
-   {
-    "module": "pavilion",
-    "mirror": false,
-    "bays": 5,
-    "xEast": 217.0,
-    "xWest": 199.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "ironwork_bay",
-    "mirror": false,
-    "bays": 4,
-    "xEast": 199.5,
-    "xWest": 185.5,
-    "front": 51.4,
-    "back": 71.4,
-    "groundTerrace": 43.4
-   },
-   {
-    "module": "grand_pavilion",
-    "mirror": false,
-    "bays": 6,
-    "xEast": 185.5,
-    "xWest": 164.5,
-    "front": 51.4,
-    "back": 69.4,
-    "groundTerrace": 43.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 164.5,
-    "xWest": 161.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 161.0,
-    "xWest": 157.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 157.5,
-    "xWest": 154.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 154.0,
-    "xWest": 150.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 150.5,
-    "xWest": 147.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 147.0,
-    "xWest": 143.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "ironwork_bay",
-    "mirror": false,
-    "bays": 4,
-    "xEast": 143.5,
-    "xWest": 129.5,
-    "front": 51.4,
-    "back": 71.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 129.5,
-    "xWest": 126.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 126.0,
-    "xWest": 122.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 122.5,
-    "xWest": 119.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 119.0,
-    "xWest": 115.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 115.5,
-    "xWest": 112.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 112.0,
-    "xWest": 108.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "stair_bay",
-    "mirror": false,
-    "bays": 2,
-    "xEast": 108.5,
     "xWest": 101.5,
-    "front": 51.4,
-    "back": 71.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "terrace_stand",
+    "module": "shoulder_link",
     "mirror": false,
-    "bays": 1,
+    "bays": 3,
     "xEast": 101.5,
-    "xWest": 98.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 98.0,
-    "xWest": 94.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 94.5,
     "xWest": 91.0,
-    "front": 51.4,
-    "back": 69.4
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "terrace_stand",
+    "module": "clock_stand",
     "mirror": false,
-    "bays": 1,
+    "bays": 29,
     "xEast": 91.0,
-    "xWest": 87.5,
-    "front": 51.4,
-    "back": 69.4
+    "xWest": -10.5,
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 87.5,
-    "xWest": 84.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 84.0,
-    "xWest": 80.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 80.5,
-    "xWest": 77.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 77.0,
-    "xWest": 73.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 73.5,
-    "xWest": 70.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 70.0,
-    "xWest": 66.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 66.5,
-    "xWest": 63.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 63.0,
-    "xWest": 59.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 59.5,
-    "xWest": 56.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 56.0,
-    "xWest": 52.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 52.5,
-    "xWest": 49.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 49.0,
-    "xWest": 45.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 45.5,
-    "xWest": 42.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 42.0,
-    "xWest": 38.5,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": 38.5,
-    "xWest": 35.0,
-    "front": 51.4,
-    "back": 69.4
-   },
-   {
-    "module": "stair_bay",
-    "mirror": false,
-    "bays": 6,
-    "xEast": 35.0,
-    "xWest": 14.0,
-    "front": 51.4,
-    "back": 71.4
-   },
-   {
-    "module": "clock_centre",
-    "mirror": false,
-    "bays": 8,
-    "xEast": 14.0,
-    "xWest": -14.0,
-    "front": 51.4,
-    "back": 71.4,
-    "groundTerrace": 43.4
-   },
-   {
-    "module": "stair_bay",
-    "mirror": false,
-    "bays": 6,
-    "xEast": -14.0,
-    "xWest": -35.0,
-    "front": 51.4,
-    "back": 71.4
-   },
-   {
-    "module": "grand_pavilion",
-    "mirror": false,
-    "bays": 6,
-    "xEast": -35.0,
-    "xWest": -56.0,
-    "front": 51.4,
-    "back": 69.4,
-    "groundTerrace": 43.4
-   },
-   {
-    "module": "ironwork_bay",
+    "module": "shoulder_link",
     "mirror": false,
     "bays": 4,
-    "xEast": -56.0,
-    "xWest": -70.0,
-    "front": 51.4,
-    "back": 71.4,
-    "roof": true,
-    "groundTerrace": 43.4
+    "xEast": -10.5,
+    "xWest": -24.5,
+    "front": 60.0,
+    "back": 78.0
    },
    {
-    "module": "terrace_stand",
+    "module": "royal_stand",
     "mirror": false,
-    "bays": 1,
-    "xEast": -70.0,
-    "xWest": -73.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": -73.5,
-    "xWest": -77.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": -77.0,
-    "xWest": -80.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": -80.5,
-    "xWest": -84.0,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "terrace_stand",
-    "mirror": false,
-    "bays": 1,
-    "xEast": -84.0,
-    "xWest": -87.5,
-    "front": 51.4,
-    "back": 69.4,
-    "roof": true
-   },
-   {
-    "module": "end_pavilion",
-    "mirror": false,
-    "bays": 4,
-    "xEast": -87.5,
+    "bays": 22,
+    "xEast": -24.5,
     "xWest": -101.5,
-    "front": 51.4,
-    "back": 67.4
+    "front": 60.0,
+    "back": 78.0
    }
   ]
  }

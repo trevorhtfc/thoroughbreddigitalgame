@@ -32,6 +32,8 @@ the clock tower on the front line. Place it at (0, 0, grandstand.frontLine) with
 import json, math, os
 import bpy, bmesh
 from mathutils import Matrix, Vector
+import sys; sys.path.insert(0, os.path.abspath("tools/course"))
+import ascot_bank
 
 REPO = os.path.abspath(".")
 def rp(*p): return os.path.join(REPO, *p)
@@ -143,6 +145,8 @@ def ground_terrace(x0, x1):
             K.box("iron", px - 0.035, px + 0.035, -D - 0.22, -D - 0.14, 0.84, 1.12)
 
 
+TOWER_AT = next((i["towerFromLeft"] for i in ASM["order"] if i["module"] == ASM["anchor"]["module"] and "towerFromLeft" in i),
+                MODS[ASM["anchor"]["module"]]["towerFromLeft"])       # the assembled stand's tower, metres from its module's left end
 TERR = ASM.get("groundTerraces", {"rows": 8, "tread": 0.95, "rise": 0.3})
 
 
@@ -160,6 +164,8 @@ def build_module(name, x0, length, party=(), roof=False, join=()):
         end_pavilion(x0, x1 - 1.6, m["depth"], m["tiers"])            # the end gallery fills the last 1.6 m
     elif name == "stair_bay":
         stair_bay(x0, x1, m["depth"], party)
+    elif name == "terrace_stand" and length > 20 * BAY:             # one of Ascot's big stands (26 Dec 2026): flank walls at its ends
+        long_terrace(x0, x1, m["depth"])
     elif name == "terrace_stand":
         t = terrace({"x0": x0, "x1": x1, "depth": m["depth"], "party": party, "open_ends": roof})
         if roof:
@@ -183,6 +189,14 @@ def build_module(name, x0, length, party=(), roof=False, join=()):
         canopy_terrace({"x0": x0, "x1": x1, "depth": 18.0, "party": party})
     elif name == "grand_pavilion":
         canopy_terrace({"x0": x0, "x1": x1, "depth": 18.0, "party": party, "join": join}, grand=True)
+    elif name == "shoulder_link":
+        shoulder_link(x0, x1)
+    elif name == "long_canopy":
+        long_canopy(x0, x1)
+    elif name == "clock_stand":
+        clock_stand(x0, x1, x0 + (TOWER_AT if length > m["bays"] * BAY else m["towerFromLeft"]), m["towerWidth"])
+    elif name == "royal_stand":
+        royal_stand(x0, x1)
     else:
         raise KeyError(name)
 
@@ -231,7 +245,7 @@ def assemble(far, coll_name, mesh_prefix):
     for i, (name, n, mir, roof, ground) in enumerate(runs):
         Lm = BAY * n
         if name == ASM["anchor"]["module"]:
-            tower_c = cum + MODS[name]["towerFromLeft"]
+            tower_c = cum + TOWER_AT
         party = tuple(p for p, on in (("left", i > 0), ("right", i < len(runs) - 1)) if on)
         # the canopy roof carries on between a grand canopy and roofed stretches, and between roofed stretches
         roofish = lambda j: 0 <= j < len(runs) and (runs[j][3] or runs[j][0] == "grand_pavilion")
@@ -244,6 +258,14 @@ def assemble(far, coll_name, mesh_prefix):
         cum += Lm
     for a, b in spans:
         ground_terrace(a, b)
+    bank = COURSE["grandstand"].get("bank")          # the stand stands on the bank's top (owner, 26 Dec 2026): its base carried
+    if bank:                                          # down through the bank to the flat ground behind it
+        K.box("podium", 0.0, cum, 1.9, 17.6, -bank["h"] - 0.3, 0.02)
+        for x, t in ((0.0, -0.3), (cum, 0.3)):
+            K.box("podium", min(x, x + t), max(x, x + t), -0.52, 18.1, -bank["h"] - 0.3, 0.0)
+        RB = ASM.get("royalBox")
+        if RB:
+            royal_box(tower_c - RB["x"], -RB["inFront"], bank["h"] - ascot_bank.height(bank, RB["x"], COURSE["grandstand"]["frontLine"] - RB["inFront"] - 3.6))
     assert abs(cum - COURSE["grandstand"]["length"]) < 0.01, (cum, COURSE["grandstand"]["length"])
     stand_area(0.3, cum - 0.3, 0.0, 0.0, 0, "lawn_front_line")
     coll = bpy.data.collections.new(coll_name)

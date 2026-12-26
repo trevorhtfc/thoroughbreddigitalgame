@@ -469,7 +469,8 @@ float upMapVis(sampler2D m, mat4 M, vec3 p, float tx, float bias) {
   return lit / 9.0;
 }
 float upVis(vec3 p, vec3 n) {
-  vec3 o = p + n * 0.3 + upSun * 0.3;
+  // (26 Dec 2026: walls the sun only grazes looked up their own shadow and came out striped: a wall steps further off itself)
+  vec3 o = p + n * (0.3 + 0.8 * (1.0 - abs(n.y)) * (1.0 - clamp(dot(n, upSun), 0.0, 1.0))) + upSun * 0.3;
   float a = upMapVis(upSh1, upShM1, o, upShT.x, upShT.z);
   if (a < 0.0) { a = upMapVis(upSh2, upShM2, o + n * 0.5 + upSun * 0.5, upShT.y, upShT.w); if (a < 0.0) a = 1.0; }
   return a * (1.0 - upCloud(p.xz));

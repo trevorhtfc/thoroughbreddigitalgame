@@ -1655,6 +1655,8 @@ function placeTrees(gltf, dressing) {
     }
   }
   for (const sp of spots) { sp.tree = names[Math.floor(rnd() * names.length)]; sp.turn = rnd() * 360; sp.sy = 0.92 + rnd() * 0.18; }
+  // (behind the stand since it moved back, 26 Dec 2026: taken out afterwards, so every other tree stays where it was)
+  if (CL.behind) { const B = CL.behind, keep = spots.filter((t) => !(t.x > B[0] && t.x < B[2] && t.z > B[1] && t.z < B[3])); spots.length = 0; spots.push(...keep); }
   // The festival's own planting (owner, 11 Nov 2026: no tall trees in the middle of the course; low planting and small
   // clusters of smaller trees), worked out by tools/course/place_festival.py so the site plan shows exactly this: the
   // small trees, and the low planting as the bushes' light crowns squashed to about a metre, a shade darker.
@@ -2034,7 +2036,33 @@ const SK = {
 };
 // (until 9 Nov the game used the finish study's darker set: near-black morning coats and top hats, muted suits)
 if (LIGHT && LIGHT.crowd) Object.assign(SK, LIGHT.crowd);      // the model look's crowd colours
-const crowdKeep = (x, rnd) => (x >= CROWD_FULL[0] && x <= CROWD_FULL[1]) || rnd() < 0.12;
+// (Ascot's stands and bank, 26 Dec 2026: thinning gradually up the straight, not cut off at a line)
+const CROWD_EASE = COURSE.grandstand?.bank ? [90, 0.3] : null;
+const crowdKeep = (x, rnd) => (x >= CROWD_FULL[0] && x <= CROWD_FULL[1])
+  || rnd() < (CROWD_EASE && x > CROWD_FULL[1] ? THREE.MathUtils.lerp(1, CROWD_EASE[1], Math.min(1, (x - CROWD_FULL[1]) / CROWD_EASE[0])) : 0.12);
+// People only a few dots high get a far lighter figure, turned from the light figure's own outline (coat, head, hat), so
+// Ascot's fuller bank (26 Dec 2026) costs about what the flat lawn did. The same function as on branch claude/fuller-crowd.
+const TINY = !!COURSE.grandstand?.bank && params.get("tiny") !== "0";
+function tinyFigure(geo) {
+  const P = geo.attributes.position, A = geo.attributes.aPart, N = 7, pos = [], nor = [], part = [], idx = [];
+  const loft = (k, levels, from, to = 9, leg = 0) => {
+    const V = []; for (let i = 0; i < P.count; i++) if (Math.round(A.getX(i)) === k && P.getY(i) >= from && P.getY(i) <= to && P.getX(i) * leg >= 0) V.push([P.getX(i), P.getY(i), P.getZ(i)]);
+    if (V.length < 6) return;
+    const y0 = Math.min(...V.map((v) => v[1])), y1 = Math.max(...V.map((v) => v[1])), H = y1 - y0 || 0.01, base = pos.length / 3;
+    const at = (t) => { const y = y0 + H * t; let w = H * 0.09, S = []; while (S.length < 4 && w < H * 2) { S = V.filter((v) => Math.abs(v[1] - y) <= w); w *= 1.5; }
+      const lo = (a) => Math.min(...S.map((v) => v[a])), hi = (a) => Math.max(...S.map((v) => v[a])); return [y, (lo(0) + hi(0)) / 2, (hi(0) - lo(0)) / 2 * 0.95, (lo(2) + hi(2)) / 2, (hi(2) - lo(2)) / 2 * 0.95]; };
+    const R = levels.map(at);
+    for (const [y, cx, rx, cz, rz] of R) for (let a = 0; a < N; a++) { const c = Math.cos((a / N) * 6.28319), q = Math.sin((a / N) * 6.28319); pos.push(cx + c * rx, y, cz + q * rz); nor.push(c * 0.95, 0.3, q * 0.95); part.push(k); }
+    const top = pos.length / 3, L = R[R.length - 1]; pos.push(L[1], L[0], L[3]); nor.push(0, 1, 0); part.push(k);
+    for (let l = 0; l + 1 < R.length; l++) for (let a = 0; a < N; a++) { const p = base + l * N + a, q = base + l * N + (a + 1) % N; idx.push(p, p + N, q, q, p + N, q + N); }
+    for (let a = 0; a < N; a++) idx.push(base + (R.length - 1) * N + a, top, base + (R.length - 1) * N + (a + 1) % N);
+  };
+  loft(0, [0, 0.3, 0.62, 0.84, 1], -1); loft(3, [0, 1], -1, 0.95, 1); loft(3, [0, 1], -1, 0.95, -1);      // (the gents' trousers, a leg each)
+  loft(1, [0, 0.5, 1], 1.25); loft(2, [0, 0.14, 0.3, 1], 1.25);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1)); g.setIndex(idx);
+  return g;
+}
 function buildCrowd(gltf, data, pieceAt) {
   const rnd = seeded(21);
   const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -2056,6 +2084,15 @@ function buildCrowd(gltf, data, pieceAt) {
   const add = (x, y, z, seated = false) => { if (crowdKeep(x, rnd) && free(x, z)) spots.push({ x, y, z, seated }); };
   // a course that lists its crowd one person at a time ([x, y, z, facing], tools/course/newmarket/to_race_view.py)
   if (data.people) for (let i = 0; i < data.people.length; i += 4) if (free(data.people[i], data.people[i + 2])) spots.push({ x: data.people[i], y: data.people[i + 1], z: data.people[i + 2], face: data.people[i + 3] });
+  // the sloping bank in front of the stands, which stand on its top (owner, 26 Dec 2026; same sum as tools/course/ascot_bank.py)
+  const BK = COURSE.grandstand?.bank || null, STAND_Y = COURSE.grandstand?.floor || 0;
+  const s01 = (t) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const bankY = (x, z) => {
+    if (!BK || z <= BK.z0 || z > BK.back) return 0;
+    const t = THREE.MathUtils.clamp((z - BK.z0) / (BK.z1 - BK.z0), 0, 1), out = Math.max(BK.xWest - x, x - BK.xEast, 0);
+    return BK.h * (0.55 * t + 0.45 * s01(t)) * (1 - s01(out / BK.ends));
+  };
+  const lawnClear = COURSE.grandstand?.clear || [];             // the steps, and the royal box
   const S0 = -101.5, S1 = 406;                                  // the stand's west and east ends
   // the standing terraces down to the lawn (owner, 9 Nov 2026): their people stand on the steps (the crowd areas),
   // so nobody on the lawn inside their footprint (grandstand.modules -> groundTerrace: the z each one reaches)
@@ -2063,12 +2100,33 @@ function buildCrowd(gltf, data, pieceAt) {
   const onTerrace = (x, z) => TERR.some((m) => x >= m.xWest - 0.6 && x <= m.xEast + 0.6 && z > m.groundTerrace);
   // the lawn between the outer rail and the stand
   const nearRail = COURSE.trackWidth + COURSE.rails.gap;
-  for (let z = nearRail + 1.6; z < FRONT - 1.5 && !data.people; z += 0.7) {
+  if (BK && !data.people) {
+    // the bank: packed along the rail and up the slope in drifts, thinner with grass showing between them, people
+    // strolling along the top in front of the stands; the paths down from the steps kept nearly clear
+    const G = [], gw = 90, soft = (x, z) => {                    // slow clouds, about 9 m across along the bank and 5 up it
+      const fx = (x + 130) / 7, fz = z / 5, i = Math.floor(fx), j = Math.floor(fz), a = s01(fx - i), b = s01(fz - j), g = (p, q) => G[(p % gw + gw) % gw + gw * q];
+      return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
+    };
+    for (let k = 0; k < gw * 16; k++) G.push(rnd());
+    const paths = lawnClear.slice(0, 3).map((c) => (c[0] + c[2]) / 2);
+    for (let z = nearRail + 1.6; z < FRONT - 1.2; z += 0.75) {
+      const d = z - nearRail;
+      for (let x = S0 - 4; x < S1 + 4; x += 0.64) {
+        const c = soft(x, z);
+        let k = d < 5 ? 0.82 : z < BK.z1 ? 0.12 + 0.75 * THREE.MathUtils.smoothstep(c, 0.3, 0.62) : 0.22;
+        if (paths.some((p) => Math.abs(p - x) < 2.6) && d > 3) k *= 0.1;
+        if (rnd() >= k) continue;
+        const px = x + (rnd() - 0.5) * 0.4, pz = z + (rnd() - 0.5) * 0.4;
+        if (!lawnClear.some((b) => px > b[0] && px < b[2] && pz > b[1] && pz < b[3])) add(px, bankY(px, pz), pz);
+      }
+    }
+  }
+  for (let z = nearRail + 1.6; z < FRONT - 1.5 && !data.people && !BK; z += 0.7) {
     const d = z - nearRail;
     const density = d < 4 ? 0.8 : d < 8 ? 0.35 : 0.08;
     for (let x = S0 - 6; x < S1; x += 0.62) if (rnd() < density && !onTerrace(x, z)) add(x + (rnd() - 0.5) * 0.4, 0, z + (rnd() - 0.5) * 0.4);
   }
-  for (let g = 0; g < (data.people ? 0 : 40); g++) {
+  for (let g = 0; g < (data.people || BK ? 0 : 40); g++) {
     const gx = S0 + rnd() * 360, gz = nearRail + 6 + rnd() * (FRONT - nearRail - 8);
     const n = 3 + Math.floor(rnd() * 6);
     for (let k = 0; k < n; k++) { const px = gx + (rnd() - 0.5) * 2.4, pz = gz + (rnd() - 0.5) * 1.8; if (!onTerrace(px, pz)) add(px, 0, pz); }
@@ -2083,7 +2141,7 @@ function buildCrowd(gltf, data, pieceAt) {
         if (rnd() >= (a.kind === "steps" ? 0.35 : a.kind === "terrace" ? 0.85 : r === 0 ? 0.78 : 0.4)) continue;
         let y = a.floor;
         if (a.kind === "steps") y = 3.0 * (lz - a.z0 + 0.3) / (a.z1 - a.z0 + 0.6);
-        add(x + (rnd() - 0.5) * 0.2, y, FRONT + lz);
+        add(x + (rnd() - 0.5) * 0.2, y + STAND_Y, FRONT + lz);
       }
     }
   }
@@ -2108,7 +2166,7 @@ function buildCrowd(gltf, data, pieceAt) {
     const n = Math.floor((c.x[1] - c.x[0]) * (c.z[1] - c.z[0]) * c.density);
     for (let i = 0; i < n; i++) {
       const x = c.x[0] + rnd() * (c.x[1] - c.x[0]), z = c.z[0] + rnd() * (c.z[1] - c.z[0]);
-      if (!blocked(x, z)) spots.push({ x, y: 0, z });
+      if (!blocked(x, z)) spots.push({ x, y: bankY(x, z), z });
     }
   }
   // shuffle, so lowering the quality thins the crowd evenly instead of emptying whole areas
@@ -2206,6 +2264,7 @@ function buildCrowd(gltf, data, pieceAt) {
     };
     F.near = make(nearGeo);
     F.far = make(farGeo);
+    F.tiny = TINY ? make(tinyFigure(farGeo)) : null;
     if (MINI && MINI.S.crowd) F.cols = F.colsMini;
     CROWD.figs.push(F);
   });
@@ -2266,7 +2325,7 @@ function crowdMaterial() {
 // The plasticine figures are heavier close up (about 1,600 triangles against about 500 far off), so how far out the
 // full figures reach (to the middle of a 25 m crowd cell) depends on the quality: 30 m on High, 20 on Medium; Low and
 // Lightest use the light ones throughout.
-function setCrowdShare(share, near) { CROWD.share = share; if (CLAY_CROWD && near !== undefined) CROWD.near = near; CROWD.sig = ""; }
+function setCrowdShare(share, near) { CROWD.share = share; if (CLAY_CROWD && near !== undefined) CROWD.near = near * (TINY && near >= 30 ? 1.15 : 1); CROWD.sig = ""; }
 // Which cells are in shot and which are far: only when that changes are the visible people copied across.
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
 const _fr2 = new THREE.Frustum();
@@ -2281,6 +2340,7 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
     if (!fr.intersectsSphere(c.sphere)) return 0;
     const dc = c.sphere.center.distanceTo(C.position), dd = dc - c.sphere.radius;
     const near = CLAY_CROWD ? CROWD.near > 0 && dc < CROWD.near : dd < CROWD.near;
+    if (TINY && !near && 1.8 / (2 * Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)) < 0.034) return dd < CROWD.thinFrom ? 4 : 5;
     return near ? 1 : dd < CROWD.thinFrom ? 2 : 3;
   };
   const plan = CROWD.figs.map((F) => F.cells.map((c) => {
@@ -2291,18 +2351,19 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
   if (sig === CROWD.sig) return;
   CROWD.sig = sig;
   CROWD.figs.forEach((F, fi) => {
-    const k = { 1: 0, 2: 0 };
+    const k = { 1: 0, 2: 0, 4: 0 };
     F.cells.forEach((c, ci) => {
       const lod = plan[fi][ci];
       if (!lod) return;
-      const take = Math.round(c.count * CROWD.share * (lod === 3 ? CROWD.thin : 1));
+      const take = Math.round(c.count * CROWD.share * (lod === 3 ? CROWD.thin : lod === 5 ? 0.6 : 1));
       if (!take) return;
-      const L = lod === 3 ? 2 : lod, T = L === 1 ? F.near : F.far, at = k[L];
+      const L = lod === 3 ? 2 : lod === 5 ? 4 : lod, T = L === 1 ? F.near : L === 4 ? F.tiny : F.far, at = k[L];
       T.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * at);
       T.cs.forEach((a, j) => a.array.set(F.cols[j].subarray(3 * c.start, 3 * (c.start + take)), 3 * at));
       k[L] += take;
     });
-    for (const [lod, T] of [[1, F.near], [2, F.far]]) {
+    for (const [lod, T] of [[1, F.near], [2, F.far], [4, F.tiny]]) {
+      if (!T) continue;
       T.inst.count = k[lod];
       T.inst.instanceMatrix.clearUpdateRanges(); T.inst.instanceMatrix.addUpdateRange(0, 16 * k[lod]); T.inst.instanceMatrix.needsUpdate = true;
       for (const a of T.cs) { a.clearUpdateRanges(); a.addUpdateRange(0, 3 * k[lod]); a.needsUpdate = true; }
