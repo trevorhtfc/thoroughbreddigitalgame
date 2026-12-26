@@ -185,10 +185,10 @@ WEATHER.crispsummer = { ...WEATHER.crispfine, label: "Crisp, summer", sunCol: [1
   grass: { ...WEATHER.crisp.grass, turf: "#8fa864", roughA: "#a5b86e", roughB: "#c2c982", lawn: "#aabd78" } };
 // The day for the real-surfaces test (26 Dec, ?surf=1): the crisp day with the sun lower and ahead of the field, so it rakes across
 // every surface, runs along backs and rails, and comes through the flags and tents; the shade deeper; the air thicker far off.
-WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0.66], exposure: 1.12, sunCol: [2.2, 1.76, 1.12], ambSky: [0.30, 0.37, 0.52], ambGnd: [0.30, 0.28, 0.18],
-  gndSun: [0.90, 0.88, 0.62], gndShade: [0.20, 0.25, 0.30], litTint: [1.07, 1.02, 0.92], shadeTint: [0.80, 0.88, 1.08], rim: 0.55,
-  sky: { ...WEATHER.crisp.sky, horizon: "#f3ead6", mid: "#b7d3e4", top: "#5f9acb", glow: [0.95, 0.74, 0.42], cover: 0.40, base: "#aebccd", thick: 0.8, real: true },
-  haze: [0.40, 60, 620, 0.9], hazeCol: "#d9e2e2", hazeSun: "#f7e6c4", crowdShade: [0.24, 0.27, 0.38], catcher: ["#15231c", 0.68], grass: { ...WEATHER.crisp.grass, sand: "#c9ab78" } };
+WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0.66], exposure: 1.10, sunCol: [2.4, 1.86, 1.12], ambSky: [0.215, 0.275, 0.41], ambGnd: [0.23, 0.21, 0.13],
+  gndSun: [0.96, 0.89, 0.56], gndShade: [0.15, 0.195, 0.25], litTint: [1.09, 1.02, 0.89], shadeTint: [0.76, 0.86, 1.10], rim: 0.95,
+  sky: { ...WEATHER.crisp.sky, horizon: "#f6e6c8", mid: "#a9cbe2", top: "#4a88c0", glow: [1.5, 1.08, 0.55], cover: 0.40, base: "#aebccd", thick: 0.8, real: true },
+  haze: [0.46, 50, 520, 1.1], hazeCol: "#cfdce2", hazeSun: "#fbe3b4", crowdShade: [0.24, 0.27, 0.38], catcher: ["#15231c", 0.68], grass: { ...WEATHER.crisp.grass, sand: "#c9ab78" } };
 // overcast and rain keep their own soft light and colours, with the same standing grass
 // (24 Dec, after the owner on the live game: "It doesn't look much different": the soft days had been left too pale) A grey
 // sky still, but with cloud you can see, deeper wet grass and proper soft shade under the horses, people and trees
