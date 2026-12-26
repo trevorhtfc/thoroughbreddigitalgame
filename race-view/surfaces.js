@@ -109,14 +109,22 @@ const LOOK = {
 // the crowd: cloth cut to a body, in each figure's own space (vUpO), with its own weave: plain, herringbone, check, stripe
 const CROWD = `
   { vec3 c = diffuseColor.rgb; float px = length(fwidth(vUpO)); vec2 u = vec2(abs(vUpO.z) > abs(vUpO.x) ? vUpO.x : vUpO.z, vUpO.y);
-    float coat = step(vSfPart, 0.5), hat = step(1.5, vSfPart) * step(vSfPart, 2.5), skin = step(0.5, vSfPart) * step(vSfPart, 1.5), body = coat * step(vUpO.y, 1.52);
-    float fold = sfFold(vUpO); c *= mix(1.0, 0.86 + 0.26 * fold, coat);
-    float fine = 1.0 - smoothstep(0.003, 0.010, px), pick = fract(vUpSeed * 7.31);
+    float sp = floor(vSfPart + 0.4), coat = step(sp, 0.5) + step(8.5, sp) * step(sp, 9.5) + step(6.5, sp) * step(sp, 7.5), frock = step(10.5, sp), hat = step(1.5, sp) * step(sp, 2.5), skin = step(0.5, sp) * step(sp, 1.5);
+    float cloth = coat + frock, fold = sfFold(vUpO); c *= mix(1.0, 0.88 + 0.24 * fold, cloth);
+    float fine = 1.0 - smoothstep(0.003, 0.010, px), mid = 1.0 - smoothstep(0.010, 0.030, px), pick = fract(vUpSeed * 7.31);
+    // coats: plain, herringbone, check, pinstripe
     float her = abs(fract(u.y * 30.0 + abs(fract(u.x * 14.0) - 0.5) * 2.0) - 0.5) * 2.0, chk = max(sfLine(u.x, 0.07, 0.008, px), sfLine(u.y, 0.07, 0.008, px)), pin = sfLine(u.x, 0.03, 0.0025, px);
-    float pat = pick < 0.25 ? mix(0.90, 1.08, her) : pick < 0.38 ? 1.0 - 0.22 * chk : pick < 0.5 ? 1.0 + 0.45 * pin : 1.0;
-    c *= mix(1.0, pat, body * fine); c *= 1.0 + (texture2D(sfTex, u * 7.0).b - 0.5) * 0.10 * (coat + hat) * fine;
-    c = mix(c, c * vec3(1.08, 0.90, 0.84), skin * 0.45 * smoothstep(0.35, 0.7, textureLod(sfTex, vUpO.xy * 3.0 + vUpSeed, 2.0).r));
-    diffuseColor.rgb = c; sfRough = coat > 0.5 ? 0.82 : hat > 0.5 ? 0.45 : 0.55; sfSpec = hat > 0.5 ? 0.05 : 0.025; }`;
+    float pat = pick < 0.25 ? mix(0.92, 1.06, her) : pick < 0.38 ? 1.0 - 0.18 * chk : pick < 0.5 ? 1.0 + 0.30 * pin : 1.0;
+    c *= mix(1.0, pat, coat * fine);
+    // dresses: plain, spots, flowers, broad stripes
+    if (frock > 0.5) { vec2 g = u * (pick < 0.16 ? 26.0 : 17.0); g.x += 0.5 * mod(floor(g.y), 2.0); vec2 gi = floor(g), gf = fract(g) - 0.5; float r1 = fract(sin(dot(gi, vec2(12.99, 78.23)) + vUpSeed * 9.0) * 43758.5), aa = px * 22.0 + 0.04;
+      float spot = 1.0 - smoothstep(0.20 - aa, 0.20 + aa, length(gf)); float an = atan(gf.y, gf.x), fl = 1.0 - smoothstep(-aa, aa, length(gf + (r1 - 0.5) * 0.3) - 0.13 - 0.13 * fract(r1 * 7.7) - 0.03 * cos(5.0 * an + r1 * 6.0));
+      float st = smoothstep(-aa, aa, abs(fract(atan(vUpO.x, vUpO.z) * 3.5) - 0.5) - 0.25);
+      vec3 white = vec3(0.86, 0.84, 0.79), deep = c * c * 0.9 + vec3(0.02, 0.01, 0.02), petal = mix(white, mix(vec3(0.72, 0.24, 0.27), vec3(0.24, 0.40, 0.26), step(0.8, r1)), step(0.5, r1));
+      c = pick < 0.16 ? mix(c, dot(c, vec3(0.333)) > 0.55 ? deep : white, spot * mid) : pick < 0.42 ? mix(c, petal, 0.85 * fl * mid * step(0.2, r1)) : pick < 0.52 ? mix(c, white, 0.55 * st * mid) : c; }
+    c *= 1.0 + (texture2D(sfTex, u * 7.0).b - 0.5) * 0.10 * (cloth + hat) * fine;
+    c = mix(c, c * vec3(1.06, 0.92, 0.87), skin * 0.45 * smoothstep(0.35, 0.7, textureLod(sfTex, vUpO.xy * 3.0 + vUpSeed, 2.0).r));
+    diffuseColor.rgb = c; sfRough = cloth > 0.5 ? 0.90 : hat > 0.5 ? 0.62 : 0.60; sfSpec = hat > 0.5 ? 0.035 : cloth > 0.5 ? 0.012 : 0.022; }`;
 const FOLD = `float sfFold(vec3 p) { vec2 k = vec2(p.x * 1.5 + p.z * 1.1 + vUpSeed * 3.0, p.y * 0.42 + p.z * 0.3); return textureLod(sfTex, k, 3.4).g * 0.6 + textureLod(sfTex, k * vec2(2.1, 1.9) + 0.4, 3.0).r * 0.4; }`;
 const PERTURB = `{ vec3 T, B; sfFrame(sfNrm, T, B); float e = max(0.004, px * 0.9); float h0 = sfH(u, px), hx = sfH(u + vec2(e, 0.0), px), hy = sfH(u + vec2(0.0, e), px); sfNrm = normalize(sfNrm - (T * (hx - h0) + B * (hy - h0)) / e * SFBUMP); }`;
 
@@ -138,9 +146,9 @@ export function lit(sh, f, mat, kind, baked) {
     f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
     f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + CROWD);
     f = f.replace("void main() {", FOLD + "\nvoid main() {");
-    f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * 0.22)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * 0.22)");     // (a full thread of sun round every racegoer looked like a drawn outline)
+    f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * 0.32)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * 0.32)");     // (a full thread of sun round every racegoer looked like a drawn outline)
     f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      { if (vSfPart < 0.5) { float e = 0.012, f0 = sfFold(vUpO); vec3 gr = vec3(sfFold(vUpO + vec3(e, 0.0, 0.0)) - f0, sfFold(vUpO + vec3(0.0, e, 0.0)) - f0, sfFold(vUpO + vec3(0.0, 0.0, e)) - f0) / e; normal = sfBump(normal, -vViewPosition, vUpO, gr * 0.030); }
+      { if (vSfPart < 0.5 || vSfPart > 6.5) { float e = 0.012, f0 = sfFold(vUpO); vec3 gr = vec3(sfFold(vUpO + vec3(e, 0.0, 0.0)) - f0, sfFold(vUpO + vec3(0.0, e, 0.0)) - f0, sfFold(vUpO + vec3(0.0, 0.0, e)) - f0) / e; normal = sfBump(normal, -vViewPosition, vUpO, gr * 0.022); }
         // the last sliver of a figure turns away from the eye and faces the low sun behind it: single dots there flared white, like a drawn outline
         vec3 ev = normalize(vViewPosition); normal = normalize(normal + ev * 1.6 * max(0.0, 0.42 - dot(normal, ev)));
         sfNrm = normalize(transpose(mat3(viewMatrix)) * normal); }`);
@@ -154,6 +162,14 @@ export function lit(sh, f, mat, kind, baked) {
     if (baked) f = f.replace("#include <specularmap_fragment>", body + "\n#include <specularmap_fragment>");
     else f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + body + "\nnormal = normalize(mat3(viewMatrix) * sfNrm);");
   }
+  // The light the sunny ground throws back: people with the sun behind them stand facing bright sand and turf, so their fronts
+  // are lit warmly from below and before, not left in blue shade.
+  if (k === "crowd") f = f.replace("#include <opaque_fragment>", `{ float sh = 1.0 - smoothstep(0.0, 0.30, dot(sfNrm, upSun)) * sfV, up = smoothstep(0.1, 1.2, vUpO.y);
+      // (more of it from the open side, over the course, so faces and coats keep a light side and a dark side)
+      float form = 1.0 + 0.42 * dot(sfNrm, normalize(vec3(upSun.x, 0.35, -upSun.z))); outgoingLight *= mix(1.0, form, sh);
+      outgoingLight *= mix(vec3(1.0), vec3(1.20, 1.05, 0.86), sh); outgoingLight += diffuseColor.rgb * vec3(0.30, 0.245, 0.155) * sh * mix(0.25, 1.0, sfV) * (0.75 - 0.35 * sfNrm.y) * form * mix(0.45, 1.0, up) * ${num("bounce", 1.25).toFixed(2)}; }
+      #include <opaque_fragment>`);
+  if (k === "crowd" && q.get("sfdebug") === "crowd") f = f.replace("#include <opaque_fragment>", "outgoingLight = vec3(sfV, max(dot(sfNrm, upSun), 0.0), 0.3);\n#include <opaque_fragment>");
   f = f.replace("#include <opaque_fragment>", SPEC.replace("sfAmbK", baked ? "0.8 * min(dot(reflectedLight.indirectDiffuse, UPLUM) * 2.2 + 0.15, 1.0)" : "0.75") + "\n#include <opaque_fragment>");
   return f.replace("#include <common>", "#include <common>\n" + HEAD);
 }
@@ -312,7 +328,7 @@ function post(renderer) {
       float rot = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       float up = smoothstep(0.10, 0.28, (cm * vec4(P, 1.0)).y);      // (down among the grass the blades have their own light and shade: only bigger things darken it)
       if (up < 1.0) N = normalize(mix(normalize(transpose(mat3(cm)) * vec3(0.0, 1.0, 0.0)), N, up));
-      float a = ring(P, N, 0.16, rot, 42.0) * 1.7 * up + ring(P, N, 0.75, rot + 0.37, 90.0) * mix(0.9, 1.9, up), b = ring(P, N, 2.6, rot + 0.71, 130.0) * 1.1;
+      float a = ring(P, N, 0.16, rot, 42.0) * 1.25 * up + ring(P, N, 0.75, rot + 0.37, 90.0) * mix(0.9, 1.9, up), b = ring(P, N, 2.6, rot + 0.71, 130.0) * 0.7;
       float k = 1.0 - smoothstep(90.0, 250.0, -P.z); gl_FragColor = vec4(vec3(1.0 - clamp((a + b) * k * 1.55, 0.0, 0.92)), 1.0); }` });
   const mC = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false, fragmentShader: `uniform sampler2D tC, tA;` + COM + `
     void main() { vec4 c = texture2D(tC, vUv); float z = lin(vUv), s = 0.0, w = 0.0;

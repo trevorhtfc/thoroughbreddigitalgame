@@ -2022,6 +2022,7 @@ const CROWD_FULL = [-110, 220];
 // fewer sides). Same ten people, order and tint slots as the skittle figures they
 // replace (crowd_set_8, "1C", still on ?crowd=1c). Colours below (SK); shoes take the dark 'hair' colour.
 let SKITTLES = false, CLAY_CROWD = false;
+const CROWD_SET = /^\d+$/.test(params.get("crowd") || "") ? params.get("crowd") : SFX ? "14" : "12", NATURAL = +CROWD_SET >= 13;   // (13 on: the natural racegoers)
 const CROWD_PARTS = ["clothes", "skin", "hat", "trim", "hair"];
 // The model look's colours (owner, 9 Nov 2026: as in the clay comparison, tools/blender/crowd_clay_review.py):
 // navy, camel, mustard, cream, rust, teal and soft pastels, the top-hat gents in grey morning dress with grey or
@@ -2035,6 +2036,21 @@ const SK = {
   tophat: ["#2a2a2e", "#8e9096", "#a3a5aa", "#3a3c44", "#7a7c82", "#2a2b30", "#9a9ca2"],
   tails: ["#3a3f52", "#8e9096", "#a3a5aa", "#2e3446", "#7a7c82", "#46546e", "#b4b2ac", "#2a2b30"],
 };
+// The racegoers of the real-surfaces look (26 Dec 2026): a summer raceday, so the ladies in clear pastels and brights, the
+// gentlemen in dove grey, cream, sand and soft blue with a few navies among them.
+const SKN = {
+  frock: ["#f3c3cc", "#f7e3a1", "#a9d3e8", "#bfe3cf", "#cdb9e6", "#f6efe0", "#f2a48e", "#e8748a", "#7fb6d9", "#fbf6ec", "#f4cf7a", "#d96f63", "#9ccfb4", "#b494d6", "#f0dcc8", "#5e8fc4"],
+  suit: ["#dccaa2", "#ece2ca", "#93a3b8", "#aea898", "#bd9d74", "#4d5a74", "#87937a", "#cbbba2", "#a5886c", "#e2d8c2", "#9c6b52", "#424b62", "#c9b083"],
+  tails: ["#96979a", "#b0b0ae", "#41444f", "#bfbdb6", "#787a80", "#34363e", "#a5a5a4", "#515766"],
+  tophat: ["#37363a", "#a3a2a1", "#b9b7b2", "#2c2b2e", "#8c8b8b", "#aeaca8"],
+  skin: ["#f0caac", "#eac09c", "#f3d3ba", "#e2b48e", "#efc6a4", "#c99572", "#a87553", "#8a5a3e"],
+  waistcoat: ["#eee3c8", "#e6d3a4", "#cfd3d6", "#bcd0de", "#eccac6", "#d8cfe2", "#f4efe2"],
+  hatG: ["#efe3c4", "#d9c08c", "#b99b74", "#8a8f96", "#e8dcc2", "#5d5148", "#c9b99a"],
+  hatL: ["#fbf3e4", "#f3c3cc", "#f7e3a1", "#a9d3e8", "#e8748a", "#cdb9e6", "#efe3c4", "#f2a48e", "#bfe3cf", "#ffffff", "#4a5b7d"],
+  trimG: ["#e8748a", "#7fb6d9", "#f4cf7a", "#b494d6", "#d96f63", "#9ccfb4", "#c9ccd2", "#e9dfc8", "#5e8fc4"],
+  trimL: ["#e8748a", "#fbf6ec", "#7fb6d9", "#f4cf7a", "#b494d6", "#d96f63", "#9ccfb4", "#f3c3cc"],
+  hair: ["#2b2320", "#4a3426", "#6b4a30", "#8a6238", "#b98f56", "#3a3230", "#8f8a86", "#c7c2bb", "#7a3f26"],
+};
 // (until 9 Nov the game used the finish study's darker set: near-black morning coats and top hats, muted suits)
 if (LIGHT && LIGHT.crowd) Object.assign(SK, LIGHT.crowd);      // the model look's crowd colours
 const crowdKeep = (x, rnd) => (x >= CROWD_FULL[0] && x <= CROWD_FULL[1]) || rnd() < 0.12;
@@ -2044,18 +2060,19 @@ const FULLER = params.get("fuller") !== "0";
 function tinyFigure(geo) {
   const P = geo.attributes.position, A = geo.attributes.aPart, N = 7, pos = [], nor = [], part = [], idx = [];
   const loft = (k, levels, from, to = 9, leg = 0) => {
-    const V = []; for (let i = 0; i < P.count; i++) if (Math.round(A.getX(i)) === k && P.getY(i) >= from && P.getY(i) <= to && P.getX(i) * leg >= 0) V.push([P.getX(i), P.getY(i), P.getZ(i)]);
+    const V = []; for (let i = 0; i < P.count; i++) if ((NATURAL && k === 0 ? [0, 11].includes(Math.round(A.getX(i))) : Math.round(A.getX(i)) === k) && P.getY(i) >= from && P.getY(i) <= to && P.getX(i) * leg >= 0) V.push([P.getX(i), P.getY(i), P.getZ(i)]);
     if (V.length < 6) return;
     const y0 = Math.min(...V.map((v) => v[1])), y1 = Math.max(...V.map((v) => v[1])), H = y1 - y0 || 0.01, base = pos.length / 3;
     const at = (t) => { const y = y0 + H * t; let w = H * 0.09, S = []; while (S.length < 4 && w < H * 2) { S = V.filter((v) => Math.abs(v[1] - y) <= w); w *= 1.5; }
-      const lo = (a) => Math.min(...S.map((v) => v[a])), hi = (a) => Math.max(...S.map((v) => v[a])); return [y, (lo(0) + hi(0)) / 2, (hi(0) - lo(0)) / 2 * 0.95, (lo(2) + hi(2)) / 2, (hi(2) - lo(2)) / 2 * 0.95]; };
+      const cut = NATURAL && k !== 2 ? 0.2 : 0, o = (a) => S.map((v) => v[a]).sort((p, q) => p - q), lo = (a) => { const l = o(a); return l[Math.floor(l.length * cut)]; }, hi = (a) => { const l = o(a); return l[Math.ceil(l.length * (1 - cut)) - 1]; };   /* (a raised arm doesn't make a wide body) */ return [y, (lo(0) + hi(0)) / 2, (hi(0) - lo(0)) / 2 * 0.95, (lo(2) + hi(2)) / 2, (hi(2) - lo(2)) / 2 * 0.95]; };
     const R = levels.map(at);
     for (const [y, cx, rx, cz, rz] of R) for (let a = 0; a < N; a++) { const c = Math.cos((a / N) * 6.28319), q = Math.sin((a / N) * 6.28319); pos.push(cx + c * rx, y, cz + q * rz); nor.push(c * 0.95, 0.3, q * 0.95); part.push(k); }
     const top = pos.length / 3, L = R[R.length - 1]; pos.push(L[1], L[0], L[3]); nor.push(0, 1, 0); part.push(k);
     for (let l = 0; l + 1 < R.length; l++) for (let a = 0; a < N; a++) { const p = base + l * N + a, q = base + l * N + (a + 1) % N; idx.push(p, p + N, q, q, p + N, q + N); }
     for (let a = 0; a < N; a++) idx.push(base + (R.length - 1) * N + a, top, base + (R.length - 1) * N + (a + 1) % N);
   };
-  loft(0, [0, 0.3, 0.62, 0.84, 1], -1); loft(3, [0, 1], -1, 0.95, 1); loft(3, [0, 1], -1, 0.95, -1);      // (the gents' trousers, a leg each)
+  loft(0, [0, 0.3, 0.62, 0.84, 1], -1); if (!NATURAL) { loft(3, [0, 1], -1, 0.95, 1); loft(3, [0, 1], -1, 0.95, -1); }     // (the gents' trousers, a leg each)
+  if (NATURAL) for (const k of [7, 8, 9]) { loft(k, [0, 1], 0.12, 0.85, 1); loft(k, [0, 1], 0.12, 0.85, -1); }
   loft(1, [0, 0.5, 1], 1.25); loft(2, [0, 0.14, 0.3, 1], 1.25);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1)); g.setIndex(idx);
@@ -2173,7 +2190,9 @@ function buildCrowd(gltf, data, pieceAt) {
   // Epsom on Derby day") elsewhere, and at Epsom on other days, only the odd one: a twentieth of the crowd
   const FORMAL = COURSE_ID === "ascot" || (COURSE_ID === "epsom" && (GP ? (GP.derbyDay != null ? !!GP.derbyDay : /\bDerby\b/.test(GP.title || "") && !/Trial/i.test(GP.title || "")) : params.get("dress") !== "day"))
     || params.get("dress") === "formal";
-  const weights = figures.map((f) => (SKITTLES && f.name.includes("_top") ? (FORMAL ? 4 : 0.1) : 1)), wsum = weights.reduce((a, b) => a + b, 0);
+  // (the sixteen of set 14: at the smart meetings two in five in morning dress; field glasses, a waved hat or card are seen, not everywhere)
+  const W14 = [FORMAL ? 3.2 : 0.1, FORMAL ? 2.6 : 0.1, FORMAL ? 1.1 : 0.1, FORMAL ? 0.35 : 0.05, 1, 0.9, 0.45, 0.7, 1.2, 1.1, 1, 1, 0.8, 0.45, 1.1, 1];
+  const weights = figures.map((f) => (+CROWD_SET >= 14 ? W14[+f.name.slice(5, 7)] : SKITTLES && f.name.includes("_top") ? (FORMAL ? 4 : 0.1) : 1)), wsum = weights.reduce((a, b) => a + b, 0);
   const pickFig = () => { let r = rnd() * wsum, k = 0; while (r >= weights[k] && k < weights.length - 1) r -= weights[k++]; return k; };
   const byFig = figures.map(() => []);
   for (const s of spots) byFig[pickFig()].push(s);
@@ -2182,10 +2201,11 @@ function buildCrowd(gltf, data, pieceAt) {
   // the miniature test's crowd colours (miniature.js), picked with their own dice so everyone stands where they did
   const rndM = seeded(97), pickM = (a) => a[Math.floor(rndM() * a.length)];
   figures.forEach((fig, fi) => {
-    const lady = fig.name.includes("lady"), top = fig.name.includes("_top");
+    const lady = fig.name.includes("lady"), top = fig.name.includes("_top") || (NATURAL && fig.name.includes("gent_03"));   // (gent 3 waves his top hat)
     const people = byFig[fi].map((s) => ({ s, L: SKITTLES ? {
       clothes: pick(top ? SK.tails : SK.clothes), skin: pick(SK.skin), hat: pick(top ? SK.tophat : SK.hats), trim: pick(SK.accent), hair: pick(SK.dark),
-      yaw: (rnd() - 0.5) * 1.0, s: FULLER ? 0.88 + rnd() * 0.2 : 0.94 + rnd() * 0.12, tone: FULLER ? 0.8 + rnd() * 0.26 : 1,   // (tone: no two coats quite the same shade)
+      ...(NATURAL ? { clothes: pick(lady ? SKN.frock : top ? SKN.tails : SKN.suit), hat: pick(lady ? SKN.hatL : top ? SKN.tophat : SKN.hatG), trim: pick(lady ? SKN.trimL : top ? SKN.waistcoat : SKN.trimG), hair: pick(SKN.hair), skin: pick(SKN.skin), w: 0.93 + rnd() * 0.18 } : {}),
+      yaw: (rnd() - 0.5) * (NATURAL ? 1.3 : 1.0), s: FULLER ? 0.88 + rnd() * 0.2 : 0.94 + rnd() * 0.12, tone: FULLER ? 0.8 + rnd() * 0.26 : 1,   // (tone: no two coats quite the same shade)
       mini: MINI && { clothes: pickM(top ? MINI.CROWD_MINI.tails : MINI.CROWD_MINI.clothes), hat: pickM(top ? MINI.CROWD_MINI.tophat : MINI.CROWD_MINI.hats), trim: pickM(MINI.CROWD_MINI.accent) },
     } : {
       clothes: pick(lady ? P.dresses : P.suits), skin: pick(P.skin), hat: pick(lady ? P.hats_lady : P.hats_gent), trim: "#ffffff", hair: "#ffffff",
@@ -2193,7 +2213,7 @@ function buildCrowd(gltf, data, pieceAt) {
     } }));
     // Sort into 25 m cells (keeping the shuffled order inside each cell), so whole cells can be skipped when
     // out of shot and switched to the light figures when far off, each a single block copy.
-    const CELL = 25, cells = new Map();
+    const CELL = NATURAL ? 12.5 : 25, cells = new Map();
     for (const p of people) {
       const key = Math.floor(p.s.x / CELL) + "," + Math.floor(p.s.z / CELL);
       if (!cells.has(key)) cells.set(key, []);
@@ -2207,7 +2227,7 @@ function buildCrowd(gltf, data, pieceAt) {
       const box = new THREE.Box3();
       const start = i;
       for (const { s, L } of list) {
-        pos.set(s.x, s.y, s.z); q.setFromAxisAngle(up, s.face !== undefined ? s.face + L.yaw : s.z < 0 ? L.yaw + Math.PI : L.yaw); sc.set(L.s, L.s * (s.seated ? 0.7 : 1), L.s);
+        pos.set(s.x, s.y, s.z); q.setFromAxisAngle(up, s.face !== undefined ? s.face + L.yaw : s.z < 0 ? L.yaw + Math.PI : L.yaw); sc.set(L.s * (L.w || 1), L.s * (s.seated ? 0.7 : 1), L.s * (L.w || 1));
         m.compose(pos, q, sc).toArray(F.mats, 16 * i);
         // (people up in the stands are under a roof or a floor: less light on them, and a little cooler)
         const roof = FULLER && s.y > 2.4 ? 0.8 : 1, tn = (L.tone || 1) * roof;
@@ -2228,6 +2248,11 @@ function buildCrowd(gltf, data, pieceAt) {
       g.setAttribute("normal", p.geometry.attributes.normal);
       g.setIndex(p.geometry.index);
       const mn = p.material.name;
+      // the natural racegoers' fixed parts: 5 shirt, 6 shoes, 7 morning trousers, 8 pale trousers and ladies' shoes, 9 suit trousers
+      const fixed = ["fig_shirt", "fig_shoe", "fig_grey", "fig_stone", "fig_suit"].findIndex((k) => mn.includes(k));
+      if (fixed >= 0) return [g, 5 + fixed + (mn.endsWith("_h") ? 0.25 : 0)];
+      // (set 14: 10 lips, 11 a dress, in the coat's colour but with its own prints; a quarter more on anything that turns with the head)
+      if (NATURAL) return [g, ["main", "skin", "hat", "trim", "hair", "", "", "", "", "", "lip", "frock"].findIndex((k) => k && mn.includes("fig_" + k)) + (mn.endsWith("_h") ? 0.25 : 0)];
       return [g, [["clothes", "fig_main"], ["skin"], ["hat"], ["trim"], ["hair"]].findIndex((ks) => ks.some((k) => mn.includes(k)))];
     });
     const parts = partsOf(fig);
@@ -2270,7 +2295,7 @@ function buildCrowd(gltf, data, pieceAt) {
 // of the gents slowly lift their hats. Kept minimal on purpose (owner, 7 Nov). Who does what comes from where they stand.
 // (beyond thinFrom metres a person is a few pixels high: only 'thin' of them are drawn there; owner's Newmarket crowds,
 // 9 Nov, put 35,000 people in the racecard shot)
-const CROWD = { figs: [], share: 1, sig: "", uniforms: { uTime: { value: 0 }, uLeader: { value: new THREE.Vector2(0, MID_Z) } }, near: 90, thinFrom: 200, thin: 0.32, tinyAt: Number(params.get("tinyat") || 0.085) };
+const CROWD = { figs: [], share: 1, sig: "", uniforms: { uTime: { value: 0 }, uLeader: { value: new THREE.Vector2(0, MID_Z) }, uPack: { value: new THREE.Vector2(0, 0) } }, near: 90, thinFrom: 200, thin: 0.32, tinyAt: Number(params.get("tinyat") || (NATURAL ? 0.05 : 0.085)) };
 function crowdMaterial() {
   const mat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
   mat.onBeforeCompile = (sh) => {
@@ -2278,10 +2303,20 @@ function crowdMaterial() {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         attribute float aPart; attribute vec3 aC0; attribute vec3 aC1; attribute vec3 aC2; attribute vec3 aC3; attribute vec3 aC4;
-        uniform float uTime; uniform vec2 uLeader; varying vec3 vPartCol; varying float vManH;`)
+        uniform float uTime; uniform vec2 uLeader, uPack; varying vec3 vPartCol; varying float vManH;`)
+      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>${NATURAL ? `
+        // Heads follow the horses: each racegoer looks at the part of the field nearest to them (those ahead look back up the
+        // course at it, those behind look after it), the shoulders coming round a little too. One in eight is looking elsewhere.
+        float turnA; { vec3 tp = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); float ts = fract(sin(dot(tp.zx, vec2(39.346, 11.135))) * 24634.6345), t2 = fract(ts * 57.31);
+          vec3 td = transpose(mat3(instanceMatrix)) * vec3(clamp(tp.x, uPack.x, uPack.y) + (t2 - 0.5) * 9.0 - tp.x, 0.0, uLeader.y - tp.z);
+          turnA = clamp(atan(-td.x, -td.z), -1.15, 1.15) * smoothstep(-0.7, -0.2, -td.z / (length(td) + 1e-3)) + (ts - 0.5) * 0.30; if (ts > 0.87) turnA = (t2 - 0.5) * 2.0;
+          turnA *= fract(aPart) > 0.1 && fract(aPart) < 0.4 ? 1.0 : 0.32 * smoothstep(0.85, 1.35, position.y); }
+        float tC = cos(turnA), tS = sin(turnA); objectNormal.xz = mat2(tC, -tS, tS, tC) * objectNormal.xz;` : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
+        ${NATURAL ? "transformed.xz = mat2(tC, -tS, tS, tC) * transformed.xz;" : ""}
         vManH = transformed.y;
-        vPartCol = aPart < 0.5 ? aC0 : aPart < 1.5 ? aC1 : aPart < 2.5 ? aC2 : aPart < 3.5 ? aC3 : aC4;
+        vPartCol = aPart < 0.5 ? aC0 : aPart < 1.5 ? aC1 : aPart < 2.5 ? aC2 : aPart < 3.5 ? aC3 : aPart < 4.5 ? aC4
+          : aPart < 5.5 ? vec3(0.80, 0.78, 0.73) : aPart < 6.5 ? vec3(0.020, 0.017, 0.015) : aPart < 7.5 ? vec3(0.162, 0.168, 0.195) : aPart < 8.5 ? vec3(0.62, 0.56, 0.44) : aPart < 9.5 ? aC0 * 0.72 : aPart < 10.5 ? aC1 * vec3(0.74, 0.50, 0.47) : aC0;   // (shirt, shoes, morning grey, stone, suit)
         {
           vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
           float seed = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -2301,7 +2336,7 @@ function crowdMaterial() {
           // the hat lifts with its band (trim above the brow, 1.58 m up in the figure) and feather: the band was left
           // hanging in the air (owner, 10 Nov: "little bits that are flashing")
           bool hatPart = (aPart > 1.5 && aPart < 2.5) || (aPart > 2.5 && aPart < 3.5 && h > 1.58);
-          if (hatPart && seed > 0.75) transformed.y += ex * 0.12 * smoothstep(0.3, 0.9, 0.5 + 0.5 * sin(uTime * 1.6 + seed * 31.0));
+          if (${NATURAL ? "false && " : ""}hatPart && seed > 0.75) transformed.y += ex * 0.12 * smoothstep(0.3, 0.9, 0.5 + 0.5 * sin(uTime * 1.6 + seed * 31.0));
         }`)
       // hat bands and trims sit right on the hat and clothes, so their faces fought the ones underneath for the same
       // pixels and flickered as the camera moved: a tiny pull towards the camera settles which one is drawn (trims over
@@ -2310,16 +2345,16 @@ function crowdMaterial() {
         gl_Position.z -= (aPart > 2.5 && aPart < 3.5 ? 1.5e-6 : aPart > 1.5 && aPart < 2.5 ? 0.7e-6 : 0.0) * gl_Position.w;`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vPartCol; varying float vManH;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vPartCol;" + (FULLER ? "\ndiffuseColor.rgb *= mix(vec3(0.42, 0.45, 0.52), vec3(1.0), smoothstep(0.0, 1.45, vManH));   // standing close together, little light gets down between them" : ""));
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vPartCol;" + (FULLER ? "\ndiffuseColor.rgb *= mix(vec3(" + (NATURAL ? "0.56, 0.54, 0.50" : "0.42, 0.45, 0.52") + "), vec3(1.0), smoothstep(0.0, " + (NATURAL ? "1.15" : "1.45") + ", vManH));   // standing close together, little light gets down between them" : ""));
   };
   const ob = mat.onBeforeCompile; mat.onBeforeCompile = (sh) => { ob(sh); LOOKS.patchCrowd(sh); if (MINI) MINI.patchCrowd(sh); };
-  mat.customProgramCacheKey = () => "crowd-life" + (LOOKS.lookId || "") + (MINI ? "-mini" : "");
+  mat.customProgramCacheKey = () => "crowd-life" + (NATURAL ? "-n" : "") + (LOOKS.lookId || "") + (MINI ? "-mini" : "");
   return mat;
 }
 // The plasticine figures are heavier close up (about 1,600 triangles against about 500 far off), so how far out the
 // full figures reach (to the middle of a 25 m crowd cell) depends on the quality: 30 m on High, 20 on Medium; Low and
 // Lightest use the light ones throughout.
-function setCrowdShare(share, near) { CROWD.share = share; if (CLAY_CROWD && near !== undefined) CROWD.near = near * (FULLER ? 0.65 : 1);   // (more people in every row: the full figure for the nearest few only)
+function setCrowdShare(share, near) { CROWD.share = share; if (CLAY_CROWD && near !== undefined) CROWD.near = near * (NATURAL ? 0.8 : FULLER ? 0.65 : 1);   // (more people in every row: the full figure for the nearest few only)
   CROWD.sig = ""; }
 // Which cells are in shot and which are far: only when that changes are the visible people copied across.
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
@@ -3151,7 +3186,7 @@ try {
     optional(loadModel("assets/course", "planting_belts"), "Planting belts"),
     params.get("crowd") === "old" ? optional(loadModel(ARCH, "crowd_people"), "Crowd")
       : (params.get("crowd") === "1c" ? Promise.resolve([null, null])
-        : Promise.all([optional(loadModel(ARCH, "crowd_set_12"), "Crowd"), optional(loadModel(ARCH, "crowd_set_12_far"), "Crowd (far)")]))
+        : Promise.all([optional(loadModel(ARCH, "crowd_set_" + CROWD_SET), "Crowd"), optional(loadModel(ARCH, "crowd_set_" + CROWD_SET + "_far"), "Crowd (far)")]))
         .then(([g, far]) => (g ? ((SKITTLES = true), (CLAY_CROWD = true), (g.far = far), g)
           : optional(loadModel(ARCH, "crowd_set_8"), "Crowd").then((g8) => (g8 ? ((SKITTLES = true), g8) : optional(loadModel(ARCH, "crowd_people"), "Crowd"))))),
     SC ? null : json("assets/baked/bake.json"),
@@ -4031,6 +4066,7 @@ function frame() {
   if (UPLIFT) UPLIFT.update(params.has("still") ? state.t : performance.now() / 1000, camera);
   BUNTING_T.value = CROWD.uniforms.uTime.value = params.has("still") ? state.t : performance.now() / 1000;   // (?still=1: the race clock, so stepped frames make a true film)
   CROWD.uniforms.uLeader.value.set(leaderXw, leaderZ);
+  if (NATURAL) { let a = 1e9, b = -1e9; for (const o of now) { a = Math.min(a, o[0]); b = Math.max(b, o[0]); } if (a <= b) CROWD.uniforms.uPack.value.set(a, b); }
   camera.updateMatrixWorld();
   const tCrowd = performance.now();
   updateCrowd(camera, TV.on ? TV.cam : null);

@@ -135,6 +135,52 @@
    },
    "mean": 472,
    "max": 574
+  },
+  "14": {
+   "style": "racegoers",
+   "figures": {
+    "gent_00_top": 3876,
+    "gent_01_top": 3844,
+    "gent_02_top": 4016,
+    "gent_03_none": 4096,
+    "gent_04_boater": 3616,
+    "gent_05_bowler": 3636,
+    "gent_06_trilby": 3524,
+    "gent_07_none": 3516,
+    "lady_08_wide": 3720,
+    "lady_09_picture": 3708,
+    "lady_10_fascinator": 3268,
+    "lady_11_cloche": 3228,
+    "lady_12_boater": 3244,
+    "lady_13_saucer": 3596,
+    "lady_14_wide": 3504,
+    "lady_15_pillbox": 3284
+   },
+   "mean": 3605,
+   "max": 4096
+  },
+  "14_far": {
+   "style": "racegoers (far)",
+   "figures": {
+    "gent_00_top": 704,
+    "gent_01_top": 704,
+    "gent_02_top": 704,
+    "gent_03_none": 632,
+    "gent_04_boater": 612,
+    "gent_05_bowler": 612,
+    "gent_06_trilby": 612,
+    "gent_07_none": 540,
+    "lady_08_wide": 668,
+    "lady_09_picture": 736,
+    "lady_10_fascinator": 640,
+    "lady_11_cloche": 700,
+    "lady_12_boater": 596,
+    "lady_13_saucer": 656,
+    "lady_14_wide": 616,
+    "lady_15_pillbox": 628
+   },
+   "mean": 648,
+   "max": 736
   }
  },
  "_about": "Crowd figure options: triangles per figure (build_crowd_figure_sets.py; 9 and 10 from build_crowd_clay.py)."
