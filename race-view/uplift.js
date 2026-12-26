@@ -187,13 +187,9 @@ WEATHER.crispsummer = { ...WEATHER.crispfine, label: "Crisp, summer", sunCol: [1
 // every surface, runs along backs and rails, and comes through the flags and tents; the shade deeper; the air thicker far off.
 WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0.66], sunCol: [2.05, 1.66, 1.08], ambSky: [0.30, 0.37, 0.52], ambGnd: [0.30, 0.28, 0.18],
   gndSun: [0.90, 0.88, 0.62], gndShade: [0.20, 0.25, 0.30], litTint: [1.07, 1.02, 0.92], shadeTint: [0.80, 0.88, 1.08], rim: 0.55,
-  sky: { ...WEATHER.crisp.sky, horizon: "#f3ead6", mid: "#b7d3e4", top: "#5f9acb", glow: [0.95, 0.74, 0.42], cover: 0.47, base: "#b9c4d2", thick: 0.8, real: true },
-  haze: [0.40, 60, 620, 0.9], hazeCol: "#d9e2e2", hazeSun: "#f7e6c4", crowdShade: [0.28, 0.32, 0.44], catcher: ["#15231c", 0.68] };
+  sky: { ...WEATHER.crisp.sky, horizon: "#f3ead6", mid: "#b7d3e4", top: "#5f9acb", glow: [0.95, 0.74, 0.42], cover: 0.43, base: "#aebccd", thick: 0.8, real: true },
+  haze: [0.40, 60, 620, 0.9], hazeCol: "#d9e2e2", hazeSun: "#f7e6c4", crowdShade: [0.24, 0.27, 0.38], catcher: ["#15231c", 0.68], grass: { ...WEATHER.crisp.grass, sand: "#c9ab78" } };
 // overcast and rain keep their own soft light and colours, with the same standing grass
-<<<<<<< ours
-WEATHER.overcast.tufts = WEATHER.rain.tufts = true;
-const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : q.get("surf") === "1" ? "real" : DAY_BY_GOING[q.get("going")] || "crisp";
-=======
 // (24 Dec, after the owner on the live game: "It doesn't look much different": the soft days had been left too pale) A grey
 // sky still, but with cloud you can see, deeper wet grass and proper soft shade under the horses, people and trees
 Object.assign(WEATHER.overcast, { tufts: true, gndSun: [0.76, 0.79, 0.72], gndShade: [0.5, 0.55, 0.57], litTint: [1.02, 1.01, 0.98], shadeTint: [0.9, 0.94, 1.0], rim: 0.1,
@@ -202,8 +198,7 @@ Object.assign(WEATHER.overcast, { tufts: true, gndSun: [0.76, 0.79, 0.72], gndSh
   grass: { ...WEATHER.overcast.grass, turf: "#7ca361", roughA: "#8bb16c", roughB: "#a6c07c", lawn: "#97b878" } });
 Object.assign(WEATHER.rain, { tufts: true, gndSun: [0.68, 0.71, 0.69], gndShade: [0.48, 0.53, 0.56], shadeTint: [0.9, 0.94, 1.0], crowdShade: [0.5, 0.55, 0.62], catcher: ["#26322f", 0.34],
   haze: [0.6, 50, 480, 0.0], sky: { ...WEATHER.rain.sky, puffs: true, cover: 0.38, edge: "#c3cbcc", base: "#9aa5aa", thick: 0.5 } });
-const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : DAY_BY_GOING[q.get("going")] || "crisp";
->>>>>>> theirs
+const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : q.get("surf") === "1" ? "real" : DAY_BY_GOING[q.get("going")] || "crisp";
 const LOOK = LOOK_ID === "soft" ? { ...LOOKSET.soft, ...WEATHER[WEATHER_ID] } : LOOKSET[LOOK_ID];
 export const gloss = LOOK_ID !== "soft" ? 0 : /^crisp/.test(WEATHER_ID) ? 1 : /overcast|rain/.test(WEATHER_ID) ? 0.55 : 0;   // how much of the sky the horses' coats mirror on this day
 export const weatherId = LOOK_ID === "soft" ? WEATHER_ID : null, weathers = Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.label]));
@@ -905,7 +900,7 @@ export function patchLit(mat, kind = "") {
   const baked = mat.isMeshBasicMaterial;                       // baked scenery: unlit colour x Blender's light
   const flat = !!mat.userData.flatTrees;                       // far trees as flat pictures: each point says how high up its tree it is
   const tent = !!mat.userData.tent;                            // festival canvas: striped in its piece's own pastel (see festival())
-  return chain(mat, "lit" + kind + (flat ? "flat" : "") + (tent ? "tent" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key + DETAIL.kindOf(mat, kind) : ""), (sh) => {
+  return chain(mat, "lit" + kind + (flat ? "flat" : "") + (tent ? "tent" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key + DETAIL.kindOf(mat, kind) + DETAIL.nameKey(mat) : ""), (sh) => {
     Object.assign(sh.uniforms, U);
     if (tent) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position;");
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpP; varying vec3 vUpN; varying float vUpH;" + (flat ? " attribute float aUpH;" : ""))
@@ -924,7 +919,7 @@ export function patchLit(mat, kind = "") {
     if (!baked && tree) f = f.replace("#include <color_fragment>", "#include <color_fragment>\n" + TREE_COL);
     if (tent) f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO;").replace("#include <color_fragment>", TENT);
     if (!baked) f = f.replace("#include <opaque_fragment>", (relight ? TONE_LIT : "") + (crowd ? TONE_CROWD : "") + (tree ? TREE_FAR : "") + "\n#include <opaque_fragment>");
-    if (DETAIL) { const g = DETAIL.lit(sh, f, mat, kind, baked); if (g !== f) f = g.replaceAll("/*SFV*/", " sfV = upV;").replaceAll("/*SFN*/", " upN = sfNrm;"); }
+    if (DETAIL) { const g = DETAIL.lit(sh, f, mat, kind, baked); if (g !== f) f = g.replaceAll("/*SFV*/", " sfV = upV;").replaceAll("/*SFN*/", " upN = sfNrm; upOpen = max(pow(min(upOpen, 1.0), 1.5), 0.06);"); }
     sh.fragmentShader = f;
   });
 }

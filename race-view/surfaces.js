@@ -63,12 +63,14 @@ void sfFrame(vec3 n, out vec3 T, out vec3 B) { vec3 a = abs(n); if (a.y > 0.72) 
 // a groove every s metres, w wide: 1 in the groove; drawn no finer than the screen can hold, and faded before it could shimmer
 float sfLine(float v, float s, float w, float px) { float f = abs(fract(v / s + 0.5) - 0.5) * s; float e = max(px, w * 0.4); return (1.0 - smoothstep(w * 0.5, w * 0.5 + e, f)) * clamp(w / max(px, w), 0.0, 1.0) * (1.0 - smoothstep(s * 0.25, s * 0.6, px)); }
 vec3 sfSkyAt(vec3 r) { return mix(vec3(0.10, 0.13, 0.06), mix(vec3(0.80, 0.86, 0.86), vec3(0.24, 0.46, 0.78), smoothstep(0.05, 0.7, r.y)), smoothstep(-0.06, 0.10, r.y)); }
+vec3 sfBump(vec3 nrm, vec3 vp, vec3 P, vec3 grad) { vec3 dx = dFdx(vp), dy = dFdy(vp), r1 = cross(dy, nrm), r2 = cross(nrm, dx); float det = dot(dx, r1);
+  vec3 g = sign(det) * (dot(grad, dFdx(P)) * r1 + dot(grad, dFdy(P)) * r2); float L = length(g), m = abs(det) * 1.1; if (L > m) g *= m / L; return normalize(abs(det) * nrm - g); }
 float sfGgx(vec3 N, vec3 V, vec3 L, float r) { vec3 H = normalize(V + L); float a = r * r, a2 = a * a, nh = max(dot(N, H), 0.0), nl = max(dot(N, L), 0.0), nv = max(dot(N, V), 0.05), d = nh * nh * (a2 - 1.0) + 1.0; float k = a * 0.5; return a2 / (3.14159 * d * d) * nl / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); }
 `;
 
 // the height of each surface (metres, drawn a little deep so it reads), for its bumps
 const HEIGHT = {
-  paint: `float sfH(vec2 u, float px) { float g = texture2D(sfTex, vec2(u.x * 0.35, u.y * 3.1)).g; return -0.010 * sfLine(u.y, 0.19, 0.016, px) + 0.0016 * g + 0.0022 * texture2D(sfTex, u * 0.9).r; }`,
+  paint: `float sfH(vec2 u, float px) { float g = texture2D(sfTex, vec2(u.x * 0.35, u.y * 3.1)).g; return -0.010 * BRD * sfLine(u.y, 0.19, 0.016, px) + 0.0016 * g + 0.0022 * texture2D(sfTex, u * 0.9).r; }`,
   render: `float sfH(vec2 u, float px) { return 0.010 * texture2D(sfTex, u * 0.42).r + 0.0045 * texture2D(sfTex, u * 2.3).r - 0.012 * max(sfLine(u.y, 0.62, 0.018, px), sfLine(u.x + floor(u.y / 0.62 + 0.5) * 0.62, 1.24, 0.018, px)) * 0.55; }`,
   roof: `float sfH(vec2 u, float px) { return 0.022 * sfLine(u.x, 0.62, 0.05, px) + 0.006 * texture2D(sfTex, u * vec2(0.5, 0.12)).r; }`,
   metal: `float sfH(vec2 u, float px) { return 0.0015 * texture2D(sfTex, u * 3.0).r; }`,
@@ -82,7 +84,7 @@ const HEIGHT = {
 const LOOK = {
   // painted boards: brush marks, a little chalkiness, dirt lying in the joints, rain marks running down from the ledges
   paint: `float w = texture2D(sfTex, u * 0.33).r, run = texture2D(sfTex, vec2(u.x * 1.7, u.y * 0.11)).r, sp = texture2D(sfTex, u * 2.7).r;
-    c *= 0.90 + 0.17 * w + 0.05 * (sp - 0.5); c *= 1.0 - 0.50 * sfLine(u.y, 0.19, 0.016, px) * vert;
+    c *= 0.90 + 0.17 * w + 0.05 * (sp - 0.5); c *= 1.0 - 0.50 * BRD * sfLine(u.y, 0.19, 0.016, px) * vert;
     c = mix(c, c * vec3(0.70, 0.66, 0.57), 0.34 * smoothstep(0.56, 0.86, run) * vert);
     c = mix(c, vec3(dot(c, UPLUM)) * vec3(0.60, 0.55, 0.46), 0.5 * smoothstep(0.80, 0.93, texture2D(sfTex, u * 0.8 + 0.3).r * 0.7 + 0.3 * sp));
     sfRough = 0.42 + 0.25 * sp; sfSpec = 0.045;`,
@@ -100,25 +102,22 @@ const LOOK = {
   stone: `c *= 0.80 + 0.32 * texture2D(sfTex, u * 0.5).r + 0.10 * (texture2D(sfTex, u * 6.0).b - 0.5) * (1.0 - smoothstep(0.01, 0.04, px)); sfRough = 0.88; sfSpec = 0.02;`,
   // the running rail: glossy white plastic, scuffed along its length, splashed with turf and earth low down, a joint every bay
   rail: `float sc = texture2D(sfTex, vec2(u.x * 0.55, u.y * 4.5)).g, w = texture2D(sfTex, u * 0.7).r, low = 1.0 - smoothstep(0.15, 0.95, vUpP.y), mud = texture2D(sfTex, u * 2.6).r * 0.6 + texture2D(sfTex, u * 7.0).a * 0.4;
-    c *= 0.95 + 0.07 * w; c = mix(c, c * vec3(0.72, 0.70, 0.64), 0.30 * smoothstep(0.62, 0.95, sc)); c = mix(c, vec3(0.16, 0.15, 0.065), smoothstep(0.62 - 0.22 * low, 0.80 - 0.18 * low, mud) * (0.10 + 0.62 * low));
+    c *= 0.95 + 0.07 * w; c = mix(c, c * vec3(0.72, 0.70, 0.64), 0.30 * smoothstep(0.62, 0.95, sc)); c = mix(c, vec3(0.16, 0.15, 0.065), smoothstep(0.66 - 0.16 * low, 0.90 - 0.14 * low, mud) * (0.05 + 0.50 * low));
     c *= 1.0 - 0.5 * sfLine(vUpP.x, 2.4, 0.012, px); sfRough = 0.30 + 0.3 * w; sfSpec = 0.05;`,
   plain: `c *= 0.88 + 0.24 * texture2D(sfTex, u * 0.7).r; sfRough = 0.8; sfSpec = 0.02;`,
 };
 // the crowd: cloth cut to a body, in each figure's own space (vUpO), with its own weave: plain, herringbone, check, stripe
 const CROWD = `
-  { vec3 p = vUpO + vec3(vUpSeed * 13.0, 0.0, vUpSeed * 7.0); vec3 c = diffuseColor.rgb; float px = length(fwidth(vUpO)); float lum = dot(c, UPLUM);
-    float ang = atan(vUpO.z, vUpO.x) * 0.24; vec2 u = vec2(ang, vUpO.y);
-    float cloth = step(vSfPart, 0.5) + step(1.5, vSfPart) * step(vSfPart, 3.5), body = step(vSfPart, 0.5) * step(vUpO.y, 1.5);
-    float fold = texture2D(sfTex, vec2(ang * 3.4 + vUpSeed, vUpO.y * 0.55)).g * 0.65 + texture2D(sfTex, vec2(ang * 7.0, vUpO.y * 1.6 + vUpSeed)).r * 0.35;
-    c *= mix(1.0, 0.74 + 0.48 * fold, cloth);
-    float fine = 1.0 - smoothstep(0.004, 0.014, px), pick = fract(vUpSeed * 7.31);
-    float her = abs(fract(u.y * 26.0 + abs(fract(u.x * 16.0) - 0.5) * 2.0) - 0.5) * 2.0;
-    float chk = max(sfLine(u.x, 0.055, 0.010, px), sfLine(u.y, 0.055, 0.010, px)), pin = sfLine(u.x, 0.026, 0.003, px);
-    float pat = pick < 0.22 ? mix(0.86, 1.12, her) : pick < 0.36 ? 1.0 - 0.32 * chk : pick < 0.50 ? 1.0 + 0.7 * pin : 1.0;
-    c *= mix(1.0, pat, body * fine); c *= 1.0 + (texture2D(sfTex, u * 9.0).b - 0.5) * 0.16 * cloth * fine;
-    // where a coat closes, and its hem and waist: a fine dark line; skin: a little warmer at the cheeks
-    float skin = step(0.5, vSfPart) * step(vSfPart, 1.5); c = mix(c, c * vec3(1.10, 0.90, 0.84), skin * 0.5 * texture2D(sfTex, vUpO.xy * 5.0 + vUpSeed).r);
-    diffuseColor.rgb = c; sfRough = mix(0.62, 0.86, cloth); sfSpec = 0.025; sfThru = 0.0; sfCav = fold; }`;
+  { vec3 c = diffuseColor.rgb; float px = length(fwidth(vUpO)); vec2 u = vec2(abs(vUpO.z) > abs(vUpO.x) ? vUpO.x : vUpO.z, vUpO.y);
+    float coat = step(vSfPart, 0.5), hat = step(1.5, vSfPart) * step(vSfPart, 2.5), skin = step(0.5, vSfPart) * step(vSfPart, 1.5), body = coat * step(vUpO.y, 1.52);
+    float fold = sfFold(vUpO); c *= mix(1.0, 0.86 + 0.26 * fold, coat);
+    float fine = 1.0 - smoothstep(0.003, 0.010, px), pick = fract(vUpSeed * 7.31);
+    float her = abs(fract(u.y * 30.0 + abs(fract(u.x * 14.0) - 0.5) * 2.0) - 0.5) * 2.0, chk = max(sfLine(u.x, 0.07, 0.008, px), sfLine(u.y, 0.07, 0.008, px)), pin = sfLine(u.x, 0.03, 0.0025, px);
+    float pat = pick < 0.25 ? mix(0.90, 1.08, her) : pick < 0.38 ? 1.0 - 0.22 * chk : pick < 0.5 ? 1.0 + 0.45 * pin : 1.0;
+    c *= mix(1.0, pat, body * fine); c *= 1.0 + (texture2D(sfTex, u * 7.0).b - 0.5) * 0.10 * (coat + hat) * fine;
+    c = mix(c, c * vec3(1.08, 0.90, 0.84), skin * 0.45 * smoothstep(0.35, 0.7, textureLod(sfTex, vUpO.xy * 3.0 + vUpSeed, 2.0).r));
+    diffuseColor.rgb = c; sfRough = coat > 0.5 ? 0.82 : hat > 0.5 ? 0.45 : 0.55; sfSpec = hat > 0.5 ? 0.05 : 0.025; }`;
+const FOLD = `float sfFold(vec3 p) { vec2 k = vec2(p.x * 1.5 + p.z * 1.1 + vUpSeed * 3.0, p.y * 0.42 + p.z * 0.3); return textureLod(sfTex, k, 3.4).g * 0.6 + textureLod(sfTex, k * vec2(2.1, 1.9) + 0.4, 3.0).r * 0.4; }`;
 const PERTURB = `{ vec3 T, B; sfFrame(sfNrm, T, B); float e = max(0.004, px * 0.9); float h0 = sfH(u, px), hx = sfH(u + vec2(e, 0.0), px), hy = sfH(u + vec2(0.0, e), px); sfNrm = normalize(sfNrm - (T * (hx - h0) + B * (hy - h0)) / e * SFBUMP); }`;
 
 const SPEC = `
@@ -130,6 +129,7 @@ const SPEC = `
 
 // called by uplift.js for everything it lights: f is the fragment shader so far
 export function lit(sh, f, mat, kind, baked) {
+  const boards = /^gs_/.test(mat.name || "");              // (only the stand has faces big enough for boards: a flagpole drawn in planks looks like a stack of tins)
   const k = kindOf(mat, kind); if (!k || !has(k)) return f;
   Object.assign(sh.uniforms, U);
   if (k === "crowd") {
@@ -137,50 +137,53 @@ export function lit(sh, f, mat, kind, baked) {
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position; vSfPart = aPart; vUpSeed = fract(sin(dot(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), vec2(12.9898, 78.233))) * 43758.5453);");
     f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
     f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + CROWD);
+    f = f.replace("void main() {", FOLD + "\nvoid main() {");
     f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      { float cf = sfCav; vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
-        float on = step(vSfPart, 0.5); vec3 gr = sign(det) * (dFdx(cf) * r1 + dFdy(cf) * r2) * 0.028 * on; normal = normalize(abs(det) * normal - gr);
+      { if (vSfPart < 0.5) { float e = 0.012, f0 = sfFold(vUpO); vec3 gr = vec3(sfFold(vUpO + vec3(e, 0.0, 0.0)) - f0, sfFold(vUpO + vec3(0.0, e, 0.0)) - f0, sfFold(vUpO + vec3(0.0, 0.0, e)) - f0) / e; normal = sfBump(normal, -vViewPosition, vUpO, gr * 0.030); }
         sfNrm = normalize(transpose(mat3(viewMatrix)) * normal); }`);
   } else {
     const body = `
   { vec3 c = diffuseColor.rgb; sfNrm = normalize(vUpN); if (!gl_FrontFacing) sfNrm = -sfNrm; float px = length(fwidth(vUpP)); float vert = 1.0 - smoothstep(0.55, 0.8, abs(sfNrm.y)); vec2 u = sfUv(vUpP, sfNrm);
     ${PERTURB.replace("SFBUMP", (1.0 * num("bump", 1)).toFixed(2))}
-    ${LOOK[k]}
+    ${LOOK[k].replaceAll("BRD", boards ? "1.0" : "0.0")}
     diffuseColor.rgb = c; }`;
-    f = f.replace("void main() {", HEIGHT[k] + "\nvoid main() {");
+    f = f.replace("void main() {", HEIGHT[k].replaceAll("BRD", boards ? "1.0" : "0.0") + "\nvoid main() {");
     if (baked) f = f.replace("#include <specularmap_fragment>", body + "\n#include <specularmap_fragment>");
     else f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + body + "\nnormal = normalize(mat3(viewMatrix) * sfNrm);");
   }
   f = f.replace("#include <opaque_fragment>", SPEC.replace("sfAmbK", baked ? "0.8 * min(dot(reflectedLight.indirectDiffuse, UPLUM) * 2.2 + 0.15, 1.0)" : "0.75") + "\n#include <opaque_fragment>");
   return f.replace("#include <common>", "#include <common>\n" + HEAD);
 }
+export const nameKey = (mat) => (/^gs_/.test(mat.name || "") ? "b" : "");
 export const key = "-sf" + OFF.join("") + (q.get("bump") || "");
 
 // ---------- Horses and jockeys ----------
 // The coat: short hair lying back along the body, veins and muscle caught by the light, sweat darkening the neck and the
 // flanks, and turf thrown up on legs and belly. The silks: satin, creased by the wind and the crouch, with stitching.
+const BUMP = `vec3 sfBump(vec3 nrm, vec3 vp, vec3 P, vec3 grad) { vec3 dx = dFdx(vp), dy = dFdy(vp), r1 = cross(dy, nrm), r2 = cross(nrm, dx); float det = dot(dx, r1);
+  vec3 g = sign(det) * (dot(grad, dFdx(P)) * r1 + dot(grad, dFdy(P)) * r2); float L = length(g), m = abs(det) * 1.1; if (L > m) g *= m / L; return normalize(abs(det) * nrm - g); }`;
+const HU = `vec3 an = abs(normalize(vLifeN)); vec2 hu = an.z > 0.55 ? P.xy : an.y > 0.6 ? P.xz : P.zy;`;
 export const COAT = {
-  head: `uniform sampler2D sfTex; float sfCoatH = 0.0;`,
-  colour: `{ vec3 P = vLifeP; float hide = clamp(vColor.r + vColor.g, 0.0, 1.0) * (1.0 - vColor.b); vec3 an = abs(normalize(vLifeN)); vec2 hu = an.z > 0.55 ? P.xy : an.y > 0.6 ? P.xz : P.zy; float px = length(fwidth(P));
-      float hair = texture2D(sfTex, hu * vec2(9.0, 46.0)).g * 0.6 + texture2D(sfTex, hu * vec2(22.0, 120.0)).r * 0.4, blot = texture2D(sfTex, hu * 2.6 + 0.2).r;
-      float fine = 1.0 - smoothstep(0.0022, 0.009, px);
-      diffuseColor.rgb *= mix(1.0, (0.80 + 0.40 * mix(0.5, hair, fine)) * (0.86 + 0.28 * blot), hide);
-      float sweat = smoothstep(0.50, 0.72, blot * 0.7 + 0.3 * texture2D(sfTex, hu * 7.0).r) * hide * smoothstep(0.20, 0.30, P.y); diffuseColor.rgb *= 1.0 - 0.26 * sweat;
-      float low = 1.0 - smoothstep(0.02, 0.30, P.y), spl = texture2D(sfTex, hu * 15.0).r * 0.55 + texture2D(sfTex, hu * 38.0).a * 0.45;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.095, 0.082, 0.036), smoothstep(0.70 - 0.24 * low, 0.80 - 0.20 * low, spl) * (0.16 + 0.55 * low));
-      sfCoatH = hair * fine * 0.0010 + blot * 0.0032; }`,
-  normal: `{ vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
-      normal = normalize(abs(det) * normal - sign(det) * (dFdx(sfCoatH) * r1 + dFdy(sfCoatH) * r2) * 2.8); }`,
+  head: `uniform sampler2D sfTex; ${BUMP}
+    float sfMus(vec3 p) { return textureLod(sfTex, vec2(p.x * 1.9 + p.z * 0.9, p.y * 2.3 - p.z * 0.7), 4.2).r * 0.7 + textureLod(sfTex, vec2(p.x * 4.4 - p.z * 1.7, p.y * 5.0 + p.z) + 0.3, 4.0).g * 0.3; }`,
+  colour: `{ vec3 P = vLifeP; float hide = clamp(vColor.r + vColor.g, 0.0, 1.0) * (1.0 - vColor.b); ${HU} float px = length(fwidth(P)), fine = 1.0 - smoothstep(0.0016, 0.006, px);
+      float hair = texture2D(sfTex, hu * vec2(7.0, 52.0)).g, blot = textureLod(sfTex, hu * 2.1 + 0.2, 2.5).r;
+      diffuseColor.rgb *= mix(1.0, (1.0 + 0.16 * (hair - 0.5) * fine) * (0.93 + 0.14 * blot), hide);
+      float sweat = smoothstep(0.52, 0.74, blot) * hide * smoothstep(0.22, 0.32, P.y); diffuseColor.rgb *= 1.0 - 0.18 * sweat;
+      float low = 1.0 - smoothstep(0.02, 0.27, P.y), spl = texture2D(sfTex, hu * 13.0).r * 0.6 + texture2D(sfTex, hu * 30.0).a * 0.4;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.075, 0.034), smoothstep(0.78 - 0.24 * low, 0.86 - 0.18 * low, spl) * (0.10 + 0.55 * low)); }`,
+  normal: `{ vec3 P = vLifeP; float hide = clamp(vColor.r + vColor.g, 0.0, 1.0) * (1.0 - vColor.b); float e = 0.006, f0 = sfMus(P); vec3 gr = vec3(sfMus(P + vec3(e, 0.0, 0.0)) - f0, sfMus(P + vec3(0.0, e, 0.0)) - f0, sfMus(P + vec3(0.0, 0.0, e)) - f0) / e;
+      normal = sfBump(normal, -vViewPosition, P, gr * 0.042 * hide); }`,
+  shine: true,
 };
 export const SILK = {
-  head: `uniform sampler2D sfTex; float sfSilkH = 0.0;`,
-  colour: `{ vec3 P = vLifeP; float px = length(fwidth(P)); vec2 su = vec2(P.x * 1.0 + P.y * 0.6, P.z + P.y * 0.8);
-      float cap = 1.0 - smoothstep(0.16, 0.18, distance(vMapUv, vec2(0.82, 0.745)));
-      float cr = texture2D(sfTex, su * vec2(3.4, 6.5)).g * 0.62 + texture2D(sfTex, su.yx * vec2(9.0, 5.0) + 0.3).r * 0.38; cr = mix(cr, 0.5, cap);
-      diffuseColor.rgb *= 0.70 + 0.56 * cr; sfSilkH = cr * 0.0085; float mud = texture2D(sfTex, su * 21.0).r * 0.5 + texture2D(sfTex, su * 44.0).a * 0.5;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.088, 0.04), 0.7 * smoothstep(0.80, 0.88, mud)); }`,
-  normal: `{ vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
-      normal = normalize(abs(det) * normal - sign(det) * (dFdx(sfSilkH) * r1 + dFdy(sfSilkH) * r2) * 2.8); }`,
+  head: `uniform sampler2D sfTex; ${BUMP}
+    float sfCr(vec3 p) { vec2 k = vec2(p.x * 1.7 + p.y * 1.1, p.z * 2.0 - p.y * 0.6); return textureLod(sfTex, k * vec2(1.0, 2.0), 4.0).g * 0.65 + textureLod(sfTex, k.yx * vec2(3.4, 2.4) + 0.3, 3.8).r * 0.35; }`,
+  colour: `{ vec3 P = vLifeP; float cap = 1.0 - smoothstep(0.16, 0.18, distance(vMapUv, vec2(0.82, 0.745))), cr = mix(sfCr(P), 0.5, cap);
+      diffuseColor.rgb *= 0.84 + 0.32 * cr; vec2 mu = vec2(P.x + P.y * 0.5, P.z + P.y); float mud = texture2D(sfTex, mu * 17.0).r * 0.55 + texture2D(sfTex, mu * 36.0).a * 0.45;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.088, 0.04), 0.65 * smoothstep(0.83, 0.90, mud)); }`,
+  normal: `{ vec3 P = vLifeP; float cap = 1.0 - smoothstep(0.16, 0.18, distance(vMapUv, vec2(0.82, 0.745))), e = 0.005, f0 = sfCr(P); vec3 gr = vec3(sfCr(P + vec3(e, 0.0, 0.0)) - f0, sfCr(P + vec3(0.0, e, 0.0)) - f0, sfCr(P + vec3(0.0, 0.0, e)) - f0) / e;
+      normal = sfBump(normal, -vViewPosition, P, gr * 0.075 * (1.0 - cap)); }`,
 };
 export function horse(shader, kind) {
   if (!has("coat")) return;
@@ -188,6 +191,7 @@ export function horse(shader, kind) {
   let f = shader.fragmentShader.replace("#include <common>", "#include <common>\n" + S.head);
   f = kind === "silks" ? f.replace("#include <alphamap_fragment>", S.colour + "\n#include <alphamap_fragment>") : f.replace("#include <alphamap_fragment>", S.colour + "\n#include <alphamap_fragment>");
   f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + S.normal);
+  f = f.replace("mix(0.58, 0.44, vColor.r)", "mix(0.56, 0.36, vColor.r)");      // a groomed coat, a little sleeker
   shader.fragmentShader = f;
 }
 
@@ -234,7 +238,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
           vec2 lean = out2 * aB.z * 0.62 * y * y + vec2(0.16 + 0.12 * wind, 0.05) * y * y;
           vec3 toC = cameraPosition - vec3(c0.x, 0.0, c0.y); vec2 face = normalize(vec2(-toC.z, toC.x)); side = normalize(mix(side, face * sign(dot(face, side) + 1e-4), 0.55));
           vec3 transformed = vec3(c0.x + at.x + side.x * aB.x * ${bw.toFixed(5)} + lean.x * H, 0.012 + y * H * (1.0 - 0.22 * dot(lean, lean)), c0.y + at.y + side.y * aB.x * ${bw.toFixed(5)} + lean.y * H);
-          sfRoot = vec3(c0.x + at.x, 0.0, c0.y + at.y); vSfT = y; vSfTone = fract(aB.w + r2); vSfN = normalize(vec3(out2.x, 0.55, out2.y)); vSfW = transformed; vSfFade = smoothstep(${(to * 0.62).toFixed(2)}, ${to.toFixed(2)}, dist);`)
+          sfRoot = vec3(c0.x + at.x, 0.0, c0.y + at.y); vSfT = y; vSfTone = fract(aB.w + r2); vSfN = normalize(vec3(out2.x, 0.55, out2.y)); vSfW = transformed; vSfFade = smoothstep(9.0, 46.0, dist);`)
         .replace("vec3 transformed = vec3( position );", "")
         .replace(/\{ vUpP = \(modelMatrix[^}]*\}/, "{ vUpP = sfRoot; vUpN = vec3(0.0, 1.0, 0.0); vUpH = 0.0; }")
         .replace(/\{ vDetW = [^}]*\}/, "{ vDetW = sfRoot.xz; }");
@@ -245,10 +249,10 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
           float sfSun(vec3 p) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.002 || s.x > 0.998 || s.y < 0.002 || s.y > 0.998 || s.z > 1.0) return 1.0;
             float l = 0.0; for (int j = 0; j < 4; j++) l += step(s.z - 0.0009, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(float(j & 1) - 0.5, float(j >> 1) - 0.5) * sfShTx * 2.2))); return l * 0.25; }`)
         .replace("#include <opaque_fragment>", `
-          { float t = vSfT; vec3 V = normalize(cameraPosition - vSfW); float lit = sfSun(vSfW + upSun * 0.05);
+          { float t = clamp(vSfT, 0.0, 1.0); vec3 V = normalize(cameraPosition - vSfW); float lit = sfSun(vSfW + upSun * 0.05);
             float back = pow(max(dot(-V, normalize(upSun + vec3(0.0, -0.25, 0.0))), 0.0), 2.5);
-            vec3 shade = mix(vec3(0.40, 0.46, 0.34), vec3(1.34, 1.27, 0.98), pow(t, 0.8)); shade *= mix(0.80, 1.22, vSfTone);
-            vec3 g = outgoingLight * mix(shade, vec3(1.0), vSfFade * 0.75); g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t);
+            vec3 shade = mix(vec3(0.40, 0.46, 0.34), vec3(1.34, 1.27, 0.98), pow(t, 0.8)); shade *= mix(0.86, 1.16, clamp(vSfTone, 0.0, 1.0)); shade = mix(shade, vec3(0.86, 0.90, 0.80), 0.55 * (1.0 - lit));
+            vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0) * 0.85); g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t);
             g *= 1.0 + 0.75 * back * t * lit * vec3(1.15, 1.10, 0.55);
             vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit;
             outgoingLight = mix(g, mix(g, sfCat.rgb, sfCat.a) , 1.0 - lit); }
@@ -260,7 +264,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
 }
 // the ground under the blades: earth and shade between them, where they stand
 export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - smoothstep(14.0, 52.0, gd); float gt = texture2D(sfTex, w * 1.9).r;
-    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.50, 0.55, 0.43), vec3(0.80, 0.84, 0.70), gt), onT * gn * SFG);
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.56, 0.61, 0.48), vec3(0.84, 0.88, 0.74), gt), onT * gn * SFG);
     // the trodden ground beside the course: grit, scuffs, bent straw, blades of grass coming through
     float sd = (1.0 - onT) * (1.0 - smoothstep(0.02, 0.10, diffuseColor.g - diffuseColor.r)); float a1 = texture2D(sfTex, w * 0.31).r, a2 = texture2D(sfTex, w * 1.7).r, a3 = texture2D(sfTex, w * 6.0).a, a4 = texture2D(sfTex, w * vec2(2.2, 9.0)).g;
     vec3 so = diffuseColor.rgb * (0.66 + 0.40 * a1 + 0.26 * a2) * (0.86 + 0.22 * a3); so = mix(so, so * vec3(0.62, 0.78, 0.42), 0.65 * smoothstep(0.55, 0.75, a1 * 0.5 + a2 * 0.5)); so *= 1.0 + 0.22 * (a4 - 0.5);
