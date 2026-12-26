@@ -7,6 +7,7 @@
 //   &sfoff=grass,ao,cloth,coat,...   leave parts out (checking aid)
 import * as THREE from "three";
 import * as DP from "./deep.js";
+import * as PH from "./photo.js"; export const PHOTO = PH;
 const D = DP.D;
 const q = new URLSearchParams(location.search), OFF = (q.get("sfoff") || "").split(",");
 export const has = (k) => !OFF.includes(k);
@@ -163,12 +164,12 @@ const SPEC = `
 export function lit(sh, f, mat, kind, baked) {
   const boards = /^gs_/.test(mat.name || "");              // (only the stand has faces big enough for boards: a flagpole drawn in planks looks like a stack of tins)
   const k = kindOf(mat, kind); if (!k || !has(k)) return f;
-  Object.assign(sh.uniforms, U);
+  Object.assign(sh.uniforms, U, PH.SKY_U, PH.uniforms(k, boards));
   if (k === "crowd") {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position; vSfPart = aPart; vUpSeed = fract(sin(dot(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), vec2(12.9898, 78.233))) * 43758.5453);");
     f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
-    f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + CROWD);
+    f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + (PH.ON ? CROWD.replace("diffuseColor.rgb = c; sfRough", "diffuseColor.rgb = c; " + PH.crowdBody + " sfRough") : CROWD));
     f = f.replace("void main() {", FOLD + "\nvoid main() {");
     f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * RIMK)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * RIMK)").replaceAll("RIMK", D(8) ? "0.62" : "0.32");     // (a full thread of sun round every racegoer looked like a drawn outline)
     f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
@@ -180,11 +181,13 @@ export function lit(sh, f, mat, kind, baked) {
     const body = `
   { vec3 c = diffuseColor.rgb; sfNrm = normalize(vUpN); if (!gl_FrontFacing) sfNrm = -sfNrm; float px = length(fwidth(vUpP)); float vert = 1.0 - smoothstep(0.55, 0.8, abs(sfNrm.y)); vec2 u = sfUv(vUpP, sfNrm);
     ${PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 0.32, render: 1.7, paint: 1.6 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
-    ${LOOK[k].replaceAll("BRD", boards ? "1.0" : "0.0")}
+    ${LOOK[k].replaceAll("BRD", boards && !PH.ON ? "1.0" : "0.0")}
     ${mat.name === "edge_face" && DP.WEAR.board ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR.board + "}" : DP.WEAR[k] ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR[k] + "}" : ""}
+    ${mat.name === "edge_face" ? "" : PH.body(k, boards)}
     ${D(3) ? SHINE[mat.name === "edge_face" ? "board" : k] || "" : ""}
+    ${PH.wetBody(k)}
     diffuseColor.rgb = c; }`;
-    f = f.replace("void main() {", HEIGHT[k].replaceAll("BRD", boards ? "1.0" : "0.0") + "\nvoid main() {");
+    f = f.replace("void main() {", HEIGHT[k].replaceAll("BRD", boards && !PH.ON ? "1.0" : "0.0") + "\nvoid main() {");
     if (baked) f = f.replace("#include <specularmap_fragment>", body + "\n#include <specularmap_fragment>");
     else f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + body + "\nnormal = normalize(mat3(viewMatrix) * sfNrm);");
   }
@@ -203,7 +206,7 @@ export function lit(sh, f, mat, kind, baked) {
       #include <opaque_fragment>`);
   if (k === "crowd" && q.get("sfdebug") === "crowd") f = f.replace("#include <opaque_fragment>", "outgoingLight = vec3(sfV, max(dot(sfNrm, upSun), 0.0), 0.3);\n#include <opaque_fragment>");
   f = f.replace("#include <opaque_fragment>", SPEC.replace("sfAmbK", baked ? "0.8 * min(dot(reflectedLight.indirectDiffuse, UPLUM) * 2.2 + 0.15, 1.0)" : "0.75") + "\n#include <opaque_fragment>");
-  return f.replace("#include <common>", "#include <common>\n" + HEAD);
+  return f.replace("#include <common>", "#include <common>\n" + (PH.ON ? PH.skyFn(DAY.sun) + (PH.surf(k, boards) || k === "crowd" ? PH.HEAD : "") + HEAD.replace(/vec3 sfSkyAt\(vec3 r\) \{.*\}\n/, "vec3 sfSkyAt(vec3 r) { return mix(vec3(0.10, 0.13, 0.06), sfSkyP(r, 3.0), smoothstep(-0.06, 0.04, r.y)); }\n") : HEAD));
 }
 export const nameKey = (mat) => (/^gs_/.test(mat.name || "") ? "b" : "");
 export const key = "-sf" + (DP.DEEP ? "d" + DP.DEEP : "") + OFF.join("") + (q.get("bump") || "");
@@ -278,7 +281,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
     const period = n * gap;
     m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); Object.assign(sh.uniforms, U, { sfCat: { value: catcher ? new THREE.Vector4(catcher.color.r, catcher.color.g, catcher.color.b, catcher.opacity) : new THREE.Vector4(0, 0, 0, 0.5) } });
       sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
-          attribute vec4 aB; attribute vec2 aO; uniform vec4 upArea; uniform sampler2D upSite, sfTex; uniform float upTime; varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW; vec3 sfRoot;`)
+          attribute vec4 aB; attribute vec2 aO; uniform vec4 upArea; uniform sampler2D upSite, sfTex; uniform float upTime; varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW; vec3 sfRoot; ${PH.LOWFN}`)
         .replace("#include <begin_vertex>", `
           vec2 fw = normalize(vec2(-viewMatrix[0][2], -viewMatrix[2][2]) + 1e-5), mid = cameraPosition.xz + fw * ${(to * 0.59).toFixed(3)};     // (the patch lies ahead of the camera, not all round it: half the grass for the same picture)
           vec2 cell = mod(aO - mid, ${period.toFixed(4)}) - ${(period / 2).toFixed(4)}; vec2 c0 = mid + cell; vec2 id = floor(c0 / ${gap.toFixed(4)} + 0.5);
@@ -288,7 +291,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
           float ah = dot(normalize(c0 - cameraPosition.xz), fw);
           float keep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(to * 0.16).toFixed(2)} * r2) * step(0.52, max(ah, step(dist, 1.2)));
           float big = textureLod(sfTex, c0 * 0.55, 0.0).r, H = 0.085 * mix(0.62, 1.30, big) * mix(0.8, 1.15, r1) * keep * ${ri === 2 ? "0.9" : "1.0"};
-          ${D(1) ? `{ float edg = smoothstep(0.02, 0.30, site.b) * (1.0 - smoothstep(0.50, 0.97, site.b)), tf = textureLod(sfTex, c0 * 0.21, 1.0).r, wr = textureLod(sfTex, c0 * vec2(0.121, 0.55), 1.0).r; H *= (0.55 + 0.95 * tf) * mix(1.0, 0.45, smoothstep(0.50, 0.66, wr)) * (1.0 + 2.2 * edg * r2); }` : ""}
+          ${D(1) ? `{ float edg = smoothstep(0.02, 0.30, site.b) * (1.0 - smoothstep(0.50, 0.97, site.b)), tf = textureLod(sfTex, c0 * 0.21, 1.0).r, wr = textureLod(sfTex, c0 * vec2(0.121, 0.55), 1.0).r; H *= (0.55 + 0.95 * tf) * mix(1.0, 0.45, smoothstep(0.50, 0.66, wr)) * (1.0 + 2.2 * edg * r2); }` : ""} ${PH.bladeWet}
           vec2 at = R * position.xz; float y = position.y, f = aB.y + r3 * 6.283; vec2 side = vec2(cos(f), sin(f)), out2 = vec2(-side.y, side.x);
           float wind = sin(upTime * 1.7 + dot(c0, vec2(0.7, 0.4)) + r1 * 2.0) * 0.5 + sin(upTime * 3.9 + dot(c0, vec2(-1.3, 2.1))) * 0.22;
           vec2 lean = out2 * aB.z * 0.62 * y * y + vec2(0.16 + 0.12 * wind, 0.05) * y * y;
@@ -382,7 +385,7 @@ export function render(renderer, scene, camera) {
   if (!POST) POST = post(renderer);
   renderer.getDrawingBufferSize(_sz); const P = POST;
   if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(_sz.x, _sz.y); if (P.fin) P.fin.size(_sz.x, _sz.y); }
-  P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t); P.u.cm.value.copy(camera.matrixWorld); DP.U.sfK.value = 2 * t / _sz.y;
+  P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t); P.u.cm.value.copy(camera.matrixWorld); DP.U.sfK.value = 2 * t / _sz.y; PH.rainAt(LINKS.upTime.value, DP.U.sfK.value);
   renderer.setRenderTarget(P.rt); renderer.render(scene, camera);
   renderer.setRenderTarget(P.ao); renderer.render(P.A, P.cam);
   if (P.fin) P.fin.draw(P.cam); else { renderer.setRenderTarget(null); renderer.render(P.C, P.cam); }

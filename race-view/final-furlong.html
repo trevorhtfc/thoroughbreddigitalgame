@@ -3271,6 +3271,7 @@ try {
   if (crowd && palette) {
     const pieceAt = (p) => new THREE.Matrix4().makeTranslation(p.x, 0, p.z).multiply(new THREE.Matrix4().makeRotationY(Math.PI + (p.turn || 0) * Math.PI / 180));
     buildCrowd(crowd, { dressing, areas: areas && areas.areas, spots: spots && spots.pieces, palette, people: SC && SC.people, finishLine: SC && SC.finishLine }, pieceAt);
+    if (SFX && SFX.PHOTO.ON) { SFX.PHOTO.rain(scene); BUILDING.push(SFX.PHOTO.ready()); }      // (the photographs in before the first picture; rain on soft and heavy going)
     await Promise.all(BUILDING);      // (the hoardings wait for their lettering)
   }
   if (UPLIFT) {                       // the uplift test: planting on the heath
@@ -3387,7 +3388,7 @@ const KICK_GOING = {
   Quick:   { rate: 0.4, size: 0.72, big: 0.08, up: 0.8,  back: 0.9,  lie: 0.25, dust: 36, colours: CLOD(["#8f8058", "#a39468", "#8a9a55", "#a3ad68", "#b5b278"]) },
 };
 const KICK_AW = { rate: 1.1, size: 0.7, big: 0.04, up: 0.85, back: 1, lie: 0.3, dust: 0, colours: CLOD(["#2a211b", "#3a2d24", "#1e1814", "#47372b", "#2f2620"]) };
-const KG = SFX && !AW ? { ...(KICK_GOING[GOING] || KICK_GOING.Good), rate: (KICK_GOING[GOING] || KICK_GOING.Good).rate * 3, size: 0.72, big: 0.12, up: 1.05 } : AW ? KICK_AW : KICK_GOING[GOING] || KICK_GOING.Good;   // (real surfaces: a finer, fuller spray)
+const KG = SFX && !AW ? { ...(KICK_GOING[GOING] || KICK_GOING.Good), rate: (KICK_GOING[GOING] || KICK_GOING.Good).rate * (SFX.PHOTO.WET ? 1.2 : 3), size: 0.72, big: 0.12, up: 1.05 } : AW ? KICK_AW : KICK_GOING[GOING] || KICK_GOING.Good;   // (real surfaces: a finer, fuller spray)
 const clods = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: "#ffffff" }), KICK.maxClods);
 clods.frustumCulled = false; clods.count = 0; clods.castShadow = false;
 scene.add(clods);

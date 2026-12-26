@@ -4,8 +4,9 @@
 //   1 noise and wear   2 relief   3 shine   4 dark gaps   5 soft shadows   6 light through cloth and grass   7 reflections in glass
 //   8 edge light   9 mist, shafts of light and dust   10 glow   11 film tone        (the clip's water ripples have no place on a racecourse)
 import * as THREE from "three";
+import * as PH from "./photo.js";
 const q = new URLSearchParams(location.search);
-export const DEEP = Math.max(0, Math.min(11, Number(q.get("deep") || 0) | 0));
+export const DEEP = Math.max(0, Math.min(12, Number(q.get("deep") || 0) | 0));
 export const D = (n) => DEEP >= n;
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 const { max, min } = Math;
@@ -18,7 +19,7 @@ export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { v
 export const SOFT = `
   float sfSoftSun(vec3 p, float jit) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; float dot1 = min(0.75 * length(fwidth(s.xy)), 0.003); if (s.x < 0.01 || s.x > 0.99 || s.y < 0.01 || s.y > 0.99 || s.z > 1.0) return 1.0;
     float zr = s.z - 0.0006, bz = 0.0, bn = 0.0; for (int i = 0; i < 20; i++) { float a = (float(i) + jit) * 2.39996, r = i < 9 ? sqrt((float(i) + 0.5) / 9.0) * 0.0013 : sqrt((float(i) - 8.0) / 11.0) * 0.0050; float d = unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r)); if (d < zr) { bz += d; bn += 1.0; } }
-    if (bn < 0.5) return 1.0; float far = (zr - bz / bn) * 399.0, w = clamp(far * 0.026 / 90.0, max(0.00060, dot1), 0.0050), l = 0.0;
+    if (bn < 0.5) return 1.0; float far = (zr - bz / bn) * 399.0, w = clamp(far * ${PH.WET ? "0.30" : "0.026"} / 90.0, max(0.00060, dot1), 0.0050), l = 0.0;
     for (int i = 0; i < 22; i++) { float a = (float(i) + jit) * 2.39996, r = sqrt((float(i) + 0.5) / 22.0) * w; l += step(zr, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r))); }
     float e = min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)); return mix(1.0, l / 22.0, smoothstep(0.01, 0.06, e) * smoothstep(0.0, 2.0, bn)); }`;
 export const JIT = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))";
@@ -51,6 +52,7 @@ export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.
 #ifdef USE_MAP
     { float la = dot(textureLod(map, vMapUv, 2.0).rgb, UPLUM), lb = dot(textureLod(map, vMapUv, 6.5).rgb, UPLUM); c *= mix(1.0, clamp(pow(la / max(lb, 1e-3), 1.5), 0.78, 1.25), 0.85 * (1.0 - 0.7 * amt)); }      // the mown lanes kept plain to see
 #endif
+    ${PH.turf(false)}
     diffuseColor.rgb = mix(g0, c, onG); }`;
 
 // ---------- 1 to 3: paint, plaster, boards ----------

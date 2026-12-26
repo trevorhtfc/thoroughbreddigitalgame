@@ -15,6 +15,7 @@
 //   &upoff=a,b,...      leave parts out: heath, plants, clouds (their shadows), sky, relight, crowd, turf, wear
 //   &cloudAt=x,z        slide the cloud shadows (metres), for composing a still
 import * as THREE from "three";
+import * as PHOTO from "./photo.js";      // (does nothing unless ?surf=1&deep=12)
 
 const q = new URLSearchParams(location.search);
 const OFF = (q.get("upoff") || "").split(",");
@@ -200,6 +201,12 @@ WEATHER.deep = { ...WEATHER.real, label: "Step by step", sun: [-0.84, 0.36, -0.4
   sky: { ...WEATHER.real.sky, horizon: "#dbe5e8", mid: "#a3c3da", top: "#3f7cb6", glow: [0.62, 0.56, 0.45], cover: 0.40, edge: "#fffdf8", base: "#aab6c3", thick: 0.8 },
   haze: [0.32, 90, 560, 0.4], hazeTop: 0.9, hazeCol: "#c2d2db", hazeSun: "#e3e6e2", grass: { ...WEATHER.real.grass, turf: "#668f50" }, grade: [1.10, 0.0, -1, 1.05, 1.15], bounce: 1.0,
   air: [0.24, 0.28, 0.34], sunny: [1.42, 1.32, 1.14], thick: 0.0012 };
+// The same under a wet sky (soft and heavy going, &deep=12): a photographed grey sky, hardly any sun, light from all round, soft faint shadows, damp air
+WEATHER.deepwet = { ...WEATHER.deep, label: "Wet ground", exposure: 1.06, sunCol: [0.95, 0.95, 0.96], ambSky: [0.50, 0.545, 0.62], ambGnd: [0.27, 0.275, 0.25],
+  gndSun: [0.66, 0.68, 0.60], gndShade: [0.40, 0.44, 0.44], litTint: [1.0, 1.0, 1.0], shadeTint: [0.92, 0.96, 1.03], rim: 0.35,
+  sky: { ...WEATHER.deep.sky, horizon: "#c6cdd1", mid: "#b9c1c8", top: "#9aa5af", glow: [0.10, 0.10, 0.10] },
+  haze: [0.75, 40, 420, 0.1], hazeTop: 0.95, hazeCol: "#b9c2c8", hazeSun: "#c6cbcd", crowdShade: [0.52, 0.56, 0.62], catcher: ["#26322f", 0.34], grade: [1.08, 0.0, -1, 1.05, 1.12], bounce: 0.35,
+  air: [0.40, 0.43, 0.47], sunny: [0.30, 0.30, 0.31], thick: 0.0030 };
 WEATHER.goldmist = { ...WEATHER.real, label: "Golden haze", sun: [-0.86, 0.30, -0.40], exposure: 1.06, sunCol: [2.9, 1.85, 0.92], ambSky: [0.27, 0.275, 0.34], ambGnd: [0.27, 0.215, 0.135],
   gndSun: [1.0, 0.85, 0.50], gndShade: [0.235, 0.235, 0.185], litTint: [1.12, 1.0, 0.83], shadeTint: [0.90, 0.89, 0.99], rim: 1.2,
   sky: { ...WEATHER.real.sky, horizon: "#f5e5cb", mid: "#dcd6c8", top: "#93b0c6", glow: [0.85, 0.58, 0.32], cover: 0.42, edge: "#fff4e0", base: "#cfc6ba", thick: 0.6 },
@@ -225,7 +232,7 @@ Object.assign(WEATHER.overcast, { tufts: true, gndSun: [0.76, 0.79, 0.72], gndSh
   grass: { ...WEATHER.overcast.grass, turf: "#7ca361", roughA: "#8bb16c", roughB: "#a6c07c", lawn: "#97b878" } });
 Object.assign(WEATHER.rain, { tufts: true, gndSun: [0.68, 0.71, 0.69], gndShade: [0.48, 0.53, 0.56], shadeTint: [0.9, 0.94, 1.0], crowdShade: [0.5, 0.55, 0.62], catcher: ["#26322f", 0.34],
   haze: [0.6, 50, 480, 0.0], sky: { ...WEATHER.rain.sky, puffs: true, cover: 0.38, edge: "#c3cbcc", base: "#9aa5aa", thick: 0.5 } });
-const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : q.get("surf") === "1" ? (Number(q.get("deep")) > 0 ? "deep" : "real") : DAY_BY_GOING[q.get("going")] || "crisp";
+const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : q.get("surf") === "1" ? (Number(q.get("deep")) > 0 ? (PHOTO.WET ? "deepwet" : "deep") : "real") : DAY_BY_GOING[q.get("going")] || "crisp";
 const LOOK = LOOK_ID === "soft" ? { ...LOOKSET.soft, ...WEATHER[WEATHER_ID] } : LOOKSET[LOOK_ID];
 export const gloss = LOOK_ID !== "soft" ? 0 : /^crisp/.test(WEATHER_ID) ? 1 : /overcast|rain/.test(WEATHER_ID) ? 0.55 : 0;   // how much of the sky the horses' coats mirror on this day
 export const weatherId = LOOK_ID === "soft" ? WEATHER_ID : null, weathers = Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.label]));
@@ -730,6 +737,7 @@ export function patchGround(mat, which) {
     ${DETAIL && !pileU && nap && which === "baked" ? DETAIL.EDGE(f3(lin(GC.turf)), "sm.b") : ""}
     ${DETAIL && !blade && !pileU && nap ? `{ float onT = ${which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b"};` + DETAIL.GROUND + "}" : ""}
     ${DETAIL && !pileU && nap ? DETAIL.TURF.replace("ONTURF", which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b") : ""}
+    ${DETAIL && !pileU && nap && DETAIL.PHOTO.WET ? `{ float onW = ${which === "turf" ? "1.0" : which === "far" ? "1.0" : "sm.b"};` + DETAIL.PHOTO.wetGround(blade) + "}" : ""}
     ${relight ? `float upV = ${DETAIL && !pileU ? "sfWorldSun" : "upVis"}(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
     ${DETAIL && !pileU && !blade ? DETAIL.SHADE : ""}
     ${crowd ? `{ vec2 cu = (w - upCrowdArea.xy) / (upCrowdArea.zw - upCrowdArea.xy);        // the people's shadows
@@ -744,7 +752,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key : "") + (blade ? "-blade" : ""), (sh) => {
     Object.assign(sh.uniforms, U);
-    if (DETAIL && !pileU) { Object.assign(sh.uniforms, DETAIL.U, { sfK: DETAIL.TURF_U.sfK }); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;" + DETAIL.TURF_HEAD + "\n" + (blade ? "" : DETAIL.SHADE_HEAD)); }
+    if (DETAIL && !pileU) { Object.assign(sh.uniforms, DETAIL.U, { sfK: DETAIL.TURF_U.sfK }, DETAIL.PHOTO.GROUND_U, DETAIL.PHOTO.SKY_U); if (DETAIL.PHOTO.WET && !blade && nap) sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", DETAIL.PHOTO.PUDDLE); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;" + DETAIL.PHOTO.GROUND_HEAD(LOOK.sun) + DETAIL.TURF_HEAD + "\n" + (blade ? "" : DETAIL.SHADE_HEAD)); }
     if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand; uniform float upTuftN;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };
@@ -1385,9 +1393,10 @@ function newSky({ scene }) {
     stencilWrite: old.material.stencilWrite, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.KeepStencilOp,
     uniforms: { c0: { value: c(K.horizon) }, c1: { value: c(K.mid) }, c2: { value: c(K.top) }, glow: { value: v3(K.glow) }, sunDir: U.upSun,
                 cEdge: { value: c(K.edge) }, cBase: { value: c(K.base) }, cover: { value: K.cover }, thick: { value: K.thick },
-                upNoise: U.upNoise, upTime: U.upTime },
+                upNoise: U.upNoise, upTime: U.upTime, ...PHOTO.SKY_U },
     vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
     fragmentShader: `uniform vec3 c0, c1, c2, glow, sunDir, cEdge, cBase; uniform float cover, thick, upTime; uniform sampler2D upNoise; varying vec3 vP;
+      ${PHOTO.ON ? PHOTO.skyFn(LOOK.sun) : ""}
       void main(){
         vec3 d = normalize(vP); float h = max(d.y, 0.0);
         vec3 c = mix(c0, c1, smoothstep(0.0, 0.2, h)); c = mix(c, c2, smoothstep(0.12, 0.8, h));
@@ -1411,6 +1420,7 @@ function newSky({ scene }) {
         cl += glow * 0.35 * pow(s, 4.0) * (1.0 - smoothstep(0.0, 0.2, n - cover));          // lit edges near the sun
         cl = mix(c0, cl, smoothstep(0.02, 0.16, h));                                            // sinking into the horizon
         c = mix(c, cl, a);
+        ${PHOTO.ON ? `a = 0.0; c = sfSkyP(d, 0.0); c = mix(c0, c, smoothstep(0.0, ${PHOTO.WET ? "0.10" : "0.07"}, h)); c += glow * (0.05 * pow(s, 8.0) + 0.16 * pow(s, 60.0));      // (a photographed sky in place of the painted one: the horizon still ours, to meet the haze over the trees)` : ""}
         ${Number(q.get("deep")) > 0 && q.get("surf") === "1" ? "c += glow * (0.16 * pow(s, 420.0) + 0.30 * pow(s, 2600.0) + 1.4 * smoothstep(0.99986, 0.999985, s)) * (1.0 - a * 0.85);" : "c += glow * 1.4 * smoothstep(0.9992, 0.99975, s) * (1.0 - a * 0.85);"}                  // the sun itself
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
