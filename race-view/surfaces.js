@@ -61,6 +61,13 @@ export function kindOf(mat, kind = "") {
   return "";
 }
 
+export const WORLD_SUN = `// the stands' and trees' own shadows: looked up from the plain wall, not its bumps (that tore ragged holes along the edge), and read
+// over a wider round, each dot its own way, so the edge is soft and not in steps
+float sfWorldMap(sampler2D m, mat4 M, vec3 p, float tx, float bias) { vec3 s = (M * vec4(p, 1.0)).xyz * 0.5 + 0.5; if (s.x < 0.006 || s.x > 0.994 || s.y < 0.006 || s.y > 0.994 || s.z > 1.0) return -1.0;
+  float l = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318; for (int i = 0; i < 16; i++) { float a = float(i) * 2.39996 + j, r = sqrt((float(i) + 0.5) / 16.0) * 3.0; l += smoothstep(-0.5, 0.5, (texture2D(m, s.xy + vec2(cos(a), sin(a)) * r * tx).r - s.z + bias) / max(bias, 1e-5)); } return l / 16.0; }
+float sfWorldSun(vec3 p, vec3 n) { vec3 o = p + n * (0.3 + 0.8 * (1.0 - abs(n.y)) * (1.0 - clamp(dot(n, upSun), 0.0, 1.0))) + upSun * 0.3; float a = sfWorldMap(upSh1, upShM1, o, upShT.x, upShT.z);
+  if (a < 0.0) { a = sfWorldMap(upSh2, upShM2, o + n * 0.5 + upSun * 0.5, upShT.y, upShT.w); if (a < 0.0) a = 1.0; } return a * (1.0 - upCloud(p.xz)); }
+`;
 export const HEAD = `
 uniform sampler2D sfTex; uniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx;
 vec3 sfNrm = vec3(0.0, 1.0, 0.0); vec3 sfMir = vec3(0.0); float sfChip = 0.0, sfRough = 0.8, sfSpec = 0.0, sfThru = 0.0, sfV = 1.0, sfCav = 1.0;

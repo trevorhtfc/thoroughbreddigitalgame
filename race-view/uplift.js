@@ -949,7 +949,7 @@ export function patchLit(mat, kind = "") {
     if (!baked && tree) f = f.replace("#include <color_fragment>", "#include <color_fragment>\n" + TREE_COL);
     if (tent) f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO;").replace("#include <color_fragment>", TENT);
     if (!baked) f = f.replace("#include <opaque_fragment>", (relight ? TONE_LIT : "") + (crowd ? TONE_CROWD : "") + (tree ? TREE_FAR : "") + "\n#include <opaque_fragment>");
-    if (DETAIL) { const g = DETAIL.lit(sh, f, mat, kind, baked); if (g !== f) f = g.replaceAll("/*SFV*/", " sfV = upV;").replaceAll("/*SFN*/", " upN = sfNrm; upOpen = max(pow(min(upOpen, 1.0), 1.5), 0.06);"); }
+    if (DETAIL) { const g = DETAIL.lit(sh, f, mat, kind, baked); if (g !== f) f = g.replace("// The haze, in place of the view's plain one", DETAIL.WORLD_SUN + "// The haze, in place of the view's plain one").replaceAll("/*SFV*/", " sfV = upV;").replaceAll("upVis(vUpP, upNw)", "sfWorldSun(vUpP, normalize(vUpN) * (gl_FrontFacing ? 1.0 : -1.0))").replaceAll("upVis(vUpP, upN)", "sfWorldSun(vUpP, normalize(vUpN) * (gl_FrontFacing ? 1.0 : -1.0))").replaceAll("/*SFN*/", " upN = sfNrm; upOpen = max(pow(min(upOpen, 1.0), 1.5), 0.06);"); }
     sh.fragmentShader = f;
   });
 }
@@ -1409,7 +1409,7 @@ function newSky({ scene }) {
         cl += glow * 0.35 * pow(s, 4.0) * (1.0 - smoothstep(0.0, 0.2, n - cover));          // lit edges near the sun
         cl = mix(c0, cl, smoothstep(0.02, 0.16, h));                                            // sinking into the horizon
         c = mix(c, cl, a);
-        c += glow * 1.4 * smoothstep(0.9992, 0.99975, s) * (1.0 - a * 0.85);                  // the sun itself
+        ${Number(q.get("deep")) > 0 && q.get("surf") === "1" ? "c += glow * (0.16 * pow(s, 420.0) + 0.30 * pow(s, 2600.0) + 1.4 * smoothstep(0.99986, 0.999985, s)) * (1.0 - a * 0.85);" : "c += glow * 1.4 * smoothstep(0.9992, 0.99975, s) * (1.0 - a * 0.85);"}                  // the sun itself
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,

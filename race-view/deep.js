@@ -16,11 +16,11 @@ export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { v
 // A shadow is sharp where a hoof meets the ground and softens with the height of what casts it: first how far above the ground the
 // thing in the way is, then that much blur.
 export const SOFT = `
-  float sfSoftSun(vec3 p, float jit) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.01 || s.x > 0.99 || s.y < 0.01 || s.y > 0.99 || s.z > 1.0) return 1.0;
-    float zr = s.z - 0.0006, bz = 0.0, bn = 0.0; for (int i = 0; i < 16; i++) { float a = (float(i) + jit) * 2.39996, r = sqrt((float(i) + 0.5) / 16.0) * 0.0050; float d = unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r)); if (d < zr) { bz += d; bn += 1.0; } }
-    if (bn < 0.5) return 1.0; float far = (zr - bz / bn) * 399.0, w = clamp(far * 0.042 / 90.0, 0.00045, 0.0050), l = 0.0;
+  float sfSoftSun(vec3 p, float jit) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; float dot1 = min(0.75 * length(fwidth(s.xy)), 0.003); if (s.x < 0.01 || s.x > 0.99 || s.y < 0.01 || s.y > 0.99 || s.z > 1.0) return 1.0;
+    float zr = s.z - 0.0006, bz = 0.0, bn = 0.0; for (int i = 0; i < 20; i++) { float a = (float(i) + jit) * 2.39996, r = i < 9 ? sqrt((float(i) + 0.5) / 9.0) * 0.0013 : sqrt((float(i) - 8.0) / 11.0) * 0.0050; float d = unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r)); if (d < zr) { bz += d; bn += 1.0; } }
+    if (bn < 0.5) return 1.0; float far = (zr - bz / bn) * 399.0, w = clamp(far * 0.042 / 90.0, max(0.00060, dot1), 0.0050), l = 0.0;
     for (int i = 0; i < 22; i++) { float a = (float(i) + jit) * 2.39996, r = sqrt((float(i) + 0.5) / 22.0) * w; l += step(zr, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r))); }
-    float e = min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)); return mix(1.0, l / 22.0, smoothstep(0.01, 0.06, e) * smoothstep(0.0, 3.0, bn)); }`;
+    float e = min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)); return mix(1.0, l / 22.0, smoothstep(0.01, 0.06, e) * smoothstep(0.0, 2.0, bn)); }`;
 export const JIT = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))";
 
 // ---------- 1 and 2: the turf ----------
@@ -32,7 +32,7 @@ export const TURF_HEAD = `uniform float sfK;
   vec2 sfHoof(vec2 w, float amount) { vec2 g = w * vec2(1.35, 1.9), id = floor(g), f = fract(g) - 0.5; float h1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 57.31), h3 = fract(h1 * 131.7);
     f += (vec2(h2, h3) - 0.5) * 0.42; vec2 m = f / vec2(1.35, 1.9); float an = (h3 - 0.5) * 0.7; m = mat2(cos(an), -sin(an), sin(an), cos(an)) * m; float r = length(m * vec2(0.85, 1.0));
     float cup = 1.0 - smoothstep(0.055, 0.085, r), ringA = smoothstep(0.052, 0.068, r) * (1.0 - smoothstep(0.080, 0.105, r)) * smoothstep(-0.05, 0.04, m.x); float on = step(1.0 - amount, h1); return vec2(cup, ringA) * on; }`;
-export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, amt = mix(0.20, 1.0, 1.0 - smoothstep(0.008, 0.030, gd * sfK));      // (bold underfoot, gentler from a TV camera: a well-kept course, not camouflage)
+export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, amt = mix(0.07, 1.0, 1.0 - smoothstep(0.008, 0.030, gd * sfK));      // (bold underfoot, gentler from a TV camera: a well-kept course, not camouflage)
     float mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r, sm1 = sfT(w, 0.37, gd).r, fin = sfT(w, 1.7, gd).r, stk = sfT(w * vec2(0.22, 1.0), 0.55, gd).r;
     vec3 g0 = diffuseColor.rgb, c = g0; float L0 = dot(c, UPLUM);
     c *= mix(vec3(1.0), mix(vec3(0.68, 0.76, 0.64), vec3(1.20, 1.12, 0.92), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)), 0.18 + 0.67 * amt);                    // lush and tired ground, in big soft shapes
@@ -48,6 +48,9 @@ export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.
     ${D(2) ? `// the ground's own shape under a low sun: every hollow in shade, every rise catching it
     float ex = max(0.10, gd * sfK * 3.0), h0 = sfHt(w, gd), hx = sfHt(w + vec2(ex, 0.0), gd), hz = sfHt(w + vec2(0.0, ex), gd); vec3 rn = normalize(vec3(-(hx - h0) / ex * 2.1, 1.0, -(hz - h0) / ex * 2.1));
     float rl = clamp(dot(rn, upSun) / max(upSun.y, 0.2), 0.0, 2.2); c *= mix(vec3(1.0), mix(vec3(0.46, 0.54, 0.55), vec3(1.0), smoothstep(0.0, 1.0, rl)) * (1.0 + 0.50 * max(rl - 1.0, 0.0)), 0.10 + 0.70 * amt);` : ""}
+#ifdef USE_MAP
+    { float la = dot(textureLod(map, vMapUv, 2.0).rgb, UPLUM), lb = dot(textureLod(map, vMapUv, 6.5).rgb, UPLUM); c *= mix(1.0, clamp(pow(la / max(lb, 1e-3), 1.5), 0.78, 1.25), 0.85 * (1.0 - 0.7 * amt)); }      // the mown lanes kept plain to see
+#endif
     diffuseColor.rgb = mix(g0, c, onG); }`;
 
 // ---------- 1 to 3: paint, plaster, boards ----------
@@ -65,7 +68,7 @@ export const WEAR = !D(1) ? {} : {
   paint: `{ float rn = texture2D(sfTex, vec2(u.x * 0.9, u.y * 0.07)).r, r2 = texture2D(sfTex, vec2(u.x * 3.1, u.y * 0.13) + 0.3).r, pt = texture2D(sfTex, u * 0.12 + 0.6).r, fl = texture2D(sfTex, u * 0.9 + 0.2).r * 0.55 + texture2D(sfTex, u * 3.7).r * 0.45;
     c *= mix(vec3(0.78, 0.76, 0.71), vec3(1.06, 1.05, 1.02), pt); c = mix(c, c * vec3(0.50, 0.47, 0.40), 0.42 * smoothstep(0.50, 0.78, rn * 0.6 + r2 * 0.4) * vert); c = mix(c, vec3(0.34, 0.30, 0.25), 0.22 * smoothstep(0.665, 0.70, fl)); }`,
   render: `{ float rn = texture2D(sfTex, vec2(u.x * 0.7, u.y * 0.05)).r, r2 = texture2D(sfTex, vec2(u.x * 2.7, u.y * 0.11) + 0.3).r, pt = texture2D(sfTex, u * 0.075 + 0.6).r;
-    c *= mix(vec3(0.70, 0.65, 0.57), vec3(1.12, 1.07, 0.98), pt); c = mix(c, c * vec3(0.46, 0.43, 0.38), 0.50 * smoothstep(0.50, 0.76, rn * 0.6 + r2 * 0.4) * vert);
+    c *= vec3(1.14, 1.25, 1.42) * mix(vec3(0.93, 0.92, 0.89), vec3(1.06, 1.05, 1.03), pt); c = mix(c, c * vec3(0.66, 0.64, 0.60), 0.34 * smoothstep(0.50, 0.76, rn * 0.6 + r2 * 0.4) * vert);
     }`,
   roof: `{ float rn = texture2D(sfTex, u * vec2(0.8, 0.06)).r, ru = texture2D(sfTex, u * 0.5 + 0.2).r * 0.6 + texture2D(sfTex, u * 2.4).r * 0.4; c *= mix(vec3(0.76, 0.76, 0.74), vec3(1.06), rn); c = mix(c, vec3(0.30, 0.15, 0.075) * (0.7 + 0.6 * ru), 0.16 * smoothstep(0.60, 0.75, ru)); }`,
   canvas: `{ float st = texture2D(sfTex, u * 0.19 + 0.1).r * 0.6 + texture2D(sfTex, u * 0.8).r * 0.4, rn = texture2D(sfTex, u * vec2(1.4, 0.16)).r; c *= mix(vec3(0.74, 0.71, 0.63), vec3(1.05), st); c = mix(c, c * vec3(0.60, 0.55, 0.44), 0.5 * smoothstep(0.55, 0.78, rn)); }`,
