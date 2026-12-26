@@ -179,7 +179,7 @@ export function lit(sh, f, mat, kind, baked) {
   } else {
     const body = `
   { vec3 c = diffuseColor.rgb; sfNrm = normalize(vUpN); if (!gl_FrontFacing) sfNrm = -sfNrm; float px = length(fwidth(vUpP)); float vert = 1.0 - smoothstep(0.55, 0.8, abs(sfNrm.y)); vec2 u = sfUv(vUpP, sfNrm);
-    ${PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 1.1, render: 1.7, paint: 1.6 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
+    ${PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 0.32, render: 1.7, paint: 1.6 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
     ${LOOK[k].replaceAll("BRD", boards ? "1.0" : "0.0")}
     ${mat.name === "edge_face" && DP.WEAR.board ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR.board + "}" : DP.WEAR[k] ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR[k] + "}" : ""}
     ${D(3) ? SHINE[mat.name === "edge_face" ? "board" : k] || "" : ""}
