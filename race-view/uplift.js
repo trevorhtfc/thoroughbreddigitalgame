@@ -183,9 +183,15 @@ WEATHER.crispfine = { ...WEATHER.crisp, label: "Crisp, fine", sunCol: [1.54, 1.3
 WEATHER.crispsummer = { ...WEATHER.crispfine, label: "Crisp, summer", sunCol: [1.6, 1.35, 0.94],
   sky: { ...WEATHER.crispfine.sky, cover: 0.53, mid: "#b4d9ec", top: "#68a6d8" },
   grass: { ...WEATHER.crisp.grass, turf: "#8fa864", roughA: "#a5b86e", roughB: "#c2c982", lawn: "#aabd78" } };
+// The day for the real-surfaces test (26 Dec, ?surf=1): the crisp day with the sun lower and ahead of the field, so it rakes across
+// every surface, runs along backs and rails, and comes through the flags and tents; the shade deeper; the air thicker far off.
+WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0.66], sunCol: [2.05, 1.66, 1.08], ambSky: [0.30, 0.37, 0.52], ambGnd: [0.30, 0.28, 0.18],
+  gndSun: [0.90, 0.88, 0.62], gndShade: [0.20, 0.25, 0.30], litTint: [1.07, 1.02, 0.92], shadeTint: [0.80, 0.88, 1.08], rim: 0.55,
+  sky: { ...WEATHER.crisp.sky, horizon: "#f3ead6", mid: "#b7d3e4", top: "#5f9acb", glow: [0.95, 0.74, 0.42], cover: 0.47, base: "#b9c4d2", thick: 0.8, real: true },
+  haze: [0.40, 60, 620, 0.9], hazeCol: "#d9e2e2", hazeSun: "#f7e6c4", crowdShade: [0.28, 0.32, 0.44], catcher: ["#15231c", 0.68] };
 // overcast and rain keep their own soft light and colours, with the same standing grass
 WEATHER.overcast.tufts = WEATHER.rain.tufts = true;
-const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : DAY_BY_GOING[q.get("going")] || "crisp";
+const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : q.get("surf") === "1" ? "real" : DAY_BY_GOING[q.get("going")] || "crisp";
 const LOOK = LOOK_ID === "soft" ? { ...LOOKSET.soft, ...WEATHER[WEATHER_ID] } : LOOKSET[LOOK_ID];
 export const gloss = LOOK_ID !== "soft" ? 0 : /^crisp/.test(WEATHER_ID) ? 1 : /overcast|rain/.test(WEATHER_ID) ? 0.55 : 0;   // how much of the sky the horses' coats mirror on this day
 export const weatherId = LOOK_ID === "soft" ? WEATHER_ID : null, weathers = Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.label]));
@@ -230,6 +236,8 @@ const U = {
   upSh1: { value: null }, upSh2: { value: null }, upShM1: { value: new THREE.Matrix4() }, upShM2: { value: new THREE.Matrix4() },
   upShT: { value: new THREE.Vector4(1, 1, 0.001, 0.001) },     // texel size of each shadow picture, then each one's depth allowance
 };
+let DETAIL = null;                 // real surfaces (surfaces.js, ?surf=1): given by the race view; without it nothing changes
+export const setDetail = (d) => { DETAIL = d; };
 let BOARD = null;                  // the table look: the board's edges [x0, z0, x1, z1], and the planes that cut the ground to it
 let S = null;                      // { x0, z0, W, H, data } the site map; N = { size, data } the noise
 let N = null, CTX = null;
@@ -507,7 +515,8 @@ export function patchGround(mat, which) {
   const heath = has("heath") && which !== "turf" && !nap, turf = has("turf") && which !== "far" && !nap, crowd = has("crowd"), relight = has("relight");
   const wearK = nap && which !== "far" && !pileU ? WEARK : null;   // how the turf shows wear, on this going
   const blades = !!nap && which !== "far" && !pileU && has("blades");   // the turf's grass close to (&upoff=blades: as before)
-  const tufts = !!nap && !!LOOK.tufts && !pileU && !bank;       // grass that stands up (the crisp day), on the course and on the rough ground beyond its rails
+  const blade = !!(mat.userData && mat.userData.blade);        // (surfaces.js: real blades, coloured as the ground they grow from)
+  const tufts = !!nap && !!LOOK.tufts && !pileU && !bank && !blade;       // grass that stands up (the crisp day), on the course and on the rough ground beyond its rails
   const lawn = (CTX.lawn || [0.5988, 0.7357, 0.4041]);
   const body = `
   { vec2 w = vUpP.xz; float upDbgL = 0.0;
@@ -682,6 +691,7 @@ export function patchGround(mat, which) {
         diffuseColor.rgb = mix(diffuseColor.rgb, earth * 1.3, halo);
         diffuseColor.rgb = mix(diffuseColor.rgb, earth * mix(1.0, pr.y, fine), cut);
         ${q.get("updebug") === "wear" ? "diffuseColor.rgb = vec3(wr, p, cut);" : ""} }` : ""} }` : ""}
+    ${DETAIL && !blade && !pileU && nap ? `{ float onT = ${which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b"};` + DETAIL.GROUND + "}" : ""}
     ${relight ? `float upV = upVis(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
     ${crowd ? `{ vec2 cu = (w - upCrowdArea.xy) / (upCrowdArea.zw - upCrowdArea.xy);        // the people's shadows
       if (cu.x > 0.0 && cu.x < 1.0 && cu.y > 0.0 && cu.y < 1.0) { vec4 cs = texture2D(upCrowd, cu);
@@ -693,8 +703,9 @@ export function patchGround(mat, which) {
   }`;
   if (q.get("updebug") === "src" && which === "baked") console.log("uplift src:" + body);
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
-  return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join(""), (sh) => {
+  return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key : "") + (blade ? "-blade" : ""), (sh) => {
     Object.assign(sh.uniforms, U);
+    if (DETAIL && !blade && !pileU) { sh.uniforms.sfTex = DETAIL.U.sfTex; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;"); }
     if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand; uniform float upTuftN;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };
@@ -812,7 +823,7 @@ export function wear(t, at) {
 // and shaded sides take different colours, and a thread of sunlight runs round their edges against the light.
 const TONE_LIT = `
   { vec3 upNv = normalize(normal), upNw = normalize(transpose(mat3(viewMatrix)) * upNv);
-    float upV = upVis(vUpP, upNw);
+    float upV = upVis(vUpP, upNw);/*SFV*/
     outgoingLight -= reflectedLight.directDiffuse * (1.0 - upV);
     float upD = dot(reflectedLight.directDiffuse, UPLUM) * upV, upI = dot(reflectedLight.indirectDiffuse, UPLUM);
     float upLit = smoothstep(0.08, 0.5, upD / (upD + upI + 1e-4));
@@ -825,9 +836,9 @@ const TONE_LIT = `
 const TONE_BAKED = `
   { float upL = dot(reflectedLight.indirectDiffuse, UPLUM);
     float upOpen = min(upL / (1.0 + upL / 0.45) / 0.27, 1.1);
-    vec3 upN = normalize(vUpN); if (!gl_FrontFacing) upN = -upN;
+    vec3 upN = normalize(vUpN); if (!gl_FrontFacing) upN = -upN;/*SFN*/
     float upNL = dot(upN, upSun);
-    float upV = upNL > 0.0 ? upVis(vUpP, upN) : 0.0;
+    float upV = upNL > 0.0 ? upVis(vUpP, upN) : 0.0;/*SFV*/
     float upLit = smoothstep(0.0, 0.28, upNL) * (0.78 + 0.22 * upNL) * upV;
     vec3 upAmb = mix(upAmbGnd, upAmbSky, upN.y * 0.5 + 0.5) * upOpen;
     reflectedLight.indirectDiffuse = (upAmb * mix(upShadeTint, vec3(1.0), upLit) + upSunCol * upLit * mix(0.75, 1.0, min(upOpen, 1.0))) * mix(0.84, 1.0, smoothstep(0.0, 2.6, vUpP.y)); }`;
@@ -882,7 +893,7 @@ export function patchLit(mat, kind = "") {
   const baked = mat.isMeshBasicMaterial;                       // baked scenery: unlit colour x Blender's light
   const flat = !!mat.userData.flatTrees;                       // far trees as flat pictures: each point says how high up its tree it is
   const tent = !!mat.userData.tent;                            // festival canvas: striped in its piece's own pastel (see festival())
-  return chain(mat, "lit" + kind + (flat ? "flat" : "") + (tent ? "tent" : "") + LOOK_ID + OFF.join(""), (sh) => {
+  return chain(mat, "lit" + kind + (flat ? "flat" : "") + (tent ? "tent" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key + DETAIL.kindOf(mat, kind) : ""), (sh) => {
     Object.assign(sh.uniforms, U);
     if (tent) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position;");
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpP; varying vec3 vUpN; varying float vUpH;" + (flat ? " attribute float aUpH;" : ""))
@@ -901,6 +912,7 @@ export function patchLit(mat, kind = "") {
     if (!baked && tree) f = f.replace("#include <color_fragment>", "#include <color_fragment>\n" + TREE_COL);
     if (tent) f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO;").replace("#include <color_fragment>", TENT);
     if (!baked) f = f.replace("#include <opaque_fragment>", (relight ? TONE_LIT : "") + (crowd ? TONE_CROWD : "") + (tree ? TREE_FAR : "") + "\n#include <opaque_fragment>");
+    if (DETAIL) { const g = DETAIL.lit(sh, f, mat, kind, baked); if (g !== f) f = g.replaceAll("/*SFV*/", " sfV = upV;").replaceAll("/*SFN*/", " upN = sfNrm;"); }
     sh.fragmentShader = f;
   });
 }
@@ -1351,7 +1363,12 @@ function newSky({ scene }) {
           vec2 q = d.xz / (h + 0.16) * 0.085 + upTime * vec2(0.0005, 0.0002);
           n = texture2D(upNoise, q).r * 0.5 + texture2D(upNoise, q * 2.1 + 0.37).g * 0.27 + texture2D(upNoise, q * 4.7 + 0.11).r * 0.15 + texture2D(upNoise, q * 10.3 + 0.7).g * 0.08;
           a = smoothstep(cover, cover + 0.12, n) * smoothstep(0.015, 0.09, h) * 0.96; }` : ""}
+        ${K.real ? `float lift = 0.0; { // heaped clouds: hard broken tops where the sun strikes them, grey hollows on the side away from it
+          vec2 q = d.xz / (h + 0.16) * 0.075 + upTime * vec2(0.0005, 0.0002); vec2 wq = (texture2D(upNoise, q * 1.7).rg - 0.5) * 0.05; q += wq; vec2 to = normalize(sunDir.xz) * 0.010;
+          float N0 = 0.0, N1 = 0.0, am = 0.46, fr = 1.0; for (int i = 0; i < 6; i++) { N0 += am * texture2D(upNoise, q * fr + float(i) * 0.37).r; N1 += am * texture2D(upNoise, (q + to) * fr + float(i) * 0.37).r; am *= 0.56; fr *= 2.17; }
+          n = N0; a = smoothstep(cover, cover + 0.10, n) * smoothstep(0.015, 0.09, h); lift = clamp((N0 - N1) * 9.0 + 0.5, 0.0, 1.0); }` : ""}
         vec3 cl = mix(cEdge, cBase, smoothstep(0.0, 0.22, n - cover) * thick);
+        ${K.real ? "cl = mix(cBase * vec3(0.92, 0.95, 1.0), cEdge * vec3(1.0, 0.985, 0.95), lift) * mix(1.0, 0.93, smoothstep(0.05, 0.3, n - cover));" : ""}
         cl += glow * 0.35 * pow(s, 4.0) * (1.0 - smoothstep(0.0, 0.2, n - cover));          // lit edges near the sun
         cl = mix(c0, cl, smoothstep(0.02, 0.16, h));                                            // sinking into the horizon
         c = mix(c, cl, a);

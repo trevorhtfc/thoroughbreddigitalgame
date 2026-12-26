@@ -64,6 +64,7 @@ function silkTexture(silk, load) {
 // grass underneath, as a racehorse's does; that, not more light, is what shows the muscle.
 const GLOSS_Q = new URLSearchParams(globalThis.location ? location.search : "").get("gloss");   // checking aid: &gloss=0..1
 let GLOSS = Number(GLOSS_Q || 0);
+let DETAIL = null; export const setDetail = (d) => { DETAIL = d; };        // real surfaces (surfaces.js, ?surf=1)
 export const setGloss = (k) => { if (GLOSS_Q === null) GLOSS = k; };      // the day says how much (uplift.js -> gloss); before any horse is made
 // Main material: the neutral grey texture, multiplied by the coat and points colours inside their zones; the
 // jockey's face keeps its painting (B zone), shifted to his skin tone. The zones are vertex colours (R coat,
@@ -114,8 +115,9 @@ function mainMaterial(src, maps, u, life) {
         outgoingLight += sky * f * hide * mix(0.35, 1.0, body) * ${GLOSS.toFixed(2)}; }
         #include <opaque_fragment>`);
     if (life) Life.patch(shader, life, "main", u);
+    if (DETAIL && life) DETAIL.horse(shader, "main");
   };
-  m.customProgramCacheKey = () => "horse-v2-main" + (GLOSS ? "-gloss" + GLOSS : "") + (debug.zones ? "-zones" : "") + (life ? Life.cacheKey() : "");
+  m.customProgramCacheKey = () => "horse-v2-main" + (DETAIL ? DETAIL.key : "") + (GLOSS ? "-gloss" + GLOSS : "") + (debug.zones ? "-zones" : "") + (life ? Life.cacheKey() : "");
   return m;
 }
 // Silks: the owner's silks texture, times the fabric creases (vertex colours, jacket and sleeves) and the
@@ -130,8 +132,9 @@ function silksMaterial(src, map, shade, life, u) {
       .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= texture2D(shadeMap, vMapUv).r;" +
         (life ? "\n/*LIFE*/" : "") + (debug.zones ? "\ndiffuseColor.rgb = vec3(fract(vMapUv), 0.0);" : ""));
     if (life) Life.patch(shader, life, "silks", u);
+    if (DETAIL && life) DETAIL.horse(shader, "silks");
   };
-  m.customProgramCacheKey = () => "horse-v2-silks" + (debug.zones ? "-zones" : "") + (life ? Life.cacheKey() : "");
+  m.customProgramCacheKey = () => "horse-v2-silks" + (DETAIL ? DETAIL.key : "") + (debug.zones ? "-zones" : "") + (life ? Life.cacheKey() : "");
   return m;
 }
 
@@ -154,7 +157,7 @@ export function makeRunner(proto, { coat, silk, seed = 1, texLoader, castShadow 
   const sized = [];
   obj.traverse((o) => {
     if (!o.isSkinnedMesh) return;
-    o.castShadow = castShadow; o.frustumCulled = false;
+    o.castShadow = castShadow; o.frustumCulled = false; if (DETAIL) o.receiveShadow = true;
     const src = o.material;
     if (!mats.has(src.name)) mats.set(src.name, src.name.includes("silks") ? silksMaterial(src, silkTexture(silk, load), proto.maps.shade, proto.life, u) : mainMaterial(src, proto.maps, u, proto.life));
     o.material = mats.get(src.name);

@@ -414,6 +414,9 @@ const MINI = new URLSearchParams(location.search).has("mini") ? await import("./
 const UPLIFT = new URLSearchParams(location.search).get("uplift") === "off" ? null : await import("./uplift.js");
 const SOFT = !!UPLIFT && UPLIFT.lookId === "soft";
 if (SOFT) HorseV2.setGloss(UPLIFT.gloss);
+// Real surfaces (test, 26 Dec 2026; surfaces.js): only with ?surf=1
+const SFX = SOFT && new URLSearchParams(location.search).get("surf") === "1" ? await import("./surfaces.js") : null;
+if (SFX) { UPLIFT.setDetail(SFX); HorseV2.setDetail(SFX); }
 // The race engine (race-engine/ in the repo; a copy lives in assets/engine/): it decides the race, the view plays it back.
 import { runRace } from "./assets/engine/engine.js";
 import { randomField } from "./assets/engine/field.js";
@@ -1127,7 +1130,7 @@ function ascotRail(L) {
   const top = new THREE.ExtrudeGeometry(shape, { depth: L + 0.01, bevelEnabled: false }).rotateY(Math.PI / 2);
   const post = new THREE.BoxGeometry(0.1, h - 0.02, 0.1).translate(L / 2, (h - 0.02) / 2, 0.14).toNonIndexed();
   const g = mergeGeometries([top, post]);
-  const mat = new THREE.MeshStandardMaterial({ color: "#f4f2ea", roughness: 0.92, flatShading: true });
+  const mat = new THREE.MeshStandardMaterial({ color: "#f4f2ea", roughness: 0.92, flatShading: true }); if (SFX) mat.userData.sf = "rail";
   return new THREE.Mesh(g, mat);
 }
 function placeProps(gltf) {
@@ -3174,6 +3177,9 @@ try {
   // time each thing comes into shot, which stalled a frame or two mid-race and could tip Auto into dropping a level.
   // the uplift test, once everything stands in the scene (the horses too): the sun's shadow pictures, and its light on everything
   if (UPLIFT) UPLIFT.afterBuild({ scene, LAYERS, shadowCatcher, crowd: CROWD.figs, crowdShare: QUALITY[qLevel].crowd, sunOffset: SUN_OFFSET, renderer, quality: qLevel });
+  if (SFX) { const gm = LAYERS.ground.find((o) => o.material && o.material.map && o.geometry && o.geometry.attributes.uv && /ground/.test(o.name || o.material.name || ""));
+    if (gm) { gm.updateMatrixWorld(true); SFX.grass({ scene, ground: gm, sun, groundY, catcher: shadowCatcher && shadowCatcher.material,
+      make: () => { const m = groundDetail(new THREE.MeshBasicMaterial({ map: gm.material.map, color: gm.material.color.clone() })); m.userData.blade = true; return UPLIFT.patchGround(m, "baked"); } }); } else console.warn("surfaces: no baked ground for the grass"); }
   if (UPLIFT && UPLIFT.blades) UPLIFT.blades({ scene, LAYERS, quality: qLevel, groundY });      // (the turf's blades, close to)
   setGrade(GRADE.on);
   // (owner, 3 Dec: "My iPad crashes at the start of almost every race as well". The crash log has his iPad closing
@@ -3316,7 +3322,7 @@ function drawKick() {
     if (c.landed < 0 || !c.at) { const [wx, wz] = toWorld(c.x, c.z); c.at = [wx, groundY(wx, wz), wz]; }      // (worked out once it has landed, not every frame)
     const [wx, gy, wz] = c.at; if (c.landed < 0) c.at = null;
     _p.set(wx, c.y + gy, wz); _q.setFromEuler(_e.set(c.rot, c.rot * 0.7, 0)); _s.setScalar(c.size * (0.4 + 0.6 * Math.max(0, sink)));
-    if (KG !== KICK_GOING.Good) {                              // off good ground no two bits are one shape: flat, ragged lumps of turf and earth, not round ones
+    if (KG !== KICK_GOING.Good || SFX) {                              // off good ground no two bits are one shape: flat, ragged lumps of turf and earth, not round ones
       const h = Math.abs(c.spin) * 7.13; _s.x *= 0.85 + 0.75 * (h % 1); _s.y *= 0.4 + 0.4 * ((h * 3.7) % 1); _s.z *= 0.75 + 0.55 * ((h * 5.3) % 1);
       if (c.landed >= 0) _q.setFromEuler(_e.set(0, c.rot, 0));   // and it lies flat where it lands
     }
@@ -3993,6 +3999,7 @@ function frame() {
   const t1 = performance.now();
   renderer.info.reset();
   if (MINI) MINI.render(renderer, scene, camera);
+  else if (SFX) { SFX.frame(sun); SFX.render(renderer, scene, camera); }
   else LOOKS.render(renderer, scene, camera, focus, state.phase === "prelude" || state.phase === "postlude");
   drawTV();
   framesDrawn++;
