@@ -728,7 +728,7 @@ export function patchGround(mat, which) {
     ${DETAIL && !pileU && nap && which === "baked" ? DETAIL.EDGE(f3(lin(GC.turf)), "sm.b") : ""}
     ${DETAIL && !blade && !pileU && nap ? `{ float onT = ${which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b"};` + DETAIL.GROUND + "}" : ""}
     ${DETAIL && !pileU && nap ? DETAIL.TURF.replace("ONTURF", which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b") : ""}
-    ${relight ? `float upV = upVis(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
+    ${relight ? `float upV = ${DETAIL && !pileU ? "sfWorldSun" : "upVis"}(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
     ${DETAIL && !pileU && !blade ? DETAIL.SHADE : ""}
     ${crowd ? `{ vec2 cu = (w - upCrowdArea.xy) / (upCrowdArea.zw - upCrowdArea.xy);        // the people's shadows
       if (cu.x > 0.0 && cu.x < 1.0 && cu.y > 0.0 && cu.y < 1.0) { vec4 cs = texture2D(upCrowd, cu);
@@ -753,7 +753,7 @@ export function patchGround(mat, which) {
     }
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpP; varying vec3 vUpN; varying float vUpH;")
       .replace("#include <fog_vertex>", "#include <fog_vertex>\n{ vUpP = (modelMatrix * vec4(transformed, 1.0)).xyz; vUpN = vec3(0.0, 1.0, 0.0); vUpH = 0.0; }");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + COMMON + (wearK && WEAR ? "uniform sampler2D upWear; uniform vec4 upWearArea;\n" : "") + (wearK ? PRINTS : ""))
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + (DETAIL && !pileU ? COMMON.replace("// The haze, in place of the view's plain one", DETAIL.WORLD_SUN + "// The haze, in place of the view's plain one") : COMMON) + (wearK && WEAR ? "uniform sampler2D upWear; uniform vec4 upWearArea;\n" : "") + (wearK ? PRINTS : ""))
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + body)
       .replace("#include <fog_fragment>", HAZE);
   });
