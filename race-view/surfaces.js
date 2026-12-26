@@ -6,10 +6,14 @@
 // All of it is worked out in the 3D, on the things themselves. Nothing is laid over the finished picture.
 //   &sfoff=grass,ao,cloth,coat,...   leave parts out (checking aid)
 import * as THREE from "three";
+import * as DP from "./deep.js";
+const D = DP.D;
 const q = new URLSearchParams(location.search), OFF = (q.get("sfoff") || "").split(",");
 export const has = (k) => !OFF.includes(k);
 let MOOD = { shade: [0.17, 0.205, 0.20], bounce: 1 };      // from the day (uplift.js)
-export const setMood = (L) => { if (L.grade) MOOD = { shade: L.gndShade.map((v, i) => Math.min(1, v / L.gndSun[i] * [0.98, 0.93, 0.78][i])), bounce: L.bounce ?? 1 }; };
+let LINKS = null, DAY = {}; export const link = (u) => { LINKS = u; };
+export { dust } from "./deep.js"; export const DEEP = DP.DEEP;
+export const setMood = (L) => { DAY = L; if (L.grade) MOOD = { shade: L.gndShade.map((v, i) => Math.min(1, v / L.gndSun[i] * [0.98, 0.93, 0.78][i])), bounce: L.bounce ?? 1 }; };
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 
 // ---------- One detail picture, read at many sizes ----------
@@ -59,7 +63,7 @@ export function kindOf(mat, kind = "") {
 
 export const HEAD = `
 uniform sampler2D sfTex; uniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx;
-vec3 sfNrm = vec3(0.0, 1.0, 0.0); float sfRough = 0.8, sfSpec = 0.0, sfThru = 0.0, sfV = 1.0, sfCav = 1.0;
+vec3 sfNrm = vec3(0.0, 1.0, 0.0); vec3 sfMir = vec3(0.0); float sfChip = 0.0, sfRough = 0.8, sfSpec = 0.0, sfThru = 0.0, sfV = 1.0, sfCav = 1.0;
 vec2 sfUv(vec3 p, vec3 n) { vec3 a = abs(n); return a.y > 0.72 ? p.xz : a.x > a.z ? p.zy : p.xy; }
 void sfFrame(vec3 n, out vec3 T, out vec3 B) { vec3 a = abs(n); if (a.y > 0.72) { T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 0.0, 1.0); } else if (a.x > a.z) { T = vec3(0.0, 0.0, 1.0); B = vec3(0.0, 1.0, 0.0); } else { T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 1.0, 0.0); } }
 // a groove every s metres, w wide: 1 in the groove; drawn no finer than the screen can hold, and faded before it could shimmer
@@ -108,6 +112,16 @@ const LOOK = {
     c *= 1.0 - 0.5 * sfLine(vUpP.x, 2.4, 0.012, px); sfRough = 0.30 + 0.3 * w; sfSpec = 0.05;`,
   plain: `c *= 0.88 + 0.24 * texture2D(sfTex, u * 0.7).r; sfRough = 0.8; sfSpec = 0.02;`,
 };
+// 3: what shines and what doesn't
+const SHINE = {
+  rail: `sfRough = mix(0.16 + 0.35 * texture2D(sfTex, u * 1.7).r, 0.85, sfChip); sfSpec = mix(0.10, 0.015, sfChip);`,
+  board: `sfRough = 0.20 + 0.45 * texture2D(sfTex, u * 0.8).r; sfSpec = 0.075;`,
+  roof: `sfRough = 0.26 + 0.4 * texture2D(sfTex, u * 0.7).r; sfSpec = 0.09;`,
+  paint: `sfRough = 0.30 + 0.45 * texture2D(sfTex, u * 0.6).r; sfSpec = 0.06;`,
+  metal: `sfRough = 0.22; sfSpec = 0.16;`,
+  glass: D(7) ? `{ vec3 gv = normalize(vUpP - cameraPosition), gr = reflect(gv, normalize(sfNrm + vec3(0.0, (texture2D(sfTex, u * 0.09).r - 0.5) * 0.10, 0.0))); vec2 cq = gr.xz / (abs(gr.y) + 0.22) * 0.10; float cl = smoothstep(0.50, 0.66, texture2D(sfTex, cq).r * 0.7 + texture2D(sfTex, cq * 3.0).r * 0.3);
+    vec3 sk = mix(vec3(0.72, 0.80, 0.86), vec3(0.20, 0.40, 0.66), smoothstep(0.02, 0.6, gr.y)); sk = mix(sk, vec3(1.0, 0.95, 0.88), cl * smoothstep(0.0, 0.2, gr.y)); vec3 ld = mix(vec3(0.16, 0.24, 0.09), vec3(0.10, 0.15, 0.07), texture2D(sfTex, gr.xz * 1.7).r); sfMir = mix(ld, sk, smoothstep(-0.03, 0.05, gr.y)) * (0.40 + 0.60 * pow(1.0 - abs(dot(gv, sfNrm)), 2.0)); c *= 0.35; sfRough = 0.08; sfSpec = 0.04; }` : `sfSpec = 0.14;`,
+};
 // the crowd: cloth cut to a body, in each figure's own space (vUpO), with its own weave: plain, herringbone, check, stripe
 const CROWD = `
   { vec3 c = diffuseColor.rgb; float px = length(fwidth(vUpO)); vec2 u = vec2(abs(vUpO.z) > abs(vUpO.x) ? vUpO.x : vUpO.z, vUpO.y);
@@ -135,7 +149,8 @@ const SPEC = `
     outgoingLight += upSunCol * min(sfGgx(sfNrm, sV, upSun, max(sfRough, 0.12)), 14.0) * F * sfV * 1.6;
     outgoingLight += sfSkyAt(reflect(-sV, sfNrm)) * F * mix(1.0, 0.25, sfRough) * sfAmbK; }
   if (sfThru > 0.0) { vec3 sV = normalize(vUpP - cameraPosition); float through = max(dot(-sfNrm, upSun), 0.0) * 0.7 + 0.3 * pow(max(dot(sV, upSun), 0.0), 4.0);
-    outgoingLight += diffuseColor.rgb * diffuseColor.rgb * upSunCol * through * sfThru * 1.35; }`;
+    outgoingLight += diffuseColor.rgb * diffuseColor.rgb * upSunCol * through * sfThru * ${D(6) ? "2.6" : "1.35"}; }
+  outgoingLight += sfMir;`;
 
 // called by uplift.js for everything it lights: f is the fragment shader so far
 export function lit(sh, f, mat, kind, baked) {
@@ -148,7 +163,7 @@ export function lit(sh, f, mat, kind, baked) {
     f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
     f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + CROWD);
     f = f.replace("void main() {", FOLD + "\nvoid main() {");
-    f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * 0.32)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * 0.32)");     // (a full thread of sun round every racegoer looked like a drawn outline)
+    f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * RIMK)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * RIMK)").replaceAll("RIMK", D(8) ? "0.62" : "0.32");     // (a full thread of sun round every racegoer looked like a drawn outline)
     f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       { if (vSfPart < 0.5 || vSfPart > 6.5) { float e = 0.012, f0 = sfFold(vUpO); vec3 gr = vec3(sfFold(vUpO + vec3(e, 0.0, 0.0)) - f0, sfFold(vUpO + vec3(0.0, e, 0.0)) - f0, sfFold(vUpO + vec3(0.0, 0.0, e)) - f0) / e; normal = sfBump(normal, -vViewPosition, vUpO, gr * 0.022); }
         // the last sliver of a figure turns away from the eye and faces the low sun behind it: single dots there flared white, like a drawn outline
@@ -157,8 +172,10 @@ export function lit(sh, f, mat, kind, baked) {
   } else {
     const body = `
   { vec3 c = diffuseColor.rgb; sfNrm = normalize(vUpN); if (!gl_FrontFacing) sfNrm = -sfNrm; float px = length(fwidth(vUpP)); float vert = 1.0 - smoothstep(0.55, 0.8, abs(sfNrm.y)); vec2 u = sfUv(vUpP, sfNrm);
-    ${PERTURB.replace("SFBUMP", (1.0 * num("bump", 1)).toFixed(2))}
+    ${PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 1.1, render: 1.7, paint: 1.6 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
     ${LOOK[k].replaceAll("BRD", boards ? "1.0" : "0.0")}
+    ${mat.name === "edge_face" && DP.WEAR.board ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR.board + "}" : DP.WEAR[k] ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR[k] + "}" : ""}
+    ${D(3) ? SHINE[mat.name === "edge_face" ? "board" : k] || "" : ""}
     diffuseColor.rgb = c; }`;
     f = f.replace("void main() {", HEIGHT[k].replaceAll("BRD", boards ? "1.0" : "0.0") + "\nvoid main() {");
     if (baked) f = f.replace("#include <specularmap_fragment>", body + "\n#include <specularmap_fragment>");
@@ -171,6 +188,9 @@ export function lit(sh, f, mat, kind, baked) {
       float form = 1.0 + 0.42 * dot(sfNrm, normalize(vec3(upSun.x, 0.35, -upSun.z))); outgoingLight *= mix(1.0, form, sh);
       outgoingLight *= mix(vec3(1.0), vec3(1.20, 1.05, 0.86), sh); outgoingLight += diffuseColor.rgb * vec3(0.30, 0.245, 0.155) * sh * mix(0.25, 1.0, sfV) * (0.75 - 0.35 * sfNrm.y) * form * mix(0.45, 1.0, up) * ${(num("bounce", 1.25) * MOOD.bounce).toFixed(2)}; }
       #include <opaque_fragment>`);
+  if (k === "crowd" && D(6)) f = f.replace("#include <opaque_fragment>", `{ vec3 sV = normalize(vUpP - cameraPosition); float part = floor(vSfPart + 0.4), thin = part > 10.5 ? 1.0 : part > 1.5 && part < 2.5 ? 0.9 : part > 0.5 && part < 1.5 ? 0.45 : 0.0;
+      float bk = pow(max(dot(sV, normalize(upSun * vec3(1.0, 0.4, 1.0))), 0.0), 2.0) * smoothstep(0.10, -0.55, dot(sfNrm, upSun)) * sfV; outgoingLight += (part < 1.5 ? vec3(0.20, 0.075, 0.04) : pow(diffuseColor.rgb, vec3(1.5))) * upSunCol * bk * thin * 0.55; }
+      #include <opaque_fragment>`);
   if (mat.name === "edge_face") f = f.replace("#include <opaque_fragment>", `{ float sh = 1.0 - smoothstep(0.0, 0.30, dot(sfNrm, upSun)) * sfV;      // (the hoardings catch the same light off the course)
       outgoingLight *= mix(vec3(1.0), vec3(1.16, 1.05, 0.90), sh); outgoingLight += diffuseColor.rgb * vec3(0.40, 0.35, 0.25) * sh * ${MOOD.bounce.toFixed(2)}; }
       #include <opaque_fragment>`);
@@ -179,7 +199,7 @@ export function lit(sh, f, mat, kind, baked) {
   return f.replace("#include <common>", "#include <common>\n" + HEAD);
 }
 export const nameKey = (mat) => (/^gs_/.test(mat.name || "") ? "b" : "");
-export const key = "-sf" + OFF.join("") + (q.get("bump") || "");
+export const key = "-sf" + (DP.DEEP ? "d" + DP.DEEP : "") + OFF.join("") + (q.get("bump") || "");
 
 // ---------- Horses and jockeys ----------
 // The coat: short hair lying back along the body, veins and muscle caught by the light, sweat darkening the neck and the
@@ -261,6 +281,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
           float ah = dot(normalize(c0 - cameraPosition.xz), fw);
           float keep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(to * 0.16).toFixed(2)} * r2) * step(0.52, max(ah, step(dist, 1.2)));
           float big = textureLod(sfTex, c0 * 0.55, 0.0).r, H = 0.085 * mix(0.62, 1.30, big) * mix(0.8, 1.15, r1) * keep * ${ri === 2 ? "0.9" : "1.0"};
+          ${D(1) ? `{ float edg = smoothstep(0.02, 0.30, site.b) * (1.0 - smoothstep(0.50, 0.97, site.b)), tf = textureLod(sfTex, c0 * 0.21, 1.0).r, wr = textureLod(sfTex, c0 * vec2(0.121, 0.55), 1.0).r; H *= (0.55 + 0.95 * tf) * mix(1.0, 0.45, smoothstep(0.50, 0.66, wr)) * (1.0 + 2.2 * edg * r2); }` : ""}
           vec2 at = R * position.xz; float y = position.y, f = aB.y + r3 * 6.283; vec2 side = vec2(cos(f), sin(f)), out2 = vec2(-side.y, side.x);
           float wind = sin(upTime * 1.7 + dot(c0, vec2(0.7, 0.4)) + r1 * 2.0) * 0.5 + sin(upTime * 3.9 + dot(c0, vec2(-1.3, 2.1))) * 0.22;
           vec2 lean = out2 * aB.z * 0.62 * y * y + vec2(0.16 + 0.12 * wind, 0.05) * y * y;
@@ -274,14 +295,15 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
           uniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx; uniform vec4 sfCat; varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW;
           #include <packing>
+          ${D(5) ? DP.SOFT : ""}
           float sfSun(vec3 p) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.002 || s.x > 0.998 || s.y < 0.002 || s.y > 0.998 || s.z > 1.0) return 1.0;
             float l = 0.0; for (int j = 0; j < 4; j++) l += step(s.z - 0.0009, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(float(j & 1) - 0.5, float(j >> 1) - 0.5) * sfShTx * 2.2))); return l * 0.25; }`)
         .replace("#include <opaque_fragment>", `
-          { float t = clamp(vSfT, 0.0, 1.0); vec3 V = normalize(cameraPosition - vSfW); float lit = sfSun(vSfW + upSun * 0.05);
+          { float t = clamp(vSfT, 0.0, 1.0); vec3 V = normalize(cameraPosition - vSfW); float lit = ${D(5) ? `sfSoftSun(vSfW + upSun * 0.05, ${DP.JIT})` : "sfSun(vSfW + upSun * 0.05)"};
             float back = pow(max(dot(-V, normalize(upSun + vec3(0.0, -0.25, 0.0))), 0.0), 2.5);
             vec3 shade = mix(vec3(0.40, 0.46, 0.34), vec3(1.34, 1.27, 0.98), pow(t, 0.8)); shade *= mix(0.86, 1.16, clamp(vSfTone, 0.0, 1.0)); shade = mix(shade, vec3(0.86, 0.90, 0.80), 0.75 * (1.0 - lit));
             vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0) * 0.85); g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t);
-            g *= 1.0 + 0.75 * back * t * lit * vec3(1.15, 1.10, 0.55);
+            g *= 1.0 + ${D(6) ? "1.5" : "0.75"} * back * t * lit * vec3(1.15, 1.10, 0.55);
             vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit;
             outgoingLight = g * mix(vec3(${MOOD.shade.map((v) => v.toFixed(3)).join(", ")}), vec3(1.0), lit); ${q.get("sfdebug") === "lit" ? "outgoingLight = vec3(lit, t, 0.0);" : ""} }
           #include <opaque_fragment>`); };
@@ -303,6 +325,9 @@ export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - s
     vec3 so = diffuseColor.rgb * (0.66 + 0.40 * a1 + 0.26 * a2) * (0.86 + 0.22 * a3); so = mix(so, so * vec3(0.62, 0.78, 0.42), 0.65 * smoothstep(0.55, 0.75, a1 * 0.5 + a2 * 0.5)); so *= 1.0 + 0.22 * (a4 - 0.5);
     diffuseColor.rgb = mix(diffuseColor.rgb, so, sd); }`.replace("SFG", has("grass") ? "1.0" : "0.0");
 
+// the turf and its soft shadows, for the ground under everything (deep.js)
+export const TURF = D(1) ? DP.TURF() : "", TURF_HEAD = D(1) ? DP.TURF_HEAD : "", TURF_U = DP.U;
+export const SHADE = D(5) ? `upV *= sfSoftSun(vec3(w.x, vUpP.y, w.y), ${DP.JIT});` : "", SHADE_HEAD = D(5) ? "#include <packing>\nuniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx;\n" + DP.SOFT : "";
 // ---------- Before each frame ----------
 export function frame(sun) {
   const s = sun.shadow; U.sfShOn.value = s && s.map ? 1 : 0; if (s && s.map) { U.sfShMap.value = s.map.texture; U.sfShM.value = s.matrix; U.sfShTx.value = 1 / s.mapSize.x; }
@@ -333,7 +358,7 @@ function post(renderer) {
       float rot = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       float up = smoothstep(0.10, 0.28, (cm * vec4(P, 1.0)).y);      // (down among the grass the blades have their own light and shade: only bigger things darken it)
       if (up < 1.0) N = normalize(mix(normalize(transpose(mat3(cm)) * vec3(0.0, 1.0, 0.0)), N, up));
-      float a = ring(P, N, 0.16, rot, 42.0) * 1.25 * up + ring(P, N, 0.75, rot + 0.37, 90.0) * mix(0.9, 1.9, up), b = ring(P, N, 2.6, rot + 0.71, 130.0) * 0.7;
+      float a = ring(P, N, 0.16, rot, 42.0) * ${D(4) ? "1.9" : "1.25"} * up + ring(P, N, 0.75, rot + 0.37, 90.0) * mix(0.9, 1.9, up), b = ring(P, N, 2.6, rot + 0.71, 130.0) * ${D(4) ? "1.15" : "0.7"};
       float k = 1.0 - smoothstep(90.0, 250.0, -P.z); gl_FragColor = vec4(vec3(1.0 - clamp((a + b) * k * 1.55, 0.0, 0.92)), 1.0); }` });
   const mC = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false, fragmentShader: `uniform sampler2D tC, tA;` + COM + `
     void main() { vec4 c = texture2D(tC, vUv); float z = lin(vUv), s = 0.0, w = 0.0;
@@ -343,14 +368,15 @@ function post(renderer) {
       vec3 tint = mix(vec3(0.12, 0.14, 0.21), vec3(1.0), a);                                                              // shade is cool, never black
       gl_FragColor = vec4(${q.get("sfdebug") === "ao" ? "vec3(a)" : "c.rgb * mix(tint, vec3(1.0), pow(a, 1.2))"}, 1.0); }` });
   const sc = (m) => { const s = new THREE.Scene(); const me = new THREE.Mesh(quad, m); me.frustumCulled = false; s.add(me); return s; };
-  return { rt, ao, cam, u, A: sc(mA), C: sc(mC) };
+  const fin = DP.DEEP ? DP.finish(renderer, COM, { u, mood: DAY, links: { sfShMap: U.sfShMap, sfShM: U.sfShM, sfShOn: U.sfShOn, upSh1: LINKS.upSh1, upShM1: LINKS.upShM1, upNoise: LINKS.upNoise, upSun: LINKS.upSun, upTime: LINKS.upTime } }) : null;
+  return { rt, ao, cam, u, fin, A: sc(mA), C: sc(mC) };
 }
 export function render(renderer, scene, camera) {
   if (!POST) POST = post(renderer);
   renderer.getDrawingBufferSize(_sz); const P = POST;
-  if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(_sz.x, _sz.y); }
-  P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t); P.u.cm.value.copy(camera.matrixWorld);
+  if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(_sz.x, _sz.y); if (P.fin) P.fin.size(_sz.x, _sz.y); }
+  P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t); P.u.cm.value.copy(camera.matrixWorld); DP.U.sfK.value = 2 * t / _sz.y;
   renderer.setRenderTarget(P.rt); renderer.render(scene, camera);
   renderer.setRenderTarget(P.ao); renderer.render(P.A, P.cam);
-  renderer.setRenderTarget(null); renderer.render(P.C, P.cam);
+  if (P.fin) P.fin.draw(P.cam); else { renderer.setRenderTarget(null); renderer.render(P.C, P.cam); }
 }

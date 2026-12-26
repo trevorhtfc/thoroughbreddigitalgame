@@ -192,6 +192,12 @@ WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0
 // Four kinds of light to choose between (26 Dec 2026; the owner: "theres still something in just the lighting and the atmosphere
 // and textures that just still doesnt feel of the high quality that im after"). Only by name: &surf=1&weather=goldmist and so on.
 // grade: saturation, warmth, hue, brightness, contrast. bounce: the light the sunny ground throws up on people and boards.
+// The day for the step-by-step test (&deep=...): a low sun ahead of the field, clear enough air to see the stands, real darks.
+WEATHER.deep = { ...WEATHER.real, label: "Step by step", sun: [-0.84, 0.36, -0.40], exposure: 1.04, sunCol: [3.0, 2.05, 1.12], ambSky: [0.20, 0.245, 0.35], ambGnd: [0.22, 0.19, 0.115],
+  gndSun: [1.06, 0.93, 0.56], gndShade: [0.175, 0.20, 0.165], litTint: [1.12, 1.02, 0.86], shadeTint: [0.80, 0.86, 1.05], rim: 1.25,
+  sky: { ...WEATHER.real.sky, horizon: "#ecd3ae", mid: "#a9bfca", top: "#4d81ae", glow: [0.75, 0.52, 0.27], cover: 0.40, edge: "#fff6e6", base: "#a9b3bd", thick: 0.8 },
+  haze: [0.42, 70, 460, 0.6], hazeTop: 0.9, hazeCol: "#bfcacb", hazeSun: "#f0d3a0", grass: { ...WEATHER.real.grass, turf: "#668f50" }, grade: [1.10, 0.02, -1, 1.05, 1.15], bounce: 1.0,
+  air: [0.22, 0.27, 0.34], sunny: [1.75, 1.25, 0.70], thick: 0.0022 };
 WEATHER.goldmist = { ...WEATHER.real, label: "Golden haze", sun: [-0.86, 0.30, -0.40], exposure: 1.06, sunCol: [2.9, 1.85, 0.92], ambSky: [0.27, 0.275, 0.34], ambGnd: [0.27, 0.215, 0.135],
   gndSun: [1.0, 0.85, 0.50], gndShade: [0.235, 0.235, 0.185], litTint: [1.12, 1.0, 0.83], shadeTint: [0.90, 0.89, 0.99], rim: 1.2,
   sky: { ...WEATHER.real.sky, horizon: "#f5e5cb", mid: "#dcd6c8", top: "#93b0c6", glow: [0.85, 0.58, 0.32], cover: 0.42, edge: "#fff4e0", base: "#cfc6ba", thick: 0.6 },
@@ -217,7 +223,7 @@ Object.assign(WEATHER.overcast, { tufts: true, gndSun: [0.76, 0.79, 0.72], gndSh
   grass: { ...WEATHER.overcast.grass, turf: "#7ca361", roughA: "#8bb16c", roughB: "#a6c07c", lawn: "#97b878" } });
 Object.assign(WEATHER.rain, { tufts: true, gndSun: [0.68, 0.71, 0.69], gndShade: [0.48, 0.53, 0.56], shadeTint: [0.9, 0.94, 1.0], crowdShade: [0.5, 0.55, 0.62], catcher: ["#26322f", 0.34],
   haze: [0.6, 50, 480, 0.0], sky: { ...WEATHER.rain.sky, puffs: true, cover: 0.38, edge: "#c3cbcc", base: "#9aa5aa", thick: 0.5 } });
-const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : q.get("surf") === "1" ? "real" : DAY_BY_GOING[q.get("going")] || "crisp";
+const WEATHER_ID = LOOK_ID !== "soft" ? "fair" : WEATHER[q.get("weather")] ? q.get("weather") : q.get("surf") === "1" ? (Number(q.get("deep")) > 0 ? "deep" : "real") : DAY_BY_GOING[q.get("going")] || "crisp";
 const LOOK = LOOK_ID === "soft" ? { ...LOOKSET.soft, ...WEATHER[WEATHER_ID] } : LOOKSET[LOOK_ID];
 export const gloss = LOOK_ID !== "soft" ? 0 : /^crisp/.test(WEATHER_ID) ? 1 : /overcast|rain/.test(WEATHER_ID) ? 0.55 : 0;   // how much of the sky the horses' coats mirror on this day
 export const weatherId = LOOK_ID === "soft" ? WEATHER_ID : null, weathers = Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.label]));
@@ -263,7 +269,7 @@ const U = {
   upShT: { value: new THREE.Vector4(1, 1, 0.001, 0.001) },     // texel size of each shadow picture, then each one's depth allowance
 };
 let DETAIL = null;                 // real surfaces (surfaces.js, ?surf=1): given by the race view; without it nothing changes
-export const setDetail = (d) => { DETAIL = d; d.setMood(LOOK); };
+export const setDetail = (d) => { DETAIL = d; d.setMood(LOOK); d.link(U); };
 export const grade = LOOK.grade || null;
 let BOARD = null;                  // the table look: the board's edges [x0, z0, x1, z1], and the planes that cut the ground to it
 let S = null;                      // { x0, z0, W, H, data } the site map; N = { size, data } the noise
@@ -720,7 +726,9 @@ export function patchGround(mat, which) {
         ${q.get("updebug") === "wear" ? "diffuseColor.rgb = vec3(wr, p, cut);" : ""} }` : ""} }` : ""}
     ${DETAIL && !pileU && nap && which === "baked" ? DETAIL.EDGE(f3(lin(GC.turf)), "sm.b") : ""}
     ${DETAIL && !blade && !pileU && nap ? `{ float onT = ${which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b"};` + DETAIL.GROUND + "}" : ""}
+    ${DETAIL && !pileU && nap ? DETAIL.TURF.replace("ONTURF", which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b") : ""}
     ${relight ? `float upV = upVis(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
+    ${DETAIL && !pileU && !blade ? DETAIL.SHADE : ""}
     ${crowd ? `{ vec2 cu = (w - upCrowdArea.xy) / (upCrowdArea.zw - upCrowdArea.xy);        // the people's shadows
       if (cu.x > 0.0 && cu.x < 1.0 && cu.y > 0.0 && cu.y < 1.0) { vec4 cs = texture2D(upCrowd, cu);
         diffuseColor.rgb *= mix(vec3(1.0), upCrowdShade, max(min(cs.r, 1.0) * 0.85 * upV, cs.g * 0.5)); } }` : ""}
@@ -733,7 +741,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key : "") + (blade ? "-blade" : ""), (sh) => {
     Object.assign(sh.uniforms, U);
-    if (DETAIL && !pileU) { sh.uniforms.sfTex = DETAIL.U.sfTex; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;"); }
+    if (DETAIL && !pileU) { Object.assign(sh.uniforms, DETAIL.U, { sfK: DETAIL.TURF_U.sfK }); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;" + DETAIL.TURF_HEAD + "\n" + (blade ? "" : DETAIL.SHADE_HEAD)); }
     if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand; uniform float upTuftN;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };

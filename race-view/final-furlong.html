@@ -876,7 +876,7 @@ function inRing(r, x, z) {
   }
   return inside;
 }
-const TRACKSIDE = await import("./trackside.js"), RAIL_BAYS = [], BUILDING = [];      // (the hoardings along the home straight; every bay of rail laid)
+const TRACKSIDE = await import("./trackside.js"), RAIL_BAYS = [], BUILDING = [], HOOVES = [];      // (the hoardings along the home straight; every bay of rail laid)
 const SURF = COURSE.track.surface;
 const onTrack = (x, z) => inRing(SURF[0], x, z) && !SURF.slice(1).some((h) => inRing(h, x, z));
 // Another course's track where this one meets it (the July Course's junction with the Rowley Mile, owner 14 Nov): its turf,
@@ -4079,6 +4079,7 @@ function frame() {
   if (UPLIFT) UPLIFT.update(params.has("still") ? state.t : performance.now() / 1000, camera);
   BUNTING_T.value = CROWD.uniforms.uTime.value = params.has("still") ? state.t : performance.now() / 1000;   // (?still=1: the race clock, so stepped frames make a true film)
   CROWD.uniforms.uLeader.value.set(leaderXw, leaderZ);
+  if (SFX && SFX.DEEP) { HOOVES.length = 0; for (const o of now) { const [x, z] = toWorld(o[0], o[1]), [x2, z2] = toWorld(o[0] + 2, o[1]), L = Math.hypot(x2 - x, z2 - z) || 1; HOOVES.push([x, z, (x2 - x) / L, (z2 - z) / L]); } }
   if (NATURAL) { let a = 1e9, b = -1e9; for (const o of now) { a = Math.min(a, o[0]); b = Math.max(b, o[0]); } if (a <= b) CROWD.uniforms.uPack.value.set(a, b); }
   camera.updateMatrixWorld();
   const tCrowd = performance.now();
@@ -4104,7 +4105,7 @@ function frame() {
   const t1 = performance.now();
   renderer.info.reset();
   if (MINI) MINI.render(renderer, scene, camera);
-  else if (SFX) { SFX.frame(sun); SFX.render(renderer, scene, camera); }
+  else if (SFX) { if (SFX.DEEP) { if (SFX.DEEP >= 5 && shadowCatcher) shadowCatcher.visible = false; SFX.dust(HOOVES, AW ? 0.5 : GOING === "Heavy" || GOING === "Softer" ? 0.35 : 1); } SFX.frame(sun); SFX.render(renderer, scene, camera); }
   else LOOKS.render(renderer, scene, camera, focus, state.phase === "prelude" || state.phase === "postlude");
   drawTV();
   framesDrawn++;
