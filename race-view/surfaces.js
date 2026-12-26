@@ -1,0 +1,317 @@
+// Thoroughbred race view: real surfaces (test, 26 Dec 2026). Loaded only with ?surf=1 on the address; without it the race
+// view is exactly as before. The owner sent a clip of a flat toy racing game turned into a rich one in twelve steps ("I want
+// this level of graphic uplift in the game"). The gap it showed: our things are one flat colour each. So here every thing
+// gets a surface: paint on boards, render on walls, weave and folds in canvas and cloth, scuffs on the rail, hair on the
+// horses, standing grass; each surface shines as much as it should; gaps go dark; cloth and grass glow with the sun behind.
+// All of it is worked out in the 3D, on the things themselves. Nothing is laid over the finished picture.
+//   &sfoff=grass,ao,cloth,coat,...   leave parts out (checking aid)
+import * as THREE from "three";
+const q = new URLSearchParams(location.search), OFF = (q.get("sfoff") || "").split(",");
+export const has = (k) => !OFF.includes(k);
+const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
+
+// ---------- One detail picture, read at many sizes ----------
+// r: soft clouds with detail at every size; g: long ridges (creases, cracks); b: fine speckle; a: cells (pebbles, dabs)
+function detailTex(n = 512) {
+  let s = 987654321; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const lattice = (c) => { const g = new Float32Array(c * c); for (let i = 0; i < g.length; i++) g[i] = rnd(); return g; };
+  const layer = (c) => { const g = lattice(c), o = new Float32Array(n * n), f = c / n;
+    for (let y = 0; y < n; y++) { const v = y * f, y0 = Math.floor(v), fy = v - y0, sy = fy * fy * (3 - 2 * fy), r0 = (y0 % c) * c, r1 = ((y0 + 1) % c) * c;
+      for (let x = 0; x < n; x++) { const u = x * f, x0 = Math.floor(u), fx = u - x0, sx = fx * fx * (3 - 2 * fx), a = x0 % c, b = (x0 + 1) % c;
+        o[y * n + x] = (g[r0 + a] * (1 - sx) + g[r0 + b] * sx) * (1 - sy) + (g[r1 + a] * (1 - sx) + g[r1 + b] * sx) * sy; } } return o; };
+  const R = new Float32Array(n * n), G = new Float32Array(n * n), d = new Uint8Array(n * n * 4);
+  let amp = 1, tot = 0; for (let c = 5; c <= 256; c *= 2) { const l = layer(c); for (let i = 0; i < R.length; i++) R[i] += l[i] * amp; tot += amp; amp *= 0.58; }
+  let a2 = 1, t2 = 0; for (let c = 7; c <= 224; c *= 2) { const l = layer(c); for (let i = 0; i < G.length; i++) G[i] += (1 - Math.abs(l[i] * 2 - 1)) * a2; t2 += a2; a2 *= 0.5; }
+  const C = 40, px = [], py = []; for (let i = 0; i < C * C; i++) { px.push(rnd()); py.push(rnd()); }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x, u = x * C / n, v = y * C / n, cx = Math.floor(u), cy = Math.floor(v); let m = 9;
+    for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const id = ((cy + j + C) % C) * C + ((cx + k + C) % C), dx = cx + k + px[id] - u, dy = cy + j + py[id] - v; m = Math.min(m, dx * dx + dy * dy); }
+    d[i * 4] = 255 * Math.min(1, Math.max(0, (R[i] / tot - 0.5) * 1.9 + 0.5)); d[i * 4 + 1] = 255 * Math.min(1, Math.max(0, (G[i] / t2 - 0.55) * 1.8 + 0.5));
+    d[i * 4 + 2] = 255 * rnd(); d[i * 4 + 3] = 255 * Math.min(1, Math.sqrt(m));
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  return t;
+}
+const TEX = detailTex();
+export const U = { sfTex: { value: TEX }, sfShMap: { value: null }, sfShM: { value: new THREE.Matrix4() }, sfShOn: { value: 0 }, sfShTx: { value: 1 / 4096 } };
+
+// ---------- What each part is made of, from its material's name ----------
+const KINDS = { paint: 1, render: 2, roof: 3, metal: 4, glass: 5, canvas: 6, stone: 7, rail: 8, crowd: 9, plain: 10 };
+export function kindOf(mat, kind = "") {
+  if (mat.userData.sf) return mat.userData.sf;
+  if (kind === "crowd") return "crowd";
+  if (kind === "tree") return "";
+  const n = mat.name || "";
+  if (/leaf|hedge|flower|digit|clock_face/.test(n)) return "";
+  if (/glass/.test(n)) return "glass";
+  if (/roof/.test(n)) return "roof";
+  if (/iron|steel|metal|gilt|finial|tyre|hub|_dark|sp_frame/.test(n)) return "metal";
+  if (/canvas|stripe|flag$|skirt|balloon|acc_/.test(n)) return "canvas";
+  if (/wall|podium/.test(n)) return "render";
+  if (/steps|deck/.test(n)) return "stone";
+  if (/rail_white/.test(n)) return "rail";
+  if (/trim|timber|seat|flagpole|board|door|fascia|red|pad|frame/.test(n)) return "paint";
+  return "";
+}
+
+export const HEAD = `
+uniform sampler2D sfTex; uniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx;
+vec3 sfNrm = vec3(0.0, 1.0, 0.0); float sfRough = 0.8, sfSpec = 0.0, sfThru = 0.0, sfV = 1.0, sfCav = 1.0;
+vec2 sfUv(vec3 p, vec3 n) { vec3 a = abs(n); return a.y > 0.72 ? p.xz : a.x > a.z ? p.zy : p.xy; }
+void sfFrame(vec3 n, out vec3 T, out vec3 B) { vec3 a = abs(n); if (a.y > 0.72) { T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 0.0, 1.0); } else if (a.x > a.z) { T = vec3(0.0, 0.0, 1.0); B = vec3(0.0, 1.0, 0.0); } else { T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 1.0, 0.0); } }
+// a groove every s metres, w wide: 1 in the groove; drawn no finer than the screen can hold, and faded before it could shimmer
+float sfLine(float v, float s, float w, float px) { float f = abs(fract(v / s + 0.5) - 0.5) * s; float e = max(px, w * 0.4); return (1.0 - smoothstep(w * 0.5, w * 0.5 + e, f)) * clamp(w / max(px, w), 0.0, 1.0) * (1.0 - smoothstep(s * 0.25, s * 0.6, px)); }
+vec3 sfSkyAt(vec3 r) { return mix(vec3(0.10, 0.13, 0.06), mix(vec3(0.80, 0.86, 0.86), vec3(0.24, 0.46, 0.78), smoothstep(0.05, 0.7, r.y)), smoothstep(-0.06, 0.10, r.y)); }
+float sfGgx(vec3 N, vec3 V, vec3 L, float r) { vec3 H = normalize(V + L); float a = r * r, a2 = a * a, nh = max(dot(N, H), 0.0), nl = max(dot(N, L), 0.0), nv = max(dot(N, V), 0.05), d = nh * nh * (a2 - 1.0) + 1.0; float k = a * 0.5; return a2 / (3.14159 * d * d) * nl / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); }
+`;
+
+// the height of each surface (metres, drawn a little deep so it reads), for its bumps
+const HEIGHT = {
+  paint: `float sfH(vec2 u, float px) { float g = texture2D(sfTex, vec2(u.x * 0.35, u.y * 3.1)).g; return -0.010 * sfLine(u.y, 0.19, 0.016, px) + 0.0016 * g + 0.0022 * texture2D(sfTex, u * 0.9).r; }`,
+  render: `float sfH(vec2 u, float px) { return 0.010 * texture2D(sfTex, u * 0.42).r + 0.0045 * texture2D(sfTex, u * 2.3).r - 0.012 * max(sfLine(u.y, 0.62, 0.018, px), sfLine(u.x + floor(u.y / 0.62 + 0.5) * 0.62, 1.24, 0.018, px)) * 0.55; }`,
+  roof: `float sfH(vec2 u, float px) { return 0.022 * sfLine(u.x, 0.62, 0.05, px) + 0.006 * texture2D(sfTex, u * vec2(0.5, 0.12)).r; }`,
+  metal: `float sfH(vec2 u, float px) { return 0.0015 * texture2D(sfTex, u * 3.0).r; }`,
+  glass: `float sfH(vec2 u, float px) { return 0.010 * texture2D(sfTex, u * 0.16).r; }`,
+  canvas: `float sfH(vec2 u, float px) { return 0.055 * texture2D(sfTex, u * vec2(0.22, 0.07)).g + 0.018 * texture2D(sfTex, u * vec2(0.9, 0.35)).r + 0.0012 * (sin(u.x * 900.0) * sin(u.y * 900.0)) * (1.0 - smoothstep(0.0008, 0.003, px)) - 0.010 * sfLine(u.x, 1.4, 0.03, px); }`,
+  stone: `float sfH(vec2 u, float px) { return 0.006 * texture2D(sfTex, u * 0.8).r + 0.004 * texture2D(sfTex, u * 4.0).a; }`,
+  rail: `float sfH(vec2 u, float px) { return 0.0024 * texture2D(sfTex, u * vec2(0.5, 2.2)).r + 0.0008 * texture2D(sfTex, u * vec2(3.0, 11.0)).g; }`,
+  plain: `float sfH(vec2 u, float px) { return 0.003 * texture2D(sfTex, u).r; }`,
+};
+// and its colour, shine and dirt. c: the colour so far
+const LOOK = {
+  // painted boards: brush marks, a little chalkiness, dirt lying in the joints, rain marks running down from the ledges
+  paint: `float w = texture2D(sfTex, u * 0.33).r, run = texture2D(sfTex, vec2(u.x * 1.7, u.y * 0.11)).r, sp = texture2D(sfTex, u * 2.7).r;
+    c *= 0.90 + 0.17 * w + 0.05 * (sp - 0.5); c *= 1.0 - 0.50 * sfLine(u.y, 0.19, 0.016, px) * vert;
+    c = mix(c, c * vec3(0.70, 0.66, 0.57), 0.34 * smoothstep(0.56, 0.86, run) * vert);
+    c = mix(c, vec3(dot(c, UPLUM)) * vec3(0.60, 0.55, 0.46), 0.5 * smoothstep(0.80, 0.93, texture2D(sfTex, u * 0.8 + 0.3).r * 0.7 + 0.3 * sp));
+    sfRough = 0.42 + 0.25 * sp; sfSpec = 0.045;`,
+  render: `float w = texture2D(sfTex, u * 0.17).r, m = texture2D(sfTex, u * 1.3).r, run = texture2D(sfTex, vec2(u.x * 1.1, u.y * 0.09)).r;
+    float jn = max(sfLine(u.y, 0.62, 0.018, px), sfLine(u.x + floor(u.y / 0.62 + 0.5) * 0.62, 1.24, 0.018, px));
+    float bl = texture2D(sfTex, vec2(floor((u.x + floor(u.y / 0.62 + 0.5) * 0.62) / 1.24 + 0.5) * 0.37, floor(u.y / 0.62 + 0.5) * 0.61)).b;
+    c *= mix(vec3(0.88, 0.85, 0.80), vec3(1.08, 1.06, 1.02), w) * (0.92 + 0.16 * m) * (0.965 + 0.07 * bl); c *= 1.0 - 0.26 * jn * vert;
+    c = mix(c, c * vec3(0.66, 0.63, 0.56), 0.42 * smoothstep(0.55, 0.85, run) * vert); sfRough = 0.9; sfSpec = 0.02;`,
+  roof: `float w = texture2D(sfTex, u * vec2(0.4, 0.08)).r, m = texture2D(sfTex, u * 1.9).r;
+    c *= 0.80 + 0.34 * w + 0.10 * (m - 0.5); c *= 1.0 - 0.30 * sfLine(u.x + 0.03, 0.62, 0.05, px); c = mix(c, c * vec3(0.78, 0.84, 0.66), 0.4 * smoothstep(0.6, 0.9, texture2D(sfTex, u * 0.7).r)); sfRough = 0.46; sfSpec = 0.05;`,
+  metal: `c *= 0.85 + 0.3 * texture2D(sfTex, u * 1.6).r; sfRough = 0.36; sfSpec = 0.07;`,
+  glass: `float pane = texture2D(sfTex, floor(u / vec2(1.1, 1.5)) * vec2(0.173, 0.311)).b; c *= 0.55 + 0.5 * pane; sfRough = 0.10; sfSpec = 0.10; sfNrm = normalize(sfNrm + (pane - 0.5) * 0.05);`,
+  canvas: `float w = texture2D(sfTex, u * 0.4).r, st = texture2D(sfTex, u * 0.13 + 0.4).r;
+    c *= 0.90 + 0.18 * w; c *= 1.0 - 0.20 * sfLine(u.x, 1.4, 0.03, px); c = mix(c, c * vec3(0.80, 0.77, 0.68), 0.5 * smoothstep(0.58, 0.9, st)); sfRough = 0.74; sfSpec = 0.03; sfThru = 0.55;`,
+  stone: `c *= 0.80 + 0.32 * texture2D(sfTex, u * 0.5).r + 0.10 * (texture2D(sfTex, u * 6.0).b - 0.5) * (1.0 - smoothstep(0.01, 0.04, px)); sfRough = 0.88; sfSpec = 0.02;`,
+  // the running rail: glossy white plastic, scuffed along its length, splashed with turf and earth low down, a joint every bay
+  rail: `float sc = texture2D(sfTex, vec2(u.x * 0.55, u.y * 4.5)).g, w = texture2D(sfTex, u * 0.7).r, low = 1.0 - smoothstep(0.15, 0.95, vUpP.y), mud = texture2D(sfTex, u * 2.6).r * 0.6 + texture2D(sfTex, u * 7.0).a * 0.4;
+    c *= 0.95 + 0.07 * w; c = mix(c, c * vec3(0.72, 0.70, 0.64), 0.30 * smoothstep(0.62, 0.95, sc)); c = mix(c, vec3(0.16, 0.15, 0.065), smoothstep(0.62 - 0.22 * low, 0.80 - 0.18 * low, mud) * (0.10 + 0.62 * low));
+    c *= 1.0 - 0.5 * sfLine(vUpP.x, 2.4, 0.012, px); sfRough = 0.30 + 0.3 * w; sfSpec = 0.05;`,
+  plain: `c *= 0.88 + 0.24 * texture2D(sfTex, u * 0.7).r; sfRough = 0.8; sfSpec = 0.02;`,
+};
+// the crowd: cloth cut to a body, in each figure's own space (vUpO), with its own weave: plain, herringbone, check, stripe
+const CROWD = `
+  { vec3 p = vUpO + vec3(vUpSeed * 13.0, 0.0, vUpSeed * 7.0); vec3 c = diffuseColor.rgb; float px = length(fwidth(vUpO)); float lum = dot(c, UPLUM);
+    float ang = atan(vUpO.z, vUpO.x) * 0.24; vec2 u = vec2(ang, vUpO.y);
+    float cloth = step(vSfPart, 0.5) + step(1.5, vSfPart) * step(vSfPart, 3.5), body = step(vSfPart, 0.5) * step(vUpO.y, 1.5);
+    float fold = texture2D(sfTex, vec2(ang * 3.4 + vUpSeed, vUpO.y * 0.55)).g * 0.65 + texture2D(sfTex, vec2(ang * 7.0, vUpO.y * 1.6 + vUpSeed)).r * 0.35;
+    c *= mix(1.0, 0.74 + 0.48 * fold, cloth);
+    float fine = 1.0 - smoothstep(0.004, 0.014, px), pick = fract(vUpSeed * 7.31);
+    float her = abs(fract(u.y * 26.0 + abs(fract(u.x * 16.0) - 0.5) * 2.0) - 0.5) * 2.0;
+    float chk = max(sfLine(u.x, 0.055, 0.010, px), sfLine(u.y, 0.055, 0.010, px)), pin = sfLine(u.x, 0.026, 0.003, px);
+    float pat = pick < 0.22 ? mix(0.86, 1.12, her) : pick < 0.36 ? 1.0 - 0.32 * chk : pick < 0.50 ? 1.0 + 0.7 * pin : 1.0;
+    c *= mix(1.0, pat, body * fine); c *= 1.0 + (texture2D(sfTex, u * 9.0).b - 0.5) * 0.16 * cloth * fine;
+    // where a coat closes, and its hem and waist: a fine dark line; skin: a little warmer at the cheeks
+    float skin = step(0.5, vSfPart) * step(vSfPart, 1.5); c = mix(c, c * vec3(1.10, 0.90, 0.84), skin * 0.5 * texture2D(sfTex, vUpO.xy * 5.0 + vUpSeed).r);
+    diffuseColor.rgb = c; sfRough = mix(0.62, 0.86, cloth); sfSpec = 0.025; sfThru = 0.0; sfCav = fold; }`;
+const PERTURB = `{ vec3 T, B; sfFrame(sfNrm, T, B); float e = max(0.004, px * 0.9); float h0 = sfH(u, px), hx = sfH(u + vec2(e, 0.0), px), hy = sfH(u + vec2(0.0, e), px); sfNrm = normalize(sfNrm - (T * (hx - h0) + B * (hy - h0)) / e * SFBUMP); }`;
+
+const SPEC = `
+  if (sfSpec > 0.0) { vec3 sV = normalize(cameraPosition - vUpP); float fr = pow(1.0 - max(dot(sfNrm, sV), 0.0), 5.0), F = sfSpec + (1.0 - sfRough) * 0.55 * fr;
+    outgoingLight += upSunCol * min(sfGgx(sfNrm, sV, upSun, max(sfRough, 0.12)), 14.0) * F * sfV * 1.6;
+    outgoingLight += sfSkyAt(reflect(-sV, sfNrm)) * F * mix(1.0, 0.25, sfRough) * sfAmbK; }
+  if (sfThru > 0.0) { vec3 sV = normalize(vUpP - cameraPosition); float through = max(dot(-sfNrm, upSun), 0.0) * 0.7 + 0.3 * pow(max(dot(sV, upSun), 0.0), 4.0);
+    outgoingLight += diffuseColor.rgb * diffuseColor.rgb * upSunCol * through * sfThru * 1.35; }`;
+
+// called by uplift.js for everything it lights: f is the fragment shader so far
+export function lit(sh, f, mat, kind, baked) {
+  const k = kindOf(mat, kind); if (!k || !has(k)) return f;
+  Object.assign(sh.uniforms, U);
+  if (k === "crowd") {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position; vSfPart = aPart; vUpSeed = fract(sin(dot(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), vec2(12.9898, 78.233))) * 43758.5453);");
+    f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
+    f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + CROWD);
+    f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      { float cf = sfCav; vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
+        float on = step(vSfPart, 0.5); vec3 gr = sign(det) * (dFdx(cf) * r1 + dFdy(cf) * r2) * 0.028 * on; normal = normalize(abs(det) * normal - gr);
+        sfNrm = normalize(transpose(mat3(viewMatrix)) * normal); }`);
+  } else {
+    const body = `
+  { vec3 c = diffuseColor.rgb; sfNrm = normalize(vUpN); if (!gl_FrontFacing) sfNrm = -sfNrm; float px = length(fwidth(vUpP)); float vert = 1.0 - smoothstep(0.55, 0.8, abs(sfNrm.y)); vec2 u = sfUv(vUpP, sfNrm);
+    ${PERTURB.replace("SFBUMP", (1.0 * num("bump", 1)).toFixed(2))}
+    ${LOOK[k]}
+    diffuseColor.rgb = c; }`;
+    f = f.replace("void main() {", HEIGHT[k] + "\nvoid main() {");
+    if (baked) f = f.replace("#include <specularmap_fragment>", body + "\n#include <specularmap_fragment>");
+    else f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + body + "\nnormal = normalize(mat3(viewMatrix) * sfNrm);");
+  }
+  f = f.replace("#include <opaque_fragment>", SPEC.replace("sfAmbK", baked ? "0.8 * min(dot(reflectedLight.indirectDiffuse, UPLUM) * 2.2 + 0.15, 1.0)" : "0.75") + "\n#include <opaque_fragment>");
+  return f.replace("#include <common>", "#include <common>\n" + HEAD);
+}
+export const key = "-sf" + OFF.join("") + (q.get("bump") || "");
+
+// ---------- Horses and jockeys ----------
+// The coat: short hair lying back along the body, veins and muscle caught by the light, sweat darkening the neck and the
+// flanks, and turf thrown up on legs and belly. The silks: satin, creased by the wind and the crouch, with stitching.
+export const COAT = {
+  head: `uniform sampler2D sfTex; float sfCoatH = 0.0;`,
+  colour: `{ vec3 P = vLifeP; float hide = clamp(vColor.r + vColor.g, 0.0, 1.0) * (1.0 - vColor.b); vec3 an = abs(normalize(vLifeN)); vec2 hu = an.z > 0.55 ? P.xy : an.y > 0.6 ? P.xz : P.zy; float px = length(fwidth(P));
+      float hair = texture2D(sfTex, hu * vec2(9.0, 46.0)).g * 0.6 + texture2D(sfTex, hu * vec2(22.0, 120.0)).r * 0.4, blot = texture2D(sfTex, hu * 2.6 + 0.2).r;
+      float fine = 1.0 - smoothstep(0.0022, 0.009, px);
+      diffuseColor.rgb *= mix(1.0, (0.80 + 0.40 * mix(0.5, hair, fine)) * (0.86 + 0.28 * blot), hide);
+      float sweat = smoothstep(0.50, 0.72, blot * 0.7 + 0.3 * texture2D(sfTex, hu * 7.0).r) * hide * smoothstep(0.20, 0.30, P.y); diffuseColor.rgb *= 1.0 - 0.26 * sweat;
+      float low = 1.0 - smoothstep(0.02, 0.30, P.y), spl = texture2D(sfTex, hu * 15.0).r * 0.55 + texture2D(sfTex, hu * 38.0).a * 0.45;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.095, 0.082, 0.036), smoothstep(0.70 - 0.24 * low, 0.80 - 0.20 * low, spl) * (0.16 + 0.55 * low));
+      sfCoatH = hair * fine * 0.0010 + blot * 0.0032; }`,
+  normal: `{ vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
+      normal = normalize(abs(det) * normal - sign(det) * (dFdx(sfCoatH) * r1 + dFdy(sfCoatH) * r2) * 2.8); }`,
+};
+export const SILK = {
+  head: `uniform sampler2D sfTex; float sfSilkH = 0.0;`,
+  colour: `{ vec3 P = vLifeP; float px = length(fwidth(P)); vec2 su = vec2(P.x * 1.0 + P.y * 0.6, P.z + P.y * 0.8);
+      float cap = 1.0 - smoothstep(0.16, 0.18, distance(vMapUv, vec2(0.82, 0.745)));
+      float cr = texture2D(sfTex, su * vec2(3.4, 6.5)).g * 0.62 + texture2D(sfTex, su.yx * vec2(9.0, 5.0) + 0.3).r * 0.38; cr = mix(cr, 0.5, cap);
+      diffuseColor.rgb *= 0.70 + 0.56 * cr; sfSilkH = cr * 0.0085; float mud = texture2D(sfTex, su * 21.0).r * 0.5 + texture2D(sfTex, su * 44.0).a * 0.5;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.088, 0.04), 0.7 * smoothstep(0.80, 0.88, mud)); }`,
+  normal: `{ vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
+      normal = normalize(abs(det) * normal - sign(det) * (dFdx(sfSilkH) * r1 + dFdy(sfSilkH) * r2) * 2.8); }`,
+};
+export function horse(shader, kind) {
+  if (!has("coat")) return;
+  const S = kind === "silks" ? SILK : COAT; shader.uniforms.sfTex = U.sfTex;
+  let f = shader.fragmentShader.replace("#include <common>", "#include <common>\n" + S.head);
+  f = kind === "silks" ? f.replace("#include <alphamap_fragment>", S.colour + "\n#include <alphamap_fragment>") : f.replace("#include <alphamap_fragment>", S.colour + "\n#include <alphamap_fragment>");
+  f = f.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + S.normal);
+  shader.fragmentShader = f;
+}
+
+// ---------- Standing grass ----------
+// Racing turf is left about four inches long. Near the camera it is now real blades, tens of thousands of tufts laid out round
+// the camera as it moves, each blade the colour of the ground it grows from (so the mown lanes, wear and shadows carry
+// through it), dark at the foot, pale at the tip, bright with the sun behind it, stirred by the wind. Further off it hands
+// over to the painted grass.
+let GRASS = null;
+export function grass({ scene, make, ground, sun, catcher, groundY }) {
+  if (!has("grass")) return;
+  // where the ground's own picture lies: a straight line from place to picture
+  const P = ground.geometry.attributes.position, UV = ground.geometry.attributes.uv; const v = new THREE.Vector3(); let lo = [1e9, 1e9, 0, 0], hi = [-1e9, -1e9, 0, 0], pts = [];
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(ground.matrixWorld); pts.push([v.x, v.z, UV.getX(i), UV.getY(i)]); }
+  const by = (k, f) => pts.reduce((a, b) => (f(b[k], a[k]) ? b : a)), x0 = by(0, (a, b) => a < b), x1 = by(0, (a, b) => a > b), z0 = by(1, (a, b) => a < b), z1 = by(1, (a, b) => a > b);
+  const sx = (x1[2] - x0[2]) / (x1[0] - x0[0]), sz = (z1[3] - z0[3]) / (z1[1] - z0[1]), ox = x0[2] - sx * x0[0], oz = z0[3] - sz * z0[1];
+  // a tuft: blades of two bends each, leaning out from its middle
+  const tuft = (n, spread, seed) => { let s = seed; const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); const p = [], a = [], ix = [];
+    for (let b = 0; b < n; b++) { const an = rnd() * 6.283, r = Math.sqrt(rnd()) * spread, bx = Math.cos(an) * r, bz = Math.sin(an) * r, f = rnd() * 6.283, ln = 0.25 + rnd() * 0.75, h = 0.55 + rnd() * 0.6, k = p.length / 3, tone = rnd();
+      for (const [y, w] of [[0, 1], [0.5, 0.78], [1, 0]]) for (const sd of w ? [-1, 1] : [0]) { p.push(bx, y * h, bz); a.push(sd * w, f, ln, tone); }
+      ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
+    return { p, a, ix }; };
+  const group = new THREE.Group(); group.name = "sf_grass";
+  const rings = [[8, 0.085, 6, 0.060, 0.0032, 0, 6.6], [24, 0.19, 7, 0.12, 0.0075, 5.6, 21], [60, 0.42, 7, 0.26, 0.018, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
+  rings.forEach(([R, gap, nb, spread, bw, from, to], ri) => {
+    const T = tuft(nb, spread, 77 + ri), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(T.a, 4)); g.setIndex(T.ix);
+    const n = Math.floor(2 * R / gap), off = new Float32Array(n * n * 2); let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { off[k++] = i * gap; off[k++] = j * gap; }
+    g.setAttribute("aO", new THREE.InstancedBufferAttribute(off, 2)); g.instanceCount = n * n;
+    const m = make(); m.side = THREE.DoubleSide; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+    const period = n * gap;
+    m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); Object.assign(sh.uniforms, U, { sfCat: { value: catcher ? new THREE.Vector4(catcher.color.r, catcher.color.g, catcher.color.b, catcher.opacity) : new THREE.Vector4(0, 0, 0, 0.5) } });
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
+          attribute vec4 aB; attribute vec2 aO; uniform vec4 upArea; uniform sampler2D upSite, sfTex; uniform float upTime; varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW; vec3 sfRoot;`)
+        .replace("#include <begin_vertex>", `
+          vec2 cell = mod(aO - cameraPosition.xz, ${period.toFixed(4)}) - ${(period / 2).toFixed(4)}; vec2 c0 = cameraPosition.xz + cell; vec2 id = floor(c0 / ${gap.toFixed(4)} + 0.5);
+          float r1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), r2 = fract(sin(dot(id, vec2(39.346, 11.135))) * 24634.6345), r3 = fract(r1 * 91.7 + r2 * 13.3);
+          c0 += (vec2(r1, r2) - 0.5) * ${(gap * 0.95).toFixed(4)}; float ca = cos(r3 * 6.283), sa = sin(r3 * 6.283); mat2 R = mat2(ca, sa, -sa, ca);
+          float dist = distance(c0, cameraPosition.xz); vec4 site = textureLod(upSite, (c0 - upArea.xy) / (upArea.zw - upArea.xy), 0.0);
+          float ah = dot(normalize(c0 - cameraPosition.xz), normalize(vec2(-viewMatrix[0][2], -viewMatrix[2][2])));
+          float keep = step(0.5, site.b + step(site.r * 64.0, 1.1 * r2)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(to * 0.16).toFixed(2)} * r2) * step(0.2, max(ah, step(dist, 1.5)));
+          float big = textureLod(sfTex, c0 * 0.55, 0.0).r, H = 0.085 * mix(0.62, 1.30, big) * mix(0.8, 1.15, r1) * keep * ${ri === 2 ? "0.9" : "1.0"};
+          vec2 at = R * position.xz; float y = position.y, f = aB.y + r3 * 6.283; vec2 side = vec2(cos(f), sin(f)), out2 = vec2(-side.y, side.x);
+          float wind = sin(upTime * 1.7 + dot(c0, vec2(0.7, 0.4)) + r1 * 2.0) * 0.5 + sin(upTime * 3.9 + dot(c0, vec2(-1.3, 2.1))) * 0.22;
+          vec2 lean = out2 * aB.z * 0.62 * y * y + vec2(0.16 + 0.12 * wind, 0.05) * y * y;
+          vec3 toC = cameraPosition - vec3(c0.x, 0.0, c0.y); vec2 face = normalize(vec2(-toC.z, toC.x)); side = normalize(mix(side, face * sign(dot(face, side) + 1e-4), 0.55));
+          vec3 transformed = vec3(c0.x + at.x + side.x * aB.x * ${bw.toFixed(5)} + lean.x * H, 0.012 + y * H * (1.0 - 0.22 * dot(lean, lean)), c0.y + at.y + side.y * aB.x * ${bw.toFixed(5)} + lean.y * H);
+          sfRoot = vec3(c0.x + at.x, 0.0, c0.y + at.y); vSfT = y; vSfTone = fract(aB.w + r2); vSfN = normalize(vec3(out2.x, 0.55, out2.y)); vSfW = transformed; vSfFade = smoothstep(${(to * 0.62).toFixed(2)}, ${to.toFixed(2)}, dist);`)
+        .replace("vec3 transformed = vec3( position );", "")
+        .replace(/\{ vUpP = \(modelMatrix[^}]*\}/, "{ vUpP = sfRoot; vUpN = vec3(0.0, 1.0, 0.0); vUpH = 0.0; }")
+        .replace(/\{ vDetW = [^}]*\}/, "{ vDetW = sfRoot.xz; }");
+      sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", `#include <fog_vertex>\n#ifdef USE_MAP\n vMapUv = vec2(${ox.toFixed(7)} + ${sx.toFixed(9)} * sfRoot.x, ${oz.toFixed(7)} + ${sz.toFixed(9)} * sfRoot.z);\n#endif`);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+          uniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx; uniform vec4 sfCat; varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW;
+          #include <packing>
+          float sfSun(vec3 p) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.002 || s.x > 0.998 || s.y < 0.002 || s.y > 0.998 || s.z > 1.0) return 1.0;
+            float l = 0.0; for (int j = 0; j < 4; j++) l += step(s.z - 0.0009, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(float(j & 1) - 0.5, float(j >> 1) - 0.5) * sfShTx * 2.2))); return l * 0.25; }`)
+        .replace("#include <opaque_fragment>", `
+          { float t = vSfT; vec3 V = normalize(cameraPosition - vSfW); float lit = sfSun(vSfW + upSun * 0.05);
+            float back = pow(max(dot(-V, normalize(upSun + vec3(0.0, -0.25, 0.0))), 0.0), 2.5);
+            vec3 shade = mix(vec3(0.40, 0.46, 0.34), vec3(1.34, 1.27, 0.98), pow(t, 0.8)); shade *= mix(0.80, 1.22, vSfTone);
+            vec3 g = outgoingLight * mix(shade, vec3(1.0), vSfFade * 0.75); g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t);
+            g *= 1.0 + 0.75 * back * t * lit * vec3(1.15, 1.10, 0.55);
+            vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit;
+            outgoingLight = mix(g, mix(g, sfCat.rgb, sfCat.a) , 1.0 - lit); }
+          #include <opaque_fragment>`); };
+    m.customProgramCacheKey = () => pk.call(m) + "|sfgrass" + ri;
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; group.add(mesh);
+  });
+  scene.add(group); GRASS = { group };
+}
+// the ground under the blades: earth and shade between them, where they stand
+export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - smoothstep(14.0, 52.0, gd); float gt = texture2D(sfTex, w * 1.9).r;
+    diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.50, 0.55, 0.43), vec3(0.80, 0.84, 0.70), gt), onT * gn * SFG);
+    // the trodden ground beside the course: grit, scuffs, bent straw, blades of grass coming through
+    float sd = (1.0 - onT) * (1.0 - smoothstep(0.02, 0.10, diffuseColor.g - diffuseColor.r)); float a1 = texture2D(sfTex, w * 0.31).r, a2 = texture2D(sfTex, w * 1.7).r, a3 = texture2D(sfTex, w * 6.0).a, a4 = texture2D(sfTex, w * vec2(2.2, 9.0)).g;
+    vec3 so = diffuseColor.rgb * (0.66 + 0.40 * a1 + 0.26 * a2) * (0.86 + 0.22 * a3); so = mix(so, so * vec3(0.62, 0.78, 0.42), 0.65 * smoothstep(0.55, 0.75, a1 * 0.5 + a2 * 0.5)); so *= 1.0 + 0.22 * (a4 - 0.5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, so, sd); }`.replace("SFG", has("grass") ? "1.0" : "0.0");
+
+// ---------- Before each frame ----------
+export function frame(sun) {
+  const s = sun.shadow; U.sfShOn.value = s && s.map ? 1 : 0; if (s && s.map) { U.sfShMap.value = s.map.texture; U.sfShM.value.copy(s.matrix); U.sfShTx.value = 1 / s.mapSize.x; }
+}
+
+// ---------- Dark gaps ----------
+// Where two things come close, little of the sky's light gets in: under the rail, between people, beneath a saddle, under a
+// balcony. Worked out from the depth of the scene itself (how much each point is closed in by what is round it), at two
+// sizes: a hand's breadth, and a couple of metres. The picture's colours are otherwise passed on untouched.
+let POST = null; const _sz = new THREE.Vector2();
+function post(renderer) {
+  const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type); depth.format = THREE.DepthStencilFormat;
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true, stencilBuffer: true, depthTexture: depth });
+  rt.isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace;      // (drawn exactly as to the screen: the view's own tone and grade)
+  const ao = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false });
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.PlaneGeometry(2, 2), vs = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  const u = { tD: { value: depth }, tC: { value: rt.texture }, tA: { value: ao.texture }, res: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, th: { value: new THREE.Vector2() } };
+  const COM = `uniform sampler2D tD; uniform vec2 res, nf, th; varying vec2 vUv;
+    float lin(vec2 uv) { float d = texture2D(tD, uv).r; return nf.x * nf.y / (nf.y - d * (nf.y - nf.x)); }
+    vec3 pos(vec2 uv) { float z = lin(uv); return vec3((uv * 2.0 - 1.0) * th * z, -z); }`;
+  const mA = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false, fragmentShader: COM + `
+    float ring(vec3 P, vec3 N, float R, float rot, float maxPx) { float rpx = clamp(R / (P.z * -1.0) / th.y * 0.5 * res.y, 2.0, maxPx), o = 0.0;
+      for (int i = 0; i < 14; i++) { float a = (float(i) + rot) * 2.39996, r = sqrt((float(i) + 0.5) / 14.0) * rpx; vec3 S = pos(vUv + vec2(cos(a), sin(a)) * r / res) - P; float d = length(S);
+        o += max(dot(S / max(d, 1e-4), N) - 0.10 - 0.0012 * -P.z / R, 0.0) * smoothstep(1.0, 0.25, d / (R * 1.35)); } return o / 14.0; }
+    void main() { vec3 P = pos(vUv); if (-P.z > nf.y * 0.5 || -P.z > 260.0) { gl_FragColor = vec4(1.0); return; }
+      vec2 e = 1.0 / res; vec3 l = P - pos(vUv - vec2(e.x, 0.0)), r = pos(vUv + vec2(e.x, 0.0)) - P, d = P - pos(vUv - vec2(0.0, e.y)), t = pos(vUv + vec2(0.0, e.y)) - P;
+      vec3 N = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(t.z) ? d : t));
+      float rot = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      float a = ring(P, N, 0.16, rot, 42.0) * 1.7 + ring(P, N, 0.75, rot + 0.37, 90.0) * 1.9, b = ring(P, N, 2.6, rot + 0.71, 130.0) * 1.1;
+      float k = 1.0 - smoothstep(90.0, 250.0, -P.z); gl_FragColor = vec4(vec3(1.0 - clamp((a + b) * k, 0.0, 0.86)), 1.0); }` });
+  const mC = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false, fragmentShader: `uniform sampler2D tC, tA;` + COM + `
+    void main() { vec4 c = texture2D(tC, vUv); float z = lin(vUv), s = 0.0, w = 0.0;
+      for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { vec2 o = vUv + vec2(float(i), float(j)) / res; float k = exp(-abs(lin(o) - z) / (0.012 * z + 0.02)) * exp(-float(i * i + j * j) * 0.12); s += texture2D(tA, o).r * k; w += k; }
+      float a = ${has("ao") ? "s / max(w, 1e-4)" : "1.0"};
+      float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11)); a = mix(a, 1.0, 0.30 * smoothstep(0.55, 1.0, lum));                 // full sun still reaches into a gap a little
+      vec3 tint = mix(vec3(0.20, 0.22, 0.30), vec3(1.0), a);                                                              // shade is cool, never black
+      gl_FragColor = vec4(${q.get("sfdebug") === "ao" ? "vec3(a)" : "c.rgb * mix(tint, vec3(1.0), pow(a, 1.2))"}, 1.0); }` });
+  const sc = (m) => { const s = new THREE.Scene(); const me = new THREE.Mesh(quad, m); me.frustumCulled = false; s.add(me); return s; };
+  return { rt, ao, cam, u, A: sc(mA), C: sc(mC) };
+}
+export function render(renderer, scene, camera) {
+  if (!POST) POST = post(renderer);
+  renderer.getDrawingBufferSize(_sz); const P = POST;
+  if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(_sz.x, _sz.y); }
+  P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t);
+  renderer.setRenderTarget(P.rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(P.ao); renderer.render(P.A, P.cam);
+  renderer.setRenderTarget(null); renderer.render(P.C, P.cam);
+}
