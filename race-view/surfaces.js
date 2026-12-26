@@ -169,6 +169,9 @@ export function lit(sh, f, mat, kind, baked) {
       float form = 1.0 + 0.42 * dot(sfNrm, normalize(vec3(upSun.x, 0.35, -upSun.z))); outgoingLight *= mix(1.0, form, sh);
       outgoingLight *= mix(vec3(1.0), vec3(1.20, 1.05, 0.86), sh); outgoingLight += diffuseColor.rgb * vec3(0.30, 0.245, 0.155) * sh * mix(0.25, 1.0, sfV) * (0.75 - 0.35 * sfNrm.y) * form * mix(0.45, 1.0, up) * ${num("bounce", 1.25).toFixed(2)}; }
       #include <opaque_fragment>`);
+  if (mat.name === "edge_face") f = f.replace("#include <opaque_fragment>", `{ float sh = 1.0 - smoothstep(0.0, 0.30, dot(sfNrm, upSun)) * sfV;      // (the hoardings catch the same light off the course)
+      outgoingLight *= mix(vec3(1.0), vec3(1.16, 1.05, 0.90), sh); outgoingLight += diffuseColor.rgb * vec3(0.40, 0.35, 0.25) * sh; }
+      #include <opaque_fragment>`);
   if (k === "crowd" && q.get("sfdebug") === "crowd") f = f.replace("#include <opaque_fragment>", "outgoingLight = vec3(sfV, max(dot(sfNrm, upSun), 0.0), 0.3);\n#include <opaque_fragment>");
   f = f.replace("#include <opaque_fragment>", SPEC.replace("sfAmbK", baked ? "0.8 * min(dot(reflectedLight.indirectDiffuse, UPLUM) * 2.2 + 0.15, 1.0)" : "0.75") + "\n#include <opaque_fragment>");
   return f.replace("#include <common>", "#include <common>\n" + HEAD);

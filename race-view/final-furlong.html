@@ -876,6 +876,7 @@ function inRing(r, x, z) {
   }
   return inside;
 }
+const TRACKSIDE = await import("./trackside.js"), RAIL_BAYS = [], BUILDING = [];      // (the hoardings along the home straight; every bay of rail laid)
 const SURF = COURSE.track.surface;
 const onTrack = (x, z) => inRing(SURF[0], x, z) && !SURF.slice(1).some((h) => inRing(h, x, z));
 // Another course's track where this one meets it (the July Course's junction with the Rowley Mile, owner 14 Nov): its turf,
@@ -1148,7 +1149,9 @@ function placeProps(gltf) {
   const gap = (x, z) => SKIP.some(([x0, x1, zz, tol]) => Math.abs(z - zz) < (tol || 1.5) && x > x0 && x < x1);
   const spots = [];
   const railLines = COURSE.rails.lines.map((l) => [l, onTrack]).concat(NEIGH && NEIGH.rails ? NEIGH.rails.map((l) => [l, onNeigh]) : []);
+  let lineNo = -1;
   for (const [line, onTurf] of railLines) {
+    lineNo++;
     // walk the line in 3 m steps
     const pts = [];
     let carry = 0;
@@ -1169,6 +1172,8 @@ function placeProps(gltf) {
       // on sloping ground (Goodwood, owner 17 Nov: "smooth the rails where the slopes are") each bay's rail runs from the
       // ground at one end to the ground at the other, its posts still upright (a shear, not a tilt): no steps
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      { const yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);      // (the straights all run along x, past the post at 0)
+        RAIL_BAYS.push({ x: a[0], z: a[1], yaw, L, line: lineNo, i, flip, straight: lineNo < COURSE.rails.lines.length && Math.abs(Math.sin(yaw)) < 0.36 && Math.abs(a[0]) < 950 && Math.abs(a[1]) < 90 }); }
       spots.push([a[0], a[1], Math.atan2(-(b[1] - a[1]), b[0] - a[0]), GROUND ? (groundY(b[0], b[1]) - groundY(a[0], a[1])) / L : 0]);
     }
   }
@@ -2154,6 +2159,13 @@ function buildCrowd(gltf, data, pieceAt) {
       const x = c.x[0] + rnd() * (c.x[1] - c.x[0]), z = c.z[0] + rnd() * (c.z[1] - c.z[0]);
       if (!blocked(x, z)) spots.push({ x, y: 0, z });
     }
+  }
+  // the hoardings along the straight, and the crowd stood behind them (trackside.js; the owner, 26 Dec)
+  if (TRACKSIDE.EDGE_ON) {
+    const e = TRACKSIDE.plan(RAIL_BAYS, spots, { groundY, inKit });
+    if (e.gone.size) { let k = 0; for (const sp of spots) if (!e.gone.has(sp)) spots[k++] = sp; spots.length = k; }
+    BUILDING.push(TRACKSIDE.build(e.units, { scene, groundY, texLoader, real: !!SFX, name: params.get("coursename") || COURSE_NAME }).then((o) => LAYERS.rails.push(...o)));
+    console.log("trackside:", e.units.length, "hoardings,", e.moved, "people stood back,", e.gone.size, "left out");
   }
   // A fuller crowd (24 Dec 2026, from the owner's clip of another game, whose stand is packed solid; ?fuller=0 for the
   // crowd before): wherever two people stand in the same row with room between them, somebody stands in the gap, so
@@ -3212,6 +3224,7 @@ try {
   if (crowd && palette) {
     const pieceAt = (p) => new THREE.Matrix4().makeTranslation(p.x, 0, p.z).multiply(new THREE.Matrix4().makeRotationY(Math.PI + (p.turn || 0) * Math.PI / 180));
     buildCrowd(crowd, { dressing, areas: areas && areas.areas, spots: spots && spots.pieces, palette, people: SC && SC.people, finishLine: SC && SC.finishLine }, pieceAt);
+    await Promise.all(BUILDING);      // (the hoardings wait for their lettering)
   }
   if (UPLIFT) {                       // the uplift test: planting on the heath
     if (!SC) UPLIFT.plant({ scene, LAYERS, sunOffset: SUN_OFFSET, dressing, instanceTrees: trees ? (list) => instanceTrees(trees, list) : null });
