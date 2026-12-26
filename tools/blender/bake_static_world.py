@@ -44,6 +44,11 @@ DRESS = json.load(open(os.path.join(REPO, "courses/ascot-site-dressing.json")))
 W = COURSE["trackWidth"]
 RAIL_GAP = COURSE["rails"]["gap"]
 FRONT = COURSE["grandstand"]["frontLine"]
+# the sloping bank in front of the stands, which stand on its top (owner, 26 Dec 2026; tools/course/ascot_bank.py)
+sys.path.insert(0, os.path.join(REPO, "tools/course"))
+import ascot_bank
+BANK = COURSE["grandstand"].get("bank")
+FLOOR = COURSE["grandstand"].get("floor", 0.0)
 # Ground area to bake (world x, z): the last 2 furlongs and the post, both sides of the track.
 GROUND = {"x0": -260.0, "x1": 700.0, "z0": -150.0, "z1": 140.0, "w": 5120, "h": 1548}
 # GROUND_ONLY=1: re-bake only the ground (e.g. after a change to the planting belts or the loose pieces' places that
@@ -121,6 +126,10 @@ def ground_mask():
     for p in VIEW.get("paths", []):
         (ax, az), (bx, bz) = p["from"], p["to"]
         d.line([px(ax, az), px(bx, bz)], fill=(0, 255, 0), width=max(1, int(p["width"] * sz)))
+    if BANK:                                             # a path down the bank from each flight of steps to the rail
+        for bx0, bz0, bx1, bz1 in COURSE["grandstand"].get("clear", [])[:3]:
+            cx = (bx0 + bx1) / 2
+            d.line([px(cx, W + 1.4), px(cx, FRONT + 3)], fill=(0, 255, 0), width=int(4.4 * sx))
     import importlib.util
     spec = importlib.util.spec_from_file_location("lane_field", os.path.join(REPO, "tools/course/build_lane_field.py"))
     lf = importlib.util.module_from_spec(spec); spec.loader.exec_module(lf)
@@ -133,6 +142,21 @@ def ground_mask():
     from scipy.ndimage import distance_transform_edt
     dm = distance_transform_edt(rgb[..., 0] < 128, sampling=(1 / sz, 1 / sx))
     near = np.clip((85.0 - dm) / 40.0, 0, 1)
+    if BANK:
+        # the bank is lawn, not trodden sand (owner's photos, 26 Dec 2026): worn along the rail and in front of the doors,
+        # a few thin patches on the slope where people stand thickest, easing into the ground beside it past its ends
+        from scipy.ndimage import gaussian_filter
+        rng = np.random.default_rng(5)
+        def cloud(m):                                    # soft noise about m metres across, 0..1
+            k = 4; n = gaussian_filter(rng.random((g["h"] // k + 1, g["w"] // k + 1)).astype(np.float32), (m * sz / k / 2, m * sx / k / 2))
+            n = (n - n.mean()) / (n.std() * 4) + 0.5
+            return np.array(Image.fromarray(np.clip(n, 0, 1).astype(np.float32), "F").resize((g["w"], g["h"]), Image.BILINEAR))
+        X = g["x0"] + (np.arange(g["w"]) + 0.5) / sx; Z = g["z0"] + (np.arange(g["h"]) + 0.5) / sz
+        ends = np.clip((np.maximum(BANK["xWest"] - X, X - BANK["xEast"]) + 2) / (BANK["ends"] + 4), 0, 1)
+        wear = np.interp(Z, [30.0, 32.5, 36.5, 44.0, 54.0, 57.5, 60.0, BANK["back"], BANK["back"] + 6], [0.95, 0.8, 0.3, 0.12, 0.14, 0.5, 0.7, 0.9, 1.0])
+        worn = np.clip(wear[:, None] * (0.35 + 1.3 * cloud(5.0)) + 0.25 * np.clip(cloud(14.0) - 0.62, 0, 1) * 3, 0, 1)
+        on = (1 - ends)[None, :] * ((Z > W - 1) & (Z < BANK["back"] + 6))[:, None]
+        near = near * (1 - on) + np.minimum(worn, 1) * on
     Image.fromarray((near * 255 + 0.5).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(2)).save(os.path.join(OUT, "_ground_near.png"))
     im = Image.fromarray(rgb, "RGB")
     path = os.path.join(OUT, "_ground_mask.png")
@@ -236,13 +260,21 @@ me = bpy.data.meshes.new("ground")
 bm = bmesh.new()
 g = GROUND
 y0, y1 = -g["z1"], -g["z0"]                                    # Blender y = -world z
-vs = [bm.verts.new((x, y, 0)) for x, y in ((g["x0"], y0), (g["x1"], y0), (g["x1"], y1), (g["x0"], y1))]
-f = bm.faces.new(vs)
+if BANK:                                                       # cut finer where the bank rises
+    n = int(BANK["ends"])
+    xs = [g["x0"], *[BANK["xWest"] - BANK["ends"] * (1 - i / n) for i in range(n + 1)], *[BANK["xEast"] + BANK["ends"] * i / n for i in range(n + 1)], g["x1"]]
+    zs = [g["z0"], *np.linspace(BANK["z0"], BANK["z1"], 19).tolist(), BANK["back"], BANK["back"] + 1.0, g["z1"]]
+else:
+    xs, zs = [g["x0"], g["x1"]], [g["z0"], g["z1"]]
+grid = [[bm.verts.new((x, -z, ascot_bank.height(BANK, x, z) if BANK else 0.0)) for x in xs] for z in zs]
 uv = bm.loops.layers.uv.new("lightmap")
-for loop in f.loops:
-    co = loop.vert.co
-    # v = 0 at the south edge (image bottom), 1 at the north edge (image top): the mask's row 0 is north
-    loop[uv].uv = ((co.x - g["x0"]) / (g["x1"] - g["x0"]), (co.y - y0) / (y1 - y0))
+for a, b in zip(grid, grid[1:]):                               # (rows run north to south)
+    for i in range(len(xs) - 1):
+        f = bm.faces.new((b[i], b[i + 1], a[i + 1], a[i])); f.smooth = bool(BANK)
+        for loop in f.loops:
+            co = loop.vert.co
+            # v = 0 at the south edge (image bottom), 1 at the north edge (image top): the mask's row 0 is north
+            loop[uv].uv = ((co.x - g["x0"]) / (g["x1"] - g["x0"]), (co.y - y0) / (y1 - y0))
 bm.to_mesh(me); bm.free()
 ground = bpy.data.objects.new("ground", me)
 scene.collection.objects.link(ground)
@@ -281,7 +313,7 @@ arch = os.path.join(REPO, "assets/models/architecture")
 stand_parts = import_glb(os.path.join(arch, "ascot_main_stand_far_dressed.glb"))
 for o in stand_parts:                                          # built in world axes: origin at the clock tower
     o.parent = None
-    o.matrix_world = Matrix.Translation((0, -FRONT, 0)) @ o.matrix_world
+    o.matrix_world = Matrix.Translation((0, -FRONT, FLOOR)) @ o.matrix_world
 stand = join(stand_parts, "stand")
 
 lib = {o.name.split(".")[0]: o for o in import_glb(os.path.join(arch, "site_props.glb"))}

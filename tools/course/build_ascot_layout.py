@@ -216,7 +216,8 @@ for name, mir, nb, roof, ground in seq:      # an assembly item's own "bays" ove
     spans.append((name, mir, cum, cum + Lm, roof, ground)); cum += Lm
 stand_len = cum
 anc = ASM["anchor"]
-tower_c = next(c0 + mods[n]["towerFromLeft"] for n, m, c0, c1, _, _g in spans if n == anc["module"])
+tfl = next((i["towerFromLeft"] for i in ASM["order"] if i["module"] == anc["module"] and "towerFromLeft" in i), mods[anc["module"]]["towerFromLeft"])
+tower_c = next(c0 + tfl for n, m, c0, c1, _, _g in spans if n == anc["module"])
 front_z = W + ASM["setback"]
 placed = []
 GT = ASM.get("groundTerraces", {})
@@ -228,6 +229,20 @@ for name, mir, c0, c1, roof, ground in spans:
                    "xEast": round(xe, 2), "xWest": round(xw, 2),
                    "front": round(front_z, 2), "back": round(front_z + m["depth"], 2), **({"roof": True} if roof else {}),
                    **({"groundTerrace": round(front_z - gt_depth - 0.4, 2)} if ground else {})})   # its terraces reach this z
+
+# the sloping bank the stands stand on (owner, 26 Dec 2026): world z of its toe and top, its height, and how far past
+# each end of the stands it eases out. tools/course/ascot_bank.py and the race view's bankY() read it the same way.
+B_ = ASM.get("bank")
+bank = B_ and {"z0": round(W + B_["toe"], 2), "z1": round(W + B_["top"], 2), "h": B_["rise"],
+               "xWest": round(tower_c - stand_len, 2), "xEast": round(tower_c, 2), "ends": B_["ends"], "back": round(front_z + 6.0, 2)}
+RB = ASM.get("royalBox")
+# where nobody stands on the lawn: the flights of steps at the links, the paths down from them, and the royal box
+clear = []
+for name, mir, c0, c1, roof, ground in spans:
+    if name == "shoulder_link":
+        cx = tower_c - (c0 + c1) / 2
+        clear.append([round(cx - 3.6, 2), round(front_z - 4.6, 2), round(cx + 3.6, 2), round(front_z + 2, 2)])
+if RB: clear.append([RB["x"] - 9.2, round(front_z - RB["inFront"] - 4.2, 2), RB["x"] + 4.4, round(front_z - RB["inFront"] + 4.2, 2)])
 
 # ---------- furlong markers ----------
 def at_loop_togo(togo):
@@ -347,6 +362,9 @@ course = {
         "length": stand_len, "bays": int(stand_len / bay),
         "towerAt": [0, round(front_z, 2)],
         "frontLine": round(front_z, 2),
+        **({"bank": bank, "floor": bank["h"]} if bank else {}),
+        **({"royalBox": [RB["x"], round(front_z - RB["inFront"], 2)]} if RB else {}),
+        **({"clear": clear} if bank else {}),
         "modules": placed
     }
 }

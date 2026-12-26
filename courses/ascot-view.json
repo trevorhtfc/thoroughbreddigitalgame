@@ -130,7 +130,7 @@
    412,
    72
   ],
-  "pieces": 9,
+  "pieces": 9, "behind": [-112, 72, 416, 85],
   "note": "Loose trees stay this far (metres) from every rail, the stand box and each site piece. Track clearance 30 m (was 9) so no tree stands between the tracking car (12 m inside the rail) and the field. A tree area's own 'trackClear' overrides the track clearance there."
  },
  "treeDetail": {
@@ -411,11 +411,11 @@
   "terraces": {
    "label": "Terraces",
    "kind": "terrace",
-   "note": "Owner, 10 Nov: watching from the terraces (\"I love the terrace view, add it to Ascot\"): a spectator's eye (1.62 m over the step) at the front of the lower terrace, leaning on its parapet, east of the clock tower, 45 m before the post, with the TV director's picture in a corner. 'at' y is the height itself (absolute); the race view keeps 'clear' metres round the eye free of people, turns no more than 'pan' degrees either way from 'face' (straight out over the course) and keeps at least 'hfov' degrees across the screen. Floor and front from ascot_main_stand_crowd_areas.json (floor 6.25, z 0.15..1.05 back from the front line, 51.4). 'tilt': how far the course sits above the middle of the picture (fractions of half the picture's height; landscape, phone held upright).",
+   "note": "Owner, 10 Nov: watching from the terraces (\"I love the terrace view, add it to Ascot\"): a spectator's eye (1.62 m over the step) at the rail of the clock tower block's first balcony (since 26 Dec 2026, when the stand was rebuilt), between two columns, 44 m before the post, with the TV director's picture in a corner. 'at' y is the height itself (absolute); the race view keeps 'clear' metres round the eye free of people, turns no more than 'pan' degrees either way from 'face' (straight out over the course) and keeps at least 'hfov' degrees across the screen. Floor and front from ascot_main_stand_crowd_areas.json (floor 3.0 on the bank's 3.8; front line 60). 'tilt': how far the course sits above the middle of the picture (fractions of half the picture's height; landscape, phone held upright).",
    "at": [
-    45.0,
-    8.05,
-    51.6
+    43.75,
+    8.45,
+    60.05
    ],
    "absolute": true,
    "face": [
@@ -434,7 +434,7 @@
    "tv": true,
    "tilt": [
     0,
-    0.3
+    0.1
    ]
   },
   "bend": {

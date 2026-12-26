@@ -311,12 +311,15 @@ def terrace(seg):
     for i in range(nb + 1):
         px = x0 + (x1 - x0) * i / nb
         K.box("trim", px - 0.2, px + 0.2, 0.45, 0.75, zb, zb + hb)
-    K.box("iron", x0, x1, -0.38, -0.26, zb + 0.95, zb + 1.03)                       # rail
-    K.box("iron", x0, x1, -0.36, -0.28, zb + 0.1, zb + 0.16)
+    gap = seg.get("gap")                                                            # where a stair comes up: no rail
+    for ra, rb in (((x0, gap[0]), (gap[1], x1)) if gap else ((x0, x1),)):
+        K.box("iron", ra, rb, -0.38, -0.26, zb + 0.95, zb + 1.03)                   # rail
+        K.box("iron", ra, rb, -0.36, -0.28, zb + 0.1, zb + 0.16)
     if not K.far:
         n = int((x1 - x0) / 0.32)
         for i in range(n):
             bx = x0 + (i + 0.5) * (x1 - x0) / n
+            if gap and gap[0] < bx < gap[1]: continue
             K.box("iron", bx - 0.018, bx + 0.018, -0.34, -0.3, zb + 0.16, zb + 0.95)
     stand_area(x0 + 0.4, x1 - 0.4, -0.2, 0.4, zb, "balcony")
     # -- the standing terrace: floor, plain parapet, three rows stepping back
@@ -345,6 +348,11 @@ def terrace(seg):
     K.box("trim", x0, x1, 3.2, D, zr + 0.6, zr + 1.0)                                # roof deck
     K.box("trim", x0, x1, 3.15, 3.5, zr + 1.0, zr + 1.95)                            # low front parapet
     stand_area(x0 + 0.4, x1 - 0.4, 4.4, 7.6, round(z2 + 0.68, 2), "gallery")
+    if seg.get("low"):                                   # a link between two stands: the same lines carried on, a flat deck on top
+        stand_area(x0 + 0.4, x1 - 0.4, 3.7, 5.4, round(zr + 1.0, 2), "terrace")
+        K.box("wall", x0, x1, D - 0.4, D, 0, zr + 2.0)
+        K.box("trim", x0, x1, D - 0.5, D + 0.1, zr + 2.0, zr + 2.15)
+        return {"deck": zr + 1.0, "top": zr + 1.0, "depth": D}
     # -- the roof terrace: standing rows stepping up to the back
     zt0, y, k = zr + 1.0, 3.6, 0
     while y + 1.1 <= D - 0.4:
@@ -371,6 +379,9 @@ def terrace(seg):
         if ("left" if x == x0 else "right") in party:
             continue
         t = -0.3 if x == x0 else 0.3
+        if seg.get("flank"):                                                         # under a canopy: a low wall following the rake
+            K.prism_x("wall", min(x, x + t), max(x, x + t), [(3.15, P), (3.15, zr + 1.95), (D, ztop + 1.25), (D, P)])
+            K.box("wall", min(x, x + t), max(x, x + t), -0.5, 3.15, P, z2 + 1.0)
         if seg.get("open_ends"):
             continue                                                                 # a canopy's ends stay open
         K.prism_x("wall", min(x, x + t), max(x, x + t), [(3.15, zr + 0.6), (3.15, zr + 1.95), (D - 3.0, ztop + 3.62), (D, ztop + 3.62), (D, zr + 0.6)])
@@ -431,14 +442,14 @@ def terrace_top(D=18.0):
     return zt0 + (k - 1) * 0.34
 
 
-def canopy_roof(x0, x1, top, D, deck, back_top, grand=False, join=(), lantern=True):
+def canopy_roof(x0, x1, top, D, deck, back_top, grand=False, join=(), lantern=True, pitch_deg=None, eave=None, seams=False, gable_from=None):
     """The pitched canopy roof over [x0, x1] (owner, 6 Nov 2026): a thin roof on slender columns standing on the
     deck at the front, the back filled in up to the roof. top: the terrace's top row, which sets the roof's
     height, so every stretch of one roof shares its eaves and ridge. join: sides ('left', 'right') where the same
     roof carries straight on into the next stretch: no overhang, bargeboard or gable infill there."""
     nb = max(1, round((x1 - x0) / BAY))
-    ze = top + (4.2 if grand else 3.3)                    # eave height (owner: give the stand a bit more roof)
-    pitch = math.radians(25 if grand else 19)
+    ze = top + (eave if eave else 4.2 if grand else 3.3)  # eave height (owner: give the stand a bit more roof)
+    pitch = math.radians(pitch_deg if pitch_deg else 25 if grand else 19)
     yf, yb = 0.6, D + 0.8                                 # eaves: well out over the front rows, and over the back wall
     ym = (yf + yb) / 2
     zr = ze + (ym - yf) * math.tan(pitch)
@@ -448,6 +459,12 @@ def canopy_roof(x0, x1, top, D, deck, back_top, grand=False, join=(), lantern=Tr
     K.box("trim", x0 - ol, x1 + orr, yf - 0.12, yf + 0.05, ze - 0.45, ze + th)                 # light fascia (a valance)
     K.box("trim", x0 - ol, x1 + orr, yb - 0.05, yb + 0.12, ze - 0.3, ze + th)
     K.box("trim", x0 - ol, x1 + orr, ym - 0.12, ym + 0.12, zr + th - 0.02, zr + th + 0.12)      # ridge capping
+    if seams:                                                                                    # standing seams, one a bay and one between
+        L = math.hypot(ym - yf, zr - ze)
+        for i in range(2 * nb + 1):
+            sx = x0 + (x1 - x0) * i / (2 * nb)
+            for sgn, yy in ((1, (yf + ym) / 2), (-1, (ym + yb) / 2)):
+                K.boxm("roof", Matrix.Translation((sx, yy, (ze + zr) / 2 + th + 0.03)) @ Matrix.Rotation(sgn * pitch, 4, "X"), 0.09, L, 0.1)
     for x, side in ((x0 - ol, "left"), (x1 + orr, "right")):                                     # bargeboards on the open gables
         if side in join: continue
         for (ya, za), (yb2, zb2) in (((yf, ze + th), (ym, zr + th)), ((ym, zr + th), (yb, ze + th))):
@@ -462,7 +479,7 @@ def canopy_roof(x0, x1, top, D, deck, back_top, grand=False, join=(), lantern=Tr
         K.window(cx, D, max(back_top, top + 1.25) + 0.65, 1.3, 1.1, d=1)
     for x, t, side in ((x0, -0.25, "left"), (x1, 0.25, "right")):
         if side in join: continue
-        K.prism_x("wall", min(x, x + t), max(x, x + t), [(ym, top + 1.25), (ym, zr), (D, zback), (D, top + 1.25)])
+        K.prism_x("wall", min(x, x + t), max(x, x + t), [(ym, gable_from if gable_from is not None else top + 1.25), (ym, zr), (D, zback), (D, gable_from if gable_from is not None else top + 1.25)])
     # slender columns: a front row standing on the deck, a back row on the back wall, and light ties across
     yc = 3.3
     for i in range(nb + 1):
@@ -491,3 +508,156 @@ def canopy_terrace(seg, grand=False):
     the canopy roof. grand: a steeper, taller canopy with a glazed lantern along the ridge (the landmarks)."""
     t = terrace(dict(seg, open_ends=True))
     canopy_roof(seg["x0"], seg["x1"], t["top"], t["depth"], t["deck"], t["top"] + 1.25, grand, seg.get("join", ()))
+
+
+# ------------------------------------------------------------------ Ascot's four big stands (owner, 26 Dec 2026)
+# "rationalise some of the grandstands so it's a bit less bitty", from his archive photos: a long low stand and a
+# long stand under one light roof, running into the clock tower block (three balcony floors, its roof packed with
+# people), and the ironwork stand past the tower with the royal box on the lawn before it. Each is one profile from end
+# to end; low links between them carry the lower lines straight on. Ends are flank walls following the rake.
+def shoulder_link(x0, x1):
+    """The low link between two big stands: the terrace stand's boxes, standing terrace and gallery carried on a
+    little further back under a flat deck, with a broad flight of steps up from the lawn."""
+    K.push(Matrix.Translation((0, 1.6, 0)))
+    cx = (x0 + x1) / 2
+    w = min(x1 - x0 - 2.4, 6.0)
+    terrace({"x0": x0, "x1": x1, "depth": 16.4, "party": ("left", "right"), "low": True, "gap": (cx - w / 2 - 0.4, cx + w / 2 + 0.4)})
+    steps({"x": cx, "width": w, "run": 5.6})
+    K.pop()
+
+
+def long_canopy(x0, x1, D=18.0):
+    """The long stand under one light roof: the terrace stand's lines beneath, the roof terrace covered end to end."""
+    t = terrace({"x0": x0, "x1": x1, "depth": D, "open_ends": True, "flank": True})
+    canopy_roof(x0, x1, t["top"], t["depth"], t["deck"], t["top"] + 1.25, pitch_deg=15, eave=3.5, seams=True, gable_from=t["deck"])
+
+
+def long_terrace(x0, x1, D=18.0):
+    """The long open terrace stand, closed at both ends by a flank wall from the ground up, following the rake."""
+    t = terrace({"x0": x0, "x1": x1, "depth": D, "party": ("left", "right")})
+    z2 = P + 2.9 + 0.35; zr = z2 + 4.3
+    for x, q in ((x0, -0.35), (x1, 0.35)):
+        K.prism_x("wall", min(x, x + q), max(x, x + q), [(-0.52, 0), (-0.52, z2 + 1.12), (3.14, z2 + 1.12), (3.14, zr + 1.97),
+                                                          (D - 2.5, t["top"] + 3.7), (D + 0.1, t["top"] + 3.7), (D + 0.1, 0)])
+
+
+def raked_rows(x0, x1, y0, D, z, rise, tread=1.1, skip=None):
+    """Standing rows stepping up to the back; skip: (xa, xb, y) keeps xa..xb clear from y back (a tower standing there)."""
+    y, k = y0, 0
+    while y + tread <= D - 0.4:
+        h = k * rise
+        parts = [(x0, x1)] if not skip or y + tread <= skip[2] else [(x0, skip[0]), (skip[1], x1)]
+        for a, b in parts:
+            if h > 0: K.box("steps", a, b, y, y + tread, z, z + h)
+            stand_area(a + 0.3, b - 0.3, y + 0.12, y + tread - 0.12, round(z + h, 2), "terrace")
+        y += tread; k += 1
+    top = z + (k - 1) * rise
+    if skip:                                                 # the ground the tower stands on, level with the rows round it
+        K.box("steps", skip[0], skip[1], skip[2], D - 0.4, z, z + rise * int((skip[2] - y0) / tread))
+    return top
+
+
+def back_screen(x0, x1, D, top, h=3.2, every=1):
+    """The wall closing the back of an open roof terrace: piers at the bays and a cornice."""
+    nb = max(1, round((x1 - x0) / BAY))
+    zw = top + h
+    K.box("wall", x0, x1, D - 0.45, D, 0, zw)
+    for i in range(0, nb + 1, every):
+        px = x0 + (x1 - x0) * i / nb
+        K.box("trim", px - 0.22, px + 0.22, D - 0.62, D - 0.4, top + 0.1, zw)
+    K.box("trim", x0, x1, D - 0.62, D + 0.12, zw, zw + 0.22)
+    K.box("trim", x0, x1, D - 0.75, D + 0.2, zw + 0.22, zw + 0.36)
+    return zw
+
+
+def clock_stand(x0, x1, tower_x, tower_w, D=18.0):
+    """The clock tower block: three floors of open balconies running unbroken from end to end on slender columns, the
+    flat roof a packed terrace stepping up to a back wall, and the belfry clock tower rising through it."""
+    podium(x0, x1, D)
+    nb, N, deep = max(1, round((x1 - x0) / BAY)), 3, 3.7
+    H = P + N * S
+    for k in range(N):
+        z = P + k * S
+        K.box("trim", x0, x1, -0.4, D, z - 0.34, z)                                   # floor, its edge one pale line
+        K.box("steps", x0, x1, 1.75, deep, z, z + 0.32)                               # the second row stands higher
+        K.box("wall", x0, x1, deep, D, z, z + S)
+        for i in range(nb):
+            cx = x0 + (x1 - x0) * (i + 0.5) / nb
+            K.screen(cx - BAY / 2, cx + BAY / 2, deep, z + 0.32, S - 1.15)
+            K.window(cx, D, z + 0.8, 1.3, 1.7, d=1)
+        for i in range(nb + 1):
+            K.cyl("trim", x0 + (x1 - x0) * i / nb, 0.15, z, z + S - 0.34, 0.14, 0.12)
+        K.box("trim", x0, x1, 0.0, 0.3, z + S - 0.72, z + S - 0.34)                   # valance
+        K.balustrade(x0, x1, -0.12, z, 1.0, piers=False)
+        stand_area(x0 + 0.4, x1 - 0.4, 0.45, 1.5, z, "balcony")
+        stand_area(x0 + 0.4, x1 - 0.4, 1.9, 3.2, round(z + 0.32, 2), "balcony")
+    K.box("trim", x0, x1, -0.55, D, H - 0.34, H)                                      # the deep plain band under the roof terrace
+    K.box("wall", x0, x1, -0.4, -0.1, H, H + 1.0)
+    K.box("trim", x0, x1, -0.5, 0.0, H + 1.0, H + 1.14)
+    ty, hw = 7.0, tower_w / 2
+    top = raked_rows(x0, x1, 0.2, D, H, 0.32, skip=(tower_x - hw - 0.02, tower_x + hw + 0.02, ty - 0.2))
+    zw = back_screen(x0, x1, D, top)
+    for x, t in ((x0, -0.3), (x1, 0.3)):                                              # flank walls following the rake
+        K.prism_x("wall", min(x, x + t), max(x, x + t), [(-0.4, 0), (-0.4, H + 1.0), (0.6, H + 1.0), (D - 2.5, zw), (D, zw), (D, 0)])
+    tower_belfry({"x": tower_x, "y": ty, "width": tower_w, "base_z": H - 0.2, "top_z": 37.0})
+
+
+def royal_stand(x0, x1, D=18.0):
+    """The ironwork stand past the clock tower: three floors of iron lace from end to end, then an open standing
+    terrace under one light roof."""
+    ironwork({"x0": x0, "x1": x1, "levels": 3, "depth": D})
+    deck = P + 3 * S + 0.35
+    top = raked_rows(x0, x1, 0.6, D, deck, 0.27)
+    K.box("wall", x0, x1, D - 0.4, D, 0, top + 1.25)
+    canopy_roof(x0, x1, top, D, deck, top + 1.25, pitch_deg=17, eave=3.3, seams=True, gable_from=deck)
+    for x, t in ((x0, -0.3), (x1, 0.3)):
+        K.prism_x("wall", min(x, x + t), max(x, x + t), [(3.4, 0), (3.4, deck + 1.5), (D, top + 1.25), (D, 0)])
+
+
+def royal_box(cx, yc, ground):
+    """The royal box on the lawn in front of the ironwork stand (the archive photos): a round balcony on a panelled
+    base, slender columns, a shallow white canopy with a scalloped edge, and a flight of steps with a white balustrade.
+    ground: the bank's height below the stand's own ground at the box."""
+    far, K.far = K.far, False
+    n, R, fl = 12, 3.4, 2.0
+    pt = lambda i, r: (cx + r * math.cos(2 * math.pi * (i + 0.5) / n), yc + r * math.sin(2 * math.pi * (i + 0.5) / n))
+    K.cyl("wall", cx, yc, -ground - 0.4, fl - 0.3, R - 0.15, segs=n, smooth=False)
+    K.cyl("trim", cx, yc, fl - 0.3, fl, R + 0.12, segs=n, smooth=False)
+    K.cyl("trim", cx, yc, -ground - 0.4, 0.3 - ground, R + 0.02, segs=n, smooth=False)
+    for i in range(n):                                                                 # a panelled base: a pier at each corner
+        px, py = pt(i, R - 0.16)
+        K.boxm("trim", Matrix.Translation((px, py, (fl - 0.3 - ground - 0.4) / 2)) @ Matrix.Rotation(2 * math.pi * (i + 0.5) / n, 4, "Z"), 0.3, 0.34, fl - 0.3 + ground + 0.4)
+    def seg(mat, i, r, z0, z1, t):
+        (ax, ay), (bx, by) = pt(i, r), pt(i + 1, r)
+        K.boxm(mat, Matrix.Translation(((ax + bx) / 2, (ay + by) / 2, (z0 + z1) / 2)) @ Matrix.Rotation(math.atan2(by - ay, bx - ax), 4, "Z"),
+               math.hypot(bx - ax, by - ay) + t, t, z1 - z0)
+    stair = {n - 1}                             # open side: towards +x, where the steps come up
+    for i in range(n):
+        if i not in stair:
+            seg("trim", i, R - 0.1, fl + 0.95, fl + 1.07, 0.16)
+            seg("trim", i, R - 0.1, fl, fl + 0.12, 0.12)
+            seg("trim", i, R - 0.1, fl + 0.12, fl + 0.95, 0.05)
+        if i % 2 == 0:
+            px, py = pt(i, R - 0.15); K.cyl("trim", px, py, fl, fl + 3.0, 0.09, 0.08, 8)
+        seg("trim", i, R + 0.35, fl + 2.72, fl + 3.08, 0.07)                           # the canopy's hanging edge
+    bm = K.bm("trim")                                                                  # the shallow domed canopy
+    rings = [(R + 0.4, 3.05), (R * 0.72, 3.75), (R * 0.36, 4.2), (0.12, 4.38)]
+    vs = [[bm.verts.new(K.M @ Vector((*pt(i, r), fl + z))) for i in range(n)] for r, z in rings]
+    for a, b in zip(vs, vs[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(vs[-1])
+    bm.faces.new([bm.verts.new(K.M @ Vector((*pt(i, R + 0.38), fl + 3.04))) for i in range(n)][::-1])
+    K.sphere("gilt", cx, yc, fl + 4.6, 0.2, 2)
+    m, w = 14, 2.0                                                                     # the steps, down along the stand
+    x = cx + R * 0.93
+    for j in range(m):
+        K.box("steps", x + j * 0.32, x + (j + 1) * 0.32, yc - w / 2, yc + w / 2, -ground - 0.4, fl - (j + 1) * fl / m)
+    for sy in (-1, 1):
+        L, ang = math.hypot(m * 0.32, fl), math.atan2(fl, m * 0.32)
+        K.boxm("trim", Matrix.Translation((x + m * 0.16, yc + sy * w / 2, fl / 2 + 0.95)) @ Matrix.Rotation(ang, 4, "Y"), L, 0.14, 0.12)
+        K.boxm("trim", Matrix.Translation((x + m * 0.16, yc + sy * w / 2, fl / 2 + 0.45)) @ Matrix.Rotation(ang, 4, "Y"), L, 0.05, 0.85)
+        K.box("trim", x + m * 0.32 - 0.14, x + m * 0.32 + 0.14, yc + sy * w / 2 - 0.14, yc + sy * w / 2 + 0.14, -ground - 0.4, 1.25)
+        K.sphere("trim", x + m * 0.32, yc + sy * w / 2, 1.4, 0.2, 2)
+    stand_area(cx - 2.2, cx + 2.2, yc - 2.2, yc - 0.9, fl, "balcony")
+    stand_area(cx - 2.2, cx + 1.5, yc - 0.4, yc + 0.6, fl, "balcony")
+    K.far = far
