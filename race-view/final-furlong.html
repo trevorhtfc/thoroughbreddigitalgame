@@ -685,7 +685,7 @@ const numList = (k, n) => { const v = (params.get(k) || "").split(",").filter(Bo
 // light), matching the light its scenery was baked under (tools/blender/bake_static_world.py LOOK=model): sky, sun,
 // sky fill, haze, exposure, grade and the crowd's colours. ?light=before shows the light it had before.
 const LIGHT = params.get("light") === "before" ? null : VIEW.light || null;
-const FRESH = { grade: SFX ? [1.12, 0.05, -3, 1.05, 1.07] : (LIGHT && LIGHT.grade) || [1.02, 0.07, -5, 1.04, 0.95], sun: numList("suncol", 3) || (LIGHT && LIGHT.sunColour) || [1.0, 0.9, 0.8],
+const FRESH = { grade: SFX ? [1.16, 0.05, -3, 1.06, 1.12] : (LIGHT && LIGHT.grade) || [1.02, 0.07, -5, 1.04, 0.95], sun: numList("suncol", 3) || (LIGHT && LIGHT.sunColour) || [1.0, 0.9, 0.8],
                 horizon: numList("skyh", 3) || (LIGHT && LIGHT.sky[0]) || [0.95, 0.91, 0.86] };
 const GRADE = (() => {
   const mul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
@@ -3273,7 +3273,7 @@ function shrinkPictures(root) {
 
 // ---------- Contact shadows under the horses ----------
 const contact = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: "#1a2410", transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 }), 64);
-contact.frustumCulled = false; contact.count = 0; contact.renderOrder = 1;
+contact.frustumCulled = false; contact.count = 0; contact.renderOrder = 1; if (SFX) contact.visible = false;      // (real surfaces: true shadows and dark gaps do this job)
 scene.add(contact);
 
 // ---------- Turf kick-back: clods of earth and grass thrown up behind the hooves ----------
@@ -3292,7 +3292,7 @@ const KICK_GOING = {
   Quick:   { rate: 0.4, size: 0.72, big: 0.08, up: 0.8,  back: 0.9,  lie: 0.25, dust: 36, colours: CLOD(["#8f8058", "#a39468", "#8a9a55", "#a3ad68", "#b5b278"]) },
 };
 const KICK_AW = { rate: 1.1, size: 0.7, big: 0.04, up: 0.85, back: 1, lie: 0.3, dust: 0, colours: CLOD(["#2a211b", "#3a2d24", "#1e1814", "#47372b", "#2f2620"]) };
-const KG = AW ? KICK_AW : KICK_GOING[GOING] || KICK_GOING.Good;
+const KG = SFX && !AW ? { ...(KICK_GOING[GOING] || KICK_GOING.Good), rate: (KICK_GOING[GOING] || KICK_GOING.Good).rate * 3, size: 0.72, big: 0.12, up: 1.05 } : AW ? KICK_AW : KICK_GOING[GOING] || KICK_GOING.Good;   // (real surfaces: a finer, fuller spray)
 const clods = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: "#ffffff" }), KICK.maxClods);
 clods.frustumCulled = false; clods.count = 0; clods.castShadow = false;
 scene.add(clods);

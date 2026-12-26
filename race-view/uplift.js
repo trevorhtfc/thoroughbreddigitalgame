@@ -185,9 +185,9 @@ WEATHER.crispsummer = { ...WEATHER.crispfine, label: "Crisp, summer", sunCol: [1
   grass: { ...WEATHER.crisp.grass, turf: "#8fa864", roughA: "#a5b86e", roughB: "#c2c982", lawn: "#aabd78" } };
 // The day for the real-surfaces test (26 Dec, ?surf=1): the crisp day with the sun lower and ahead of the field, so it rakes across
 // every surface, runs along backs and rails, and comes through the flags and tents; the shade deeper; the air thicker far off.
-WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0.66], sunCol: [2.05, 1.66, 1.08], ambSky: [0.30, 0.37, 0.52], ambGnd: [0.30, 0.28, 0.18],
+WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0.66], exposure: 1.12, sunCol: [2.2, 1.76, 1.12], ambSky: [0.30, 0.37, 0.52], ambGnd: [0.30, 0.28, 0.18],
   gndSun: [0.90, 0.88, 0.62], gndShade: [0.20, 0.25, 0.30], litTint: [1.07, 1.02, 0.92], shadeTint: [0.80, 0.88, 1.08], rim: 0.55,
-  sky: { ...WEATHER.crisp.sky, horizon: "#f3ead6", mid: "#b7d3e4", top: "#5f9acb", glow: [0.95, 0.74, 0.42], cover: 0.43, base: "#aebccd", thick: 0.8, real: true },
+  sky: { ...WEATHER.crisp.sky, horizon: "#f3ead6", mid: "#b7d3e4", top: "#5f9acb", glow: [0.95, 0.74, 0.42], cover: 0.40, base: "#aebccd", thick: 0.8, real: true },
   haze: [0.40, 60, 620, 0.9], hazeCol: "#d9e2e2", hazeSun: "#f7e6c4", crowdShade: [0.24, 0.27, 0.38], catcher: ["#15231c", 0.68], grass: { ...WEATHER.crisp.grass, sand: "#c9ab78" } };
 // overcast and rain keep their own soft light and colours, with the same standing grass
 // (24 Dec, after the owner on the live game: "It doesn't look much different": the soft days had been left too pale) A grey
@@ -698,6 +698,7 @@ export function patchGround(mat, which) {
         diffuseColor.rgb = mix(diffuseColor.rgb, earth * 1.3, halo);
         diffuseColor.rgb = mix(diffuseColor.rgb, earth * mix(1.0, pr.y, fine), cut);
         ${q.get("updebug") === "wear" ? "diffuseColor.rgb = vec3(wr, p, cut);" : ""} }` : ""} }` : ""}
+    ${DETAIL && !pileU && nap && which === "baked" ? DETAIL.EDGE(f3(lin(GC.turf)), "sm.b") : ""}
     ${DETAIL && !blade && !pileU && nap ? `{ float onT = ${which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b"};` + DETAIL.GROUND + "}" : ""}
     ${relight ? `float upV = upVis(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
     ${crowd ? `{ vec2 cu = (w - upCrowdArea.xy) / (upCrowdArea.zw - upCrowdArea.xy);        // the people's shadows
@@ -712,7 +713,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key : "") + (blade ? "-blade" : ""), (sh) => {
     Object.assign(sh.uniforms, U);
-    if (DETAIL && !blade && !pileU) { sh.uniforms.sfTex = DETAIL.U.sfTex; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;"); }
+    if (DETAIL && !pileU) { sh.uniforms.sfTex = DETAIL.U.sfTex; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;"); }
     if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand; uniform float upTuftN;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };
