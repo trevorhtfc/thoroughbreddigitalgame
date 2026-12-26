@@ -8,6 +8,8 @@
 import * as THREE from "three";
 const q = new URLSearchParams(location.search), OFF = (q.get("sfoff") || "").split(",");
 export const has = (k) => !OFF.includes(k);
+let MOOD = { shade: [0.17, 0.205, 0.20], bounce: 1 };      // from the day (uplift.js)
+export const setMood = (L) => { if (L.grade) MOOD = { shade: L.gndShade.map((v, i) => Math.min(1, v / L.gndSun[i] * [0.98, 0.93, 0.78][i])), bounce: L.bounce ?? 1 }; };
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 
 // ---------- One detail picture, read at many sizes ----------
@@ -167,10 +169,10 @@ export function lit(sh, f, mat, kind, baked) {
   if (k === "crowd") f = f.replace("#include <opaque_fragment>", `{ float sh = 1.0 - smoothstep(0.0, 0.30, dot(sfNrm, upSun)) * sfV, up = smoothstep(0.1, 1.2, vUpO.y);
       // (more of it from the open side, over the course, so faces and coats keep a light side and a dark side)
       float form = 1.0 + 0.42 * dot(sfNrm, normalize(vec3(upSun.x, 0.35, -upSun.z))); outgoingLight *= mix(1.0, form, sh);
-      outgoingLight *= mix(vec3(1.0), vec3(1.20, 1.05, 0.86), sh); outgoingLight += diffuseColor.rgb * vec3(0.30, 0.245, 0.155) * sh * mix(0.25, 1.0, sfV) * (0.75 - 0.35 * sfNrm.y) * form * mix(0.45, 1.0, up) * ${num("bounce", 1.25).toFixed(2)}; }
+      outgoingLight *= mix(vec3(1.0), vec3(1.20, 1.05, 0.86), sh); outgoingLight += diffuseColor.rgb * vec3(0.30, 0.245, 0.155) * sh * mix(0.25, 1.0, sfV) * (0.75 - 0.35 * sfNrm.y) * form * mix(0.45, 1.0, up) * ${(num("bounce", 1.25) * MOOD.bounce).toFixed(2)}; }
       #include <opaque_fragment>`);
   if (mat.name === "edge_face") f = f.replace("#include <opaque_fragment>", `{ float sh = 1.0 - smoothstep(0.0, 0.30, dot(sfNrm, upSun)) * sfV;      // (the hoardings catch the same light off the course)
-      outgoingLight *= mix(vec3(1.0), vec3(1.16, 1.05, 0.90), sh); outgoingLight += diffuseColor.rgb * vec3(0.40, 0.35, 0.25) * sh; }
+      outgoingLight *= mix(vec3(1.0), vec3(1.16, 1.05, 0.90), sh); outgoingLight += diffuseColor.rgb * vec3(0.40, 0.35, 0.25) * sh * ${MOOD.bounce.toFixed(2)}; }
       #include <opaque_fragment>`);
   if (k === "crowd" && q.get("sfdebug") === "crowd") f = f.replace("#include <opaque_fragment>", "outgoingLight = vec3(sfV, max(dot(sfNrm, upSun), 0.0), 0.3);\n#include <opaque_fragment>");
   f = f.replace("#include <opaque_fragment>", SPEC.replace("sfAmbK", baked ? "0.8 * min(dot(reflectedLight.indirectDiffuse, UPLUM) * 2.2 + 0.15, 1.0)" : "0.75") + "\n#include <opaque_fragment>");
@@ -281,7 +283,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
             vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0) * 0.85); g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t);
             g *= 1.0 + 0.75 * back * t * lit * vec3(1.15, 1.10, 0.55);
             vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit;
-            outgoingLight = g * mix(vec3(0.17, 0.205, 0.20), vec3(1.0), lit); ${q.get("sfdebug") === "lit" ? "outgoingLight = vec3(lit, t, 0.0);" : ""} }
+            outgoingLight = g * mix(vec3(${MOOD.shade.map((v) => v.toFixed(3)).join(", ")}), vec3(1.0), lit); ${q.get("sfdebug") === "lit" ? "outgoingLight = vec3(lit, t, 0.0);" : ""} }
           #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => pk.call(m) + "|sfgrass" + ri;
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 2; group.add(mesh);

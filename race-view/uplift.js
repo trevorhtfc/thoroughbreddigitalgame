@@ -189,6 +189,25 @@ WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0
   gndSun: [0.96, 0.89, 0.56], gndShade: [0.17, 0.205, 0.165], litTint: [1.09, 1.02, 0.89], shadeTint: [0.76, 0.86, 1.10], rim: 0.95,
   sky: { ...WEATHER.crisp.sky, horizon: "#f6e6c8", mid: "#a9cbe2", top: "#4a88c0", glow: [1.5, 1.08, 0.55], cover: 0.40, base: "#aebccd", thick: 0.8, real: true },
   haze: [0.46, 50, 520, 1.1], hazeCol: "#cfdce2", hazeSun: "#fbe3b4", crowdShade: [0.24, 0.27, 0.38], catcher: ["#15231c", 0.68], grass: { ...WEATHER.crisp.grass, sand: "#c9ab78" } };
+// Four kinds of light to choose between (26 Dec 2026; the owner: "theres still something in just the lighting and the atmosphere
+// and textures that just still doesnt feel of the high quality that im after"). Only by name: &surf=1&weather=goldmist and so on.
+// grade: saturation, warmth, hue, brightness, contrast. bounce: the light the sunny ground throws up on people and boards.
+WEATHER.goldmist = { ...WEATHER.real, label: "Golden haze", sun: [-0.86, 0.30, -0.40], exposure: 1.06, sunCol: [2.9, 1.85, 0.92], ambSky: [0.27, 0.275, 0.34], ambGnd: [0.27, 0.215, 0.135],
+  gndSun: [1.0, 0.85, 0.50], gndShade: [0.235, 0.235, 0.185], litTint: [1.12, 1.0, 0.83], shadeTint: [0.90, 0.89, 0.99], rim: 1.2,
+  sky: { ...WEATHER.real.sky, horizon: "#f5e5cb", mid: "#dcd6c8", top: "#93b0c6", glow: [0.85, 0.58, 0.32], cover: 0.42, edge: "#fff4e0", base: "#cfc6ba", thick: 0.6 },
+  haze: [1.5, 14, 210, 1.0], hazeTop: 1.0, hazeCol: "#e2dbcc", hazeSun: "#fbe4bb", grass: { ...WEATHER.real.grass, turf: "#7f9a55" }, grade: [1.08, 0.03, -2, 1.04, 1.16], bounce: 1.1 };
+WEATHER.storm = { ...WEATHER.real, label: "Sun against a dark sky", sun: [0.74, 0.46, 0.30], exposure: 1.0, sunCol: [2.35, 1.86, 1.2], ambSky: [0.17, 0.205, 0.27], ambGnd: [0.19, 0.18, 0.12],
+  gndSun: [1.0, 0.94, 0.60], gndShade: [0.135, 0.165, 0.155], litTint: [1.10, 1.03, 0.88], shadeTint: [0.78, 0.86, 1.06], rim: 0.5,
+  sky: { ...WEATHER.real.sky, horizon: "#8c989e", mid: "#62717d", top: "#3d4b5d", glow: [0.2, 0.18, 0.12], cover: 0.24, edge: "#8a959d", base: "#46525f", thick: 1.0 },
+  haze: [0.85, 60, 460, 0.0], hazeTop: 0.9, hazeCol: "#7f8c94", hazeSun: "#8f989a", grass: { ...WEATHER.real.grass, turf: "#71944e" }, grade: [1.08, 0.04, -3, 1.05, 1.18], bounce: 0.6 };
+WEATHER.pearl = { ...WEATHER.real, label: "Soft pearly English day", sun: [-0.36, 0.80, -0.44], exposure: 1.10, sunCol: [1.2, 1.08, 0.90], ambSky: [0.50, 0.53, 0.58], ambGnd: [0.36, 0.335, 0.265],
+  gndSun: [0.72, 0.72, 0.57], gndShade: [0.44, 0.46, 0.39], litTint: [1.04, 1.01, 0.96], shadeTint: [0.96, 0.96, 1.0], rim: 0.3,
+  sky: { ...WEATHER.real.sky, horizon: "#f3ecdd", mid: "#e0e1dc", top: "#b7c5cd", glow: [0.45, 0.4, 0.3], cover: 0.30, edge: "#fbf7ee", base: "#cdd1d2", thick: 0.4 },
+  haze: [1.05, 20, 330, 0.2], hazeTop: 1.0, hazeCol: "#e3e1d8", hazeSun: "#f2ead9", crowdShade: [0.5, 0.53, 0.58], catcher: ["#26352e", 0.4], grass: { ...WEATHER.real.grass, turf: "#76965a" }, grade: [1.04, 0.05, -2, 1.04, 1.16], bounce: 0.5 };
+WEATHER.telly = { ...WEATHER.real, label: "Clear, as on television", sun: [0.48, 0.70, 0.40], exposure: 1.0, sunCol: [2.0, 1.8, 1.44], ambSky: [0.22, 0.27, 0.36], ambGnd: [0.22, 0.215, 0.14],
+  gndSun: [0.78, 0.82, 0.56], gndShade: [0.13, 0.16, 0.14], litTint: [1.05, 1.02, 0.95], shadeTint: [0.82, 0.89, 1.05], rim: 0.2,
+  sky: { ...WEATHER.real.sky, horizon: "#d5e4ec", mid: "#93bfe0", top: "#3b79ba", glow: [0.4, 0.36, 0.28], cover: 0.44, edge: "#ffffff", base: "#b4c2d0", thick: 0.7 },
+  haze: [0.34, 90, 800, 0.0], hazeTop: 0.85, hazeCol: "#c9d8e0", hazeSun: "#dbe4e4", grass: { ...WEATHER.real.grass, turf: "#5f8740" }, grade: [1.10, 0.02, -2, 1.04, 1.20], bounce: 0.6 };
 // overcast and rain keep their own soft light and colours, with the same standing grass
 // (24 Dec, after the owner on the live game: "It doesn't look much different": the soft days had been left too pale) A grey
 // sky still, but with cloud you can see, deeper wet grass and proper soft shade under the horses, people and trees
@@ -244,7 +263,8 @@ const U = {
   upShT: { value: new THREE.Vector4(1, 1, 0.001, 0.001) },     // texel size of each shadow picture, then each one's depth allowance
 };
 let DETAIL = null;                 // real surfaces (surfaces.js, ?surf=1): given by the race view; without it nothing changes
-export const setDetail = (d) => { DETAIL = d; };
+export const setDetail = (d) => { DETAIL = d; d.setMood(LOOK); };
+export const grade = LOOK.grade || null;
 let BOARD = null;                  // the table look: the board's edges [x0, z0, x1, z1], and the planes that cut the ground to it
 let S = null;                      // { x0, z0, W, H, data } the site map; N = { size, data } the noise
 let N = null, CTX = null;
