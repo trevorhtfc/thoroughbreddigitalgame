@@ -138,8 +138,11 @@ export function lit(sh, f, mat, kind, baked) {
     f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
     f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + CROWD);
     f = f.replace("void main() {", FOLD + "\nvoid main() {");
+    f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * 0.22)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * 0.22)");     // (a full thread of sun round every racegoer looked like a drawn outline)
     f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       { if (vSfPart < 0.5) { float e = 0.012, f0 = sfFold(vUpO); vec3 gr = vec3(sfFold(vUpO + vec3(e, 0.0, 0.0)) - f0, sfFold(vUpO + vec3(0.0, e, 0.0)) - f0, sfFold(vUpO + vec3(0.0, 0.0, e)) - f0) / e; normal = sfBump(normal, -vViewPosition, vUpO, gr * 0.030); }
+        // the last sliver of a figure turns away from the eye and faces the low sun behind it: single dots there flared white, like a drawn outline
+        vec3 ev = normalize(vViewPosition); normal = normalize(normal + ev * 1.6 * max(0.0, 0.42 - dot(normal, ev)));
         sfNrm = normalize(transpose(mat3(viewMatrix)) * normal); }`);
   } else {
     const body = `
@@ -168,7 +171,10 @@ export const COAT = {
     float sfMus(vec3 p) { return textureLod(sfTex, vec2(p.x * 1.9 + p.z * 0.9, p.y * 2.3 - p.z * 0.7), 5.2).r; }`,
   colour: `{ vec3 P = vLifeP; float hide = clamp(vColor.r + vColor.g, 0.0, 1.0) * (1.0 - vColor.b); ${HU} float px = length(fwidth(P)), fine = 1.0 - smoothstep(0.0016, 0.006, px);
       float hair = texture2D(sfTex, hu * vec2(7.0, 52.0)).g, blot = textureLod(sfTex, hu * 2.1 + 0.2, 2.5).r;
-      diffuseColor.rgb *= mix(1.0, (1.0 + 0.16 * (hair - 0.5) * fine) * (0.80 + 0.12 * blot), hide); diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 1.0 + 0.16 * hide), 0.0);
+      diffuseColor.rgb *= mix(1.0, (1.0 + 0.16 * (hair - 0.5) * fine) * (0.86 + 0.12 * blot), hide);
+      // brown coats: deep and red-brown, not orange. The low sun is warm already, so the coat gives some of that back; greys are left alone
+      float brown = hide * smoothstep(0.02, 0.10, diffuseColor.r - diffuseColor.b) * (1.0 - smoothstep(0.42, 0.62, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))));
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.52, 0.62), brown); diffuseColor.rgb *= 1.0 - 0.22 * brown * (1.0 - smoothstep(0.24, 0.40, P.y));
       float sweat = smoothstep(0.52, 0.74, blot) * hide * smoothstep(0.22, 0.32, P.y); diffuseColor.rgb *= 1.0 - 0.18 * sweat;
       float low = 1.0 - smoothstep(0.02, 0.27, P.y), spl = texture2D(sfTex, hu * 13.0).r * 0.6 + texture2D(sfTex, hu * 30.0).a * 0.4;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.075, 0.034), smoothstep(0.78 - 0.24 * low, 0.86 - 0.18 * low, spl) * (0.10 + 0.55 * low)); }`,
@@ -215,7 +221,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
       ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
     return { p, a, ix }; };
   const group = new THREE.Group(); group.name = "sf_grass";
-  const rings = [[8, 0.085, 6, 0.060, 0.0032, 0, 6.6], [24, 0.145, 8, 0.10, 0.0060, 5.6, 21], [60, 0.36, 8, 0.24, 0.016, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
+  const rings = [[5.5, 0.085, 6, 0.060, 0.0032, 0, 6.6], [17.3, 0.145, 8, 0.10, 0.0060, 5.6, 21], [46, 0.36, 8, 0.24, 0.016, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
   rings.forEach(([R, gap, nb, spread, bw, from, to], ri) => {
     const T = tuft(nb, spread, 77 + ri), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(T.a, 4)); g.setIndex(T.ix);
     const n = Math.floor(2 * R / gap), off = new Float32Array(n * n * 2); let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { off[k++] = i * gap; off[k++] = j * gap; }
@@ -226,12 +232,13 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
       sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
           attribute vec4 aB; attribute vec2 aO; uniform vec4 upArea; uniform sampler2D upSite, sfTex; uniform float upTime; varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW; vec3 sfRoot;`)
         .replace("#include <begin_vertex>", `
-          vec2 cell = mod(aO - cameraPosition.xz, ${period.toFixed(4)}) - ${(period / 2).toFixed(4)}; vec2 c0 = cameraPosition.xz + cell; vec2 id = floor(c0 / ${gap.toFixed(4)} + 0.5);
+          vec2 fw = normalize(vec2(-viewMatrix[0][2], -viewMatrix[2][2]) + 1e-5), mid = cameraPosition.xz + fw * ${(to * 0.59).toFixed(3)};     // (the patch lies ahead of the camera, not all round it: half the grass for the same picture)
+          vec2 cell = mod(aO - mid, ${period.toFixed(4)}) - ${(period / 2).toFixed(4)}; vec2 c0 = mid + cell; vec2 id = floor(c0 / ${gap.toFixed(4)} + 0.5);
           float r1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), r2 = fract(sin(dot(id, vec2(39.346, 11.135))) * 24634.6345), r3 = fract(r1 * 91.7 + r2 * 13.3);
           c0 += (vec2(r1, r2) - 0.5) * ${(gap * 0.95).toFixed(4)}; float ca = cos(r3 * 6.283), sa = sin(r3 * 6.283); mat2 R = mat2(ca, sa, -sa, ca);
           float dist = distance(c0, cameraPosition.xz); vec4 site = textureLod(upSite, (c0 - upArea.xy) / (upArea.zw - upArea.xy), 0.0);
-          float ah = dot(normalize(c0 - cameraPosition.xz), normalize(vec2(-viewMatrix[0][2], -viewMatrix[2][2])));
-          float keep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(to * 0.16).toFixed(2)} * r2) * step(0.2, max(ah, step(dist, 1.5)));
+          float ah = dot(normalize(c0 - cameraPosition.xz), fw);
+          float keep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(to * 0.16).toFixed(2)} * r2) * step(0.52, max(ah, step(dist, 1.2)));
           float big = textureLod(sfTex, c0 * 0.55, 0.0).r, H = 0.085 * mix(0.62, 1.30, big) * mix(0.8, 1.15, r1) * keep * ${ri === 2 ? "0.9" : "1.0"};
           vec2 at = R * position.xz; float y = position.y, f = aB.y + r3 * 6.283; vec2 side = vec2(cos(f), sin(f)), out2 = vec2(-side.y, side.x);
           float wind = sin(upTime * 1.7 + dot(c0, vec2(0.7, 0.4)) + r1 * 2.0) * 0.5 + sin(upTime * 3.9 + dot(c0, vec2(-1.3, 2.1))) * 0.22;
@@ -277,7 +284,7 @@ export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - s
 
 // ---------- Before each frame ----------
 export function frame(sun) {
-  const s = sun.shadow; U.sfShOn.value = s && s.map ? 1 : 0; if (s && s.map) { U.sfShMap.value = s.map.texture; U.sfShM.value.copy(s.matrix); U.sfShTx.value = 1 / s.mapSize.x; }
+  const s = sun.shadow; U.sfShOn.value = s && s.map ? 1 : 0; if (s && s.map) { U.sfShMap.value = s.map.texture; U.sfShM.value = s.matrix; U.sfShTx.value = 1 / s.mapSize.x; }
 }
 
 // ---------- Dark gaps ----------

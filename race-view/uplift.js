@@ -186,7 +186,7 @@ WEATHER.crispsummer = { ...WEATHER.crispfine, label: "Crisp, summer", sunCol: [1
 // The day for the real-surfaces test (26 Dec, ?surf=1): the crisp day with the sun lower and ahead of the field, so it rakes across
 // every surface, runs along backs and rails, and comes through the flags and tents; the shade deeper; the air thicker far off.
 WEATHER.real = { ...WEATHER.crisp, label: "Real surfaces", sun: [-0.62, 0.44, -0.66], exposure: 1.10, sunCol: [2.4, 1.86, 1.12], ambSky: [0.215, 0.275, 0.41], ambGnd: [0.23, 0.21, 0.13],
-  gndSun: [0.96, 0.89, 0.56], gndShade: [0.15, 0.195, 0.25], litTint: [1.09, 1.02, 0.89], shadeTint: [0.76, 0.86, 1.10], rim: 0.95,
+  gndSun: [0.96, 0.89, 0.56], gndShade: [0.17, 0.205, 0.165], litTint: [1.09, 1.02, 0.89], shadeTint: [0.76, 0.86, 1.10], rim: 0.95,
   sky: { ...WEATHER.crisp.sky, horizon: "#f6e6c8", mid: "#a9cbe2", top: "#4a88c0", glow: [1.5, 1.08, 0.55], cover: 0.40, base: "#aebccd", thick: 0.8, real: true },
   haze: [0.46, 50, 520, 1.1], hazeCol: "#cfdce2", hazeSun: "#fbe3b4", crowdShade: [0.24, 0.27, 0.38], catcher: ["#15231c", 0.68], grass: { ...WEATHER.crisp.grass, sand: "#c9ab78" } };
 // overcast and rain keep their own soft light and colours, with the same standing grass
