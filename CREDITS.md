@@ -17,7 +17,7 @@ What the race view uses that other people made, and on what terms. Add a line wh
 
 ## Ideas, no code taken
 - [Wicked Engine](https://github.com/turanszkij/WickedEngine) (MIT): small shadows where people meet the ground, which led to ours.
-- The owner's rally kit: weight under the runners, shadows that don't crawl, speed blur.
+- The owner's rally kit: weight under the runners, shadows that don't crawl, speed blur, turf thrown up as thousands of small pieces.
 
 ## Not listed yet
 Sounds (see `tools/sound/sources`), fonts, and the horse and jockey models: to be added from their own notes before anything new goes live.

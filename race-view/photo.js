@@ -45,7 +45,7 @@ export const crowdBody = `{ vec3 p1 = texture2D(sfPh, u / 0.34).rgb; float l = p
 // and shade. w: metres. Two sizes, one turned, so it never shows as a pattern.
 export const turf = (blade) => (!ON ? "" : `
     { vec2 a = w / 1.45, b = mat2(0.79, -0.61, 0.61, 0.79) * w / 4.1; vec3 t1 = texture2D(sfPC, a).rgb, t2 = texture2D(sfPC, b).rgb; t1 = t1 * t1 * 4.0; t2 = t2 * t2 * 4.0;
-      float nr = 1.0 - smoothstep(4.0, 34.0, gd); vec3 t = mix(t2, t1 * mix(vec3(1.0), t2, 0.35), 0.25 + 0.75 * nr); c *= mix(vec3(1.0), clamp(t, 0.12, 2.4), ${blade ? "0.35" : "0.80"});
+      float nr = 1.0 - smoothstep(4.0, 34.0, gd); vec3 t = mix(t2, t1 * mix(vec3(1.0), t2, 0.35), 0.25 + 0.75 * nr); c *= mix(vec3(1.0), clamp(t, 0.12, 2.4), ${blade ? "0.35" : "0.80"} * mix(0.30, 1.0, low));
       ${blade ? "" : `vec2 n1 = texture2D(sfPN, a).gb * 2.0 - 1.0; c *= clamp(1.0 + dot(vec2(n1.x, -n1.y), normalize(upSun.xz)) * 0.85 * nr, 0.35, 1.6);`} }`);
 export const GROUND_HEAD = (sun) => (!ON ? "" : `uniform sampler2D sfPC, sfPN;\n` + (WET ? `uniform sampler2D sfPM; ${skyFn(sun)} vec3 sfPudC = vec3(0.0); float sfPud = 0.0;\n` + LOW : ""));
 // where water lies: only on the trodden ground beside the course, and little of it. Never on the course: a first try had mud and standing

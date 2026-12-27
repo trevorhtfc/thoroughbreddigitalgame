@@ -1102,7 +1102,9 @@ function buildLineStrips() {
     m.renderOrder = -1;                  // before the shadow catcher (which writes depth just above), so shadows fall on it
     LAYERS.ground.push(m); scene.add(m);
   };
-  strip(0, 2.2, 0.55);                                                   // the winning line
+  const CRISP = SFX && SFX.DEEP >= 12;                                   // (the new look: mown and painted in the turf itself, deep.js)
+  if (CRISP) SFX.lines([[0, MID_Z - W / 2, 0, 1], ...(COURSE.extraPosts || []).map((e) => [e.at[0], e.at[1], ...e.across])], W);
+  else strip(0, 2.2, 0.55);                                              // the winning line
   // (a pole off the home straight's line, placed by the course file round a bend, has no painted line across the x axis)
   for (const f of COURSE.straightMile.furlongPoles) {
     if (f.line) {                        // (real courses, 22 Nov) across the track from the rail at the pole, however the rail lies
@@ -1114,7 +1116,7 @@ function buildLineStrips() {
     } else if (!(f.turn !== undefined && Math.abs(f.at[1]) > W + 3)) strip(f.at[0], 1.4, 0.26);
   }
   // a second winning line (Sandown's sprint course finishes at its own post): across the track at 'at' along 'across'
-  for (const e of COURSE.extraPosts || []) {
+  for (const e of CRISP ? [] : COURSE.extraPosts || []) {
     const [ax, az] = e.across, mx = e.at[0] + ax * W / 2, mz = e.at[1] + az * W / 2;
     const geo = new THREE.PlaneGeometry(2.2, W + 0.6).rotateX(-Math.PI / 2).rotateY(Math.atan2(ax, az)).translate(mx, LIFT + groundY(mx, mz), mz);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#eef5d8", map: tex, transparent: true, opacity: 0.55, depthWrite: false,
@@ -2048,8 +2050,9 @@ const SK = {
 // The racegoers of the real-surfaces look (26 Dec 2026): a summer raceday, so the ladies in clear pastels and brights, the
 // gentlemen in dove grey, cream, sand and soft blue with a few navies among them.
 const SKN = {
-  frock: ["#f3c3cc", "#f7e3a1", "#a9d3e8", "#bfe3cf", "#cdb9e6", "#f6efe0", "#f2a48e", "#e8748a", "#7fb6d9", "#fbf6ec", "#f4cf7a", "#d96f63", "#9ccfb4", "#b494d6", "#f0dcc8", "#5e8fc4"],
-  suit: ["#dccaa2", "#ece2ca", "#93a3b8", "#aea898", "#bd9d74", "#4d5a74", "#87937a", "#cbbba2", "#a5886c", "#e2d8c2", "#9c6b52", "#424b62", "#c9b083"],
+  // (27 Dec 2026: in full sun from the stand camera two in three looked cream. Fewer creams, more navy, bottle green, claret and mid tones among the pastels)
+  frock: ["#eeb0bd", "#f2d782", "#8fc3e0", "#a5d6bb", "#b99fdc", "#efe3cc", "#ec8f78", "#dc5f78", "#5f9fc8", "#3f6fa8", "#eebf5c", "#c8574d", "#7fbd9c", "#9a78c6", "#2f7f7a", "#4a78b4", "#a83e54", "#e58fb0"],
+  suit: ["#cdb98e", "#dccfb2", "#7d8fa8", "#8f897a", "#a5845a", "#3b4866", "#6f7d62", "#b09f84", "#8a6e54", "#5d6470", "#865a43", "#323c55", "#46584a", "#6d7f96", "#574a3e"],
   tails: ["#96979a", "#b0b0ae", "#41444f", "#bfbdb6", "#787a80", "#34363e", "#a5a5a4", "#515766"],
   tophat: ["#37363a", "#a3a2a1", "#b9b7b2", "#2c2b2e", "#8c8b8b", "#aeaca8"],
   skin: ["#f0caac", "#eac09c", "#f3d3ba", "#e2b48e", "#efc6a4", "#c99572", "#a87553", "#8a5a3e"],
@@ -3399,6 +3402,7 @@ const clods = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new T
 clods.frustumCulled = false; clods.count = 0; clods.castShadow = false;
 scene.add(clods);
 LAYERS.kick.push(clods);
+if (SFX && SFX.BITS) SFX.spray(scene, AW ? "AW" : GOING);
 const CLOD_COLOURS = KG.colours;
 const live = [];
 const kickRnd = seeded(99);
@@ -4100,6 +4104,7 @@ function frame() {
     }
     if (!state.paused) stepKick(step, now);
     drawKick();
+    if (SFX && SFX.BITS) SFX.throwUp(now.map((o) => { const [x, z] = toWorld(o[0], o[1]), [x2, z2] = toWorld(o[0] + 2, o[1]), L = Math.hypot(x2 - x, z2 - z) || 1; return [x, z, (x2 - x) / L, (z2 - z) / L, o[2], groundY(x, z)]; }), params.has("still") ? state.t : performance.now() / 1000);      // (torn grass and soil off every hoof: surfaces.js)
     // the turf remembers where the field has run (uplift.js: the wear map), by the going
     if (UPLIFT) { if (state.phase === "race") UPLIFT.wear(state.t, worldField); else if (state.phase === "prelude" || state.phase === "stalls") UPLIFT.wearReset(); }   // (fresh turf before each off)
   }

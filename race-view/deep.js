@@ -12,7 +12,7 @@ const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 const { max, min } = Math, LT = PH.LITE;
 
 /* (LT: the lighter version) */
-export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { value: new THREE.Vector4(0, 0, 1, 1) } };
+export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { value: new THREE.Vector4(0, 0, 1, 1) }, sfLine: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, sfLineL: { value: 0 } };
 
 // ---------- 5: soft shadows ----------
 // A shadow is sharp where a hoof meets the ground and softens with the height of what casts it: first how far above the ground the
@@ -27,17 +27,23 @@ export const JIT = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.0671105
 
 // ---------- 1 and 2: the turf ----------
 // Read at the size it is on screen, so it never shimmers, for the ground and for the blades standing on it alike.
-export const TURF_HEAD = `uniform float sfK; ${D(12) ? "uniform sampler2D sfDust; uniform vec4 sfDustR;" : ""}
+export const TURF_HEAD = `uniform float sfK; ${D(12) ? "uniform sampler2D sfDust; uniform vec4 sfDustR; uniform vec4 sfLine[3]; uniform float sfLineL;" : ""}
   vec4 sfT(vec2 w, float f, float gd) { return textureLod(sfTex, w * f, max(0.0, log2(max(gd * sfK * f * 512.0 * 2.2, 1e-4)))); }
   float sfHt(vec2 w, float gd) { return 0.34 * sfT(w, 0.041, gd).r + 0.15 * sfT(w, 0.16, gd).r + 0.055 * sfT(w, 0.62, gd).r + 0.020 * sfT(w, 2.3, gd).r; }
   // a galloped-on course: hoof cuts, each a horseshoe pressed in the turf with a lip of earth pushed up behind it
   vec2 sfHoof(vec2 w, float amount) { vec2 g = w * vec2(1.35, 1.9), id = floor(g), f = fract(g) - 0.5; float h1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 57.31), h3 = fract(h1 * 131.7);
     f += (vec2(h2, h3) - 0.5) * 0.42; vec2 m = f / vec2(1.35, 1.9); float an = (h3 - 0.5) * 0.7; m = mat2(cos(an), -sin(an), sin(an), cos(an)) * m; float r = length(m * vec2(0.85, 1.0));
     float cup = 1.0 - smoothstep(0.055, 0.085, r), ringA = smoothstep(0.052, 0.068, r) * (1.0 - smoothstep(0.080, 0.105, r)) * smoothstep(-0.05, 0.04, m.x); float on = step(1.0 - amount, h1); return vec2(cup, ringA) * on; }`;
+// the winning line: a lane mown a shade paler straight across the course, and down the middle of it a clean painted white line, on the grass
+// itself, so the blades carry the paint, it breaks up a little and the hooves scuff it (it was a wide soft smear laid over the turf)
+const LINE = !D(12) ? "" : `for (int i = 0; i < 3; i++) { vec4 L = sfLine[i]; vec2 q = w - L.xy; float al = dot(q, L.zw), x = abs(dot(q, vec2(-L.w, L.z))); if (al < -0.3 || al > sfLineL + 0.3 || x > 1.5) continue;
+      float px = max(gd * sfK * 1.2, 0.006), j = (sfT(w, 2.7, gd).r - 0.5) * 0.07, lane = 1.0 - smoothstep(1.05 - px, 1.05 + px, x + j), ln = 1.0 - smoothstep(0.21 - px, 0.21 + px, x + j * 0.5);
+      c *= mix(vec3(1.0), vec3(1.34, 1.27, 1.14), lane); float cov = ln * (0.62 + 0.42 * smoothstep(0.30, 0.60, sfT(w, 1.9, gd).r)) * (1.0 - 0.45 * clamp(SFWR, 0.0, 1.0) * smoothstep(0.50, 0.66, sfT(w + 11.0, 0.8, gd).r));
+      c = mix(c, vec3(0.90, 0.93, 0.88) * (0.72 + 0.52 * sfT(w, 3.1, gd).r), clamp(cov, 0.0, 0.95)); }`;
 const FEET = !D(12) ? "" : `{ vec2 du = (w - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) c *= 1.0 - ${PH.WET ? "0.62" : "0.30"} * texture2D(sfDust, du).b; }`;
 // for a blade of grass in the lighter version: the ground's broad colour only
-export const TURFB = !LT ? null : `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r; vec3 g0 = diffuseColor.rgb, c = g0; c *= mix(vec3(0.70, 0.78, 0.66), vec3(1.13, 1.10, 0.98), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)); ${FEET} diffuseColor.rgb = mix(g0, c, onG); }`;
-export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, amt = mix(0.07, 1.0, 1.0 - smoothstep(0.008, 0.030, gd * sfK));      // (bold underfoot, gentler from a TV camera: a well-kept course, not camouflage)
+export const TURFB = !LT ? null : `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r; vec3 g0 = diffuseColor.rgb, c = g0; c *= mix(vec3(0.70, 0.78, 0.66), vec3(1.13, 1.10, 0.98), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)); ${LINE} ${FEET} diffuseColor.rgb = mix(g0, c, onG); }`;
+export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, low = max(smoothstep(0.07, 0.24, cameraPosition.y / gd), 1.0 - smoothstep(10.0, 30.0, gd)), amt = mix(0.07, 1.0, (1.0 - smoothstep(0.008, 0.030, gd * sfK)) * low);      // (bold underfoot, gentler from a TV camera: a well-kept course, not camouflage; and gentlest through a long lens from low down, where the pattern squashed into streaks: real grass stands up and hides them)
     float mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r, sm1 = sfT(w, 0.37, gd).r, fin = sfT(w, 1.7, gd).r, stk = sfT(w * vec2(0.22, 1.0), 0.55, gd).r;
     vec3 g0 = diffuseColor.rgb, c = g0; float L0 = dot(c, UPLUM);
     c *= mix(vec3(1.0), mix(vec3(0.68, 0.76, 0.64), vec3(1.15, 1.12, 0.98), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)), 0.18 + 0.67 * amt);                    // lush and tired ground, in big soft shapes
@@ -47,9 +53,10 @@ export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.
     // worn most where they race: near either rail, in streaks along the course
     float e1 = 0.25 * (texture2D(upSite, (w + vec2(0.0, 5.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w - vec2(0.0, 5.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w + vec2(5.0, 0.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w - vec2(5.0, 0.0) - upArea.xy) / (upArea.zw - upArea.xy)).b);
     float race = clamp(0.30 + 1.5 * (1.0 - e1), 0.0, 1.0) * smoothstep(0.30, 0.62, stk * 0.6 + mid * 0.4), near = 1.0 - smoothstep(16.0, 46.0, gd);
-    vec2 hf = sfHoof(w, 0.62 * race) * near; float scuff = race * smoothstep(0.50, 0.72, stk * 0.55 + fin * 0.45);
+    float ran = clamp(SFWR * 1.5, 0.0, 1.0) * smoothstep(0.22, 0.52, mid * 0.5 + sm1 * 0.5);      // where this field has galloped: cut up in patches behind them, never an even band
+    vec2 hf = max(sfHoof(w, clamp(0.30 * race + 0.60 * ran, 0.0, 0.85)), sfHoof(w * mat2(0.83, 0.56, -0.56, 0.83) + 5.3, 0.55 * ran) * 0.9) * near; float scuff = max(race, ran) * smoothstep(0.50, 0.72, stk * 0.55 + fin * 0.45);
     vec3 earth = vec3(0.120, 0.082, 0.040) * (0.7 + 0.6 * fin);
-    c = mix(c, earth * 1.15 + c * 0.25, 0.55 * scuff * amt); c = mix(c, earth * 0.62, 0.85 * hf.x); c = mix(c, earth * 1.9, 0.75 * hf.y);
+    c = mix(c, earth * 1.15 + c * 0.25, 0.55 * scuff * amt); c = mix(c, earth * 0.62, 0.85 * hf.x); c = mix(c, earth * vec3(1.7, 1.8, 1.9), ${PH.WET ? "0.70" : "0.42"} * hf.y);
     ${D(2) ? `// the ground's own shape under a low sun: every hollow in shade, every rise catching it
     float ex = max(0.10, gd * sfK * 3.0), h0 = sfHt(w, gd), hx = sfHt(w + vec2(ex, 0.0), gd), hz = sfHt(w + vec2(0.0, ex), gd); vec3 rn = normalize(vec3(-(hx - h0) / ex * 2.1, 1.0, -(hz - h0) / ex * 2.1));
     float rl = clamp(dot(rn, upSun) / max(upSun.y, 0.2), 0.0, 2.2); c *= mix(vec3(1.0), mix(vec3(0.46, 0.54, 0.55), vec3(1.0), smoothstep(0.0, 1.0, rl)) * (1.0 + 0.50 * max(rl - 1.0, 0.0)), 0.10 + 0.70 * amt);` : ""}
@@ -57,6 +64,7 @@ export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.
     { float la = dot(textureLod(map, vMapUv, 2.0).rgb, UPLUM), lb = dot(textureLod(map, vMapUv, 6.5).rgb, UPLUM); c *= mix(1.0, clamp(pow(la / max(lb, 1e-3), 1.5), 0.78, 1.25), 0.85 * (1.0 - 0.7 * amt)); }      // the mown lanes kept plain to see
 #endif
     ${PH.turf(false)}
+    ${LINE}
     ${FEET}
     diffuseColor.rgb = mix(g0, c, onG); }`;
 
