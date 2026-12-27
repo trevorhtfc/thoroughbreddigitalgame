@@ -71,7 +71,7 @@ export function plan(bays, people, { groundY, inKit }) {
     for (let t = 0; t <= 1; t += 0.5) for (const d of [-SET, 1, 3, DEEP - SET]) { const k = K(u.x0 + dx * u.L * t + u.ox * d, u.z0 + dz * u.L * t + u.oz * d); if (seen.has(k)) continue; seen.add(k);
       for (const s of near.get(k) || []) { if (moved.has(s)) continue; const rx = s.x - u.x0, rz = s.z - u.z0, al = rx * dx + rz * dz, off = rx * u.ox + rz * u.oz + SET;
         if (al < -0.01 || al > u.L + 0.01 || off < -0.5 || off > DEEP) continue;
-        const to = STAND + Math.max(0, off) * (DEEP - STAND) / DEEP, g = groundY(s.x, s.z); s.x += u.ox * (to - off); s.z += u.oz * (to - off); s.y += groundY(s.x, s.z) - g; moved.add(s); } } }
+        const to = STAND + Math.max(0, off) * (DEEP - STAND) / DEEP, g = groundY(s.x, s.z); s.x += u.ox * (to - off); s.z += u.oz * (to - off); s.y += groundY(s.x, s.z) - g; s.back = to; moved.add(s); } } }
   // and nobody stands in anybody else
   const at = new Map(), k2 = (x, z) => Math.floor(x / 0.4) + "," + Math.floor(z / 0.4), gone = new Set();
   for (const s of moved) { let hit = false; const cx = Math.floor(s.x / 0.4), cz = Math.floor(s.z / 0.4);

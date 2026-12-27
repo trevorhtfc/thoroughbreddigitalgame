@@ -132,11 +132,13 @@ const SHINE = {
 };
 // the crowd: cloth cut to a body, in each figure's own space (vUpO), with its own weave: plain, herringbone, check, stripe
 export const TOUCH = DP.DEEP >= 12 && q.get("touch") !== "0";
+export const MASS = TOUCH && q.get("mass") !== "0" ? await import("./crowd-mass.js") : null;      // the crowd as one body of people
 const CROWD = `
   { vec3 c = diffuseColor.rgb; float px = length(fwidth(vUpO)); vec2 u = vec2(abs(vUpO.z) > abs(vUpO.x) ? vUpO.x : vUpO.z, vUpO.y);
     float sp = floor(vSfPart + 0.4), coat = step(sp, 0.5) + step(8.5, sp) * step(sp, 9.5) + step(6.5, sp) * step(sp, 7.5), frock = step(10.5, sp), hat = step(1.5, sp) * step(sp, 2.5), skin = step(0.5, sp) * step(sp, 1.5);
     float cloth = coat + frock, fold = sfFold(vUpO); c *= mix(1.0, mix(0.95 + 0.10 * fold, 0.90 + 0.20 * fold, frock), cloth);
     if (frock > 0.5) c *= 1.0 + 0.13 * sin(atan(vUpO.x, vUpO.z) * 9.0 + vUpSeed * 40.0) * smoothstep(1.0, 0.45, vUpO.y);      // skirts hang in soft folds
+    /*JACKET*/
     float fine = 1.0 - smoothstep(0.003, 0.010, px), mid = 1.0 - smoothstep(0.010, 0.030, px), pick = fract(vUpSeed * 7.31);
     // coats: plain, herringbone, check, pinstripe
     float her = abs(fract(u.y * 30.0 + abs(fract(u.x * 14.0) - 0.5) * 2.0) - 0.5) * 2.0, chk = max(sfLine(u.x, 0.07, 0.008, px), sfLine(u.y, 0.07, 0.008, px)), pin = sfLine(u.x, 0.03, 0.0025, px);
@@ -181,12 +183,12 @@ export function lit(sh, f, mat, kind, baked) {
   Object.assign(sh.uniforms, U, PH.SKY_U, PH.uniforms(k, boards));
   if (k === "crowd") {
     const HD = mat.userData.head, LIT = TOUCH && HD;
-    if (LIT) { Object.assign(sh.uniforms, { sfHat: { value: HD.hat }, sfFaceAt: { value: HD.face }, sfPaint: { value: mat.userData.painted ? 1 : 0 } }); f = f.replace("#include <common>", "#include <common>\nvarying vec3 vOc0, vOc1, vSunO; uniform vec4 sfHat, sfFaceAt; uniform float sfPaint;").replace("/*SFV*/", " float sfN = min(min(sfNeighbour(vOc0), sfNeighbour(vOc1)), sfBrim());/*SFV*/ sfV *= mix(1.0, sfN, 0.35); upV *= sfN;"); }
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;" + (LIT ? " attribute vec3 aC5, aC6; uniform vec3 upSun; varying vec3 vOc0, vOc1, vSunO;" : ""))
+    if (LIT) { Object.assign(sh.uniforms, { sfHat: { value: HD.hat }, sfFaceAt: { value: HD.face }, sfPaint: { value: mat.userData.painted ? 1 : 0 } }); f = f.replace("#include <common>", "#include <common>\nvarying vec3 vOc0, vOc1, vSunO;" + (MASS ? " varying vec3 vSfM;" : "") + " uniform vec4 sfHat, sfFaceAt; uniform float sfPaint;").replace("/*SFV*/", " float sfN = min(min(sfNeighbour(vOc0), sfNeighbour(vOc1)), sfBrim());/*SFV*/ sfV *= mix(1.0, sfN, 0.35); upV *= sfN;"); }
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;" + (LIT ? " attribute vec3 aC5, aC6; " + (MASS ? "attribute vec3 aC7; varying vec3 vSfM; " : "") + "uniform vec3 upSun; varying vec3 vOc0, vOc1, vSunO;" : ""))
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position; vSfPart = aPart; vUpSeed = fract(sin(dot(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), vec2(12.9898, 78.233))) * 43758.5453);" + (LIT ? `
-      { vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); vOc0 = ip + aC5; vOc1 = ip + aC6; vSunO = normalize(transpose(mat3(instanceMatrix)) * upSun); vSunO.xz = vSunO.xz * mat2(tC, -tS, tS, tC); }` : ""));
+      { vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); vOc0 = ip + aC5; vOc1 = ip + aC6; ${MASS ? "vSfM = aC7;" : ""} vSunO = normalize(transpose(mat3(instanceMatrix)) * upSun); vSunO.xz = vSunO.xz * mat2(tC, -tS, tS, tC); }` : ""));
     f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
-    f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + (PH.ON ? CROWD.replace("/*FACE*/", LIT ? FACE : "").replace("diffuseColor.rgb = c; sfRough", "diffuseColor.rgb = c; " + PH.crowdBody + " sfRough") : CROWD));
+    f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + (PH.ON ? CROWD.replace("/*JACKET*/", LIT && MASS ? MASS.JACKET : "").replace("/*FACE*/", LIT ? FACE + (MASS ? "\n" + MASS.HEMMED : "") : "").replace("diffuseColor.rgb = c; sfRough", "diffuseColor.rgb = c; " + PH.crowdBody + " sfRough") : CROWD));
     f = f.replace("void main() {", FOLD + (LIT ? OTHERS : "") + "\nvoid main() {");
     f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * RIMK)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * RIMK)").replaceAll("RIMK", D(8) ? "0.62" : "0.32");     // (a full thread of sun round every racegoer looked like a drawn outline)
     f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>

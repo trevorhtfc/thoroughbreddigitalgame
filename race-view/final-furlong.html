@@ -2095,7 +2095,7 @@ function tinyFigure(geo) {
   return g;
 }
 function buildCrowd(gltf, data, pieceAt) {
-  const rnd = seeded(21);
+  const rnd = seeded(21), MASS = SFX && SFX.MASS;      // (MASS: crowd-mass.js)
   const pick = (a) => a[Math.floor(rnd() * a.length)];
   const P = LOOKS.crowdPalette(data.palette);
   const spots = [];
@@ -2183,7 +2183,7 @@ function buildCrowd(gltf, data, pieceAt) {
     const sp = data.spots?.[p.piece];
     if (!sp) continue;
     const at = pieceAt(p);
-    for (const [kind, fill] of [["seats", 0.62], ["stand", 0.7]]) {
+    for (const [kind, fill] of [["seats", MASS ? 0.9 : 0.62], ["stand", MASS ? 0.88 : 0.7]]) {
       for (const [lx, ly, lz] of sp[kind] || []) {
         if (rnd() >= fill) continue;
         v.set(lx, lz, -ly).applyMatrix4(at);                 // Blender (x, y, z) -> glTF (x, z, -y)
@@ -2205,6 +2205,7 @@ function buildCrowd(gltf, data, pieceAt) {
   if (TRACKSIDE.EDGE_ON) {
     const e = TRACKSIDE.plan(RAIL_BAYS, spots, { groundY, inKit });
     if (e.gone.size) { let k = 0; for (const sp of spots) if (!e.gone.has(sp)) spots[k++] = sp; spots.length = k; }
+    if (MASS) console.log("crowd: rows deepened by", MASS.deepen(spots, e.units, { ok: (x, z) => !blocked(x, z) && !inKit(x, z) && free(x, z), lift: (x, z) => groundY(x, z) + bankY(x, z) }));
     BUILDING.push(TRACKSIDE.build(e.units, { scene, groundY, texLoader, real: !!SFX, name: params.get("coursename") || COURSE_NAME }).then((o) => LAYERS.rails.push(...o)));
     if (KIT) BUILDING.push(TRACKSIDE.winningLine(KIT, { scene, groundY, real: !!SFX, name: params.get("coursename") || COURSE_NAME }).then((o) => LAYERS.buildings.push(o)));
     console.log("trackside:", e.units.length, "hoardings,", e.moved, "people stood back,", e.gone.size, "left out");
@@ -2234,6 +2235,8 @@ function buildCrowd(gltf, data, pieceAt) {
   // shuffle, so lowering the quality thins the crowd evenly instead of emptying whole areas
   { let k = 0; for (const sp of spots) if (free(sp.x, sp.z)) spots[k++] = sp; spots.length = k; }   // (every source of people)
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+  if (MASS) { const G = (x, z) => groundY(x, z) + bankY(x, z);
+    console.log("crowd: knots of friends", MASS.gather(spots, { loose: (s) => (s.back === undefined || s.back > 7) && Math.abs(s.y - G(s.x, s.z)) < 0.2 && (s.z < 0 || s.z > nearRail + 7), ok: (x, z) => !blocked(x, z) && free(x, z), lift: G })); }
 
   // The plasticine or skittle figures (five gents, five ladies, each a different hat) or the old four.
   const farFigs = SKITTLES && gltf.far ? gltf.far.scene.children : [];
@@ -2246,12 +2249,13 @@ function buildCrowd(gltf, data, pieceAt) {
     || params.get("dress") === "formal";
   // (the sixteen of set 14: at the smart meetings two in five in morning dress; field glasses, a waved hat or card are seen, not everywhere)
   const W14 = [FORMAL ? 3.2 : 0.1, FORMAL ? 2.6 : 0.1, FORMAL ? 1.1 : 0.1, FORMAL ? 0.35 : 0.05, 1, 0.9, 0.45, 0.7, 1.2, 1.1, 1, 1, 0.8, 0.45, 1.1, 1];
+  if (MASS && FORMAL) for (let i = 0; i < 4; i++) W14[i] *= 0.6;      // (three in ten in top hats: any more and it was all chimneys)
   const weights = figures.map((f) => (+CROWD_SET >= 14 ? W14[+f.name.slice(5, 7)] : SKITTLES && f.name.includes("_top") ? (FORMAL ? 4 : 0.1) : 1)), wsum = weights.reduce((a, b) => a + b, 0);
   const pickFig = () => { let r = rnd() * wsum, k = 0; while (r >= weights[k] && k < weights.length - 1) r -= weights[k++]; return k; };
   const byFig = figures.map(() => []);
   for (const s of spots) byFig[pickFig()].push(s);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const col = new THREE.Color();
+  const col = new THREE.Color(), tilt = new THREE.Quaternion(), lean = new THREE.Euler();
   // the miniature test's crowd colours (miniature.js), picked with their own dice so everyone stands where they did
   const rndM = seeded(97), pickM = (a) => a[Math.floor(rndM() * a.length)];
   figures.forEach((fig, fi) => {
@@ -2265,6 +2269,7 @@ function buildCrowd(gltf, data, pieceAt) {
       clothes: pick(lady ? P.dresses : P.suits), skin: pick(P.skin), hat: pick(lady ? P.hats_lady : P.hats_gent), trim: "#ffffff", hair: "#ffffff",
       yaw: (rnd() - 0.5) * 1.2, s: 0.94 + rnd() * 0.12,            // facing the track, as on the stands side before
     } }));
+    if (MASS) for (const p of people) { Object.assign(p.L, MASS.dress(lady, top)); if (p.s.sure) p.L.yaw *= 0.2; }
     // Sort into 25 m cells (keeping the shuffled order inside each cell), so whole cells can be skipped when
     // out of shot and switched to the light figures when far off, each a single block copy.
     const CELL = NATURAL ? 12.5 : 25, cells = new Map();
@@ -2279,6 +2284,7 @@ function buildCrowd(gltf, data, pieceAt) {
     const n = people.length;
     const F = { n, mats: new Float32Array(16 * n), cols: CROWD_PARTS.map(() => new Float32Array(3 * n)), cells: [] };
     if (SFX && SFX.TOUCH) F.cols.push(new Float32Array(3 * n).fill(1e4), new Float32Array(3 * n).fill(1e4));      // (who stands between each of them and the sun: worked out below, once everybody is in place)
+    if (MASS) F.cols.push(new Float32Array(3 * n));      // (how hemmed in, and which jacket)
     if (SFX && SFX.TOUCH) { F.gnd = new Float32Array(3 * n); F.shade = SFX.shadows(n); scene.add(F.shade.inst); LAYERS.crowd.push(F.shade.inst); }      // (their shadows on the lawn: surfaces.js)
     if (MINI) { F.colsBase = F.cols; F.colsMini = CROWD_PARTS.map(() => new Float32Array(3 * n)); }
     let i = 0;
@@ -2287,6 +2293,7 @@ function buildCrowd(gltf, data, pieceAt) {
       const start = i;
       for (const { s, L } of list) {
         pos.set(s.x, s.y, s.z); q.setFromAxisAngle(up, s.face !== undefined ? s.face + L.yaw : s.z < 0 ? L.yaw + Math.PI : L.yaw); sc.set(L.s * (L.w || 1), L.s * (s.seated ? 0.7 : 1), L.s * (L.w || 1));
+        if (MASS) { if (s.lean && !s.seated) q.multiply(tilt.setFromEuler(lean.set(-s.lean[0], 0, s.lean[1]))); F.cols[7].set([s.dens || 0, L.jacket || 0, 0], 3 * i); }
         m.compose(pos, q, sc).toArray(F.mats, 16 * i);
         // (people up in the stands are under a roof or a floor: less light on them, and a little cooler)
         const roof = FULLER && s.y > 2.4 ? 0.8 : 1, tn = (L.tone || 1) * roof;
