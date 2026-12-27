@@ -2033,7 +2033,7 @@ const CROWD_FULL = [-110, 220];
 // fewer sides). Same ten people, order and tint slots as the skittle figures they
 // replace (crowd_set_8, "1C", still on ?crowd=1c). Colours below (SK); shoes take the dark 'hair' colour.
 let SKITTLES = false, CLAY_CROWD = false;
-const CROWD_SET = /^\d+$/.test(params.get("crowd") || "") ? params.get("crowd") : SFX ? "14" : "12", NATURAL = +CROWD_SET >= 13;   // (13 on: the natural racegoers)
+const CROWD_SET = /^\d+$/.test(params.get("crowd") || "") ? params.get("crowd") : SFX ? (SFX.MASS ? "15" : "14") : "12", NATURAL = +CROWD_SET >= 13;   // (13 on: the natural racegoers)
 const CROWD_PARTS = ["clothes", "skin", "hat", "trim", "hair"];
 // The model look's colours (owner, 9 Nov 2026: as in the clay comparison, tools/blender/crowd_clay_review.py):
 // navy, camel, mustard, cream, rust, teal and soft pastels, the top-hat gents in grey morning dress with grey or
@@ -2087,9 +2087,11 @@ function tinyFigure(geo) {
     for (let l = 0; l + 1 < R.length; l++) for (let a = 0; a < N; a++) { const p = base + l * N + a, q = base + l * N + (a + 1) % N; idx.push(p, p + N, q, q, p + N, q + N); }
     for (let a = 0; a < N; a++) idx.push(base + (R.length - 1) * N + a, top, base + (R.length - 1) * N + (a + 1) % N);
   };
+  if (+CROWD_SET >= 15) { let c = 0; for (let i = 0; i < P.count; i++) if ([0, 11].includes(Math.round(A.getX(i)))) c++; if (c < 6) loft(5, [0, 0.3, 0.62, 0.84, 1], -1, 1.5); loft(1, [0, 1], 0.05, 0.52, 1); loft(1, [0, 1], 0.05, 0.52, -1); }      // (shirtsleeves; and a lady's legs below her hem)
   loft(0, [0, 0.3, 0.62, 0.84, 1], -1); if (!NATURAL) { loft(3, [0, 1], -1, 0.95, 1); loft(3, [0, 1], -1, 0.95, -1); }     // (the gents' trousers, a leg each)
   if (NATURAL) for (const k of [7, 8, 9]) { loft(k, [0, 1], 0.12, 0.85, 1); loft(k, [0, 1], 0.12, 0.85, -1); }
-  loft(1, [0, 0.5, 1], 1.25); loft(2, [0, 0.14, 0.3, 1], 1.25);
+  loft(1, [0, 0.5, 1], 1.25, 1.95); loft(2, [0, 0.14, 0.3, 1], 1.25, +CROWD_SET >= 15 ? 2.0 : 9);
+  if (+CROWD_SET >= 15) { let c = 0; for (let i = 0; i < P.count; i++) if (Math.abs(A.getX(i) - 2.25) < 0.1) c++; if (c < 6) loft(4, [0, 0.45, 0.8, 1], 1.25); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1)); g.setIndex(idx);
   return g;
@@ -2145,6 +2147,7 @@ function buildCrowd(gltf, data, pieceAt) {
       for (let x = S0 - 4; x < S1 + 4; x += 0.64) {
         const c = soft(x, z);
         let k = d < 5 ? 0.82 : z < BK.z1 ? 0.12 + 0.75 * THREE.MathUtils.smoothstep(c, 0.3, 0.62) : 0.22;
+        if (MASS) k = d < 7 ? 0.95 : z < BK.z1 ? 0.45 + 0.5 * THREE.MathUtils.smoothstep(c, 0.25, 0.55) : 0.3;
         if (paths.some((p) => Math.abs(p - x) < 2.6) && d > 3) k *= 0.1;
         if (rnd() >= k) continue;
         const px = x + (rnd() - 0.5) * 0.4, pz = z + (rnd() - 0.5) * 0.4;
@@ -2253,7 +2256,8 @@ function buildCrowd(gltf, data, pieceAt) {
   const weights = figures.map((f) => (+CROWD_SET >= 14 ? W14[+f.name.slice(5, 7)] : SKITTLES && f.name.includes("_top") ? (FORMAL ? 4 : 0.1) : 1)), wsum = weights.reduce((a, b) => a + b, 0);
   const pickFig = () => { let r = rnd() * wsum, k = 0; while (r >= weights[k] && k < weights.length - 1) r -= weights[k++]; return k; };
   const byFig = figures.map(() => []);
-  for (const s of spots) byFig[pickFig()].push(s);
+  if (MASS && +CROWD_SET >= 15) { const at = new Map(figures.map((f, i) => [+f.name.slice(5, 7), i])); for (const s of spots) byFig[at.get(MASS.who(s, FORMAL))].push(s); }
+  else for (const s of spots) byFig[pickFig()].push(s);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const col = new THREE.Color(), tilt = new THREE.Quaternion(), lean = new THREE.Euler();
   // the miniature test's crowd colours (miniature.js), picked with their own dice so everyone stands where they did
@@ -2269,7 +2273,8 @@ function buildCrowd(gltf, data, pieceAt) {
       clothes: pick(lady ? P.dresses : P.suits), skin: pick(P.skin), hat: pick(lady ? P.hats_lady : P.hats_gent), trim: "#ffffff", hair: "#ffffff",
       yaw: (rnd() - 0.5) * 1.2, s: 0.94 + rnd() * 0.12,            // facing the track, as on the stands side before
     } }));
-    if (MASS) for (const p of people) { Object.assign(p.L, MASS.dress(lady, top)); if (p.s.sure) p.L.yaw *= 0.2; }
+    if (MASS) for (const p of people) { Object.assign(p.L, MASS.dress(lady, top)); const S15 = +CROWD_SET >= 15; if (p.s.sure) p.L.yaw *= 0.2; else if (S15 && p.s.seated) p.L.yaw *= 0.3; else if (S15 && p.s.back !== undefined) p.L.yaw *= 0.6;
+      if (S15) p.L.s = 0.955 + (p.L.s - 0.88) * 0.45; }      // (their heights are their own already)
     // Sort into 25 m cells (keeping the shuffled order inside each cell), so whole cells can be skipped when
     // out of shot and switched to the light figures when far off, each a single block copy.
     const CELL = NATURAL ? 12.5 : 25, cells = new Map();
@@ -2292,8 +2297,8 @@ function buildCrowd(gltf, data, pieceAt) {
       const box = new THREE.Box3();
       const start = i;
       for (const { s, L } of list) {
-        pos.set(s.x, s.y, s.z); q.setFromAxisAngle(up, s.face !== undefined ? s.face + L.yaw : s.z < 0 ? L.yaw + Math.PI : L.yaw); sc.set(L.s * (L.w || 1), L.s * (s.seated ? 0.7 : 1), L.s * (L.w || 1));
-        if (MASS) { if (s.lean && !s.seated) q.multiply(tilt.setFromEuler(lean.set(-s.lean[0], 0, s.lean[1]))); F.cols[7].set([s.dens || 0, L.jacket || 0, 0], 3 * i); }
+        pos.set(s.x, s.y, s.z); q.setFromAxisAngle(up, s.face !== undefined ? s.face + L.yaw : s.z < 0 ? L.yaw + Math.PI : L.yaw); sc.set(L.s * (L.w || 1), L.s * (s.seated && +CROWD_SET < 15 ? 0.7 : 1), L.s * (L.w || 1)); if (s.seated && +CROWD_SET >= 15) pos.y -= 0.05;
+        if (MASS) { if (s.lean && !s.seated) q.multiply(tilt.setFromEuler(lean.set(-s.lean[0], 0, s.lean[1]))); F.cols[7].set([s.dens || 0, L.jacket || 0, s.seated && +CROWD_SET >= 15 ? 0.43 : 0], 3 * i); }
         m.compose(pos, q, sc).toArray(F.mats, 16 * i);
         // (people up in the stands are under a roof or a floor: less light on them, and a little cooler)
         const roof = FULLER && s.y > 2.4 ? 0.8 : 1, tn = (L.tone || 1) * roof;
@@ -2352,9 +2357,10 @@ function buildCrowd(gltf, data, pieceAt) {
     };
     F.near = make(nearGeo);
     F.far = make(farGeo);
-    F.tiny = FULLER || TINY ? make(tinyFigure(farGeo)) : null;
+    F.tiny = FULLER || TINY ? make(+CROWD_SET < 15 ? tinyFigure(farGeo) : fig.name.includes("_sit") ? farGeo.clone() : tinyFigure(nearGeo)) : null;
     if (MINI && MINI.S.crowd) F.cols = F.colsMini;
-    F.tall = 0; { const y = nearGeo.attributes.position; for (let v = 0; v < y.count; v++) F.tall = Math.max(F.tall, y.getY(v)); F.tall = Math.min(F.tall, headOf && headOf.hat.x ? headOf.hat.x + 0.13 : 1.8); }
+    F.tall = 0; { const y = nearGeo.attributes.position; for (let v = 0; v < y.count; v++) F.tall = Math.max(F.tall, y.getY(v)); F.tall = Math.min(F.tall, headOf && headOf.hat.x ? headOf.hat.x + 0.13 : 1.8);
+      if (+CROWD_SET >= 15 && headOf && !headOf.hat.x) { const pa = nearGeo.attributes.aPart; F.tall = 0; for (let v = 0; v < y.count; v++) if (Math.abs(pa.getX(v) - 4.25) < 0.1) F.tall = Math.max(F.tall, y.getY(v)); } }
     CROWD.figs.push(F);
   });
   // who stands between each racegoer and the sun (27 Dec 2026): the two who shade them most, kept as where they stand from them and how high

@@ -1,5 +1,5 @@
 # Racegoers on real bodies: clothes cut from the body itself, eased, smoothed and hung; hats and things in the hand from people_racegoers.py.
-import os, sys, math
+import os, sys, math, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else "/home/claude/fig")
 import numpy as np, bpy, bmesh
 from mathutils import Vector, Matrix
@@ -105,29 +105,29 @@ def racegoer(p):
     top = V[:13380, 1].max(); K = top / 1.748; out = []; nw = near_w(V); Wd = B.W
     for s in "LR": pass
     SHO, ELB, WRI = [{s: jh(b + "." + s) for s in "LR"} for b in ("upperarm01", "lowerarm01", "wrist")]; HIP, KNE, ANK = [{s: jh(b + "." + s) for s in "LR"} for b in ("upperleg01", "lowerleg01", "foot")]
-    ey_ = np.mean([V[i] for f in B.GROUPS['helper-l-eye'] for i in f], 0); mc = np.exp(-((np.abs(V[:, 0]) - 0.027 * K) / 0.011) ** 2 - ((V[:, 1] - (ey_[1] - 0.066 * K)) / 0.012) ** 2) * (V[:, 2] > ey_[2] - 0.03) * (np.arange(len(V)) < 13380); V[:, 1] += 0.0048 * mc; V[:, 0] += np.sign(V[:, 0]) * 0.0025 * mc      # the start of a smile
+    ey_ = np.mean([V[i] for f in B.GROUPS['helper-l-eye'] for i in f], 0); mc = np.exp(-((np.abs(V[:, 0]) - 0.027 * K) / 0.011) ** 2 - ((V[:, 1] - (ey_[1] - 0.066 * K)) / 0.012) ** 2) * (V[:, 2] > ey_[2] - 0.03) * (np.arange(len(V)) < 13380); V[:, 1] += 0.0068 * mc; V[:, 0] += np.sign(V[:, 0]) * 0.0025 * mc      # the start of a smile
     crotch = V[TI][(np.abs(V[TI][:, 0]) < 0.012) & (V[TI][:, 1] < HIP["L"][1])][:, 1].min(); waist = jh("spine04", "tail")[1]
     # ---- skin: head and neck, hands, and what a dress leaves bare
     fw = lambda A: (lambda f: min(A[i] for i in f))
     kind = p.get("outfit"); tails = kind == "morning"
     # ---- trousers
     if not lady:
-        tr, ti = sub(V, TG, lambda f: max(V[i, 1] for i in f) < waist + 0.03 and max(ARM[i] for i in f) < 0.1 and max(FOOT[i] for i in f) < 0.75, {"morning": "fig_grey", "suit": "fig_suit", "blazer": "fig_stone"}[kind]); lw = sm(0.3, 0.9, LEG[ti]) * sm(crotch + 0.03, crotch - 0.06, tr.v[:, 1]); vv = smooth(tr.v, tr.f, 8, 0.5, 1 - lw); vv += normals(vv, tr.f) * (0.008 * (1 - lw))[:, None]
+        tr, ti = sub(V, TG, lambda f: max(V[i, 1] for i in f) < waist + 0.03 and max(ARM[i] for i in f) < 0.1 and max(FOOT[i] for i in f) < 0.75, {"morning": "fig_grey", "suit": "fig_suit", "shirt": "fig_suit", "blazer": "fig_stone"}[kind]); lw = sm(0.3, 0.9, LEG[ti]) * sm(crotch + 0.03, crotch - 0.06, tr.v[:, 1]); vv = smooth(tr.v, tr.f, 8, 0.5, 1 - lw); vv += normals(vv, tr.f) * (0.008 * (1 - lw))[:, None]
         for s in "LR": vv, _ = limb(vv, lw * (vv[:, 0] * (1 if s == "L" else -1) > 0), [HIP[s] + (0, -0.05, 0), KNE[s], ANK[s] + (0, -0.01, 0.0)], [(0, 0.090 * K), (0.5, 0.082 * K), (1, 0.088 * K)], 0.007, 0.8)
         low = vv[:, 1] < ANK["L"][1] + 0.02; vv[:, 1] = np.where(low, np.maximum(vv[:, 1], 0.040), vv[:, 1]); tr.v = vv; 
-        tr = clip(tr, lambda q: (waist + 0.02 if tails else crotch + 0.02) - q[:, 1]); out.append(("trousers", tr))
+        tr = clip(tr, lambda q: (waist + 0.02 if tails or kind == "shirt" else crotch + 0.02) - q[:, 1]); out.append(("trousers", tr))
     # ---- the cloth of the upper body, sleeves and all
     side = {i: ("L" if V[i, 0] > 0 else "R") for i in TI}
     up, ids = sub(V, TG, lambda f: min(V[i, 1] for i in f) > crotch - 0.02 and max(FOOT[i] for i in f) < 0.1, "fig_frock" if lady else "fig_main")
     arm = sm(0.35, 0.95, ARM[ids]); v = up.v; hold = 1 - arm
     v = smooth(v, up.f, 10 if lady else 26, 0.5, hold); v += normals(v, up.f) * ((0.007 if lady else 0.020) * hold)[:, None]
     if not lady:                                        # shoulders squared a little, chest full, waist gently in
-        y = v[:, 1]; v[:, 0] *= 1 + 0.045 * hold * np.exp(-((y - SHO["L"][1]) / 0.05) ** 2); v[:, 1] += 0.016 * hold * sm(0.10, 0.17, np.abs(v[:, 0])) * sm(SHO["L"][1] - 0.05, SHO["L"][1] + 0.02, y)
+        y = v[:, 1]; v[:, 1] += 0.010 * hold * sm(0.10, 0.17, np.abs(v[:, 0])) * sm(SHO["L"][1] - 0.05, SHO["L"][1] + 0.02, y)
     sl = p.get("sleeve", "long")
     along = np.zeros(len(v))
     for s in "LR":
         w = arm * ((ids >= 0) & (v[:, 0] * (1 if s == "L" else -1) > 0))
-        prof = [(0, 0.057 * K), (0.18, 0.062 * K), (0.45, 0.058 * K), (0.55, 0.057 * K), (1.0, 0.043 * K)] if not lady else [(0, 0.052), (0.3, 0.050), (0.55, 0.043), (1, 0.030)]
+        prof = [(0, 0.046 * K), (0.16, 0.053 * K), (0.45, 0.052 * K), (0.55, 0.051 * K), (1.0, 0.041 * K)] if not lady else [(0, 0.052), (0.3, 0.050), (0.55, 0.043), (1, 0.030)]
         v, a = limb(v, w, [SHO[s], ELB[s], WRI[s]], prof, 0.006 if lady else 0.009, 0.8 if not lady else 0.6); along = np.where(w > 0.2, a, along)
     if not lady:
         q = tr.v; q = q[(q[:, 1] > crotch - 0.06) & (q[:, 1] < crotch + 0.08)]; hx, hz1, hz0 = np.abs(q[:, 0]).max() + 0.014, q[:, 2].max() + 0.016, q[:, 2].min() - 0.030
@@ -155,7 +155,7 @@ def racegoer(p):
         t = r / nr; yy = y0 + (hem - y0) * t; row = []
         for q, a in zip(base, ang):
             g = 1 + fl * (t ** 0.85 if lady else t) + (0.075 * t * math.cos(nf * a + p.get("seed", 0)) + 0.03 * t * math.cos((nf * 2 + 1) * a + 1.7) if nf and p.get("cut") != "pencil" else 0)
-            if lady and p.get("cut") == "pencil": g *= 1 - 0.13 * t
+            if lady and p.get("cut") == "pencil": g *= 1 - 0.03 * t
             row.append(bm.verts.new((q[0] * g, yy + (0.012 * t * math.cos(nf * a) if nf else 0), cen[2] + (q[2] - cen[2]) * g * (1.0 if not lady else 1.0 + 0.10 * t))))
         for k in range(len(lp)):
             j = (k + 1) % len(lp); am = (ang[k] + ang[j]) / 2 if abs(ang[k] - ang[j]) < 3 else math.pi
@@ -178,6 +178,7 @@ def racegoer(p):
             wc = clip(clip(Mesh(coat.v - normals(coat.v, coat.f) * 0.005, coat.f, "fig_trim"), lambda q: np.where(np.abs(q[:, 0]) < 0.19, q[:, 1] - (waist - 0.045 - 0.10 * np.maximum(0.06 - np.abs(q[:, 0]), 0)), -1.0)), lambda q: np.minimum(yb + 0.03 - q[:, 1], q[:, 2] - zo)); wc.w = nw(wc.v); out.append(("waistcoat", wc))
             th = lambda y: 0.02 + 2.15 * np.clip((yb - y) / (yb - 0.50), 0, 1) ** 0.62      # a morning coat curves away from its one button to the tails
             coat = clip(coat, lambda q: np.where(q[:, 1] > yb, 1.0, np.abs(np.arctan2(q[:, 0], q[:, 2] - zo)) - th(q[:, 1])))
+    if kind == "shirt": coat.m = ["fig_shirt"] * len(coat.m); coat = clip(coat, lambda q: q[:, 1] - (waist - 0.035))
     coat.w = nw(coat.v)
     drop = sm(hem0 + 0.02, hem0 - 0.10, coat.v[:, 1])    # below the hips cloth follows both thighs, and past the knee the shins
     if (lady or not tails) :
@@ -192,11 +193,11 @@ def racegoer(p):
     F = Fig(18)
     if not lady:
         tube(F, [(*front(0, vt - 0.03, 0.006), 0.017, 0.010), (*front(0, vt - 0.055, 0.007), 0.013, 0.008), (*front(0, (vt + vb) / 2, 0.006), 0.024, 0.006), (*front(0, vb + 0.02, 0.003), 0.027, 0.005)], 6, "fig_grey" if tails else "fig_trim", per=2)
-        for sx in (-1, 1):
+        for sx in (() if kind == "shirt" else (-1, 1)):
             e = lambda t, o: front(sx * (vw * (1 - t) + 0.012), vt + (vb - vt) * t, o)
             tube(F, [(*e(0.09, 0.004), 0.010, 0.004), (*e(0.24, 0.007), 0.026, 0.005), (*e(0.42, 0.008), 0.030, 0.006), (*e(0.7, 0.007), 0.020, 0.006), (*e(1.0, 0.004), 0.008, 0.005)], 6, "fig_main", per=2)
-        F.egg(front(0.085, vt - 0.13, 0.010), 0.016, 0.012, 0.016, 7, 3, "fig_trim" if not tails else "fig_shirt")
-        if not tails: [F.egg(front(0.0, vb - 0.02 - 0.09 * k, 0.004), 0.008, 0.005, 0.008, 6, 2, "fig_shoe") for k in range(2)]
+        if kind != "shirt": F.egg(front(0.085, vt - 0.13, 0.010), 0.016, 0.012, 0.016, 7, 3, "fig_trim" if not tails else "fig_shirt")
+        if kind == "suit" or kind == "blazer": [F.egg(front(0.0, vb - 0.02 - 0.09 * k, 0.004), 0.008, 0.005, 0.008, 6, 2, "fig_shoe") for k in range(2)]
     else:
         by = waist + 0.005; q = [(0.0, 0, 0)]
     if F.bm.faces:
@@ -218,10 +219,16 @@ def racegoer(p):
         if c[1] > neckY - (0.12 if lady and p.get("neck", "open") == "open" else 0.0) and a < 0.4 and abs(c[0]) < 0.19: return True
         if h > 0.35: return True
         if lady and a >= 0.4 and sl != "long": return True
-        return lady and g > 0.5 and c[1] > 0.045 and c[2] < ANK['L'][2] + 0.05 and c[1] < hem + 0.10
-    sk, si = sub(V, BODY, bare, "fig_skin")
+        return lady and g > 0.5 and c[1] > 0.045 and c[2] < ANK['L'][2] + 0.05 and c[1] < hem + (0.10 if p.get('cut') != 'pencil' else 0.015)
+    zc = (lambda q: (q[:, 2].max() + q[:, 2].min()) / 2)(V[:13380][(HEAD[:13380] > 0.5) & (V[:13380, 1] > jh("head")[1] - 0.10)])
+    hairy = lambda f: min(HEAD[i] for i in f) > 0.3 and (lambda c: c[1] > top - np.interp((c[2] - zc) / 0.10, [-1, -0.35, 0.05, 0.35, 0.62, 1], [0.215 if lady else 0.185, 0.19 if lady else 0.165, 0.135 if lady else 0.120, 0.082, 0.060, 0.045]) * K)(np.mean([V[i] for i in f], 0))
+    hf = [tuple(f) for f in BODY if hairy(f)]; ec = {}
+    for f in hf:
+        for k in range(len(f)): e = tuple(sorted((f[k], f[(k + 1) % len(f)]))); ec[e] = ec.get(e, 0) + 1
+    ev = {i for e, c in ec.items() if c == 1 for i in e}; core = {f for f in hf if not any(i in ev for i in f)}      # (no scalp under the hair, or it shows through on the lighter figures)
+    sk, si = sub(V, BODY, lambda f: bare(f) and tuple(f) not in core, "fig_skin")
     if lady and p.get("neck", "open") == "open":
-        inn = np.sqrt((sk.v[:, 0] / (SHO["L"][0] - 0.020)) ** 2 + ((sk.v[:, 1] - (neckY + 0.03)) / 0.135 * np.where(sk.v[:, 2] > 0, 1, 1.5)) ** 2); near_ = (sk.v[:, 1] < neckY + 0.02) & (np.abs(sk.v[:, 0]) < SHO["L"][0] + 0.03) & (sk.v[:, 1] > neckY - 0.20) & (ARM[si] < 0.5); tuck = near_ * sm(0.90, 1.05, inn); sk.v = sk.v - normals(sk.v, sk.f) * (0.022 * tuck)[:, None]
+        inn = np.sqrt((sk.v[:, 0] / (SHO["L"][0] - 0.020)) ** 2 + ((sk.v[:, 1] - (neckY + 0.03)) / 0.135 * np.where(sk.v[:, 2] > 0, 1, 1.5)) ** 2); near_ = (sk.v[:, 1] < neckY + 0.02) & (np.abs(sk.v[:, 0]) < SHO["L"][0] + 0.03) & (sk.v[:, 1] > neckY - 0.20) & (ARM[si] < 0.5); tuck = near_ * sm(0.98, 1.09, inn); sk.v = sk.v - normals(sk.v, sk.f) * (0.014 * tuck)[:, None]
     hi = (HEAD[si] > 0.5) & (V[si][:, 1] > jh("head")[1] - 0.10)
     # (inside the mouth and behind the eyes: nobody sees it)
     bb = BVHTree.FromPolygons([Vector(q) for q in sk.v], sk.f); nn = normals(sk.v, sk.f); kf = []
@@ -246,6 +253,7 @@ def racegoer(p):
     cy = np.array([np.mean([sk.v[i] for i in f], 0) for f in sk.f]); which = np.where(cy[:, 1] > neckY + 0.02, "face", np.where(np.abs(cy[:, 0]) > SHO["L"][0] * 1.02, "hand", "limb"))
     for n in ("face", "hand", "limb"):
         ix = [k for k in range(len(sk.f)) if which[k] == n]
+        if n == "limb": ix += [k for k in range(len(sk.f)) if which[k] == "face" and cy[k, 1] < neckY + 0.055]      # (lapped over the neck, so no seam opens where the two are lightened apart)
         for sd in ((-1, 1) if n == "hand" else (0,)):
             fs = [sk.f[k] for k in ix if sd * cy[k][0] >= 0 or sd == 0]; ms = [sk.m[k] for k in ix if sd * cy[k][0] >= 0 or sd == 0]
             if fs: out.append((n, Mesh(sk.v, fs, ms, sk.w)))
@@ -256,7 +264,7 @@ def racegoer(p):
         tube(F, [(*fr(sx * (EY[0] - 0.017), EY[1] + 0.0185, 0.0008), 0.0032, 0.0022), (*fr(sx * EY[0], EY[1] + 0.0225, 0.0010), 0.0036, 0.0024), (*fr(sx * (EY[0] + 0.020), EY[1] + 0.0180, 0.0005), 0.0020, 0.0016)], 4, "fig_hair", per=2, ref=(0, 0, 1))
     if p.get("tache"): tube(F, [(*fr(-0.026, EY[1] - 0.056 * K, 0.002), 0.004, 0.004), (*fr(0, EY[1] - 0.050 * K, 0.003), 0.007, 0.005), (*fr(0.026, EY[1] - 0.056 * K, 0.002), 0.004, 0.004)], 5, "fig_hair", per=2, ref=(0, 0, 1))
     # ---- hair: grown from the scalp, with a hairline of its own
-    hairv, hh = sub(V, BODY, lambda f: min(HEAD[i] for i in f) > 0.3 and (lambda c: c[1] > top - np.interp((c[2] - zc) / 0.10, [-1, -0.35, 0.05, 0.35, 0.62, 1], [0.215 if lady else 0.185, 0.19 if lady else 0.165, 0.135 if lady else 0.120, 0.082, 0.060, 0.045]) * K)(np.mean([V[i] for i in f], 0)), "fig_hair_h")
+    hairv, hh = sub(V, BODY, hairy, "fig_hair_h")
     edge = np.zeros(len(hh)); cnt = {}
     for f in hairv.f:
         for k in range(len(f)): e = tuple(sorted((f[k], f[(k + 1) % len(f)]))); cnt[e] = cnt.get(e, 0) + 1
@@ -268,6 +276,10 @@ def racegoer(p):
     if hr == "bob":
         for sx in (-1, 1): F.egg((sx * 0.070, zc - 0.025, top - 0.165 * K), 0.018, 0.050, 0.052, 10, 5, "fig_hair")
         F.egg((0, zc - 0.075, top - 0.175 * K), 0.068, 0.032, 0.050, 12, 5, "fig_hair")
+    if hr == "long": tube(F, [(0, zc - 0.060, top - 0.13 * K, 0.070, 0.036), (0, zc - 0.082, top - 0.20 * K, 0.070, 0.032), (0, zc - 0.085, top - 0.27 * K, 0.066, 0.026), (0, zc - 0.090, top - 0.335 * K, 0.050, 0.016)], 9, "fig_hair", per=2, ref=(0, 1, 0))
+    if p.get("beard"): bx = V[si][hi]; F.egg((0, EY[2] - 0.012, EY[1] - 0.105 * K), 0.040, 0.030, 0.026, 9, 4, "fig_hair")
+    if "binos" in p.get("hold", {}).values():
+        for sx in (-1, 1): tube(F, [(sx * 0.031, EY[2] + 0.022, EY[1], 0.016, 0.016), (sx * 0.033, EY[2] + 0.06, EY[1], 0.019, 0.019), (sx * 0.036, EY[2] + 0.11, EY[1] + 0.002, 0.025, 0.025)], 7, "fig_shoe", per=1, ref=(0, 0, 1))
     if p["hat"] != "none":
         
         F.push(Matrix.Translation((0, zc - 0.006, 0)) @ Matrix.Diagonal((1.06 * K, 1.24 * K, 1.0, 1.0))); hat2(F, p["hat"], hz, 22, var=p, lady=lady); F.pop()
@@ -276,7 +288,12 @@ def racegoer(p):
     dirs, turns = dict(p.get("dirs", {})), {**curl(J, "L", p.get("curlL", 0.30)), **curl(J, "R", p.get("curlR", 0.30)), **{k: B.rot(*v) for k, v in p.get("turns", {}).items()}}
     P = B.Pose(V, dirs, turns); low = min(P.at("foot." + s, "tail")[1] - jh("foot." + s, "tail")[1] for s in "LR")
     res = []
-    for n, m in out: res.append((n, Mesh(P(m.v, m.w), m.f, m.m)))
+    mv = p.get("moves", {}); AB = {s: [B.BI[b] for b in B.BONES if B.re.match(r"(upperarm|lowerarm|wrist|finger|metacarpal).*\." + s, b)] for s in "LR"}
+    for n, m in out:
+        for s, x in mv.items():
+            if n in ("coat", "hand", "limb") and m.w is not None:
+                aw = m.w[:, AB[s]].sum(1); sel = [np.mean(aw[list(f)]) > 0.6 for f in m.f]; m.m = [(q + x if k and not q.endswith(("_h", "_cl", "_cr", "_w")) else q) for q, k in zip(m.m, sel)]
+        res.append((n, Mesh(P(m.v, m.w), m.f, m.m)))
     c = P.at("head"); off = np.array([P.at("head")[0], low, P.at("head")[2] - 0.02]) if not p.get("sit") else np.array([P.at("head")[0], low, 0])
     for _, m in res: m.v = m.v - off
     hands = {s: (P.at("finger3-1." + s) - off, P.at("wrist." + s) - off) for s in "LR"}
@@ -284,15 +301,18 @@ def racegoer(p):
     for sd, what in p.get("hold", {}).items():
         a, w = hands[sd]; d = (a - w) / np.linalg.norm(a - w); c = a + d * 0.045
         if what == "card": F.push(Matrix.Translation((c[0], c[2] + 0.015, c[1] + 0.055)) @ Matrix.Rotation(-0.55, 4, "X") @ Matrix.Rotation(0.12, 4, "Y")); F.lathe([(-0.10, 0.072, 0.003), (-0.098, 0.074, 0.005), (0.098, 0.074, 0.005), (0.10, 0.072, 0.003)], 4, "fig_shirt", phase=0.5); F.pop()
+        if what == "hat": F.push(Matrix.Translation((c[0], c[2], c[1] + 0.02)) @ Matrix.Rotation(0.5, 4, "X") @ Matrix.Rotation(-0.35, 4, "Y") @ Matrix.Diagonal((1.0, 1.15, 1.0, 1.0))); hat2(F, "top", 0.0, 18, var={}, lady=False); F.pop()
+        if what == "wcard": F.push(Matrix.Translation((c[0], c[2], c[1] + 0.05)) @ Matrix.Rotation(-0.25, 4, "X") @ Matrix.Rotation(0.35, 4, "Z")); F.lathe([(-0.09, 0.056, 0.003), (-0.088, 0.058, 0.005), (0.088, 0.058, 0.005), (0.09, 0.056, 0.003)], 4, "fig_shirt", phase=0.5); F.pop()
+        if what == "glass": F.lathe([(c[1] - 0.05, 0, 0, c[0], c[2] + 0.012), (c[1] - 0.048, 0.024, 0.024, c[0], c[2] + 0.012), (c[1] - 0.042, 0.005, 0.005, c[0], c[2] + 0.012), (c[1] + 0.035, 0.005, 0.005, c[0], c[2] + 0.012), (c[1] + 0.05, 0.022, 0.022, c[0], c[2] + 0.012), (c[1] + 0.13, 0.027, 0.027, c[0], c[2] + 0.012), (c[1] + 0.131, 0, 0, c[0], c[2] + 0.012)], 7, "fig_shirt")
         if what == "bag":
             c = w + d * 0.02; F.push(Matrix.Translation((c[0], c[2], c[1]))); tube(F, [(-0.055, 0, -0.17, 0.005, 0.005), (-0.035, 0, -0.05, 0.005, 0.005), (0, 0, 0.005, 0.005, 0.005), (0.035, 0, -0.05, 0.005, 0.005), (0.055, 0, -0.17, 0.005, 0.005)], 4, "fig_trim", per=2); tube(F, [(-0.088, 0, -0.225, 0.050, 0.018), (-0.075, 0, -0.225, 0.062, 0.028), (0.075, 0, -0.225, 0.062, 0.028), (0.088, 0, -0.225, 0.050, 0.018)], 8, "fig_trim", per=1, ref=(0, 1, 0)); F.pop()
-    if F.bm.faces: res.append(("trim", fig_mesh(F)))
+        if F.bm.faces: x = fig_mesh(F); x.m = [re.sub("_h$", "", q) + mv.get(sd, "") for q in x.m]; res.append(("held", x)); F = Fig(8)
     return res, hands, P, off
 
-def to_object(res, name, col=None):
+def to_object(res, name, col=None, game=False):      # game: facing +y in Blender, as the race view expects
     me = bpy.data.meshes.new(name); vs, fs, ms = [], [], []
     for _, m in res:
-        o = len(vs); vs += [(q[0], -q[2], q[1]) for q in m.v]; fs += [[i + o for i in f] for f in m.f]; ms += m.m      # Blender: z up, facing -y
+        o = len(vs); vs += [(-q[0], q[2], q[1]) if game else (q[0], -q[2], q[1]) for q in m.v]; fs += [[i + o for i in f] for f in m.f]; ms += m.m      # Blender: z up, facing -y
     me.from_pydata(vs, [], fs); used = sorted(set(ms), key=MATS.index)
     for u in used:
         q = MAT[u]; k = next((k for k in (col or {}) if u.startswith(k)), None)
@@ -301,8 +321,8 @@ def to_object(res, name, col=None):
     me.polygons.foreach_set("material_index", [used.index(q) for q in ms]); me.polygons.foreach_set("use_smooth", [True] * len(fs)); me.update()
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); return ob
 
-BUDGET = {"near": {"coat": 1000, "trim": 330, "belt": 90, "collar": 70, "trousers": 380, "shoe": 90, "face": 1000, "hand": 280, "limb": 300, "waistcoat": 90, "hair": 200, "head": 640},
-          "far": {"coat": 250, "trim": 44, "belt": 40, "collar": 16, "trousers": 90, "shoe": 14, "face": 90, "hand": 26, "limb": 50, "waistcoat": 16, "hair": 30, "head": 110}}
+BUDGET = {"near": {"coat": 1000, "trim": 330, "belt": 90, "collar": 70, "trousers": 380, "shoe": 90, "face": 1000, "hand": 280, "limb": 300, "waistcoat": 90, "hair": 200, "head": 640, "held": 190},
+          "far": {"coat": 185, "trim": 30, "belt": 24, "collar": 14, "trousers": 56, "shoe": 12, "face": 76, "hand": 20, "limb": 36, "waistcoat": 12, "hair": 46, "head": 84, "held": 18}}
 def lighten(res, level):                                # each part brought down to what the race view can carry
     out = []
     for n, m in res:
