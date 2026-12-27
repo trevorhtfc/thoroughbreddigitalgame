@@ -272,7 +272,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
       ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
     return { p, a, ix }; };
   const group = new THREE.Group(); group.name = "sf_grass";
-  const rings = PH.LEAST ? [[4.6, 0.12, 5, 0.08, 0.0050, 0, 5.6]] : PH.LITE ? [[4.6, 0.10, 5, 0.070, 0.0042, 0, 5.6], [13.5, 0.20, 6, 0.14, 0.0100, 4.8, 16.5], [32, 0.52, 6, 0.34, 0.026, 14, 39]]      // (lighter: a third of the blades, each a little broader)
+  const rings = PH.LEAST || q.get("fewblades") === "1" ? [[4.6, 0.12, 5, 0.08, 0.0050, 0, 5.6]] : PH.LITE ? [[4.6, 0.10, 5, 0.070, 0.0042, 0, 5.6], [13.5, 0.20, 6, 0.14, 0.0100, 4.8, 16.5], [32, 0.52, 6, 0.34, 0.026, 14, 39]]      // (lighter: a third of the blades, each a little broader)
     : [[5.5, 0.085, 6, 0.060, 0.0032, 0, 6.6], [17.3, 0.145, 8, 0.10, 0.0060, 5.6, 21], [46, 0.36, 8, 0.24, 0.016, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
   rings.forEach(([R, gap, nb, spread, bw, from, to], ri) => {
     const T = tuft(nb, spread, 77 + ri), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(T.a, 4)); g.setIndex(T.ix);
@@ -351,7 +351,7 @@ export function frame(sun) {
 let POST = null; const _sz = new THREE.Vector2();
 function post(renderer) {
   const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type); depth.format = THREE.DepthStencilFormat;
-  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: PH.LEAST ? 0 : PH.LITE ? 2 : 4, depthBuffer: true, stencilBuffer: true, depthTexture: depth });
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: num("msaa", PH.LITE ? 0 : 4), depthBuffer: true, stencilBuffer: true, depthTexture: depth });
   rt.isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace;      // (drawn exactly as to the screen: the view's own tone and grade)
   const ao = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false });
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.PlaneGeometry(2, 2), vs = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
