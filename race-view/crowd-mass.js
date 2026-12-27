@@ -47,11 +47,14 @@ export function gather(spots, { loose, ok, lift }) {
   return knots;
 }
 
+const COLOUR = Math.max(0, Math.min(2, +(new URLSearchParams(location.search).get("colour") ?? 1)));      // (see dress)
 // ---- who stands where ---- (set 15, by number: 0-3 top hats, 4-7 other gentlemen, 8-15 ladies, 16-21 seated, 22-26 nobody's hat)
 // From his photograph of Ascot (27 Dec): the top hats are together in one enclosure, on the stands' side; elsewhere most men are bare-headed
 const SEATED = [[16, 0.9], [17, 0.7], [18, 1.9], [19, 1.0], [20, 0.7], [21, 1.4]];
 const REST = [[4, 0.45], [5, 0.25], [6, 0.18], [7, 1.0], [8, 0.8], [9, 0.8], [10, 0.9], [11, 0.4], [12, 0.45], [13, 0.22], [14, 0.8], [15, 0.6], [22, 2.3], [23, 1.9], [24, 1.8], [25, 1.5], [26, 1.4]];
-const mix = (l) => { const t = l.reduce((a, b) => a + b[1], 0); return (r) => { r *= t; for (const [k, w] of l) { if ((r -= w) < 0) return k; } return l[0][0]; }; };
+// (packed this tight it is hats and shoulders that show, so the colour comes from more ladies, and more of them in hats)
+const HATTED = new Set([8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]), more = (l) => l.map(([k, w]) => [k, w * (HATTED.has(k) ? [1, 1.7, 2.6][COLOUR] : k > 24 ? [1, 1.1, 1.2][COLOUR] : 1)]);
+const mix = (q) => { const l = more(q), t = l.reduce((a, b) => a + b[1], 0); return (r) => { r *= t; for (const [k, w] of l) { if ((r -= w) < 0) return k; } return l[0][0]; }; };
 const SMART = mix([[0, 3.4], [1, 2.6], [2, 0.9], [3, 0.25], ...REST.map(([k, w]) => [k, w * 0.62])]), GENERAL = mix([[0, 0.7], [1, 0.5], [2, 0.2], [3, 0.05], ...REST]), PLAIN = mix([[0, 0.06], ...REST]), SIT = mix(SEATED), SITPLAIN = mix(SEATED.slice(1));
 const W = dice(977);
 export const who = (s, formal) => { const r = W(); return s.seated ? (formal ? SIT : SITPLAIN)(r) : !formal ? PLAIN(r) : s.z > 0 ? SMART(r) : GENERAL(r); };
@@ -70,16 +73,26 @@ const HAIR = bag([[5, ["#1a1412", "#241a15", "#2e2119"]], [3, ["#3d2a1d", "#4a33
 const LHAT = bag([[4, ["#efe7d6", "#e4d7bb", "#f6f2ea", "#1a1a1e"]], [3, ["#d9c69c", "#26304c", "#e6bfc0", "#c3d3dd"]], [1, VIVID]]);
 const mixHex = (a, b, t) => { const n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), p = n(a), q = n(b); return "#" + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
 const R = dice(1207), pick = (a) => a[Math.floor(R() * a.length)];
+// Owner, 27 Dec, 23:05: "could we bring back some of the old colour back into the crowd but with the new people". So a share of everyone wears the
+// colours the crowd had before (SKN in final-furlong.html), most of all the ladies; the dark suits and the shade between people stay.
+// &colour=0 as in his photograph, 1 some of the old colour, 2 most of it
+const SHARE = { lady: [0, 0.72, 0.94][COLOUR], suit: [0, 0.16, 0.30][COLOUR], tails: [0, 0.12, 0.25][COLOUR] };const OLD = {
+  frock: ["#eeb0bd", "#f2d782", "#8fc3e0", "#a5d6bb", "#b99fdc", "#ec8f78", "#dc5f78", "#5f9fc8", "#3f6fa8", "#eebf5c", "#c8574d", "#7fbd9c", "#9a78c6", "#2f7f7a", "#4a78b4", "#a83e54", "#e58fb0"],
+  hat: ["#fbf3e4", "#f29bb0", "#f7d66e", "#86c4e6", "#e8587a", "#b795e2", "#f2865f", "#8fd4b0", "#ffffff", "#3f6fa8", "#d8404a"],
+  trim: ["#e8748a", "#fbf6ec", "#7fb6d9", "#f4cf7a", "#b494d6", "#d96f63", "#9ccfb4", "#f3c3cc"],
+  suit: ["#cdb98e", "#7d8fa8", "#3b5a8c", "#6f7d62", "#46705a", "#6d86a8", "#3f6187", "#8c4650"],
+  tails: ["#96979a", "#787a80", "#a5a5a4", "#515766"] };
 export function dress(lady, top) {
-  const hair = pick(lady ? LHAIR : HAIR);
-  if (!lady) return top ? { hair, clothes: pick(TAILS), hat: pick(TOPPER), trim: pick(VEST), jacket: 0 } : { hair, clothes: pick(SUIT), hat: pick(HATG), trim: pick(TIE), jacket: 0 };
-  // dressed as a set: hat, belt and bag chosen to go with the dress; nearly half wear a short jacket over it
-  const c = pick(FROCK), m = R(), hat = m < 0.38 ? mixHex(c, "#f3ecdf", 0.28) : pick(LHAT), trim = m < 0.6 ? hat : pick(["#efe7d6", "#1f2026", "#2a3654", "#d8202c", "#e0246e", "#cdb48a"]);
-  return { hair, clothes: c, hat, trim, jacket: R() < 0.46 ? 1 + Math.floor(R() * 6) : 0 };
+  const hair = pick(lady ? LHAIR : HAIR), old = R() < (lady ? SHARE.lady : top ? SHARE.tails : SHARE.suit);
+  if (!lady) return top ? { hair, clothes: pick(old ? OLD.tails : TAILS), hat: pick(TOPPER), trim: pick(VEST), jacket: 0 } : { hair, clothes: pick(old ? OLD.suit : SUIT), hat: pick(HATG), trim: pick(TIE), jacket: 0 };
+  // dressed as a set: hat, belt and bag chosen to go with the dress; nearly half wear a short jacket over it (fewer over the bright ones, or it hides them)
+  const c = pick(old ? OLD.frock : FROCK), m = R(), hat = m < (old ? 0.5 : 0.38) ? mixHex(c, "#f3ecdf", old ? 0.08 : 0.28) : pick(old ? OLD.hat : LHAT), trim = m < 0.6 ? hat : pick(old ? OLD.trim : ["#efe7d6", "#1f2026", "#2a3654", "#d8202c", "#e0246e", "#cdb48a"]);
+  return { hair, clothes: c, hat, trim, jacket: R() < (old ? 0.18 : 0.46) ? 1 + Math.floor(R() * 6) : 0 };
 }
 
 // ---- how the light falls on them ---- (vSfM: x how hemmed in, y which jacket, z how much lower they sit)
 export const JACKET = `if (vSfM.y > 0.5 && (frock > 0.5 || sp < 0.5)) { float jk = floor(vSfM.y + 0.5), je = 0.006 + px, hem = 0.98 + 0.05 * fract(vUpSeed * 13.7);
       vec3 jc = jk < 1.5 ? vec3(0.76, 0.70, 0.59) : jk < 2.5 ? vec3(0.030, 0.042, 0.085) : jk < 3.5 ? vec3(0.018, 0.018, 0.021) : jk < 4.5 ? vec3(0.42, 0.36, 0.27) : jk < 5.5 ? c * 0.42 : mix(c, vec3(0.80, 0.76, 0.68), 0.6);
       float jy = vUpO.y + vSfM.z, open = smoothstep(-je, je, abs(vUpO.x) - 0.018 - max(0.0, jy - 1.12) * 0.16) + step(0.0, vUpO.z); c = mix(c, jc, smoothstep(-je, je, jy - hem) * min(open, 1.0)); }`;
-export const HEMMED = `{ float dn = vSfM.x, y = vUpO.y + vSfM.z; c *= mix(1.0, mix(0.20, 1.0, smoothstep(0.45, 1.40, y)), 0.90 * dn); c *= mix(1.0, 0.90, dn * (1.0 - skin)); c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.95), skin * 0.20); }`;
+const LIFT = ["0.0", "0.16", "0.22"][COLOUR];      // (light falls a little further down a bright dress)
+export const HEMMED = `{ float dn = vSfM.x, y = vUpO.y + vSfM.z; c *= mix(1.0, mix(0.20, 1.0, smoothstep(0.45 - ${LIFT} * frock, 1.40 - ${LIFT} * frock, y)), 0.90 * dn); c *= mix(1.0, 0.90, dn * (1.0 - skin) * (1.0 - ${COLOUR ? "0.8 * frock" : "0.0"})); ${COLOUR ? "if (frock > 0.5 || hat > 0.5) c = max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, " + [1, 1.18, 1.30][COLOUR].toFixed(2) + "), 0.0);" : ""} c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.95), skin * 0.20); }`;
