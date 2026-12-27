@@ -35,11 +35,11 @@ export const TURF_HEAD = `uniform float sfK; ${D(12) ? "uniform sampler2D sfDust
     f += (vec2(h2, h3) - 0.5) * 0.42; vec2 m = f / vec2(1.35, 1.9); float an = (h3 - 0.5) * 0.7; m = mat2(cos(an), -sin(an), sin(an), cos(an)) * m; float r = length(m * vec2(0.85, 1.0));
     float cup = 1.0 - smoothstep(0.055, 0.085, r), ringA = smoothstep(0.052, 0.068, r) * (1.0 - smoothstep(0.080, 0.105, r)) * smoothstep(-0.05, 0.04, m.x); float on = step(1.0 - amount, h1); return vec2(cup, ringA) * on; }`;
 // the winning line: a lane mown a shade paler straight across the course, and down the middle of it a clean painted white line, on the grass
-// itself, so the blades carry the paint, it breaks up a little and the hooves scuff it (it was a wide soft smear laid over the turf)
+// itself (thin and worn: the owner, 27 Dec, on a whiter one: "the strip is a bit too intense"), so the blades carry the paint, it breaks up a little and the hooves scuff it (it was a wide soft smear laid over the turf)
 const LINE = !D(12) ? "" : `for (int i = 0; i < 3; i++) { vec4 L = sfLine[i]; vec2 q = w - L.xy; float al = dot(q, L.zw), x = abs(dot(q, vec2(-L.w, L.z))); if (al < -0.3 || al > sfLineL + 0.3 || x > 1.5) continue;
-      float px = max(gd * sfK * 1.2, 0.006), j = (sfT(w, 2.7, gd).r - 0.5) * 0.07, lane = 1.0 - smoothstep(1.05 - px, 1.05 + px, x + j), ln = 1.0 - smoothstep(0.21 - px, 0.21 + px, x + j * 0.5);
-      c *= mix(vec3(1.0), vec3(1.34, 1.27, 1.14), lane); float cov = ln * (0.62 + 0.42 * smoothstep(0.30, 0.60, sfT(w, 1.9, gd).r)) * (1.0 - 0.45 * clamp(SFWR, 0.0, 1.0) * smoothstep(0.50, 0.66, sfT(w + 11.0, 0.8, gd).r));
-      c = mix(c, vec3(0.90, 0.93, 0.88) * (0.72 + 0.52 * sfT(w, 3.1, gd).r), clamp(cov, 0.0, 0.95)); }`;
+      float px = max(gd * sfK * 1.2, 0.006), j = (sfT(w, 2.7, gd).r - 0.5) * 0.07, lane = 1.0 - smoothstep(1.05 - px, 1.05 + px, x + j), ln = 1.0 - smoothstep(0.16 - px, 0.16 + px, x + j * 0.5);
+      c *= mix(vec3(1.0), vec3(1.22, 1.18, 1.08), lane); float cov = ln * (0.40 + 0.36 * smoothstep(0.30, 0.60, sfT(w, 1.9, gd).r)) * (1.0 - 0.45 * clamp(SFWR, 0.0, 1.0) * smoothstep(0.50, 0.66, sfT(w + 11.0, 0.8, gd).r));
+      c = mix(c, vec3(0.70, 0.74, 0.62) * (0.72 + 0.52 * sfT(w, 3.1, gd).r), clamp(cov, 0.0, 0.95)); }`;
 const FEET = !D(12) ? "" : `{ vec2 du = (w - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) c *= 1.0 - ${PH.WET ? "0.62" : "0.30"} * texture2D(sfDust, du).b; }`;
 // for a blade of grass in the lighter version: the ground's broad colour only
 export const TURFB = !LT ? null : `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r; vec3 g0 = diffuseColor.rgb, c = g0; c *= mix(vec3(0.70, 0.78, 0.66), vec3(1.13, 1.10, 0.98), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)); ${LINE} ${FEET} diffuseColor.rgb = mix(g0, c, onG); }`;

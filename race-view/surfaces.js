@@ -131,10 +131,12 @@ const SHINE = {
     vec3 sk = mix(vec3(0.72, 0.80, 0.86), vec3(0.20, 0.40, 0.66), smoothstep(0.02, 0.6, gr.y)); sk = mix(sk, vec3(1.0, 0.95, 0.88), cl * smoothstep(0.0, 0.2, gr.y)); vec3 ld = mix(vec3(0.16, 0.24, 0.09), vec3(0.10, 0.15, 0.07), texture2D(sfTex, gr.xz * 1.7).r); sfMir = mix(ld, sk, smoothstep(-0.03, 0.05, gr.y)) * (0.40 + 0.60 * pow(1.0 - abs(dot(gv, sfNrm)), 2.0)); c *= 0.35; sfRough = 0.08; sfSpec = 0.04; }` : `sfSpec = 0.14;`,
 };
 // the crowd: cloth cut to a body, in each figure's own space (vUpO), with its own weave: plain, herringbone, check, stripe
+export const TOUCH = DP.DEEP >= 12 && q.get("touch") !== "0";
 const CROWD = `
   { vec3 c = diffuseColor.rgb; float px = length(fwidth(vUpO)); vec2 u = vec2(abs(vUpO.z) > abs(vUpO.x) ? vUpO.x : vUpO.z, vUpO.y);
     float sp = floor(vSfPart + 0.4), coat = step(sp, 0.5) + step(8.5, sp) * step(sp, 9.5) + step(6.5, sp) * step(sp, 7.5), frock = step(10.5, sp), hat = step(1.5, sp) * step(sp, 2.5), skin = step(0.5, sp) * step(sp, 1.5);
-    float cloth = coat + frock, fold = sfFold(vUpO); c *= mix(1.0, 0.88 + 0.24 * fold, cloth);
+    float cloth = coat + frock, fold = sfFold(vUpO); c *= mix(1.0, mix(0.95 + 0.10 * fold, 0.90 + 0.20 * fold, frock), cloth);
+    if (frock > 0.5) c *= 1.0 + 0.13 * sin(atan(vUpO.x, vUpO.z) * 9.0 + vUpSeed * 40.0) * smoothstep(1.0, 0.45, vUpO.y);      // skirts hang in soft folds
     float fine = 1.0 - smoothstep(0.003, 0.010, px), mid = 1.0 - smoothstep(0.010, 0.030, px), pick = fract(vUpSeed * 7.31);
     // coats: plain, herringbone, check, pinstripe
     float her = abs(fract(u.y * 30.0 + abs(fract(u.x * 14.0) - 0.5) * 2.0) - 0.5) * 2.0, chk = max(sfLine(u.x, 0.07, 0.008, px), sfLine(u.y, 0.07, 0.008, px)), pin = sfLine(u.x, 0.03, 0.0025, px);
@@ -148,7 +150,19 @@ const CROWD = `
       c = pick < 0.16 ? mix(c, dot(c, vec3(0.333)) > 0.55 ? deep : white, spot * mid) : pick < 0.42 ? mix(c, petal, 0.85 * fl * mid * step(0.2, r1)) : pick < 0.52 ? mix(c, white, 0.55 * st * mid) : c; }
     c *= 1.0 + (texture2D(sfTex, u * 7.0).b - 0.5) * 0.10 * (cloth + hat) * fine;
     c = mix(c, c * vec3(1.06, 0.92, 0.87), skin * 0.45 * smoothstep(0.35, 0.7, textureLod(sfTex, vUpO.xy * 3.0 + vUpSeed, 2.0).r));
-    diffuseColor.rgb = c; sfRough = cloth > 0.5 ? 0.90 : hat > 0.5 ? 0.62 : 0.60; sfSpec = hat > 0.5 ? 0.035 : cloth > 0.5 ? 0.012 : 0.022; }`;
+    /*FACE*/
+    diffuseColor.rgb = c; sfRough = cloth > 0.5 ? (frock > 0.5 && pick > 0.72 ? 0.46 : 0.90) : hat > 0.5 ? 0.48 : 0.60; sfSpec = hat > 0.5 ? 0.045 : cloth > 0.5 ? (frock > 0.5 && pick > 0.72 ? 0.045 : 0.012) : 0.022; }`;
+// shade on the people themselves: whoever stands between them and the sun, and their own hat brim over the face
+const OTHERS = `
+  float sfNeighbour(vec3 o) { vec2 a = normalize(upSun.xz), v = o.xz - vUpP.xz; float al = dot(v, a); if (al < 0.10 || al > 6.0) return 1.0; float la = abs(v.x * a.y - v.y * a.x), y = vUpP.y + al * upSun.y / length(upSun.xz) - (o.y - 1.80), s = 0.025 + 0.055 * al;      // y: how high up them this ray passes
+    float hw = y < 1.30 ? 0.22 : mix(0.22, 0.13, smoothstep(1.30, 1.50, y)); return 1.0 - (1.0 - smoothstep(hw - s, hw + s, la)) * (1.0 - smoothstep(1.80 - s, 1.80 + s, y)); }
+  float sfBrim() { if (sfHat.y < 0.05 || vUpO.y > sfHat.x - 0.004 || vUpO.y < sfHat.x - 0.62) return 1.0; float t = (sfHat.x - vUpO.y) / max(vSunO.y, 0.08); vec2 h = vUpO.xz + vSunO.xz * t - sfHat.zw; float s = 0.010 + 0.05 * t; return smoothstep(sfHat.y - s, sfHat.y + s, length(h)); }`;
+// skin that full sun doesn't bleach, and on the lighter figures, which have no face of their own, eyes under a brow, a nose and a mouth
+const FACE = `if (skin > 0.5) { float lk = dot(c, vec3(0.3, 0.59, 0.11)); c *= mix(vec3(1.18, 1.14, 1.12), vec3(0.70, 0.60, 0.53), smoothstep(0.10, 0.52, lk)); } { float lm = dot(c, vec3(0.3, 0.59, 0.11)); c *= mix(1.0, 0.74, (cloth + hat) * smoothstep(0.42, 0.85, lm)); }
+    if (skin > 0.5 && sfFaceAt.x > 0.0) { vec3 p = vUpO; float fr = 1.0 - smoothstep(sfFaceAt.z + 0.035, sfFaceAt.z + 0.075, p.z), g = px * 0.45, y = p.y - sfFaceAt.x;
+      float eye = (1.0 - smoothstep(0.6, 1.5, length(vec2(abs(p.x) - sfFaceAt.y, y) / (vec2(0.0150, 0.0085) + g)))) * 0.0150 / (0.0150 + g * 0.6), brow = (1.0 - smoothstep(0.5, 1.5, length(vec2(abs(p.x) - sfFaceAt.y, y - 0.017) / (vec2(0.022, 0.006) + g)))) * 0.012 / (0.012 + g);
+      float mouth = (1.0 - smoothstep(0.5, 1.4, length(vec2(p.x, y + 0.062) / (vec2(0.021, 0.0065) + g)))) * 0.012 / (0.012 + g), nose = (1.0 - smoothstep(0.4, 1.4, length(vec2(p.x, y + 0.036) / (vec2(0.012, 0.007) + g)))) * 0.012 / (0.012 + g);
+      c *= 1.0 - fr * sfPaint * (0.80 * eye + 0.42 * brow + 0.30 * nose); c = mix(c, c * vec3(0.72, 0.40, 0.38), fr * sfPaint * 0.8 * mouth); c *= mix(1.0, 0.80, 1.0 - smoothstep(-0.02, 0.02, p.y - (sfFaceAt.x - 0.105)) ); }`;
 const FOLD = `float sfFold(vec3 p) { vec2 k = vec2(p.x * 1.5 + p.z * 1.1 + vUpSeed * 3.0, p.y * 0.42 + p.z * 0.3); return textureLod(sfTex, k, 3.4).g * 0.6 + textureLod(sfTex, k * vec2(2.1, 1.9) + 0.4, 3.0).r * 0.4; }`;
 const PERTURB = `{ vec3 T, B; sfFrame(sfNrm, T, B); float e = max(0.004, px * 0.9); float h0 = sfH(u, px), hx = sfH(u + vec2(e, 0.0), px), hy = sfH(u + vec2(0.0, e), px); sfNrm = normalize(sfNrm - (T * (hx - h0) + B * (hy - h0)) / e * SFBUMP); }`;
 
@@ -166,14 +180,17 @@ export function lit(sh, f, mat, kind, baked) {
   const k = kindOf(mat, kind); if (!k || !has(k)) return f;
   Object.assign(sh.uniforms, U, PH.SKY_U, PH.uniforms(k, boards));
   if (k === "crowd") {
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position; vSfPart = aPart; vUpSeed = fract(sin(dot(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), vec2(12.9898, 78.233))) * 43758.5453);");
+    const HD = mat.userData.head, LIT = TOUCH && HD;
+    if (LIT) { Object.assign(sh.uniforms, { sfHat: { value: HD.hat }, sfFaceAt: { value: HD.face }, sfPaint: { value: mat.userData.painted ? 1 : 0 } }); f = f.replace("#include <common>", "#include <common>\nvarying vec3 vOc0, vOc1, vSunO; uniform vec4 sfHat, sfFaceAt; uniform float sfPaint;").replace("/*SFV*/", " float sfN = min(min(sfNeighbour(vOc0), sfNeighbour(vOc1)), sfBrim());/*SFV*/ sfV *= mix(1.0, sfN, 0.35); upV *= sfN;"); }
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;" + (LIT ? " attribute vec3 aC5, aC6; uniform vec3 upSun; varying vec3 vOc0, vOc1, vSunO;" : ""))
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position; vSfPart = aPart; vUpSeed = fract(sin(dot(vec2(instanceMatrix[3][0], instanceMatrix[3][2]), vec2(12.9898, 78.233))) * 43758.5453);" + (LIT ? `
+      { vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); vOc0 = ip + aC5; vOc1 = ip + aC6; vSunO = normalize(transpose(mat3(instanceMatrix)) * upSun); vSunO.xz = vSunO.xz * mat2(tC, -tS, tS, tC); }` : ""));
     f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO; varying float vUpSeed; varying float vSfPart;");
-    f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + (PH.ON ? CROWD.replace("diffuseColor.rgb = c; sfRough", "diffuseColor.rgb = c; " + PH.crowdBody + " sfRough") : CROWD));
-    f = f.replace("void main() {", FOLD + "\nvoid main() {");
+    f = f.replace("diffuseColor.rgb *= vPartCol;", "diffuseColor.rgb *= vPartCol;\n" + (PH.ON ? CROWD.replace("/*FACE*/", LIT ? FACE : "").replace("diffuseColor.rgb = c; sfRough", "diffuseColor.rgb = c; " + PH.crowdBody + " sfRough") : CROWD));
+    f = f.replace("void main() {", FOLD + (LIT ? OTHERS : "") + "\nvoid main() {");
     f = f.replace(/([^,\w])upRim( ?\*)/g, "$1(upRim * RIMK)$2").replace(/(\* ?)upRim\b/g, "$1(upRim * RIMK)").replaceAll("RIMK", D(8) ? "0.62" : "0.32");     // (a full thread of sun round every racegoer looked like a drawn outline)
     f = f.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      { if (vSfPart < 0.5 || vSfPart > 6.5) { float e = 0.012, f0 = sfFold(vUpO); vec3 gr = vec3(sfFold(vUpO + vec3(e, 0.0, 0.0)) - f0, sfFold(vUpO + vec3(0.0, e, 0.0)) - f0, sfFold(vUpO + vec3(0.0, 0.0, e)) - f0) / e; normal = sfBump(normal, -vViewPosition, vUpO, gr * 0.022); }
+      { if (vSfPart < 0.5 || vSfPart > 6.5) { float e = 0.012, f0 = sfFold(vUpO); vec3 gr = vec3(sfFold(vUpO + vec3(e, 0.0, 0.0)) - f0, sfFold(vUpO + vec3(0.0, e, 0.0)) - f0, sfFold(vUpO + vec3(0.0, 0.0, e)) - f0) / e; float fpx = length(fwidth(vUpO)); normal = sfBump(normal, -vViewPosition, vUpO, gr * (vSfPart > 10.5 ? 0.016 : 0.010) * (1.0 - 0.7 * smoothstep(0.003, 0.014, fpx))); }
         // the last sliver of a figure turns away from the eye and faces the low sun behind it: single dots there flared white, like a drawn outline
         vec3 ev = normalize(vViewPosition); normal = normalize(normal + ev * 1.6 * max(0.0, 0.42 - dot(normal, ev)));
         sfNrm = normalize(transpose(mat3(viewMatrix)) * normal); }`);
@@ -383,12 +400,21 @@ export function throwUp(at, t) {
   if (!made) return; const a = i0 % N, whole = a + made > N; for (const b of S.at) { b.clearUpdateRanges(); if (!whole) b.addUpdateRange(4 * a, 4 * made); b.needsUpdate = true; }
 }
 
+// where a figure's hat brim and face are, read from the figure itself: brim height, radius and middle; eye height, how far apart, how far forward
+export function head(geo) {
+  const P = geo.attributes.position, A = geo.attributes.aPart, pick = (part) => { const o = []; for (let i = 0; i < P.count; i++) { const a = A.getX(i), f = a - Math.floor(a); if (Math.floor(a + 0.4) === part && f > 0.1 && f < 0.4) o.push([P.getX(i), P.getY(i), P.getZ(i)]); } return o; };
+  const H = pick(2), E = pick(6), S = pick(1), out = { hat: new THREE.Vector4(0, 0, 0, 0), face: new THREE.Vector4(0, 0, 0, 0) };
+  if (H.length) { const mid = (k) => (Math.min(...H.map((p) => p[k])) + Math.max(...H.map((p) => p[k]))) / 2, cx = mid(0), cz = mid(2), r = H.map((p) => Math.hypot(p[0] - cx, p[2] - cz)), R = Math.max(...r), rim = H.filter((_, i) => r[i] > 0.86 * R); out.hat.set(rim.reduce((a, p) => a + p[1], 0) / rim.length, R * 0.96, cx, cz); }
+  if (E.length) { const z0 = Math.min(...E.map((p) => p[2])), eyes = E.filter((p) => p[2] < z0 + 0.03 && Math.abs(p[0]) < 0.06); out.face.set(eyes.reduce((a, p) => a + p[1], 0) / eyes.length, eyes.reduce((a, p) => a + Math.abs(p[0]), 0) / eyes.length, z0, S.length ? Math.min(...S.map((p) => p[1])) : 1.4); }
+  if (q.get("sfdebug") === "head") console.log("head", JSON.stringify([...out.hat.toArray(), ...out.face.toArray()].map((v) => +v.toFixed(3))), H.length, E.length);
+  return out;
+}
+
 // ---------- The crowd's shadows ----------
 // The racegoers throw none into the shadow pictures (there are thousands of them), so they stood on the lawn like cut-outs. We know where each
 // one stands, so each has a flat one of their own: legs, shoulders and hat, laid from their feet away from the sun, softer the further it
 // falls, along the slope of the bank, and only where the sun reaches the ground. A grey day: just the sky they shut out round their feet.
 // (27 Dec 2026, from looking through Wicked Engine's small shadows. ?touch=0 leaves them out.) n: how many people at most
-export const TOUCH = DP.DEEP >= 12 && q.get("touch") !== "0";
 export function shadows(n) {
   const wet = PH.WET, g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
   const at = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aGround", at);      // the ground's slope along x and z, and whether they stand on it at all

@@ -2054,7 +2054,7 @@ const SKN = {
   frock: ["#eeb0bd", "#f2d782", "#8fc3e0", "#a5d6bb", "#b99fdc", "#efe3cc", "#ec8f78", "#dc5f78", "#5f9fc8", "#3f6fa8", "#eebf5c", "#c8574d", "#7fbd9c", "#9a78c6", "#2f7f7a", "#4a78b4", "#a83e54", "#e58fb0"],
   suit: ["#cdb98e", "#dccfb2", "#7d8fa8", "#8f897a", "#a5845a", "#3b4866", "#6f7d62", "#b09f84", "#8a6e54", "#5d6470", "#865a43", "#323c55", "#46584a", "#6d7f96", "#574a3e"],
   tails: ["#96979a", "#b0b0ae", "#41444f", "#bfbdb6", "#787a80", "#34363e", "#a5a5a4", "#515766"],
-  tophat: ["#37363a", "#a3a2a1", "#b9b7b2", "#2c2b2e", "#8c8b8b", "#aeaca8"],
+  tophat: ["#37363a", "#2a292d", "#232226", "#8b8986", "#302f33", "#a09d97", "#3a383b"],
   skin: ["#f0caac", "#eac09c", "#f3d3ba", "#e2b48e", "#efc6a4", "#c99572", "#a87553", "#8a5a3e"],
   waistcoat: ["#eee3c8", "#e6d3a4", "#cfd3d6", "#bcd0de", "#eccac6", "#d8cfe2", "#f4efe2"],
   hatG: ["#efe3c4", "#d9c08c", "#b99b74", "#8a8f96", "#e8dcc2", "#5d5148", "#c9b99a"],
@@ -2278,6 +2278,7 @@ function buildCrowd(gltf, data, pieceAt) {
     }
     const n = people.length;
     const F = { n, mats: new Float32Array(16 * n), cols: CROWD_PARTS.map(() => new Float32Array(3 * n)), cells: [] };
+    if (SFX && SFX.TOUCH) F.cols.push(new Float32Array(3 * n).fill(1e4), new Float32Array(3 * n).fill(1e4));      // (who stands between each of them and the sun: worked out below, once everybody is in place)
     if (SFX && SFX.TOUCH) { F.gnd = new Float32Array(3 * n); F.shade = SFX.shadows(n); scene.add(F.shade.inst); LAYERS.crowd.push(F.shade.inst); }      // (their shadows on the lawn: surfaces.js)
     if (MINI) { F.colsBase = F.cols; F.colsMini = CROWD_PARTS.map(() => new Float32Array(3 * n)); }
     let i = 0;
@@ -2330,9 +2331,11 @@ function buildCrowd(gltf, data, pieceAt) {
       sg.computeVertexNormals();
       return tag(sg.index ? sg.toNonIndexed() : sg, k);
     }).map((g) => (g.index ? g.toNonIndexed() : g)));
+    const headOf = SFX && SFX.TOUCH ? SFX.head(nearGeo) : null;
     const make = (geo) => {
-      const cs = CROWD_PARTS.map((_, j) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute("aC" + j, a); return a; });
+      const cs = F.cols.map((_, j) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute("aC" + j, a); return a; });
       const inst = new THREE.InstancedMesh(geo, crowdMaterial(), n);
+      if (headOf) { inst.material.userData.head = headOf; inst.material.userData.painted = geo !== nearGeo; }      // (where the hat and the face are: surfaces.js)
       inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       inst.count = 0; inst.frustumCulled = false;
       inst.castShadow = false; inst.receiveShadow = false;   // nothing that casts reaches them; saves a shadow lookup per pixel
@@ -2344,8 +2347,20 @@ function buildCrowd(gltf, data, pieceAt) {
     F.far = make(farGeo);
     F.tiny = FULLER || TINY ? make(tinyFigure(farGeo)) : null;
     if (MINI && MINI.S.crowd) F.cols = F.colsMini;
+    F.tall = 0; { const y = nearGeo.attributes.position; for (let v = 0; v < y.count; v++) F.tall = Math.max(F.tall, y.getY(v)); F.tall = Math.min(F.tall, headOf && headOf.hat.x ? headOf.hat.x + 0.13 : 1.8); }
     CROWD.figs.push(F);
   });
+  // who stands between each racegoer and the sun (27 Dec 2026): the two who shade them most, kept as where they stand from them and how high
+  // the top of their hat is. In a packed crowd under a low sun it is heads and shoulders that catch the light (surfaces.js: sfNeighbour)
+  if (SFX && SFX.TOUCH) {
+    const all = [], cell = new Map(), key = (x, z) => Math.floor(x) + "," + Math.floor(z), d0 = SUN_OFFSET.clone().normalize(), hl = Math.hypot(d0.x, d0.z), ax = d0.x / hl, az = d0.z / hl, tan = d0.y / hl;
+    CROWD.figs.forEach((F, f) => { for (let i = 0; i < F.n; i++) { const o = 16 * i, p = { F, i, x: F.mats[o + 12], y: F.mats[o + 13], z: F.mats[o + 14], h: F.mats[o + 5] * F.tall }; all.push(p); const k = key(p.x, p.z); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(p); } });
+    for (const p of all) { const best = [], seen = new Set();
+      for (let s = 0; s < 4.6; s += 0.5) for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(p.x + ax * s + ox, p.z + az * s + oz); if (seen.has(k)) continue; seen.add(k);
+        for (const o of cell.get(k) || []) { if (o === p) continue; const dx = o.x - p.x, dz = o.z - p.z, al = dx * ax + dz * az, la = Math.abs(dz * ax - dx * az); if (al < 0.25 || al > 4.6 || la > 0.42) continue;
+          const top = o.y + o.h - p.y - al * tan; if (top > 0.25 && o.y - p.y < 1.2 + al * tan) best.push([top * (1 - la * 1.4), dx, o.y + o.h - p.y, dz]); } }
+      best.sort((a, b) => b[0] - a[0]); for (let j = 0; j < 2 && j < best.length; j++) p.F.cols[CROWD_PARTS.length + j].set(best[j].slice(1), 3 * p.i); }
+  }
   console.log("crowd:", spots.length, "people");
   setCrowdShare(QUALITY[qLevel].crowd, QUALITY[qLevel].crowdNear);
 }
