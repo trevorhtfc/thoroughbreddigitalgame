@@ -656,6 +656,8 @@ const QUALITY = {
   // a thinner crowd, and the simple tree shapes with every other belt tree)
   lightest: { label: "Lightest", scale: Math.min(DPR, 0.65), samples: 0, shadow: 0, soft: false, kick: 0.15, edges: false, shadowEvery: 3, crowd: 0.06, crowdNear: 0 },
 };
+// (the lighter version of the real-surfaces look: never more than about 1.4 million dots, however fine the screen; from the owner's rally kit)
+if (SFX && SFX.PHOTO.LITE) for (const [k, mp] of [["medium", 1.4e6], ["low", 0.9e6], ["lightest", 0.6e6]]) QUALITY[k].scale = Math.min(QUALITY[k].scale, Math.sqrt(mp / (innerWidth * innerHeight)));
 const ORDER = ["high", "medium", "low", "lightest"];
 let qMode = params.get("quality") || (() => { try { return localStorage.getItem("tb-quality"); } catch { return null; } })() || "auto";
 if (qMode !== "auto" && !QUALITY[qMode]) qMode = "auto";
@@ -4117,6 +4119,9 @@ function frame() {
   }
   const [sx, sz] = toWorld(packU, 0);
   const sunAt = new THREE.Vector3(sx, groundY(sx, sz), sz);
+  if (SFX && SFX.DEEP) { // the shadow picture moves in whole dots, so the edges of shadows don't crawl as it follows the field
+    const C = sun.shadow.camera, n = SUN_OFFSET.clone().normalize(), a = new THREE.Vector3(0, 1, 0).cross(n).normalize(), b = n.clone().cross(a), du = (C.right - C.left) / sun.shadow.mapSize.x, dv = (C.top - C.bottom) / sun.shadow.mapSize.y;
+    sunAt.addScaledVector(a, Math.round(sunAt.dot(a) / du) * du - sunAt.dot(a)).addScaledVector(b, Math.round(sunAt.dot(b) / dv) * dv - sunAt.dot(b)); }
   sun.position.copy(sunAt).add(SUN_OFFSET); sun.target.position.copy(sunAt);
   if (shadowCatcher) {
     const rr = railAt(Math.min(DIST, Math.max(0, DIST - packU)));
@@ -4154,7 +4159,7 @@ function frame() {
   const t1 = performance.now();
   renderer.info.reset();
   if (MINI) MINI.render(renderer, scene, camera);
-  else if (SFX) { if (SFX.DEEP) { if (SFX.DEEP >= 5 && shadowCatcher) shadowCatcher.visible = false; SFX.dust(HOOVES, AW ? 0.5 : GOING === "Heavy" || GOING === "Softer" ? 0.35 : 1); } SFX.frame(sun); SFX.render(renderer, scene, camera); }
+  else if (SFX) { if (SFX.DEEP) { if (SFX.DEEP >= 5 && shadowCatcher) shadowCatcher.visible = false; SFX.dust(HOOVES, AW ? 0.5 : GOING === "Heavy" || GOING === "Softer" ? 0.35 : 1); } if (SFX.DEEP) SFX.motion(HOOVES, params.has("still") ? state.t : performance.now() / 1000, camera); SFX.frame(sun); SFX.render(renderer, scene, camera); }
   else LOOKS.render(renderer, scene, camera, focus, state.phase === "prelude" || state.phase === "postlude");
   drawTV();
   framesDrawn++;

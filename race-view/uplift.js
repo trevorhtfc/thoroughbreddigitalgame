@@ -736,7 +736,7 @@ export function patchGround(mat, which) {
         ${q.get("updebug") === "wear" ? "diffuseColor.rgb = vec3(wr, p, cut);" : ""} }` : ""} }` : ""}
     ${DETAIL && !pileU && nap && which === "baked" ? DETAIL.EDGE(f3(lin(GC.turf)), "sm.b") : ""}
     ${DETAIL && !blade && !pileU && nap ? `{ float onT = ${which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b"};` + DETAIL.GROUND + "}" : ""}
-    ${DETAIL && !pileU && nap ? DETAIL.TURF.replace("ONTURF", which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b") : ""}
+    ${DETAIL && !pileU && nap ? (blade && DETAIL.TURFB || DETAIL.TURF).replace("ONTURF", which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b") : ""}
     ${DETAIL && !pileU && nap && DETAIL.PHOTO.WET ? `{ float onW = ${which === "turf" ? "1.0" : which === "far" ? "1.0" : "sm.b"};` + DETAIL.PHOTO.wetGround(blade) + "}" : ""}
     ${relight ? `float upV = ${DETAIL && !pileU ? "sfWorldSun" : "upVis"}(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
     ${DETAIL && !pileU && !blade ? DETAIL.SHADE : ""}
@@ -752,7 +752,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key : "") + (blade ? "-blade" : ""), (sh) => {
     Object.assign(sh.uniforms, U);
-    if (DETAIL && !pileU) { Object.assign(sh.uniforms, DETAIL.U, { sfK: DETAIL.TURF_U.sfK }, DETAIL.PHOTO.GROUND_U, DETAIL.PHOTO.SKY_U); if (DETAIL.PHOTO.WET && !blade && nap) sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", DETAIL.PHOTO.PUDDLE); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;" + DETAIL.PHOTO.GROUND_HEAD(LOOK.sun) + DETAIL.TURF_HEAD + "\n" + (blade ? "" : DETAIL.SHADE_HEAD)); }
+    if (DETAIL && !pileU) { Object.assign(sh.uniforms, DETAIL.U, { sfK: DETAIL.TURF_U.sfK, sfDust: DETAIL.TURF_U.sfDust, sfDustR: DETAIL.TURF_U.sfDustR }, DETAIL.PHOTO.GROUND_U, DETAIL.PHOTO.SKY_U); if (DETAIL.PHOTO.WET && !blade && nap) sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", DETAIL.PHOTO.PUDDLE); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;" + DETAIL.PHOTO.GROUND_HEAD(LOOK.sun) + DETAIL.TURF_HEAD + "\n" + (blade ? "" : DETAIL.SHADE_HEAD)); }
     if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand; uniform float upTuftN;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };

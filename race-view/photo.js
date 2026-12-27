@@ -7,9 +7,14 @@ export const ON = q.get("surf") === "1" && Number(q.get("deep") || 0) >= 12;
 // how wet it is: heavy ground in the rain, softer ground after it; quick and good ground dry. (&wet=0..1 to try another)
 export const WET = !ON ? 0 : Math.max(0, Math.min(1, num("wet", { Heavy: 1, Softer: 0.55 }[q.get("going")] || 0))), RAIN = WET ? Math.max(0, Math.min(1, num("rain", WET > 0.8 ? 0.8 : 0))) : 0;
 const f = (v) => Number(v).toFixed(4);
+// The lighter version, for phones, iPads and slower computers: everything still there, done with less work. Settled as the view opens,
+// from the same quality setting the race view starts on (High: the full look; anything less: this). &lite=0 or 1 to choose.
+const LEVEL = (() => { const at = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, OK = ["high", "medium", "low", "lightest"], m = q.get("quality") || at("tb-quality") || "auto";
+  if (OK.includes(m)) return m; const a = at("tb-auto-level"); return OK.includes(a) ? a : (window.devicePixelRatio || 1) > 1.5 ? "medium" : "high"; })();
+export const LITE = q.get("surf") === "1" && (q.get("lite") === null ? LEVEL !== "high" : q.get("lite") === "1"), LEAST = LITE && /^low/.test(LEVEL) || (LITE && LEVEL === "lightest");
 
-const READY = [], load = (n, wrapY = true) => { let ok; READY.push(new Promise((r) => { ok = r; })); const t = new THREE.TextureLoader().load("assets/photo/" + n + ".webp", ok, undefined, () => { console.error("photo missing: " + n); ok(); });
-  t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = wrapY ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return { value: t }; };
+const READY = [], load = (n, wrapY = true) => { let ok; READY.push(new Promise((r) => { ok = r; })); const t = new THREE.TextureLoader().load("assets/photo/" + (LITE ? "small/" : "") + n + ".webp", ok, undefined, () => { console.error("photo missing: " + n); ok(); });
+  t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = wrapY ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = LITE ? 4 : 8; t.minFilter = THREE.LinearMipmapLinearFilter; return { value: t }; };
 const T = ON ? { wood: load("wood"), siding: load("siding"), plaster: load("plaster"), cloth: load("cloth") } : {};
 export const GROUND_U = ON ? { sfPC: load("turf_c"), sfPN: load("turf_n"), ...(WET ? { sfPM: load("mud") } : {}) } : {};
 export const SKY_U = ON ? { sfSky: load(WET ? "sky_wet" : "sky_fair", false) } : {};
@@ -57,7 +62,7 @@ export const wetGround = (blade) => (!WET ? "" : `
       c = mix(c, mc, mud);
       sfPud = smoothstep(th - 0.012, th + 0.030, lo + (pm.r - 0.5) * 0.03) * (1.0 - onW);
       // rings where drops land, each its own time and place, and a shiver of wind
-      vec2 rn = vec2(0.0); for (int i = 0; i < 3; i++) { vec2 g = w * (3.1 + float(i) * 1.3) + float(i) * 7.7, id = floor(g), fr = fract(g) - 0.5; float h1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 57.31), tt = fract(upTime * (0.9 + 0.5 * h2) + h1); fr -= (vec2(h2, fract(h1 * 131.7)) - 0.5) * 0.5; float d = length(fr), r = tt * 0.42; rn += normalize(fr + 1e-4) * sin((d - r) * 46.0) * exp(-abs(d - r) * 22.0) * (1.0 - tt) * step(h2, ${f(RAIN)}); }
+      vec2 rn = vec2(0.0); for (int i = 0; i < ${LITE ? 1 : 3}; i++) { vec2 g = w * (3.1 + float(i) * 1.3) + float(i) * 7.7, id = floor(g), fr = fract(g) - 0.5; float h1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 57.31), tt = fract(upTime * (0.9 + 0.5 * h2) + h1); fr -= (vec2(h2, fract(h1 * 131.7)) - 0.5) * 0.5; float d = length(fr), r = tt * 0.42; rn += normalize(fr + 1e-4) * sin((d - r) * 46.0) * exp(-abs(d - r) * 22.0) * (1.0 - tt) * step(h2, ${f(RAIN)}); }
       rn *= 1.0 - smoothstep(9.0, 30.0, gd); rn += (textureLod(sfTex, w * 0.6 + upTime * 0.03, 1.0).rg - 0.5) * 0.10;
       vec3 vd = normalize(vec3(w.x, vUpP.y, w.y) - cameraPosition), nn = normalize(vec3(rn.x * 0.16, 1.0, rn.y * 0.16)), rr = reflect(vd, nn); rr.y = abs(rr.y); float fz = 0.03 + 0.97 * pow(1.0 - max(dot(-vd, nn), 0.0), 4.0);
       sfPudC = mix(mc * 0.30, sfSkyP(rr, 1.0) * 0.80, clamp(fz * 1.25, 0.0, 1.0));
@@ -71,7 +76,7 @@ export const PUDDLE = WET ? "outgoingLight = mix(outgoingLight, sfPudC, sfPud);\
 // so they pass behind whatever stands in front of them; kept thin and pale, and fewer right before the eye.
 let RAINM = null;
 export function rain(scene) {
-  if (!RAIN) return; const N = Math.round(11000 * RAIN), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  if (!RAIN) return; const N = Math.round((LITE ? 5000 : 11000) * RAIN), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   let s = 4242; const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296), a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = rnd(); g.setAttribute("aR", new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = N;
   const m = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false, uniforms: { t: { value: 0 }, px: { value: 0.001 }, far: { value: 1 } },
     vertexShader: `attribute vec4 aR; uniform float t, px, far; varying float vA; void main() { vec3 B = vec3(34.0, 15.0, 34.0) * far, v = vec3(1.3, -9.2, 0.7) * (0.88 + 0.24 * aR.w); vec3 p = aR.xyz * B + v * t; vec3 fw = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vec3 c = cameraPosition + vec3(fw.x, fw.y * step(1.5, far), fw.z) * 15.0 * far; p = mod(p - c, B) - B * 0.5 + c;

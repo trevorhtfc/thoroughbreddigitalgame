@@ -13,7 +13,7 @@ const q = new URLSearchParams(location.search), OFF = (q.get("sfoff") || "").spl
 export const has = (k) => !OFF.includes(k);
 let MOOD = { shade: [0.17, 0.205, 0.20], bounce: 1 };      // from the day (uplift.js)
 let LINKS = null, DAY = {}; export const link = (u) => { LINKS = u; };
-export { dust } from "./deep.js"; export const DEEP = DP.DEEP;
+export { dust, motion } from "./deep.js"; export const DEEP = DP.DEEP;
 export const setMood = (L) => { DAY = L; if (L.grade) MOOD = { shade: L.gndShade.map((v, i) => Math.min(1, v / L.gndSun[i] * [0.98, 0.93, 0.78][i])), bounce: L.bounce ?? 1 }; };
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 
@@ -180,7 +180,7 @@ export function lit(sh, f, mat, kind, baked) {
   } else {
     const body = `
   { vec3 c = diffuseColor.rgb; sfNrm = normalize(vUpN); if (!gl_FrontFacing) sfNrm = -sfNrm; float px = length(fwidth(vUpP)); float vert = 1.0 - smoothstep(0.55, 0.8, abs(sfNrm.y)); vec2 u = sfUv(vUpP, sfNrm);
-    ${PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 0.32, render: 1.7, paint: 1.6 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
+    ${PH.LITE && PH.surf(k, boards) ? "" : PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 0.32, render: 1.7, paint: 1.6 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
     ${LOOK[k].replaceAll("BRD", boards && !PH.ON ? "1.0" : "0.0")}
     ${mat.name === "edge_face" && DP.WEAR.board ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR.board + "}" : DP.WEAR[k] ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR[k] + "}" : ""}
     ${mat.name === "edge_face" ? "" : PH.body(k, boards)}
@@ -272,7 +272,8 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
       ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
     return { p, a, ix }; };
   const group = new THREE.Group(); group.name = "sf_grass";
-  const rings = [[5.5, 0.085, 6, 0.060, 0.0032, 0, 6.6], [17.3, 0.145, 8, 0.10, 0.0060, 5.6, 21], [46, 0.36, 8, 0.24, 0.016, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
+  const rings = PH.LEAST ? [[4.6, 0.12, 5, 0.08, 0.0050, 0, 5.6]] : PH.LITE ? [[4.6, 0.10, 5, 0.070, 0.0042, 0, 5.6], [13.5, 0.20, 6, 0.14, 0.0100, 4.8, 16.5], [32, 0.52, 6, 0.34, 0.026, 14, 39]]      // (lighter: a third of the blades, each a little broader)
+    : [[5.5, 0.085, 6, 0.060, 0.0032, 0, 6.6], [17.3, 0.145, 8, 0.10, 0.0060, 5.6, 21], [46, 0.36, 8, 0.24, 0.016, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
   rings.forEach(([R, gap, nb, spread, bw, from, to], ri) => {
     const T = tuft(nb, spread, 77 + ri), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(T.a, 4)); g.setIndex(T.ix);
     const n = Math.floor(2 * R / gap), off = new Float32Array(n * n * 2); let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { off[k++] = i * gap; off[k++] = j * gap; }
@@ -336,7 +337,7 @@ export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - s
     diffuseColor.rgb = mix(diffuseColor.rgb, so, sd); }`.replace("SFG", has("grass") ? "1.0" : "0.0");
 
 // the turf and its soft shadows, for the ground under everything (deep.js)
-export const TURF = D(1) ? DP.TURF() : "", TURF_HEAD = D(1) ? DP.TURF_HEAD : "", TURF_U = DP.U;
+export const TURFB = DP.TURFB, TURF = D(1) ? DP.TURF() : "", TURF_HEAD = D(1) ? DP.TURF_HEAD : "", TURF_U = DP.U;
 export const SHADE = D(5) ? `upV *= sfSoftSun(vec3(w.x, vUpP.y, w.y), ${DP.JIT});` : "", SHADE_HEAD = D(5) ? "#include <packing>\nuniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx;\n" + DP.SOFT : "";
 // ---------- Before each frame ----------
 export function frame(sun) {
@@ -350,7 +351,7 @@ export function frame(sun) {
 let POST = null; const _sz = new THREE.Vector2();
 function post(renderer) {
   const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type); depth.format = THREE.DepthStencilFormat;
-  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true, stencilBuffer: true, depthTexture: depth });
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: PH.LEAST ? 0 : PH.LITE ? 2 : 4, depthBuffer: true, stencilBuffer: true, depthTexture: depth });
   rt.isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace;      // (drawn exactly as to the screen: the view's own tone and grade)
   const ao = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false });
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.PlaneGeometry(2, 2), vs = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -360,8 +361,8 @@ function post(renderer) {
     vec3 pos(vec2 uv) { float z = lin(uv); return vec3((uv * 2.0 - 1.0) * th * z, -z); }`;
   const mA = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false, fragmentShader: COM + `
     float ring(vec3 P, vec3 N, float R, float rot, float maxPx) { float rpx = clamp(R / (P.z * -1.0) / th.y * 0.5 * res.y, 2.0, maxPx), o = 0.0;
-      for (int i = 0; i < 14; i++) { float a = (float(i) + rot) * 2.39996, r = sqrt((float(i) + 0.5) / 14.0) * rpx; vec3 S = pos(vUv + vec2(cos(a), sin(a)) * r / res) - P; float d = length(S);
-        o += max(dot(S / max(d, 1e-4), N) - 0.10 - 0.0012 * -P.z / R, 0.0) * smoothstep(1.0, 0.25, d / (R * 1.35)); } return o / 14.0; }
+      for (int i = 0; i < ${PH.LITE ? 7 : 14}; i++) { float a = (float(i) + rot) * 2.39996, r = sqrt((float(i) + 0.5) / ${PH.LITE ? "7.0" : "14.0"}) * rpx; vec3 S = pos(vUv + vec2(cos(a), sin(a)) * r / res) - P; float d = length(S);
+        o += max(dot(S / max(d, 1e-4), N) - 0.10 - 0.0012 * -P.z / R, 0.0) * smoothstep(1.0, 0.25, d / (R * 1.35)); } return o / ${PH.LITE ? "7.0" : "14.0"}; }
     void main() { vec3 P = pos(vUv); if (-P.z > nf.y * 0.5 || -P.z > 260.0) { gl_FragColor = vec4(1.0); return; }
       vec2 e = 1.0 / res; vec3 l = P - pos(vUv - vec2(e.x, 0.0)), r = pos(vUv + vec2(e.x, 0.0)) - P, d = P - pos(vUv - vec2(0.0, e.y)), t = pos(vUv + vec2(0.0, e.y)) - P;
       vec3 N = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(t.z) ? d : t));
@@ -384,7 +385,7 @@ function post(renderer) {
 export function render(renderer, scene, camera) {
   if (!POST) POST = post(renderer);
   renderer.getDrawingBufferSize(_sz); const P = POST;
-  if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(_sz.x, _sz.y); if (P.fin) P.fin.size(_sz.x, _sz.y); }
+  if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(PH.LITE ? _sz.x >> 1 : _sz.x, PH.LITE ? _sz.y >> 1 : _sz.y); if (P.fin) P.fin.size(_sz.x, _sz.y); }
   P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t); P.u.cm.value.copy(camera.matrixWorld); DP.U.sfK.value = 2 * t / _sz.y; PH.rainAt(LINKS.upTime.value, DP.U.sfK.value);
   renderer.setRenderTarget(P.rt); renderer.render(scene, camera);
   renderer.setRenderTarget(P.ao); renderer.render(P.A, P.cam);

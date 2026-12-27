@@ -12,7 +12,10 @@ from PIL import Image
 S, O = sys.argv[1:3]; os.makedirs(O, exist_ok=True)
 def find(n): return cv2.imread(sorted(glob.glob(S + "/**/" + n, recursive=True))[0], -1)
 lin = lambda a: (a.astype(np.float32) / 255) ** 2.2
-def save(a, n, q): Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8)).save(f"{O}/{n}.webp", quality=q, method=6); print(n, a.shape, os.path.getsize(f"{O}/{n}.webp") // 1024, "KB")
+def save(a, n, q):
+    os.makedirs(O + "/small", exist_ok=True); h, w = a.shape[:2]; b = cv2.resize(a.astype(np.float32), (w // 2, h // 2), interpolation=cv2.INTER_AREA)      # (half the size, for the lighter version)
+    Image.fromarray(np.clip(b * 255 + 0.5, 0, 255).astype(np.uint8)).save(f"{O}/small/{n}.webp", quality=q, method=6)
+    Image.fromarray(np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8)).save(f"{O}/{n}.webp", quality=q, method=6); print(n, a.shape, os.path.getsize(f"{O}/{n}.webp") // 1024, "KB")
 def flat(L, s):      # the slow drift of light and dark across the photograph taken out, so its repeats don't show from far off
     p = L.shape[0]; T = np.tile(L, (3, 3)); b = cv2.resize(cv2.GaussianBlur(cv2.resize(T, (p * 3 // 4, p * 3 // 4)), (0, 0), s / 4), (p * 3, p * 3)); return L / np.maximum(b[p:2 * p, p:2 * p], 1e-4)
 def pack(n, out, size, drift=0, q=88):

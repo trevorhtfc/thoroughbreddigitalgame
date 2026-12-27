@@ -9,8 +9,9 @@ const q = new URLSearchParams(location.search);
 export const DEEP = Math.max(0, Math.min(12, Number(q.get("deep") || 0) | 0));
 export const D = (n) => DEEP >= n;
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
-const { max, min } = Math;
+const { max, min } = Math, LT = PH.LITE;
 
+/* (LT: the lighter version) */
 export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { value: new THREE.Vector4(0, 0, 1, 1) } };
 
 // ---------- 5: soft shadows ----------
@@ -18,21 +19,24 @@ export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { v
 // thing in the way is, then that much blur.
 export const SOFT = `
   float sfSoftSun(vec3 p, float jit) { if (sfShOn < 0.5) return 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; float dot1 = min(0.75 * length(fwidth(s.xy)), 0.003); if (s.x < 0.01 || s.x > 0.99 || s.y < 0.01 || s.y > 0.99 || s.z > 1.0) return 1.0;
-    float zr = s.z - 0.0006, bz = 0.0, bn = 0.0; for (int i = 0; i < 20; i++) { float a = (float(i) + jit) * 2.39996, r = i < 9 ? sqrt((float(i) + 0.5) / 9.0) * 0.0013 : sqrt((float(i) - 8.0) / 11.0) * 0.0050; float d = unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r)); if (d < zr) { bz += d; bn += 1.0; } }
+    float zr = s.z - 0.0006, bz = 0.0, bn = 0.0; for (int i = 0; i < ${LT ? 7 : 20}; i++) { float a = (float(i) + jit) * 2.39996, r = i < ${LT ? 3 : 9} ? sqrt((float(i) + 0.5) / ${LT ? "3.0" : "9.0"}) * 0.0013 : sqrt((float(i) - ${LT ? "2.0) / 4.0" : "8.0) / 11.0"}) * 0.0050; float d = unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r)); if (d < zr) { bz += d; bn += 1.0; } }
     if (bn < 0.5) return 1.0; float far = (zr - bz / bn) * 399.0, w = clamp(far * ${PH.WET ? "0.30" : "0.026"} / 90.0, max(0.00060, dot1), 0.0050), l = 0.0;
-    for (int i = 0; i < 22; i++) { float a = (float(i) + jit) * 2.39996, r = sqrt((float(i) + 0.5) / 22.0) * w; l += step(zr, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r))); }
-    float e = min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)); return mix(1.0, l / 22.0, smoothstep(0.01, 0.06, e) * smoothstep(0.0, 2.0, bn)); }`;
+    for (int i = 0; i < ${LT ? 9 : 22}; i++) { float a = (float(i) + jit) * 2.39996, r = sqrt((float(i) + 0.5) / ${LT ? "9.0" : "22.0"}) * w; l += step(zr, unpackRGBAToDepth(texture2D(sfShMap, s.xy + vec2(cos(a), sin(a)) * r))); }
+    float e = min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y)); return mix(1.0, l / ${LT ? "9.0" : "22.0"}, smoothstep(0.01, 0.06, e) * smoothstep(0.0, 2.0, bn)); }`;
 export const JIT = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))";
 
 // ---------- 1 and 2: the turf ----------
 // Read at the size it is on screen, so it never shimmers, for the ground and for the blades standing on it alike.
-export const TURF_HEAD = `uniform float sfK;
+export const TURF_HEAD = `uniform float sfK; ${D(12) ? "uniform sampler2D sfDust; uniform vec4 sfDustR;" : ""}
   vec4 sfT(vec2 w, float f, float gd) { return textureLod(sfTex, w * f, max(0.0, log2(max(gd * sfK * f * 512.0 * 2.2, 1e-4)))); }
   float sfHt(vec2 w, float gd) { return 0.34 * sfT(w, 0.041, gd).r + 0.15 * sfT(w, 0.16, gd).r + 0.055 * sfT(w, 0.62, gd).r + 0.020 * sfT(w, 2.3, gd).r; }
   // a galloped-on course: hoof cuts, each a horseshoe pressed in the turf with a lip of earth pushed up behind it
   vec2 sfHoof(vec2 w, float amount) { vec2 g = w * vec2(1.35, 1.9), id = floor(g), f = fract(g) - 0.5; float h1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 57.31), h3 = fract(h1 * 131.7);
     f += (vec2(h2, h3) - 0.5) * 0.42; vec2 m = f / vec2(1.35, 1.9); float an = (h3 - 0.5) * 0.7; m = mat2(cos(an), -sin(an), sin(an), cos(an)) * m; float r = length(m * vec2(0.85, 1.0));
     float cup = 1.0 - smoothstep(0.055, 0.085, r), ringA = smoothstep(0.052, 0.068, r) * (1.0 - smoothstep(0.080, 0.105, r)) * smoothstep(-0.05, 0.04, m.x); float on = step(1.0 - amount, h1); return vec2(cup, ringA) * on; }`;
+const FEET = !D(12) ? "" : `{ vec2 du = (w - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) c *= 1.0 - ${PH.WET ? "0.62" : "0.30"} * texture2D(sfDust, du).b; }`;
+// for a blade of grass in the lighter version: the ground's broad colour only
+export const TURFB = !LT ? null : `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r; vec3 g0 = diffuseColor.rgb, c = g0; c *= mix(vec3(0.70, 0.78, 0.66), vec3(1.13, 1.10, 0.98), smoothstep(0.28, 0.72, mac * 0.45 + mid * 0.55)); ${FEET} diffuseColor.rgb = mix(g0, c, onG); }`;
 export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), onG = ONTURF, amt = mix(0.07, 1.0, 1.0 - smoothstep(0.008, 0.030, gd * sfK));      // (bold underfoot, gentler from a TV camera: a well-kept course, not camouflage)
     float mac = sfT(w, 0.017, gd).r, mid = sfT(w, 0.083, gd).r, sm1 = sfT(w, 0.37, gd).r, fin = sfT(w, 1.7, gd).r, stk = sfT(w * vec2(0.22, 1.0), 0.55, gd).r;
     vec3 g0 = diffuseColor.rgb, c = g0; float L0 = dot(c, UPLUM);
@@ -53,6 +57,7 @@ export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.
     { float la = dot(textureLod(map, vMapUv, 2.0).rgb, UPLUM), lb = dot(textureLod(map, vMapUv, 6.5).rgb, UPLUM); c *= mix(1.0, clamp(pow(la / max(lb, 1e-3), 1.5), 0.78, 1.25), 0.85 * (1.0 - 0.7 * amt)); }      // the mown lanes kept plain to see
 #endif
     ${PH.turf(false)}
+    ${FEET}
     diffuseColor.rgb = mix(g0, c, onG); }`;
 
 // ---------- 1 to 3: paint, plaster, boards ----------
@@ -93,20 +98,26 @@ export function finish(renderer, COMc, base) {
     void main() { vec3 P = pos(vUv); float D = min(-P.z, 320.0); vec3 ro = cm[3].xyz, rd = mat3(cm) * vec3((vUv * 2.0 - 1.0) * th, -1.0); float len = length(rd); vec3 dir = rd / len; float dist = D * len;
       float mu = dot(dir, upSun), g = 0.78, hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5) * 0.18, ph = 0.10 + hg;
       float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec3 L = vec3(0.0); float T = 1.0, t0 = 0.0;
-      for (int i = 0; i < 26; i++) { float k = (float(i) + 1.0) / 26.0, t1 = dist * k * k, t = mix(t0, t1, jit), dt = t1 - t0; t0 = t1; vec3 p = ro + dir * t; float y = max(p.y, 0.0);
+      for (int i = 0; i < ${LT ? 11 : 26}; i++) { float k = (float(i) + 1.0) / ${LT ? "11.0" : "26.0"}, t1 = dist * k * k, t = mix(t0, t1, jit), dt = t1 - t0; t0 = t1; vec3 p = ro + dir * t; float y = max(p.y, 0.0);
         float n = texture2D(upNoise, p.xz * 0.011 + vec2(upTime * 0.004, y * 0.03)).r * 0.6 + texture2D(upNoise, p.xz * 0.043 + vec2(y * 0.11, upTime * 0.01)).g * 0.4;
         float den = thick * (exp(-y / 5.5) * (0.35 + 1.5 * smoothstep(0.30, 0.72, n)) + 0.16);
         vec2 du = (p.xz - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) { vec4 d = texture2D(sfDust, du); den += d.r * 0.10 * exp(-y / (0.35 + 1.6 * d.g)) * (0.25 + 1.6 * smoothstep(0.32, 0.70, texture2D(upNoise, p.xz * 0.13 + vec2(y * 0.35, upTime * 0.03)).g)); }
         float a = 1.0 - exp(-den * dt); L += T * a * (air + sunny * ph * vis(p) + (du.x > 0.0 && du.x < 1.0 ? vec3(0.05, 0.035, 0.015) : vec3(0.0))); T *= 1.0 - a; if (T < 0.02) break; }
       gl_FragColor = vec4(L, T); }`, { ...base.u, ...X, sfDust: U.sfDust, sfDustR: U.sfDustR, air: { value: new THREE.Vector3(...(base.mood.air || [0.30, 0.34, 0.40])) }, sunny: { value: new THREE.Vector3(...(base.mood.sunny || [1.9, 1.45, 0.88])) }, thick: { value: num("fog", base.mood.thick || 0.0034) } });
-  const H = mk(`uniform sampler2D tC, tA, tV; ${COMc}
+  const H = mk(`uniform sampler2D tC, tA, tV; ${COMc} ${BLUR ? RUNFN : ""}
     void main() { vec4 c = texture2D(tC, vUv); float z = lin(vUv), s = 0.0, w = 0.0; vec4 v = vec4(0.0); float vw = 0.0;
-      for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { vec2 o = vUv + vec2(float(i), float(j)) / res; float k = exp(-abs(lin(o) - z) / (0.012 * z + 0.02)) * exp(-float(i * i + j * j) * 0.12); s += texture2D(tA, o).r * k; w += k;
-        vec2 o2 = vUv + vec2(float(i), float(j)) * 2.0 / res; float k2 = exp(-abs(lin(o2) - z) / (0.03 * z + 0.05)) * exp(-float(i * i + j * j) * 0.16) + 1e-4; v += texture2D(tV, o2) * k2; vw += k2; }
+      for (int j = -${LT ? 1 : 2}; j <= ${LT ? 1 : 2}; j++) for (int i = -${LT ? 1 : 2}; i <= ${LT ? 1 : 2}; i++) { vec2 o = vUv + vec2(float(i), float(j)) * ${LT ? "1.8" : "1.0"} / res; float k = exp(-abs(lin(o) - z) / (0.012 * z + 0.02)) * exp(-float(i * i + j * j) * 0.12); s += texture2D(tA, o).r * k; w += k;
+        vec2 o2 = vUv + vec2(float(i), float(j)) * ${LT ? "5.0" : "2.0"} / res; float k2 = exp(-abs(lin(o2) - z) / (0.03 * z + 0.05)) * exp(-float(i * i + j * j) * 0.16) + 1e-4; v += texture2D(tV, o2) * k2; vw += k2; }
       float a = s / max(w, 1e-4); ${D(4) ? "a = pow(a, 1.45);" : ""} vec3 l = pow(max(c.rgb, 0.0), vec3(2.2)); float lum = dot(l, vec3(0.3, 0.59, 0.11)); a = mix(a, 1.0, 0.22 * smoothstep(0.35, 1.0, lum));
       l *= mix(mix(vec3(0.05, 0.055, 0.085), vec3(1.0), a), vec3(1.0), pow(a, 1.2));
       l = l / (1.055 - min(l, vec3(1.0)));                                                      // (back to light as bright as it was: the sky by the sun many times white)
-      ${D(9) ? "v /= vw; l = l * v.a + v.rgb;" : ""} gl_FragColor = vec4(min(l, vec3(24.0)), 1.0); }`, { ...base.u, tV: { value: vol.texture } });
+      ${D(9) ? "v /= vw; l = l * v.a + v.rgb;" : ""} gl_FragColor = vec4(min(l, vec3(24.0)), ${BLUR ? "2.0 + runner((cm * vec4(pos(vUv), 1.0)).xyz)" : "1.0"}); }`, { ...base.u, ...(BLUR ? MOV : {}), tV: { value: vol.texture } });
+  const mb = BLUR ? half() : null, SM = LT ? 7 : 13, MB = !BLUR ? null : mk(`uniform sampler2D tH; ${COMc} uniform vec4 run[${NR}]; uniform mat4 pVP; uniform float amt;
+    void main() { ivec2 at0 = ivec2(gl_FragCoord.xy); vec4 c0 = texelFetch(tH, at0, 0); float me = floor(c0.a + 0.5) - 2.0; vec3 w = (cm * vec4(pos(vUv), 1.0)).xyz; if (me > -0.5) { vec4 r = run[int(me)]; w.xz -= r.zw; }
+      vec4 o = pVP * vec4(w, 1.0); vec2 v = (vUv - (o.xy / o.w * 0.5 + 0.5)) * amt; float m = length(v); v *= min(1.0, 0.055 / max(m, 1e-5)); if (m * res.x < 0.7) { gl_FragColor = vec4(c0.rgb, 1.0); return; }
+      vec3 s = c0.rgb; float n = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      for (int i = 0; i < ${SM}; i++) { vec2 u = clamp(vUv - v * ((float(i) + j) / ${SM}.0 - 0.5), 0.0, 0.9999); vec4 q = texelFetch(tH, ivec2(u * res), 0); float g = abs(floor(q.a + 0.5) - 2.0 - me) < 0.5 ? 1.0 : 0.0; s += min(q.rgb, vec3(6.0)) * g; n += g; }
+      gl_FragColor = vec4(s / n, 1.0); }`, { ...base.u, ...MOV, tH: { value: hdr.texture } });
   const src = { value: null }, down = mk(`uniform sampler2D s; uniform vec2 px; uniform float first; varying vec2 vUv; vec3 g(vec2 o) { vec3 c = texture2D(s, vUv + o * px).rgb; if (first > 0.5) { float l = dot(c, vec3(0.3, 0.59, 0.11)); c *= smoothstep(1.4, 5.0, l); c = min(c, vec3(9.0)); } return c; }
     void main() { gl_FragColor = vec4(g(vec2(0.0)) * 0.25 + (g(vec2(1.0, 1.0)) + g(vec2(-1.0, 1.0)) + g(vec2(1.0, -1.0)) + g(vec2(-1.0, -1.0))) * 0.125 + (g(vec2(2.0, 0.0)) + g(vec2(-2.0, 0.0)) + g(vec2(0.0, 2.0)) + g(vec2(0.0, -2.0))) * 0.0625, 1.0); }`, { s: src, px: w, first: { value: 0 } });
   const s2 = { value: null }, up = mk(`uniform sampler2D s, t; uniform vec2 px; varying vec2 vUv; void main() { vec3 c = texture2D(s, vUv).rgb * 4.0; for (int i = 0; i < 4; i++) { vec2 d = vec2(i < 2 ? 1.0 : -1.0, i == 0 || i == 2 ? 1.0 : -1.0); c += texture2D(s, vUv + d * px).rgb * 2.0; c += texture2D(s, vUv + (i < 2 ? vec2(d.x * (i == 0 ? 1.4 : -1.4), 0.0) : vec2(0.0, i == 2 ? 1.4 : -1.4)) * px).rgb; } gl_FragColor = vec4(c / 16.0 + texture2D(t, vUv).rgb, 1.0); }`, { s: src, t: s2, px: w });
@@ -114,24 +125,41 @@ export function finish(renderer, COMc, base) {
     void main() { vec3 c = texture2D(tH, vUv).rgb; ${D(10) ? `c += texture2D(tB, vUv).rgb * ${num("glow", 0.026).toFixed(3)};` : ""}
       ${D(11) ? `c = aces(c * ${num("exp", 0.56).toFixed(3)}); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, ${num("sat", 1.0).toFixed(3)});` : "c = c * 1.055 / (1.0 + c);"} c = pow(max(c, 0.0), vec3(1.0 / 2.2));
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }`, { tH: { value: hdr.texture }, tB: { value: ups[0].texture } });
-  return { size(W, H_) { vol.setSize(max(1, W >> 1), max(1, H_ >> 1)); hdr.setSize(W, H_); mips.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); ups.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); },
+  return { size(W, H_) { vol.setSize(max(1, W >> (LT ? 2 : 1)), max(1, H_ >> (LT ? 2 : 1))); hdr.setSize(W, H_); if (mb) mb.setSize(W, H_); mips.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); ups.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); },
     draw(cam) { const R = (s, t) => { renderer.setRenderTarget(t); renderer.render(s, cam); };
-      if (D(9)) R(V.s, vol); R(H.s, hdr);
-      if (D(10)) { let p = hdr; mips.forEach((m, i) => { src.value = p.texture; w.value.set(1 / p.width, 1 / p.height); down.u.first.value = i ? 0 : 1; R(down.s, m); p = m; });
+      if (D(9)) R(V.s, vol); R(H.s, hdr); const bl = MB && MOV.amt.value > 0; if (bl) R(MB.s, mb); out.u.tH.value = (bl ? mb : hdr).texture;
+      if (D(10)) { let p = bl ? mb : hdr; mips.forEach((m, i) => { src.value = p.texture; w.value.set(1 / p.width, 1 / p.height); down.u.first.value = i ? 0 : 1; R(down.s, m); p = m; });
         let b = mips[5]; for (let i = 4; i >= 0; i--) { src.value = b.texture; s2.value = mips[i].texture; w.value.set(1 / b.width, 1 / b.height); R(up.s, ups[i]); b = ups[i]; } }
       R(out.s, null); } };
 }
 
+// ---------- Speed ----------
+// (27 Dec 2026; the one step of the owner's rally kit, the source of his first video, that was missing: motion blur.) Every point is asked
+// where it stood on the screen one picture ago, and smeared a little along that way: the turf at our feet and the crowd stream past, the
+// stands barely move. ONLY on the camera that rides low among the field, where it gives the speed (the owner: "the motion blur should only be
+// deployed if/where its good to do so"): the TV, stand and post cameras stay sharp, the crowd and the boards readable. The horses go with the camera, so each is reckoned by its own movement, and the ground is never smeared over them.
+const NR = 16, MOV = { run: { value: Array.from({ length: NR }, () => new THREE.Vector4(0, -1e5, 0, 0)) }, dir: { value: Array.from({ length: NR }, () => new THREE.Vector4(1, 0, 0, 0)) }, pVP: { value: new THREE.Matrix4() }, amt: { value: 0 } };
+export const BLUR = num("blur", PH.LEAST ? 0 : 1); let lastT = -1, had = false; const EYE = new THREE.Vector3(); const VPn = new THREE.Matrix4();
+export function motion(at, t, camera) {
+  if (!BLUR) return; const dt = t - lastT; lastT = t; const e = camera.matrixWorld.elements, v = Math.hypot(e[12] - EYE.x, e[14] - EYE.z) / Math.max(dt, 1e-4), ok = had && dt > 1e-4 && dt < 0.12 && camera.fov > 35 && v > 6 && Math.min(...at.map((h) => Math.hypot(h[0] - e[12], h[1] - e[14]))) < 14; EYE.set(e[12], e[13], e[14]); let jump = false;
+  for (let i = 0; i < NR; i++) { const r = MOV.run.value[i], d = MOV.dir.value[i], h = at[i]; if (!h) { r.set(0, -1e5, 0, 0); continue; } const dx = h[0] - r.x, dz = h[1] - r.y; if (dx * dx + dz * dz > 9) jump = true; r.set(h[0], h[1], dx, dz); d.set(h[2], h[3], 0, 0); }
+  MOV.pVP.value.copy(VPn); VPn.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); MOV.amt.value = ok && !jump ? Math.min(1, BLUR / 125 / dt) : 0; had = true;
+}
+const RUNFN = `uniform vec4 run[${NR}], dir[${NR}]; float runner(vec3 w) { if (w.y < 0.10 || w.y > 2.9) return -1.0; for (int i = 0; i < ${NR}; i++) { vec2 d = w.xz - run[i].xy; float al = dot(d, dir[i].xy), ac = dot(d, vec2(-dir[i].y, dir[i].x)); if (abs(al) < 1.9 && abs(ac) < 0.62) return float(i); } return -1.0; }`;
+
 // ---------- 9: what the hooves throw up ----------
 // where dust and torn grass hang behind each horse: r how thick, g how high it has risen. at: [x, z, dx, dz] for each runner, dx dz the way it runs
-const DW = 160, DH = 72, DD = new Uint8Array(DW * DH * 4); let DT = null;
+const DW = LT ? 160 : 224, DH = LT ? 72 : 96, DD = new Uint8Array(DW * DH * 4); let DT = null;
 export function dust(at, kick = 1) {
   if (!D(9)) return; if (!DT) { DT = new THREE.DataTexture(DD, DW, DH, THREE.RGBAFormat); DT.minFilter = DT.magFilter = THREE.LinearFilter; U.sfDust.value = DT; }
-  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const add = new Float32Array(DW * DH * 2);
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const add = new Float32Array(DW * DH * 2), body = new Float32Array(DW * DH);
   for (const [x, z, dx, dz] of at) for (const k of [2, -16]) { x0 = min(x0, x + dx * k); x1 = max(x1, x + dx * k); z0 = min(z0, z + dz * k); z1 = max(z1, z + dz * k); }
   x0 -= 5; x1 += 5; z0 -= 5; z1 += 5; const w = x1 - x0, h = z1 - z0; U.sfDustR.value.set(x0, z0, w, h);
   for (const [x, z, dx, dz] of at) for (let i = 0; i < 9; i++) { const b = 0.4 + i * 1.7, r = 0.45 + i * 0.22, a = kick * Math.exp(-i * 0.27), cx = x - dx * b, cz = z - dz * b, u = (cx - x0) / w * DW, v = (cz - z0) / h * DH, ru = r / w * DW * 2, rv = r / h * DH * 2;
     for (let q1 = max(0, Math.floor(v - rv)); q1 <= min(DH - 1, v + rv); q1++) for (let p = max(0, Math.floor(u - ru)); p <= min(DW - 1, u + ru); p++) { const e = ((p + 0.5 - u) * w / DW / r) ** 2 + ((q1 + 0.5 - v) * h / DH / r) ** 2, o = (q1 * DW + p) * 2, f = a * Math.exp(-e); add[o] += f; add[o + 1] += f * i / 8; } }
-  for (let i = 0; i < DW * DH; i++) { const d = add[i * 2]; DD[i * 4] = min(255, d * 150); DD[i * 4 + 1] = d > 1e-4 ? min(255, add[i * 2 + 1] / d * 255) : 0; }
+  // the sky a horse shuts out from the turf beneath it, so it has weight on a grey day too (how the owner's rally kit sits its cars down)
+  for (const [x, z, dx, dz] of at) { const u = (x - x0) / w * DW, v = (z - z0) / h * DH, ru = 2.4 / w * DW, rv = 2.4 / h * DH;
+    for (let q1 = max(0, Math.floor(v - rv)); q1 <= min(DH - 1, v + rv); q1++) for (let p = max(0, Math.floor(u - ru)); p <= min(DW - 1, u + ru); p++) { const ex = (p + 0.5 - u) * w / DW, ez = (q1 + 0.5 - v) * h / DH, al = (ex * dx + ez * dz) / 1.05, ac = (ez * dx - ex * dz) / max(0.42, h / DH * 0.8), o = q1 * DW + p; body[o] = max(body[o], Math.exp(-al * al - ac * ac)); } }
+  for (let i = 0; i < DW * DH; i++) { const d = add[i * 2]; DD[i * 4] = min(255, d * 150); DD[i * 4 + 1] = d > 1e-4 ? min(255, add[i * 2 + 1] / d * 255) : 0; DD[i * 4 + 2] = min(255, body[i] * 255); }
   DT.needsUpdate = true;
 }
