@@ -641,7 +641,10 @@ export function patchGround(mat, which) {
         // (owner, 14 Nov: "can we warm up the festival ground": from a greenish cream, which came out stone grey, to a
         // warm sand, and taken most of the way to it)
         diffuseColor.rgb = mix(diffuseColor.rgb, ${f3(lin(q.get("sandc") ? "#" + q.get("sandc") : GC.sand))} * (lum0 / 0.62), ${Number(q.get("sandg") || 0.85).toFixed(2)} * upSand) * (1.0 + 0.07 * upSand);
-        diffuseColor.rgb = mix(diffuseColor.rgb, ${f3(lin(GC.lawn))} * clamp(lum0 / ${which === "baked" ? "0.5" : "0.64"}, 0.6, 1.15), ${Number(q.get("lawng") || 0.75).toFixed(2)} * upLawn); }`}
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${f3(lin(GC.lawn))} * clamp(lum0 / ${which === "baked" ? "0.5" : "0.64"}, 0.6, 1.15), ${Number(q.get("lawng") || 0.75).toFixed(2)} * upLawn);
+        ${DETAIL && DETAIL.MASS && q.get("fest") !== "0" ? `// (27 Dec: behind the rail, a racecourse lawn worn by feet, not a beach: grass, thin and strawy where most people walk, bare only here and there)
+        float wg = texture2D(upNoise, w / 37.0).r * 0.5 + texture2D(upNoise, w / 11.0 + 0.3).g * 0.3 + texture2D(upNoise, w / 3.1).b * 0.2, gr = smoothstep(0.36, 0.56, wg);
+        vec3 lw = ${f3(lin(GC.lawn))} * (lum0 / 0.62); diffuseColor.rgb = mix(diffuseColor.rgb, mix(lw * vec3(1.10, 0.92, 0.66), lw * vec3(0.90, 0.92, 0.80), gr), upSand * mix(0.48, 0.90, gr));` : ""} }`}
       vec2 wv = w + (texture2D(upNoise, w / 400.0).rg - 0.5) * 28.0;
       float a = texture2D(upNoise, wv / 42.0).r, b = texture2D(upNoise, wv / 13.0 + 0.3).g;
       float st = texture2D(upNoise, vec2(wv.x * 0.25, wv.y * 1.5) / 9.0).a;

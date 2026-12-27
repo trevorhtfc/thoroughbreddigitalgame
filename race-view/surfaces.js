@@ -44,7 +44,7 @@ const TEX = detailTex();
 export const U = { sfTex: { value: TEX }, sfShMap: { value: null }, sfShM: { value: new THREE.Matrix4() }, sfShOn: { value: 0 }, sfShTx: { value: 1 / 4096 } };
 
 // ---------- What each part is made of, from its material's name ----------
-const KINDS = { paint: 1, render: 2, roof: 3, metal: 4, glass: 5, canvas: 6, stone: 7, rail: 8, crowd: 9, plain: 10 };
+const KINDS = { paint: 1, render: 2, roof: 3, metal: 4, glass: 5, canvas: 6, stone: 7, rail: 8, crowd: 9, plain: 10, cloth: 11, gloss: 12, leaf: 13, pane: 14 };
 export function kindOf(mat, kind = "") {
   if (mat.userData.sf) return mat.userData.sf;
   if (kind === "crowd") return "crowd";
@@ -93,6 +93,11 @@ const HEIGHT = {
   stone: `float sfH(vec2 u, float px) { return 0.006 * texture2D(sfTex, u * 0.8).r + 0.004 * texture2D(sfTex, u * 4.0).a; }`,
   rail: `float sfH(vec2 u, float px) { return 0.0024 * texture2D(sfTex, u * vec2(0.5, 2.2)).r + 0.0008 * texture2D(sfTex, u * vec2(3.0, 11.0)).g; }`,
   plain: `float sfH(vec2 u, float px) { return 0.003 * texture2D(sfTex, u).r; }`,
+  // (festival.js: taut canvas with a few soft creases, well-kept gloss paint, clipped leaves)
+  cloth: `float sfH(vec2 u, float px) { return 0.034 * texture2D(sfTex, u * vec2(0.31, 0.11)).g + 0.006 * texture2D(sfTex, u * 1.1).r; }`,
+  gloss: `float sfH(vec2 u, float px) { return 0.0016 * texture2D(sfTex, u * vec2(0.5, 2.0)).r; }`,
+  leaf: `float sfH(vec2 u, float px) { return 0.0; }`,
+  pane: `float sfH(vec2 u, float px) { return 0.0; }`,
 };
 // and its colour, shine and dirt. c: the colour so far
 const LOOK = {
@@ -119,6 +124,10 @@ const LOOK = {
     c *= 0.95 + 0.07 * w; c = mix(c, c * vec3(0.72, 0.70, 0.64), 0.30 * smoothstep(0.62, 0.95, sc)); c = mix(c, vec3(0.16, 0.15, 0.065), smoothstep(0.66 - 0.16 * low, 0.90 - 0.14 * low, mud) * (0.05 + 0.50 * low));
     c *= 1.0 - 0.5 * sfLine(vUpP.x, 2.4, 0.012, px); sfRough = 0.30 + 0.3 * w; sfSpec = 0.05;`,
   plain: `c *= 0.88 + 0.24 * texture2D(sfTex, u * 0.7).r; sfRough = 0.8; sfSpec = 0.02;`,
+  cloth: `float w = texture2D(sfTex, u * 0.23).r, st = texture2D(sfTex, u * 0.09 + 0.4).r; c *= 0.94 + 0.11 * w; c = mix(c, c * vec3(0.86, 0.84, 0.78), 0.40 * smoothstep(0.58, 0.88, st)); c *= mix(vec3(0.74, 0.71, 0.60), vec3(1.0), smoothstep(-0.05, 0.42, vUpP.y - 0.25 * texture2D(sfTex, u * 0.9).r)); sfRough = 0.60; sfSpec = 0.035; sfThru = 0.42;`,
+  gloss: `float w = texture2D(sfTex, u * 0.4).r, sp = texture2D(sfTex, u * 2.3).r; c *= 0.93 + 0.10 * w; c = mix(c, c * vec3(0.80, 0.77, 0.69), 0.30 * smoothstep(0.62, 0.92, sp * 0.5 + w * 0.5)); sfRough = 0.34 + 0.2 * sp; sfSpec = 0.05;`,
+  pane: `float pn = texture2D(sfTex, floor(u / vec2(1.0, 1.15) + 0.35) * vec2(0.173, 0.311)).b * 0.45 + 0.28; vec3 gr = reflect(normalize(vUpP - cameraPosition), normalize(sfNrm + (pn - 0.5) * 0.06)); c *= 0.35 + 0.35 * pn; sfMir = sfSkyAt(vec3(gr.x, abs(gr.y) + 0.12, gr.z)) * (0.10 + 0.65 * pow(1.0 - abs(gr.y), 1.0) * pow(1.0 - abs(dot(normalize(vUpP - cameraPosition), sfNrm)), 3.0) + 0.10 * pn); sfRough = 0.08; sfSpec = 0.05;`,
+  leaf: `c *= 0.80 + 0.40 * texture2D(sfTex, vUpP.xz * 0.9 + vUpP.y * 0.7).r; sfRough = 0.45; sfSpec = 0.035; sfThru = 0.50;`,
 };
 // 3: what shines and what doesn't
 const SHINE = {
@@ -199,7 +208,7 @@ export function lit(sh, f, mat, kind, baked) {
   } else {
     const body = `
   { vec3 c = diffuseColor.rgb; sfNrm = normalize(vUpN); if (!gl_FrontFacing) sfNrm = -sfNrm; float px = length(fwidth(vUpP)); float vert = 1.0 - smoothstep(0.55, 0.8, abs(sfNrm.y)); vec2 u = sfUv(vUpP, sfNrm);
-    ${PH.LITE && PH.surf(k, boards) ? "" : PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 0.32, render: 1.7, paint: 1.6 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
+    ${PH.LITE && PH.surf(k, boards) ? "" : PERTURB.replace("SFBUMP", ((D(2) ? ({ canvas: 0.32, render: 1.7, paint: 1.6, cloth: 0.17, gloss: 0.7, leaf: 0.0, pane: 0.0 })[k] || 2.6 : 1.0) * num("bump", 1)).toFixed(2))}
     ${LOOK[k].replaceAll("BRD", boards && !PH.ON ? "1.0" : "0.0")}
     ${mat.name === "edge_face" && DP.WEAR.board ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR.board + "}" : DP.WEAR[k] ? "{ float sp0 = texture2D(sfTex, u * 9.0).r;" + DP.WEAR[k] + "}" : ""}
     ${mat.name === "edge_face" ? "" : PH.body(k, boards)}

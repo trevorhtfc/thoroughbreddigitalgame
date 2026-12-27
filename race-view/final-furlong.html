@@ -416,6 +416,7 @@ const SOFT = !!UPLIFT && UPLIFT.lookId === "soft";
 if (SOFT) HorseV2.setGloss(UPLIFT.gloss);
 // Real surfaces (test, 26 Dec 2026; surfaces.js): only with ?surf=1
 const SFX = SOFT && new URLSearchParams(location.search).get("surf") === "1" ? await import("./surfaces.js") : null;
+const FEST = SFX && SFX.MASS ? await import("./festival.js").then((m) => (m.ON ? m : null)) : null;      // (the tents, flags, judges' tower and planting made again: test look only)
 if (SFX) { UPLIFT.setDetail(SFX); HorseV2.setDetail(SFX); }
 // The race engine (race-engine/ in the repo; a copy lives in assets/engine/): it decides the race, the view plays it back.
 import { runRace } from "./assets/engine/engine.js";
@@ -1368,7 +1369,7 @@ function placeBaked(gltf, B, dressing) {
     if (key === "stand") STANDS.setModules(COURSE.grandstand.modules);
     for (const m of meshesOf(node)) {
       m.material = bakedMaterial(m, info, tex, key);
-      m.castShadow = false; m.receiveShadow = false;
+      m.castShadow = false; m.receiveShadow = false; if (FEST && FEST.HIDE.test(m.material.name || "")) m.visible = false;
       if (key === "ground") m.renderOrder = LEGACY_GROUND ? 0 : -3;
       (key === "ground" ? LAYERS.ground : LAYERS.buildings).push(m);
     }
@@ -1429,6 +1430,7 @@ function layCatcher(x, z, yaw) {
 // course. Every copy in courses/ascot-site-dressing.json is drawn from it: one batch per material (one draw
 // each where the browser has WEBGL_multi_draw), and copies out of shot are skipped one by one.
 function placeSiteKit(gltf, info, pieces) {
+  if (FEST) { for (const p of pieces) if (FEST.REMADE.has(p.piece)) FEST.add(p.piece, new THREE.Matrix4().makeRotationY(Math.PI + (p.turn || 0) * Math.PI / 180).setPosition(p.x, 0, p.z)); pieces = pieces.filter((p) => !FEST.REMADE.has(p.piece)); }
   const tex = bakedTex(info.lightMap);
   const quarter = (t) => (((Math.round(t / 90) % 4) + 4) % 4);
   const byMat = new Map();
@@ -1702,10 +1704,10 @@ function placeTrees(gltf, dressing) {
 // pastel accents, sagging between poles (or between the balloon pods' frames), stirring a little in the breeze. Runs
 // from courses/ascot-view.json -> festival.bunting ({pts: [[x, z], ...], h: metres up, pole: false for none}).
 const BUNTING_T = { value: 0 };
-const BUNTING_COLS = ["#e7a3b3", "#9fc1de", "#f1d27e", "#f6f0e2", "#b5d3a0", "#eaa98a", "#a99ad0", "#d9534f", "#3f4c6e"];
+const BT = FEST ? FEST.BUNTING : { w: 0.15, h: 0.34, gap: 0.62 }, BUNTING_COLS = BT.cols || ["#e7a3b3", "#9fc1de", "#f1d27e", "#f6f0e2", "#b5d3a0", "#eaa98a", "#a99ad0", "#d9534f", "#3f4c6e"];
 function buildBunting(runs) {
   const tri = new THREE.BufferGeometry();
-  tri.setAttribute("position", new THREE.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.34, 0], 3));
+  tri.setAttribute("position", new THREE.Float32BufferAttribute([-BT.w, 0, 0, BT.w, 0, 0, 0, -BT.h, 0], 3));
   tri.computeVertexNormals();
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => {
@@ -1732,7 +1734,7 @@ function buildBunting(runs) {
       const at = (u) => [ax + (bx - ax) * u, ya + (yb - ya) * u - sag * 4 * u * (1 - u), az + (bz - az) * u];
       for (let k = 0; k < 10; k++) line.push(...at(k / 10), ...at((k + 1) / 10));
       q.setFromAxisAngle(up, Math.atan2(-(bz - az), bx - ax));
-      const count = Math.max(1, Math.floor(L / 0.62));
+      const count = Math.max(1, Math.floor(L / BT.gap));
       for (let k = 0; k < count; k++) {
         const u = (k + 0.5) / count, [x, y, z] = at(u);
         flags.push({ m: m4.compose(p.set(x, y, z), q, one).clone(), c: BUNTING_COLS[n++ % BUNTING_COLS.length] });
@@ -1862,6 +1864,7 @@ function placeScenery(SC, models, treeLib, belts) {
   let nPieces = 0;
   for (const [k, list] of groups) {
     const [model, piece] = k.split("/"), g = lib[model];
+    if (FEST && FEST.REMADE.has(piece)) { for (const [, , x, z, turn, sx, s, y] of list) FEST.add(piece, m4.compose(p.set(x, y != null ? y : groundY(x, z), z), q.setFromAxisAngle(up, turn * Math.PI / 180), sc.set(sx, s, s))); nPieces += list.length; continue; }
     const node = g && g.scene.getObjectByName(piece);
     if (!node) { console.warn("Scenery piece missing:", k); continue; }
     for (const mesh of meshesOf(node)) {
@@ -1881,6 +1884,7 @@ function placeScenery(SC, models, treeLib, belts) {
   const fl = SC.finishLine && lib.finish_line && lib.finish_line.scene.getObjectByName("finish_line");
   if (fl) {
     const f = fl.clone();
+    if (FEST) f.traverse((o) => { if (o.isMesh && FEST.HIDE.test(o.material.name)) o.visible = false; });
     f.traverse((o) => { if (o.isMesh) { o.material = o.material.name.includes("digit") ? o.material : clayOf(o.material); o.castShadow = o.receiveShadow = true; } });
     f.position.set(SC.finishLine.at[0], groundY(SC.finishLine.at[0], SC.finishLine.at[1]), SC.finishLine.at[1]); f.rotation.y = SC.finishLine.turn * Math.PI / 180;
     scene.add(f); LAYERS.buildings.push(f);
@@ -3302,6 +3306,8 @@ try {
   if (world && bakeInfo) placeBaked(world, bakeInfo, dressing);
   if (SC) { buildPlainGround(VIEW.ground); placeScenery(SC, scModels || [], trees, belts); }
   if (FARL) { try { buildFarLand(FARL); } catch (e) { console.warn("far land skipped:", e); } }
+  if (FEST) { const K = VIEW.finishKit || (SC && SC.finishLine); if (K) FEST.winningLine(new THREE.Matrix4().makeRotationY((K.turn || 0) * Math.PI / 180).setPosition(K.at[0], groundY(K.at[0], K.at[1]), K.at[1]));
+    await FEST.build({ scene, LAYERS, time: BUNTING_T, name: params.get("coursename") || COURSE_NAME }); }
   if (belts && !SC) placeBelts(belts, planting, trees);
   if (trees && !SC) placeTrees(trees, dressing);
   if (VIEW.festival && VIEW.festival.bunting) buildBunting(VIEW.festival.bunting);

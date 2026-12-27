@@ -28,7 +28,7 @@ export const skyFn = (sun) => { const n = Math.atan2(sun[2], sun[0]) / (2 * Math
 
 // ---------- The surfaces ----------
 // metres one picture covers, how strongly its light and dark show, how strongly its relief does
-const SURF = { paint: ["wood", 1.5, 0.85, 0.55], boards: ["siding", 1.7, 0.9, 0.8], render: ["plaster", 2.2, 1.6, 1.5], rail: ["wood", 1.3, 0.75, 0.35], canvas: ["cloth", 0.75, 0.9, 0.5], stone: ["plaster", 1.6, 1.8, 1.4], plain: ["wood", 1.4, 0.5, 0.2] };
+const SURF = { paint: ["wood", 1.5, 0.85, 0.55], boards: ["siding", 1.7, 0.9, 0.8], render: ["plaster", 2.2, 1.6, 1.5], rail: ["wood", 1.3, 0.75, 0.35], canvas: ["cloth", 0.75, 0.9, 0.5], stone: ["plaster", 1.6, 1.8, 1.4], plain: ["wood", 1.4, 0.5, 0.2], cloth: ["cloth", 0.6, 0.30, 0.25], gloss: ["wood", 1.5, 0.28, 0.25] };
 export const surf = (k, boards) => (ON && SURF[k === "paint" && boards ? "boards" : k]) || null;
 export const uniforms = (k, boards) => { const s = surf(k, boards) || (ON && k === "crowd" ? ["cloth"] : null); return s ? { sfPh: T[s[0]] } : {}; };
 export const HEAD = "uniform sampler2D sfPh;\n";
