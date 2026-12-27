@@ -15,6 +15,11 @@ What the race view uses that other people made, and on what terms. Add a line wh
 | [ambientCG](https://ambientcg.com): Grass005, PaintedWood009C, WoodSiding009, PaintedPlaster017, Fabric028, Ground050 | turf, rails, boards, stands, cloth, bare ground | CC0 |
 | [Poly Haven](https://polyhaven.com): kloofendal_48d_partly_cloudy_puresky, kloofendal_overcast_puresky (Greg Zaal) | skies | CC0 |
 
+## Bodies (new racegoers, not in the race view yet)
+| What | Used for | Licence |
+|---|---|---|
+| [MakeHuman](https://github.com/makehumancommunity/makehuman) base body, skeleton and body types | the racegoers' bodies, faces and hands | CC0 |
+
 ## Ideas, no code taken
 - [Wicked Engine](https://github.com/turanszkij/WickedEngine) (MIT): small shadows where people meet the ground, which led to ours.
 - The owner's rally kit: weight under the runners, shadows that don't crawl, speed blur, turf thrown up as thousands of small pieces.

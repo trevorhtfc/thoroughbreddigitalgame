@@ -482,7 +482,7 @@ export function update(t, camera) {
   if (camera) flatSwitch(camera);
   if (camera && BLADES) bladesFollow(camera);
   // a long lens looks through a lot of air: thin the haze for it, or the far rail washes out (as the view's own haze does)
-  if (camera) U.upHaze.value.x = LOOK.haze[0] * THREE.MathUtils.clamp(camera.fov / 26, 0.28, 1);
+  if (camera) U.upHaze.value.x = LOOK.haze[0] * THREE.MathUtils.clamp(camera.fov / 26, 0.28, 1) * (LOOK.label === "Wet ground" ? THREE.MathUtils.clamp(camera.fov / 18, 0.4, 1) : 1);      // (27 Dec 2026: a wet day through the longest lens was one grey sheet)
   // things this file doesn't shade (the turf thrown up by hooves) take the view's own haze: keep its colour the look's
   if (CTX.scene.fog) { const h = U.upHazeCol.value; CTX.scene.fog.color.setRGB(h.x, h.y, h.z, THREE.LinearSRGBColorSpace); }
 }

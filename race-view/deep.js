@@ -12,6 +12,7 @@ const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 const { max, min } = Math, LT = PH.LITE;
 
 /* (LT: the lighter version) */
+let THICK = null;
 export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { value: new THREE.Vector4(0, 0, 1, 1) }, sfLine: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, sfLineL: { value: 0 } };
 
 // ---------- 5: soft shadows ----------
@@ -145,7 +146,8 @@ export function finish(renderer, COMc, base) {
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }`, { dot1: { value: new THREE.Vector2() }, tH: { value: hdr.texture }, tB: { value: ups[0].texture } });
   return { size(W, H_) { out.u.dot1.value.set(1 / W, 1 / H_); vol.setSize(max(1, W >> (LT ? 2 : 1)), max(1, H_ >> (LT ? 2 : 1))); hdr.setSize(W, H_); if (mb) mb.setSize(W, H_); mips.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); ups.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); },
     draw(cam) { const R = (s, t) => { renderer.setRenderTarget(t); renderer.render(s, cam); };
-      if (D(9)) R(V.s, vol); R(H.s, hdr); const bl = MB && MOV.amt.value > 0; if (bl) R(MB.s, mb); out.u.tH.value = (bl ? mb : hdr).texture;
+      // (wet air thins through a long lens, or the far cameras see one grey sheet)
+      if (D(9)) { if (PH.WET) { THICK ??= V.u.thick.value; const t = base.u.th.value, y = t.y ?? t; V.u.thick.value = THICK * Math.max(0.35, Math.min(1, y / 0.16)); } R(V.s, vol); } R(H.s, hdr); const bl = MB && MOV.amt.value > 0; if (bl) R(MB.s, mb); out.u.tH.value = (bl ? mb : hdr).texture;
       if (D(10)) { let p = bl ? mb : hdr; mips.forEach((m, i) => { src.value = p.texture; w.value.set(1 / p.width, 1 / p.height); down.u.first.value = i ? 0 : 1; R(down.s, m); p = m; });
         let b = mips[5]; for (let i = 4; i >= 0; i--) { src.value = b.texture; s2.value = mips[i].texture; w.value.set(1 / b.width, 1 / b.height); R(up.s, ups[i]); b = ups[i]; } }
       R(out.s, null); } };
