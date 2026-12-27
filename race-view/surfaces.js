@@ -340,6 +340,30 @@ export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - s
 export const TURFB = DP.TURFB, TURF = D(1) ? DP.TURF() : "", TURF_HEAD = D(1) ? DP.TURF_HEAD : "", TURF_U = DP.U;
 export const SHADE = D(5) ? `upV *= sfSoftSun(vec3(w.x, vUpP.y, w.y), ${DP.JIT});` : "", SHADE_HEAD = D(5) ? "#include <packing>\nuniform sampler2D sfShMap; uniform mat4 sfShM; uniform float sfShOn, sfShTx;\n" + DP.SOFT : "";
 // ---------- Before each frame ----------
+// ---------- The crowd's shadows ----------
+// The racegoers throw none into the shadow pictures (there are thousands of them), so they stood on the lawn like cut-outs. We know where each
+// one stands, so each has a flat one of their own: legs, shoulders and hat, laid from their feet away from the sun, softer the further it
+// falls, along the slope of the bank, and only where the sun reaches the ground. A grey day: just the sky they shut out round their feet.
+// (27 Dec 2026, from looking through Wicked Engine's small shadows. ?touch=0 leaves them out.) n: how many people at most
+export const TOUCH = DP.DEEP >= 12 && q.get("touch") !== "0";
+export function shadows(n) {
+  const wet = PH.WET, g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
+  const at = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aGround", at);      // the ground's slope along x and z, and whether they stand on it at all
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    stencilWrite: true, stencilRef: 3, stencilFunc: THREE.GreaterStencilFunc, stencilZPass: THREE.IncrementStencilOp,      // (two deep at most: shadows don't add up, and a packed lawn went black)
+    uniforms: { sfShMap: U.sfShMap, sfShM: U.sfShM, sfShOn: U.sfShOn, upSh1: LINKS.upSh1, upShM1: LINKS.upShM1, upSun: LINKS.upSun },
+    vertexShader: `attribute vec3 aGround; uniform vec3 upSun; varying vec2 vS; varying vec3 vW; varying float vL;
+      void main() { vec3 o = instanceMatrix[3].xyz; float s = length(instanceMatrix[1].xyz), el = max(upSun.y / max(length(upSun.xz), 1e-3), 0.42), L = ${wet ? "0.62" : "1.78 * s / el"}; vec2 a = -normalize(upSun.xz), b = vec2(-a.y, a.x);
+        float along = ${wet ? "(position.z * 2.0 - 1.0) * L" : "mix(-0.16, L + 0.12, position.z)"}, across = position.x * ${wet ? "L" : "0.46"}; vec2 d = a * along + b * across; vS = vec2(across, along); vL = L;
+        vec3 w = o + vec3(d.x, dot(d, aGround.xy) + 0.025, d.y); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); if (aGround.z < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `#include <packing>
+      uniform sampler2D sfShMap, upSh1; uniform mat4 sfShM, upShM1; uniform float sfShOn; varying vec2 vS; varying vec3 vW; varying float vL; ${DP.VIS}
+      void main() { ${wet ? "float a = 0.42 * exp(-dot(vS, vS) * 11.0);" : `float t = vS.y / vL, x = abs(vS.x), soft = 0.03 + 0.11 * max(t, 0.0);
+        float hw = t < 0.46 ? 0.17 : t < 0.80 ? mix(0.19, 0.25, (t - 0.46) / 0.34) : t < 0.86 ? 0.085 : t < 0.93 ? 0.11 : 0.17;
+        float a = (1.0 - smoothstep(hw - soft, hw + soft, x)) * smoothstep(-0.10, 0.0, vS.y) * (1.0 - smoothstep(vL - soft * 2.0, vL + soft, vS.y)) * mix(1.0, 0.72, clamp(t, 0.0, 1.0)); a *= vis(vW + vec3(0.0, 0.05, 0.0));`}
+        if (a < 0.10) discard; gl_FragColor = vec4(mix(vec3(1.0), ${wet ? "vec3(0.50, 0.52, 0.56)" : "vec3(0.62, 0.64, 0.71)"}, a), 1.0); }` });
+  const inst = new THREE.InstancedMesh(g, m, n); inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage); inst.count = 0; inst.frustumCulled = false; inst.castShadow = inst.receiveShadow = false; inst.renderOrder = 1; return { inst, at };
+}
 export function frame(sun) {
   const s = sun.shadow; U.sfShOn.value = s && s.map ? 1 : 0; if (s && s.map) { U.sfShMap.value = s.map.texture; U.sfShM.value = s.matrix; U.sfShTx.value = 1 / s.mapSize.x; }
 }

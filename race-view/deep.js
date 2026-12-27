@@ -82,6 +82,10 @@ export const WEAR = !D(1) ? {} : {
   stone: `{ float st = texture2D(sfTex, u * 0.23).r, sp2 = texture2D(sfTex, u * 1.1 + 0.4).r; c *= mix(vec3(0.62, 0.60, 0.55), vec3(1.12, 1.10, 1.05), st); c = mix(c, c * 0.55, 0.5 * smoothstep(0.6, 0.72, sp2)); }`,
 };
 
+// is this point in the sun, by the shadow pictures near and far
+export const VIS = `float vis(vec3 p) { float v = 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (sfShOn > 0.5 && s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0 && s.z < 1.0) v = step(s.z - 0.0008, unpackRGBAToDepth(texture2D(sfShMap, s.xy)));
+      vec3 t = (upShM1 * vec4(p, 1.0)).xyz * 0.5 + 0.5; if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0 && t.z < 1.0) v *= step(t.z - 0.003, texture2D(upSh1, t.xy).r); return v; }`;
+
 // ---------- Finishing: mist and light shafts, glow, film ----------
 export function finish(renderer, COMc, base) {
   const half = (t = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(1, 1, { type: t, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -93,8 +97,7 @@ export function finish(renderer, COMc, base) {
   // tree or a tent stands in the way there is a dark shaft, and where it doesn't the air is lit
   const V = mk(`#include <packing>
     ${COMc} uniform sampler2D sfShMap, upSh1, upNoise, sfDust; uniform mat4 sfShM, upShM1; uniform vec4 sfDustR; uniform vec3 upSun, air, sunny; uniform float sfShOn, upTime, thick;
-    float vis(vec3 p) { float v = 1.0; vec4 c = sfShM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (sfShOn > 0.5 && s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0 && s.z < 1.0) v = step(s.z - 0.0008, unpackRGBAToDepth(texture2D(sfShMap, s.xy)));
-      vec3 t = (upShM1 * vec4(p, 1.0)).xyz * 0.5 + 0.5; if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0 && t.z < 1.0) v *= step(t.z - 0.003, texture2D(upSh1, t.xy).r); return v; }
+    ${VIS}
     void main() { vec3 P = pos(vUv); float D = min(-P.z, 320.0); vec3 ro = cm[3].xyz, rd = mat3(cm) * vec3((vUv * 2.0 - 1.0) * th, -1.0); float len = length(rd); vec3 dir = rd / len; float dist = D * len;
       float mu = dot(dir, upSun), g = 0.78, hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5) * 0.18, ph = 0.10 + hg;
       float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec3 L = vec3(0.0); float T = 1.0, t0 = 0.0;

@@ -2275,6 +2275,7 @@ function buildCrowd(gltf, data, pieceAt) {
     }
     const n = people.length;
     const F = { n, mats: new Float32Array(16 * n), cols: CROWD_PARTS.map(() => new Float32Array(3 * n)), cells: [] };
+    if (SFX && SFX.TOUCH) { F.gnd = new Float32Array(3 * n); F.shade = SFX.shadows(n); scene.add(F.shade.inst); LAYERS.crowd.push(F.shade.inst); }      // (their shadows on the lawn: surfaces.js)
     if (MINI) { F.colsBase = F.cols; F.colsMini = CROWD_PARTS.map(() => new Float32Array(3 * n)); }
     let i = 0;
     for (const list of cells.values()) {
@@ -2287,6 +2288,7 @@ function buildCrowd(gltf, data, pieceAt) {
         const roof = FULLER && s.y > 2.4 ? 0.8 : 1, tn = (L.tone || 1) * roof;
         CROWD_PARTS.forEach((k, j) => { col.set(L[k]).multiplyScalar(k === "skin" ? 0.5 + 0.5 * tn : tn); if (roof < 1) col.b = Math.min(1, col.b * 1.05); col.toArray(F.cols[j], 3 * i); });
         if (F.colsMini) CROWD_PARTS.forEach((k, j) => col.set((L.mini && L.mini[k]) || L[k]).toArray(F.colsMini[j], 3 * i));
+        if (F.gnd && !s.seated) { const G = (x, z) => groundY(x, z) + bankY(x, z), h = G(s.x, s.z); if (Math.abs(h - s.y) < 0.12) F.gnd.set([(G(s.x + 0.5, s.z) - G(s.x - 0.5, s.z)), (G(s.x, s.z + 0.5) - G(s.x, s.z - 0.5)), 1], 3 * i); }
         box.expandByPoint(pos);
         i++;
       }
@@ -2444,7 +2446,7 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
   if (sig === CROWD.sig) return;
   CROWD.sig = sig;
   CROWD.figs.forEach((F, fi) => {
-    const k = { 1: 0, 2: 0, 4: 0 };
+    const k = { 1: 0, 2: 0, 4: 0 }; let sh = 0;
     F.cells.forEach((c, ci) => {
       const lod = plan[fi][ci];
       if (!lod) return;
@@ -2454,7 +2456,9 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
       T.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * at);
       T.cs.forEach((a, j) => a.array.set(F.cols[j].subarray(3 * c.start, 3 * (c.start + take)), 3 * at));
       k[L] += take;
+      if (F.shade) { F.shade.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * sh); F.shade.at.array.set(F.gnd.subarray(3 * c.start, 3 * (c.start + take)), 3 * sh); sh += take; }
     });
+    if (F.shade) { F.shade.inst.count = sh; for (const [a, w] of [[F.shade.inst.instanceMatrix, 16], [F.shade.at, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, w * sh); a.needsUpdate = true; } }
     for (const [lod, T] of [[1, F.near], [2, F.far], [4, F.tiny]]) {
       if (!T) continue;
       T.inst.count = k[lod];
