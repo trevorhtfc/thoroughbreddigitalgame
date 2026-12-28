@@ -51,7 +51,7 @@ const COLOUR = Math.max(0, Math.min(2, +(new URLSearchParams(location.search).ge
 // ---- who stands where ---- (set 15, by number: 0-3 top hats, 4-7 other gentlemen, 8-15 ladies, 16-21 seated, 22-26 nobody's hat)
 // From his photograph of Ascot (27 Dec): the top hats are together in one enclosure, on the stands' side; elsewhere most men are bare-headed
 const SEATED = [[16, 0.9], [17, 0.7], [18, 1.9], [19, 1.0], [20, 0.7], [21, 1.4]];
-const REST = [[4, 0.45], [5, 0.25], [6, 0.18], [7, 1.0], [8, 0.8], [9, 0.8], [10, 0.9], [11, 0.4], [12, 0.45], [13, 0.22], [14, 0.8], [15, 0.6], [22, 2.3], [23, 1.9], [24, 1.8], [25, 1.5], [26, 1.4]];
+const REST = [[4, 0.45], [5, 0.25], [6, 0.18], [7, 1.0], [8, 0.8], [9, 0.8], [10, 0.9], [11, 0.4], [12, 0.45], [13, 0.22], [14, 0.8], [15, 0.6], [22, 2.3], [23, 1.9], [24, COLOUR ? 2.8 : 1.8], [25, 1.5], [26, 1.4]];
 // (packed this tight it is hats and shoulders that show, so the colour comes from more ladies, and more of them in hats)
 const HATTED = new Set([8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21]), more = (l) => l.map(([k, w]) => [k, w * (HATTED.has(k) ? [1, 1.7, 2.6][COLOUR] : k > 24 ? [1, 1.1, 1.2][COLOUR] : 1)]);
 const mix = (q) => { const l = more(q), t = l.reduce((a, b) => a + b[1], 0); return (r) => { r *= t; for (const [k, w] of l) { if ((r -= w) < 0) return k; } return l[0][0]; }; };
@@ -64,6 +64,8 @@ export const who = (s, formal) => { const r = W(); return s.seated ? (formal ? S
 const TAILS = bag([[6, ["#141519", "#191a1f", "#1d1e24"]], [1, ["#2b2d35", "#5a5d66", "#85878c"]]]);
 const TOPPER = bag([[4, ["#151518", "#1b1b1e", "#202024"]], [2, ["#77767a", "#9a9894"]]]);
 const SUIT = bag([[5, ["#1d2742", "#232f4e", "#1a2036"]], [3, ["#22242a", "#33363e", "#2c3a5c"]], [2, ["#4b5059", "#6b7078", "#3f5478"]], [1, ["#5c4a3b", "#8b7a62", "#b8a888", "#2f4a78"]]]);
+// (28 Dec, 00:19: "a but id introduce some more light white shirts etc": shirtsleeves twice as common, pale linen, ladies in white)
+const LIGHT = { suit: ["#efe9da", "#e6dfcc", "#f4f1e8", "#d5d8da", "#dcd2ba"], frock: ["#f7f4ec", "#f4efe2", "#ffffff", "#eef1f2", "#f3e6dc"], hat: ["#ffffff", "#f8f4ea", "#f1e8d2"] };
 const VEST = ["#d8d0bc", "#c9c4b6", "#c3c7ca", "#b9c6d0", "#cdbf9d", "#e4dfd2"];
 const TIE = bag([[3, ["#5c2430", "#2a3654", "#8a8c93"]], [2, ["#b3262f", "#2f62b8", "#c43a78"]], [1, ["#d9a02e", "#e06a2a", "#3f8a63", "#8a4fb0"]]]);
 const HATG = bag([[3, ["#ded0ae", "#cdbb93"]], [2, ["#5a4a3d", "#4a4c52"]], [1, ["#2a2c33", "#e6dcc6"]]]);
@@ -84,6 +86,9 @@ const SHARE = { lady: [0, 0.72, 0.94][COLOUR], suit: [0, 0.16, 0.30][COLOUR], ta
   tails: ["#96979a", "#787a80", "#a5a5a4", "#515766"] };
 export function dress(lady, top) {
   const hair = pick(lady ? LHAIR : HAIR), old = R() < (lady ? SHARE.lady : top ? SHARE.tails : SHARE.suit);
+  const pale = COLOUR && R() < (lady ? 0.12 : 0.08);
+  if (!lady && !top && pale) return { hair, clothes: pick(LIGHT.suit), hat: pick(HATG), trim: pick(TIE), jacket: 0 };
+  if (lady && pale) { const h = R() < 0.6 ? pick(LIGHT.hat) : pick(OLD.hat); return { hair, clothes: pick(LIGHT.frock), hat: h, trim: R() < 0.5 ? h : pick(OLD.trim), jacket: 0 }; }
   if (!lady) return top ? { hair, clothes: pick(old ? OLD.tails : TAILS), hat: pick(TOPPER), trim: pick(VEST), jacket: 0 } : { hair, clothes: pick(old ? OLD.suit : SUIT), hat: pick(HATG), trim: pick(TIE), jacket: 0 };
   // dressed as a set: hat, belt and bag chosen to go with the dress; nearly half wear a short jacket over it (fewer over the bright ones, or it hides them)
   const c = pick(old ? OLD.frock : FROCK), m = R(), hat = m < (old ? 0.5 : 0.38) ? mixHex(c, "#f3ecdf", old ? 0.08 : 0.28) : pick(old ? OLD.hat : LHAT), trim = m < 0.6 ? hat : pick(old ? OLD.trim : ["#efe7d6", "#1f2026", "#2a3654", "#d8202c", "#e0246e", "#cdb48a"]);
