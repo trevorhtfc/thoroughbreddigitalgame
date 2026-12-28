@@ -314,7 +314,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
     const period = n * gap;
     m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); Object.assign(sh.uniforms, U, { sfCat: { value: catcher ? new THREE.Vector4(catcher.color.r, catcher.color.g, catcher.color.b, catcher.opacity) : new THREE.Vector4(0, 0, 0, 0.5) } });
       sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
-          attribute vec4 aB; attribute vec2 aO; uniform vec4 upArea; uniform sampler2D upSite, sfTex; uniform float upTime; ${LINKS.upWear ? "uniform sampler2D upWear; uniform vec4 upWearArea;" : ""} varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW; vec3 sfRoot; ${PH.LOWFN}`)
+          attribute vec4 aB; attribute vec2 aO; uniform vec4 upArea; uniform sampler2D upSite, sfTex, upFolk; uniform float upTime; ${LINKS.upWear ? "uniform sampler2D upWear; uniform vec4 upWearArea;" : ""} varying float vSfT, vSfTone, vSfFade; varying vec3 vSfN, vSfW; vec3 sfRoot; ${PH.LOWFN}`)
         .replace("#include <begin_vertex>", `
           vec2 fw = normalize(vec2(-viewMatrix[0][2], -viewMatrix[2][2]) + 1e-5), mid = cameraPosition.xz + fw * ${(to * 0.59).toFixed(3)};     // (the patch lies ahead of the camera, not all round it: half the grass for the same picture)
           vec2 cell = mod(aO - mid, ${period.toFixed(4)}) - ${(period / 2).toFixed(4)}; vec2 c0 = mid + cell; vec2 id = floor(c0 / ${gap.toFixed(4)} + 0.5);
@@ -322,8 +322,9 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
           c0 += (vec2(r1, r2) - 0.5) * ${(gap * 0.95).toFixed(4)}; float ca = cos(r3 * 6.283), sa = sin(r3 * 6.283); mat2 R = mat2(ca, sa, -sa, ca);
           float dist = distance(c0, cameraPosition.xz); vec4 site = textureLod(upSite, (c0 - upArea.xy) / (upArea.zw - upArea.xy), 0.0);
           float ah = dot(normalize(c0 - cameraPosition.xz), fw);
-          float keep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(ri === rings.length - 1 ? 0.01 : to * 0.16).toFixed(2)} * r2) * step(0.52, max(ah, step(dist, 1.2)));
-          float big = textureLod(sfTex, c0 * 0.55, 0.0).r, H = 0.085 * mix(0.62, 1.30, big) * mix(0.8, 1.15, r1) * keep * ${ri === 2 ? "0.9" : "1.0"};
+          float vkeep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)), vtall = 1.0; ${VERGE_BLADES}
+          float keep = vkeep * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(ri === rings.length - 1 ? 0.01 : to * 0.16).toFixed(2)} * r2) * step(0.52, max(ah, step(dist, 1.2)));
+          float big = textureLod(sfTex, c0 * 0.55, 0.0).r, H = 0.085 * mix(0.62, 1.30, big) * mix(0.8, 1.15, r1) * vtall * keep * ${ri === 2 ? "0.9" : "1.0"};
           ${D(1) ? `{ float edg = smoothstep(0.02, 0.30, site.b) * (1.0 - smoothstep(0.50, 0.97, site.b)), tf = textureLod(sfTex, c0 * 0.21, 1.0).r, wr = textureLod(sfTex, c0 * vec2(0.121, 0.55), 1.0).r; H *= (0.55 + 0.95 * tf) * mix(1.0, 0.45, smoothstep(0.50, 0.66, wr)) * (1.0 + 2.2 * edg * r2); }` : ""} ${PH.bladeWet}
           ${D(12) && LINKS.upWear ? `H *= 1.0 - 0.72 * smoothstep(0.10, 0.55, textureLod(upWear, (c0 - upWearArea.xy) / (upWearArea.zw - upWearArea.xy), 0.0).r) * smoothstep(0.34, 0.60, textureLod(sfTex, c0 * 0.37, 1.0).r);      // (trodden down in patches where the field has just run)` : ""}
           float far = smoothstep(${(REACH * (PH.LITE ? 0.10 : 0.16)).toFixed(2)}, ${(REACH * (PH.LITE ? 0.55 : 0.80)).toFixed(2)}, dist), sfDot = dist * 2.0 / (projectionMatrix[1][1] * 800.0), bwide = max(${bw.toFixed(5)}, 0.62 * sfDot); H *= 1.0 - smoothstep(${(REACH * 0.36).toFixed(2)}, ${(REACH * 0.98).toFixed(2)}, dist);
@@ -346,10 +347,10 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
         .replace("#include <opaque_fragment>", `
           { float t = clamp(vSfT, 0.0, 1.0); vec3 V = normalize(cameraPosition - vSfW); float lit = ${D(5) ? `sfSoftSun(vSfW + upSun * 0.05, ${DP.JIT})` : "sfSun(vSfW + upSun * 0.05)"};
             float back = pow(max(dot(-V, normalize(upSun + vec3(0.0, -0.25, 0.0))), 0.0), 2.5);
-            float calm = smoothstep(5.0, 22.0, distance(vSfW, cameraPosition)), front = smoothstep(0.15, 0.75, dot(V, upSun));
+            float calm = smoothstep(5.0, 22.0, distance(vSfW, cameraPosition)), front = smoothstep(0.02, 0.50, dot(V, upSun));
             // (28 Dec: with the sun behind the camera, blades further off were single pale dots, a scatter of white flecks: their tips now ease into the turf)
             vec3 shade = mix(mix(vec3(0.40, 0.46, 0.34), vec3(0.72, 0.76, 0.66), calm * 0.7), mix(vec3(1.34, 1.27, 0.98), vec3(1.06, 1.05, 0.95), calm) * (1.0 - ${PH.LITE ? "0.42" : "0.18"} * front), pow(t, 0.8)); ${PH.LITE ? "shade = mix(shade, vec3(0.80, 0.84, 0.76), 0.45 * front);" : ""} shade *= mix(0.86, 1.16, clamp(vSfTone, 0.0, 1.0)); shade = mix(shade, vec3(0.86, 0.90, 0.80), 0.75 * (1.0 - lit));
-            vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0)); float nearer = 1.0 - clamp(vSfFade, 0.0, 1.0);${PH.LITE ? " g *= mix(vec3(1.0), vec3(0.60, 0.68, 0.56), front);" : " g *= mix(vec3(1.0), mix(vec3(0.90, 0.93, 0.88), vec3(0.66, 0.74, 0.62), calm), front);"}${PH.LITE ? " g *= mix(1.0, 0.86, clamp(vSfFade, 0.0, 1.0));" : ""} g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t * nearer);
+            vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0)); float nearer = 1.0 - clamp(vSfFade, 0.0, 1.0);${PH.LITE ? " g *= mix(vec3(1.0), vec3(0.60, 0.68, 0.56), front);" : " g *= mix(vec3(1.0), mix(vec3(0.88, 0.92, 0.85), vec3(0.40, 0.52, 0.36), calm), front);"}${PH.LITE ? " g *= mix(1.0, 0.86, clamp(vSfFade, 0.0, 1.0));" : ""} g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t * nearer);
             g *= 1.0 + ${D(6) ? "1.5" : "0.75"} * back * t * lit * nearer * vec3(1.15, 1.10, 0.55);
             vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit * nearer;
             outgoingLight = g * mix(vec3(${MOOD.shade.map((v) => v.toFixed(3)).join(", ")}), vec3(1.0), lit); ${q.get("sfdebug") === "lit" ? "outgoingLight = vec3(lit, t, 0.0);" : ""} }
@@ -371,6 +372,30 @@ export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - s
     float sd = (1.0 - onT) * (1.0 - smoothstep(0.02, 0.10, diffuseColor.g - diffuseColor.r)); float a1 = texture2D(sfTex, w * 0.31).r, a2 = texture2D(sfTex, w * 1.7).r, a3 = texture2D(sfTex, w * 6.0).a, a4 = texture2D(sfTex, w * vec2(2.2, 9.0)).g;
     vec3 so = diffuseColor.rgb * (0.66 + 0.40 * a1 + 0.26 * a2) * (0.86 + 0.22 * a3); so = mix(so, so * vec3(0.62, 0.78, 0.42), 0.65 * smoothstep(0.55, 0.75, a1 * 0.5 + a2 * 0.5)); so *= 1.0 + 0.22 * (a4 - 0.5);
     diffuseColor.rgb = mix(diffuseColor.rgb, so, sd); }`.replace("SFG", has("grass") ? "1.0" : "0.0");
+
+// The ground beside the course, away from the crowds (owner, 28 Dec 2026, 01:56: "the areas to the track edges away from the crowds need some
+// work.. its too contrasting to the course and should be better blended"). It was one flat, pale yellow-green up to the rail, with straw patches.
+// Now it starts as the course's own green and drifts over some 35 m into a slightly drier meadow, with the same photographed turf, thicker and thinner
+// growth, and long uneven grass along the foot of the rail. Where people stand it stays the worn lawn. (&verge=0 as before)
+export const VERGE_ON = D(12) && q.get("verge") !== "0";
+export const VERGE = (turf, rough, on, blade) => (!VERGE_ON ? "" : `{ float onV = ${on}, inV = 1.0 - smoothstep(0.80, 1.0, onV); if (inV > 0.003) { vec3 c = diffuseColor.rgb; float L0 = dot(c, UPLUM), d = sm.r * 64.0;
+    float veg = smoothstep(0.14, 0.38, (max(c.r, c.g) - c.b) / max(L0, 0.02)), ppl = smoothstep(0.12, 0.74, (texture2D(sfTex, w * 0.043).r - 0.5) * 0.55 + (texture2D(sfTex, w * 0.23).r - 0.5) * 0.30 + texture2D(upFolk, (w - upArea.xy) / (upArea.zw - upArea.xy)).r); ${blade ? "if (onV < 0.5 && veg < 0.35) discard;" : ""}
+    float gd = distance(cameraPosition, vec3(w.x, 0.0, w.y)), low = max(smoothstep(0.07, 0.24, cameraPosition.y / gd), 1.0 - smoothstep(10.0, 30.0, gd)), mac = sfT(w, 0.0061, gd).r, mid = sfT(w, 0.031, gd).r, cl = sfT(w, 0.19, gd).r, fin = sfT(w, 1.3, gd).r;
+    { float fr = smoothstep(60.0, 220.0, gd); cl = mix(cl, 0.5, fr); mid = mix(mid, 0.5, 0.75 * smoothstep(180.0, 600.0, gd)); }      // (from high up and far off the small patches shrink to a repeating pattern: they ease away)
+    float out1 = smoothstep(1.0, 36.0, d + (mid - 0.5) * 26.0 + (cl - 0.5) * 7.0), lush = smoothstep(0.30, 0.70, mac * 0.5 + mid * 0.5), tall = 1.0 - smoothstep(0.7, 3.4, d + (cl - 0.5) * 3.4);
+    vec3 near = ${turf} * 0.73, far = mix(${turf}, ${rough}, 0.42) * 0.82; vec3 g = mix(near, far, out1);
+    g *= mix(vec3(0.80, 0.86, 0.76), vec3(1.14, 1.10, 1.00), lush); g = mix(g, dot(g, UPLUM) * vec3(1.46, 1.24, 0.62), 0.30 * out1 * smoothstep(0.52, 0.72, cl * 0.5 + (1.0 - mac) * 0.5));      // greener and drier ground, in big soft shapes
+    g *= mix(1.0, 0.80 + 0.40 * cl, 0.65) * (0.84 + 0.32 * fin);
+    g *= mix(vec3(1.0), vec3(0.74, 0.80, 0.66) * (0.78 + 0.5 * fin), tall * 0.85);      // the long grass by the rail: darker at its foot
+#ifdef USE_MAP
+    { float la = dot(textureLod(map, vMapUv, 1.0).rgb, UPLUM), lb = dot(textureLod(map, vMapUv, 5.5).rgb, UPLUM); g *= mix(1.0, clamp(la / max(lb, 1e-3), 0.72, 1.15), 0.5); }
+#endif
+    c = g; ${blade ? "" : PH.turf(false).replaceAll("* mix(0.30, 1.0, low)", "* mix(0.30, 1.0, low) * (1.0 - smoothstep(50.0, 170.0, gd))")} diffuseColor.rgb = mix(diffuseColor.rgb, c, inV * veg * (1.0 - ppl)); } }`);
+// a grassy bank (the Dyke) keeps its own light and dark, its colour brought towards the course's
+export const BANK = !VERGE_ON ? "" : "diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, UPLUM) * vec3(0.84, 1.12, 0.42), 0.78) * 0.62;";
+// and the blades out there: thick and long by the rail, thinning into the meadow (c0: where the tuft stands)
+const VERGE_BLADES = !VERGE_ON ? "" : `{ float vo = 1.0 - smoothstep(0.35, 0.65, site.b), vd = site.r * 64.0, vp = 1.0 - smoothstep(0.10, 0.45, textureLod(upFolk, (c0 - upArea.xy) / (upArea.zw - upArea.xy), 0.0).r), vc = textureLod(sfTex, c0 * 0.19, 1.0).r;
+            vkeep = max(vkeep, vo * vp * step(fract(r1 * 7.13 + r2 * 3.1), mix(0.34, 0.95, 1.0 - smoothstep(2.0, 15.0, vd)) * (0.5 + vc)) * step(vd, 40.0)); vtall = mix(1.0, mix(1.05, 2.1, 1.0 - smoothstep(0.6, 3.6, vd + (vc - 0.5) * 3.4)), vo * vp); }`;
 
 // the turf and its soft shadows, for the ground under everything (deep.js)
 export const TURFB = DP.TURFB, TURF = D(1) ? DP.TURF() : "", TURF_HEAD = D(1) ? DP.TURF_HEAD : "", TURF_U = DP.U;

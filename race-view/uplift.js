@@ -270,7 +270,7 @@ export const setQuality = (level) => { U.upTuftN.value = Number(q.get("tuftn") |
 const U = {
   upTuftN: { value: 5 },
   upTime: { value: 0 }, upSite: { value: null }, upNoise: { value: null }, upCrowd: { value: null },
-  upArea: { value: new THREE.Vector4() }, upCrowdArea: { value: new THREE.Vector4(0, 0, -1, -1) }, upOff: { value: new THREE.Vector2() },
+  upArea: { value: new THREE.Vector4() }, upCrowdArea: { value: new THREE.Vector4(0, 0, -1, -1) }, upFolk: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })() }, upOff: { value: new THREE.Vector2() },
   upSun: { value: v3(LOOK.sun).normalize() }, upSunCol: { value: v3(LOOK.sunCol) }, upAmbSky: { value: v3(LOOK.ambSky) }, upAmbGnd: { value: v3(LOOK.ambGnd) },
   upGndSun: { value: v3(LOOK.gndSun) }, upGndShade: { value: v3(LOOK.gndShade) }, upLitTint: { value: v3(LOOK.litTint) }, upShadeTint: { value: v3(LOOK.shadeTint) },
   upCrowdShade: { value: v3(LOOK.crowdShade) }, upRim: { value: LOOK.rim }, upCloudK: { value: has("clouds") ? LOOK.clouds : 0 }, upCloudCover: { value: LOOK.cloudCover || 0.49 },
@@ -740,6 +740,7 @@ export function patchGround(mat, which) {
         ${q.get("updebug") === "wear" ? "diffuseColor.rgb = vec3(wr, p, cut);" : ""} }` : ""} }` : ""}
     ${DETAIL && !pileU && nap && which === "baked" ? DETAIL.EDGE(f3(lin(GC.turf)), "sm.b") : ""}
     ${DETAIL && !blade && !pileU && nap ? `{ float onT = ${which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b"};` + DETAIL.GROUND + "}" : ""}
+    ${DETAIL && nap && (bank || pileU) ? DETAIL.BANK : DETAIL && !pileU && nap && which !== "turf" ? DETAIL.VERGE(f3(lin(GC.turf)), f3(lin(GC.roughA)), which === "far" ? "0.0" : "sm.b", blade) : ""}
     ${DETAIL && !pileU && nap ? (blade && DETAIL.TURFB || DETAIL.TURF).replace("ONTURF", which === "turf" ? "1.0" : which === "far" ? "0.0" : "sm.b").replaceAll("SFWR", wearK && WEAR ? "texture2D(upWear, (w - upWearArea.xy) / (upWearArea.zw - upWearArea.xy)).r" : "0.0") : ""}
     ${DETAIL && !pileU && nap && DETAIL.PHOTO.WET ? `{ float onW = ${which === "turf" ? "1.0" : which === "far" ? "1.0" : "sm.b"};` + DETAIL.PHOTO.wetGround(blade) + "}" : ""}
     ${relight ? `float upV = ${DETAIL && !pileU ? "sfWorldSun" : "upVis"}(vec3(w.x, vUpP.y, w.y), vec3(0.0, 1.0, 0.0));` : `float upV = 1.0 - upCloud(w);`}
@@ -756,7 +757,7 @@ export function patchGround(mat, which) {
   if (BOARD) mat.clippingPlanes = BOARD.planes;              // the table look: the ground stops at the board's edge
   return chain(mat, "ground-" + which + (bank ? "-bank" : "") + (pileU ? "-pile" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key : "") + (blade ? "-blade" : ""), (sh) => {
     Object.assign(sh.uniforms, U);
-    if (DETAIL && !pileU) { Object.assign(sh.uniforms, DETAIL.U, { sfK: DETAIL.TURF_U.sfK, sfDust: DETAIL.TURF_U.sfDust, sfDustR: DETAIL.TURF_U.sfDustR, sfLine: DETAIL.TURF_U.sfLine, sfLineL: DETAIL.TURF_U.sfLineL }, DETAIL.PHOTO.GROUND_U, DETAIL.PHOTO.SKY_U); if (DETAIL.PHOTO.WET && !blade && nap) sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", DETAIL.PHOTO.PUDDLE); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex;" + DETAIL.PHOTO.GROUND_HEAD(LOOK.sun) + DETAIL.TURF_HEAD + "\n" + (blade ? "" : DETAIL.SHADE_HEAD)); }
+    if (DETAIL && !pileU) { Object.assign(sh.uniforms, DETAIL.U, { sfK: DETAIL.TURF_U.sfK, sfDust: DETAIL.TURF_U.sfDust, sfDustR: DETAIL.TURF_U.sfDustR, sfLine: DETAIL.TURF_U.sfLine, sfLineL: DETAIL.TURF_U.sfLineL }, DETAIL.PHOTO.GROUND_U, DETAIL.PHOTO.SKY_U); if (DETAIL.PHOTO.WET && !blade && nap) sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", DETAIL.PHOTO.PUDDLE); sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D sfTex, upFolk;" + DETAIL.PHOTO.GROUND_HEAD(LOOK.sun) + DETAIL.TURF_HEAD + "\n" + (blade ? "" : DETAIL.SHADE_HEAD)); }
     if (blades || tufts) { sh.uniforms.upStrand = { value: strandTex() }; sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D upStrand; uniform float upTuftN;"); }
     if (pileU) {
       sh.uniforms.upPile = pileU; sh.uniforms.upStrand = { value: strandTex() };
@@ -1546,6 +1547,14 @@ export function plant({ scene, LAYERS, instanceTrees, sunOffset, dressing }) {
 // The people's shadows, painted once into one image laid over the ground (40 cm a pixel): a soft shadow falling away
 // from the sun from each person standing on the ground, and a darker touch at the feet. One lookup in the ground's
 // shader; no extra shapes to draw.
+// where people are, as one soft picture of the whole site: the ground there is a worn lawn, elsewhere meadow (surfaces.js, VERGE)
+function folk(pts) {
+  const A = U.upArea.value, W = 1024, k = W / (A.z - A.x), H = Math.max(8, Math.round((A.w - A.y) * k)), c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  const seen = new Map(); for (let i = 0; i < pts.length; i += 2) { const id = Math.floor(pts[i] / 4) + "," + Math.floor(pts[i + 1] / 4); seen.set(id, [pts[i], pts[i + 1], (seen.get(id)?.[2] || 0) + 1]); }
+  g.globalCompositeOperation = "lighter"; const R = 17 * k;
+  for (const [x, z, n] of seen.values()) { const px = (x - A.x) * k, pz = (z - A.y) * k, gr = g.createRadialGradient(px, pz, 0, px, pz, R), a = Math.min(0.5, 0.10 + 0.08 * n); gr.addColorStop(0, `rgba(255,0,0,${a})`); gr.addColorStop(0.5, `rgba(255,0,0,${a * 0.55})`); gr.addColorStop(1, "rgba(255,0,0,0)"); g.fillStyle = gr; g.fillRect(px - R, pz - R, 2 * R, 2 * R); }
+  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; U.upFolk.value = t;
+}
 function crowdShadows(figs, share, sunOffset) {
   const pts = [];
   for (const F of figs) for (const c of F.cells) {
@@ -1553,6 +1562,7 @@ function crowdShadows(figs, share, sunOffset) {
     for (let i = c.start; i < c.start + take; i++) if (F.mats[16 * i + 13] < 0.4) pts.push(F.mats[16 * i + 12], F.mats[16 * i + 14]);
   }
   if (!pts.length) return;
+  if (DETAIL && DETAIL.VERGE_ON) folk(pts);
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
   x0 -= 6; x1 += 6; z0 -= 6; z1 += 6;
