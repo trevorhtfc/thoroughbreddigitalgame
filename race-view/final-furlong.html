@@ -14,7 +14,9 @@
   } catch (e) {}
   if (p.has("surf")) return;                 // (the checking address, ?surf=1&deep=12, still says exactly what it wants)
   p.delete("newlook");
-  if (on) { p.set("surf", "1"); p.set("deep", "12"); } else { if (!p.has("edge")) p.set("edge", "0"); if (!p.has("fuller")) p.set("fuller", "0"); }
+  if (on) { p.set("surf", "1"); p.set("deep", "12");
+    // (a phone or tablet with High saved opens the new look at Medium: the full version is untried there. The buttons in Controls still work)
+    try { if (!p.has("quality") && localStorage.getItem("tb-quality") === "high" && matchMedia("(pointer: coarse)").matches) p.set("quality", "medium"); } catch (e) {} } else { if (!p.has("edge")) p.set("edge", "0"); if (!p.has("fuller")) p.set("fuller", "0"); }
   window.__newLook = on;
   history.replaceState(null, "", location.pathname + "?" + p.toString() + location.hash);
   if (on) { var done = function () { try { localStorage.removeItem(T); } catch (e) {} }; addEventListener("pagehide", done); window.__newLookOK = done; }
@@ -3432,8 +3434,10 @@ function shrinkPictures(root) {
   if (!TEX_CAP) return;
   const seen = new Set(); let before = 0, after = 0, n = 0;
   const one = (t) => {
-    if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isDataTexture || t.isCompressedTexture || t.isVideoTexture) return; seen.add(t);
+    if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture || t.isDepthTexture || t.isDataTexture || t.isCompressedTexture || t.isVideoTexture) return; seen.add(t);
     const im = t.image; if (!im || !im.width || !im.height) return;
+    // (28 Dec: the new look's shadow pictures live only on the graphics chip: trying to draw one stopped the race loading on his iPhone, on High and Auto)
+    if (!["HTMLImageElement", "HTMLCanvasElement", "ImageBitmap", "OffscreenCanvas"].some((k) => self[k] && im instanceof self[k])) return;
     const out = smaller(im, texCapFor((t.name || "") + " " + (im.src || im.currentSrc || "")));
     after += out.width * out.height * 4;
     if (out !== im) { if (im.close) im.close(); t.image = out; t.needsUpdate = true; n++; }
