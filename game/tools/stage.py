@@ -41,7 +41,8 @@ for p in sorted((game / "assets" / "newmarket").glob("*")): add(p, p.relative_to
 for p in sorted((game / "assets" / "board-model").glob("*")): add(p, p.relative_to(game))   # small textures for the board's horses
 # the 3D race view and what it loads in the game
 add(view / "final-furlong.html", "final-furlong.html")
-for f in ["horse-v2.js", "horse-life.js", "looks.js", "stand-styles.js", "race-sound.js", "uplift.js", "silks-paint.js", "trackside.js", "photo.js", "foliage.js"]: add(view / f, f)   # uplift.js: the soft look test (only loaded with ?uplift=soft)
+for f in ["horse-v2.js", "horse-life.js", "looks.js", "stand-styles.js", "race-sound.js", "uplift.js", "silks-paint.js", "trackside.js", "photo.js", "foliage.js",
+          "surfaces.js", "deep.js", "crowd-mass.js", "festival.js"]: add(view / f, f)   # uplift.js: the soft look test (only loaded with ?uplift=soft)
 for p in sorted((view / "assets" / "sound").glob("*")):        # the crowd and the horses (race-sound.js, 12 Nov)
     if p.suffix in (".mp3", ".json"): add(p, p.relative_to(view))
 # (the style review page, race-view/styles.html, was live for the owner's choice on 7 Nov: today's trees and stand, a
@@ -58,6 +59,10 @@ for f in ["ascot.json", "ascot-view.json", "ascot-stalls.json", "ascot-standards
 for f in ["ascot_main_stand_crowd_areas.json", "crowd_palette.json", "crowd_people.json", "crowd_people-geometry.txt", "site_props_spots.json",
           "crowd_set_8.json", "crowd_set_8-geometry.txt",
           "crowd_set_12.json", "crowd_set_12-geometry.txt", "crowd_set_12_far.json", "crowd_set_12_far-geometry.txt"]:
+    add(A / "architecture" / f, "assets/architecture/" + f)
+# the race view's new look, on trial (28 Dec 2026: only fetched by browsers opened with ?newlook=1): its photographs and its racegoers
+for p in sorted((A / "photo").rglob("*.webp")): add(p, p.relative_to(view))
+for f in ["crowd_set_15.json", "crowd_set_15-geometry.txt", "crowd_set_15_far.json", "crowd_set_15_far-geometry.txt"]:
     add(A / "architecture" / f, "assets/architecture/" + f)
 # Newmarket's two courses in the race view (final-furlong.html?course=newmarket or ?course=newmarket-july; the game doesn't
 # race there yet): each course's files (tools/course/newmarket/to_race_view.py) and the Blender pieces it places live

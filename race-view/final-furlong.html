@@ -1,6 +1,25 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Final Furlong</title>
+<script>
+// The new look (28 Dec 2026), being tried in the live game: off for everyone unless this browser has been told otherwise. Open the game or this page
+// with ?newlook=1 to turn it on (remembered), ?newlook=0 to turn it off. Off: the race exactly as it was (no hoardings, no fuller crowd). Two starts
+// in a row that never got as far as the race (a phone out of memory) turn it off again.
+(function () {
+  var p = new URLSearchParams(location.search), K = "tb-newlook", T = "tb-newlook-try", on = p.get("newlook") === "1", ask = p.get("newlook");
+  try {
+    if (ask === "1") { localStorage.setItem(K, "1"); localStorage.removeItem(T); } else if (ask === "0") localStorage.removeItem(K);
+    on = localStorage.getItem(K) === "1";
+    if (on && !p.has("surf") && !p.has("still")) { var n = +(localStorage.getItem(T) || 0); if (n >= 2) { on = false; localStorage.removeItem(K); localStorage.removeItem(T); window.__newLookGaveUp = true; } else localStorage.setItem(T, String(n + 1)); }
+  } catch (e) {}
+  if (p.has("surf")) return;                 // (the checking address, ?surf=1&deep=12, still says exactly what it wants)
+  p.delete("newlook");
+  if (on) { p.set("surf", "1"); p.set("deep", "12"); } else { if (!p.has("edge")) p.set("edge", "0"); if (!p.has("fuller")) p.set("fuller", "0"); }
+  window.__newLook = on;
+  history.replaceState(null, "", location.pathname + "?" + p.toString() + location.hash);
+  if (on) { var done = function () { try { localStorage.removeItem(T); } catch (e) {} }; addEventListener("pagehide", done); window.__newLookOK = done; }
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,6 +46,10 @@ body { background: #5f8a44; color: var(--green-ink); font-family: var(--body); o
    the box is just its frame and label (and tapping it goes back to the TV director). */
 .tvbox { position: fixed; z-index: 3; padding: 0; margin: 0; background: transparent; cursor: pointer; border-radius: 3px;
   border: 2px solid var(--cream); box-shadow: 0 0 0 1px var(--cream-edge), 0 6px 18px rgba(30, 30, 20, 0.35); box-sizing: border-box; }
+.newtag { position: fixed; z-index: 6; left: calc(env(safe-area-inset-left, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 92px); display: flex; flex-wrap: wrap; gap: 6px; max-width: min(94vw, 420px);
+  padding: 5px 10px; border-radius: 4px; background: rgba(24, 63, 42, 0.86); color: var(--cream); font: 500 0.72rem/1.2 var(--body); font-variant-numeric: tabular-nums; }
+.newtag button { all: unset; cursor: pointer; padding: 4px 6px; font: inherit; color: inherit; } .newtag span:not([hidden]) { display: flex; gap: 6px; } .newtag span button { background: rgba(244, 234, 210, 0.16); border-radius: 3px; padding: 4px 10px; }
+.newtag button:focus-visible { outline: 2px solid var(--cream-edge); }
 .tvbox span { position: absolute; left: 6px; top: 6px; font: 600 0.62rem var(--body); letter-spacing: 0.14em; color: var(--cream);
   background: var(--green); border-radius: 2px; padding: 2px 6px 1px; }
 .tvbox:focus-visible { outline: 2px solid var(--cream-edge); outline-offset: 2px; }
@@ -3091,7 +3114,7 @@ const finEl = document.getElementById("finish");
 // The finish: storybook (the game's grade, the default in the game) or the plain 3D picture. Remembered per browser.
 let storybook = (() => { try { const v = localStorage.getItem("tb-finish"); if (v) return v === "story"; } catch {} return GAME || params.get("finish") === "story"; })();
 if (params.get("finish") === "plain") storybook = false;
-finEl.hidden = !GAME && params.get("finish") !== "story";
+finEl.hidden = !!SFX || !GAME && params.get("finish") !== "story";
 const finButtons = [["story", "Storybook"], ["plain", "Plain 3D"]].map(([id, label]) => {
   const b = button(finEl, label, () => { storybook = id === "story"; try { localStorage.setItem("tb-finish", id); } catch {} syncButtons(); }, "finish-" + id);
   b.dataset.fin = id; return b;
@@ -3106,7 +3129,7 @@ function syncButtons() {
   camButtons.forEach((b) => b.setAttribute("aria-pressed", b.dataset.cam === state.cam));
   if (terrBtn) terrBtn.setAttribute("aria-pressed", state.cam === TERR_ID);
   finButtons.forEach((b) => b.setAttribute("aria-pressed", (b.dataset.fin === "story") === storybook));
-  const on = storybook && !LOOKS.lookId && !STANDS.standId;
+  const on = storybook && !LOOKS.lookId && !STANDS.standId && !SFX;      // (the new look has its own finish: the storybook one on top bleached the stands)
   document.documentElement.classList.toggle("story", on);
   setGrade(on);
 }
@@ -3223,12 +3246,22 @@ const perf = {
         if (++this.good >= 3) applyQuality(ORDER[at - 1]);
       } else this.good = 0;
     }
-    fpsEl.textContent = `${fps} fps · ${QUALITY[qLevel].label}`;
+    fpsEl.textContent = `${fps} fps · ${QUALITY[qLevel].label}`; if (NEWTAG) NEWTAG.say(fps);
     showDiag(fps);
   },
   remember(level) { try { localStorage.setItem("tb-auto-level", level); } catch {} },
 };
 addEventListener("visibilitychange", () => perf.reset());
+// The new look on trial (?newlook=1, see the top of this page): a small tag with the frame rate, and the way back to the old look
+const NEWTAG = (() => {
+  if (!window.__newLook && !window.__newLookGaveUp || params.has("still")) return null;
+  const el = document.createElement("div"); el.className = "newtag"; document.body.append(el);
+  if (window.__newLookGaveUp) { el.textContent = "New look turned off: it didn't load on this device"; setTimeout(() => el.remove(), 9000); return null; }
+  let lo = 0, sum = 0, n = 0; const main = button(el, "New look", () => { more.hidden = !more.hidden; }), more = document.createElement("span"); more.hidden = true; el.append(more);
+  const off = button(more, "Turn it off", () => { try { localStorage.removeItem("tb-newlook"); } catch (e) {} off.textContent = "Off from the next race"; off.disabled = true; });
+  button(more, "Hide this", () => el.remove());
+  return { say(fps) { n++; sum += fps; lo = lo ? Math.min(lo, fps) : fps; main.textContent = `New look · ${fps} fps · ${QUALITY[qLevel].label} · average ${Math.round(sum / n)}, lowest ${lo}`; if (n === 4 && window.__newLookOK) window.__newLookOK(); } };
+})();
 document.getElementById("pause").onclick = (e) => {
   state.paused = !state.paused;
   e.currentTarget.setAttribute("aria-pressed", state.paused);

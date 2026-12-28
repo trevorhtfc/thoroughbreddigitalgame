@@ -13,6 +13,8 @@
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 <script>document.documentElement.lang = "en-GB"; if (matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700) document.documentElement.classList.add("lite"); document.documentElement.style.setProperty("--horse", "url(\"%%HORSE%%\")");</script>
 <script src="js/crashlog.js"></script>
+<script>/* the race view's new look on trial: ?newlook=1 on, ?newlook=0 off, remembered here (race-view/final-furlong.html) */
+try { const nl = new URLSearchParams(location.search).get("newlook"); if (nl === "1") { localStorage.setItem("tb-newlook", "1"); localStorage.removeItem("tb-newlook-try"); } else if (nl === "0") localStorage.removeItem("tb-newlook"); } catch (e) {}</script>
 <!-- Thoroughbred Ascot: one game. The Newmarket board is home; each step of the season is a place on it, and its
      screens open as sheets over the board. Race week is at Ascot, watched in the 3D race view. -->
 

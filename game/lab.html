@@ -33,6 +33,8 @@
   <button class="btn gold" id="runAll" disabled>Run the test</button>
 </div></div>
 
+<script>/* the race view's new look on trial: ?newlook=1 on, ?newlook=0 off, remembered here (race-view/final-furlong.html) */
+try { const nl = new URLSearchParams(location.search).get("newlook"); if (nl === "1") { localStorage.setItem("tb-newlook", "1"); localStorage.removeItem("tb-newlook-try"); } else if (nl === "0") localStorage.removeItem("tb-newlook"); } catch (e) {}</script>
 <script src="js/names.js"></script><!-- the horse name maker (30 Nov) -->
 <script type="module" src="js/lab.js"></script>
 </html>
