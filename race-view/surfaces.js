@@ -286,6 +286,10 @@ export function horse(shader, kind) {
 // through it), dark at the foot, pale at the tip, bright with the sun behind it, stirred by the wind. Further off it hands
 // over to the painted grass.
 let GRASS = null;
+// (owner, 27 Dec, 23:57: "you can see in the distance the changing", and "white flecks". The blades stopped dead at their furthest ring, so new ones
+// kept popping up ahead; and far off each sunlit tip was one bright dot. Now they sink into the painted turf over the second half of their reach,
+// lose their bright tips as they go, and are never drawn narrower than a dot of the screen)
+const REACH = PH.LEAST || q.get("fewblades") === "1" ? 5.6 : PH.LITE ? 26 : 56;
 export function grass({ scene, make, ground, sun, catcher, groundY }) {
   if (!has("grass")) return;
   // where the ground's own picture lies: a straight line from place to picture
@@ -300,7 +304,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
       ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
     return { p, a, ix }; };
   const group = new THREE.Group(); group.name = "sf_grass";
-  const rings = PH.LEAST || q.get("fewblades") === "1" ? [[4.6, 0.12, 5, 0.08, 0.0050, 0, 5.6]] : PH.LITE ? [[4.6, 0.10, 5, 0.070, 0.0042, 0, 5.6], [13.5, 0.20, 6, 0.14, 0.0100, 4.8, 16.5], [32, 0.52, 6, 0.34, 0.026, 14, 39]]      // (lighter: a third of the blades, each a little broader)
+  const rings = PH.LEAST || q.get("fewblades") === "1" ? [[4.6, 0.12, 5, 0.08, 0.0050, 0, 5.6]] : PH.LITE ? [[4.6, 0.10, 5, 0.070, 0.0042, 0, 5.6], [13.5, 0.20, 6, 0.14, 0.0100, 4.8, 16.5], [21.5, 0.40, 6, 0.27, 0.020, 14, 26]]      // (lighter: a third of the blades, each a little broader)
     : [[5.5, 0.085, 6, 0.060, 0.0032, 0, 6.6], [17.3, 0.145, 8, 0.10, 0.0060, 5.6, 21], [46, 0.36, 8, 0.24, 0.016, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
   rings.forEach(([R, gap, nb, spread, bw, from, to], ri) => {
     const T = tuft(nb, spread, 77 + ri), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(T.a, 4)); g.setIndex(T.ix);
@@ -318,16 +322,17 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
           c0 += (vec2(r1, r2) - 0.5) * ${(gap * 0.95).toFixed(4)}; float ca = cos(r3 * 6.283), sa = sin(r3 * 6.283); mat2 R = mat2(ca, sa, -sa, ca);
           float dist = distance(c0, cameraPosition.xz); vec4 site = textureLod(upSite, (c0 - upArea.xy) / (upArea.zw - upArea.xy), 0.0);
           float ah = dot(normalize(c0 - cameraPosition.xz), fw);
-          float keep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(to * 0.16).toFixed(2)} * r2) * step(0.52, max(ah, step(dist, 1.2)));
+          float keep = step(0.5, site.b + step(site.r * 64.0, 2.4 * r2 * r2 + 0.5)) * step(${from.toFixed(2)} + ${(from ? 1.0 : 0).toFixed(1)} * r1, dist) * step(dist, ${to.toFixed(2)} - ${(ri === rings.length - 1 ? 0.01 : to * 0.16).toFixed(2)} * r2) * step(0.52, max(ah, step(dist, 1.2)));
           float big = textureLod(sfTex, c0 * 0.55, 0.0).r, H = 0.085 * mix(0.62, 1.30, big) * mix(0.8, 1.15, r1) * keep * ${ri === 2 ? "0.9" : "1.0"};
           ${D(1) ? `{ float edg = smoothstep(0.02, 0.30, site.b) * (1.0 - smoothstep(0.50, 0.97, site.b)), tf = textureLod(sfTex, c0 * 0.21, 1.0).r, wr = textureLod(sfTex, c0 * vec2(0.121, 0.55), 1.0).r; H *= (0.55 + 0.95 * tf) * mix(1.0, 0.45, smoothstep(0.50, 0.66, wr)) * (1.0 + 2.2 * edg * r2); }` : ""} ${PH.bladeWet}
           ${D(12) && LINKS.upWear ? `H *= 1.0 - 0.72 * smoothstep(0.10, 0.55, textureLod(upWear, (c0 - upWearArea.xy) / (upWearArea.zw - upWearArea.xy), 0.0).r) * smoothstep(0.34, 0.60, textureLod(sfTex, c0 * 0.37, 1.0).r);      // (trodden down in patches where the field has just run)` : ""}
+          float far = smoothstep(${(REACH * (PH.LITE ? 0.10 : 0.16)).toFixed(2)}, ${(REACH * (PH.LITE ? 0.55 : 0.80)).toFixed(2)}, dist), sfDot = dist * 2.0 / (projectionMatrix[1][1] * 800.0), bwide = max(${bw.toFixed(5)}, 0.62 * sfDot); H *= 1.0 - smoothstep(${(REACH * 0.36).toFixed(2)}, ${(REACH * 0.98).toFixed(2)}, dist);
           vec2 at = R * position.xz; float y = position.y, f = aB.y + r3 * 6.283; vec2 side = vec2(cos(f), sin(f)), out2 = vec2(-side.y, side.x);
           float wind = sin(upTime * 1.7 + dot(c0, vec2(0.7, 0.4)) + r1 * 2.0) * 0.5 + sin(upTime * 3.9 + dot(c0, vec2(-1.3, 2.1))) * 0.22;
           vec2 lean = out2 * aB.z * 0.62 * y * y + vec2(0.16 + 0.12 * wind, 0.05) * y * y;
           vec3 toC = cameraPosition - vec3(c0.x, 0.0, c0.y); vec2 face = normalize(vec2(-toC.z, toC.x)); side = normalize(mix(side, face * sign(dot(face, side) + 1e-4), 0.55));
-          vec3 transformed = vec3(c0.x + at.x + side.x * aB.x * ${bw.toFixed(5)} + lean.x * H, 0.012 + y * H * (1.0 - 0.22 * dot(lean, lean)), c0.y + at.y + side.y * aB.x * ${bw.toFixed(5)} + lean.y * H);
-          sfRoot = vec3(c0.x + at.x, 0.0, c0.y + at.y); vSfT = y; vSfTone = fract(aB.w + r2); vSfN = normalize(vec3(out2.x, 0.55, out2.y)); vSfW = transformed; vSfFade = smoothstep(9.0, 46.0, dist);`)
+          vec3 transformed = vec3(c0.x + at.x + side.x * aB.x * bwide + lean.x * H, 0.012 + y * H * (1.0 - 0.22 * dot(lean, lean)), c0.y + at.y + side.y * aB.x * bwide + lean.y * H);
+          sfRoot = vec3(c0.x + at.x, 0.0, c0.y + at.y); vSfT = y; vSfTone = fract(aB.w + r2); vSfN = normalize(vec3(out2.x, 0.55, out2.y)); vSfW = transformed; vSfFade = far;`)
         .replace("vec3 transformed = vec3( position );", "")
         .replace(/\{ vUpP = \(modelMatrix[^}]*\}/, "{ vUpP = sfRoot; vUpN = vec3(0.0, 1.0, 0.0); vUpH = 0.0; }")
         .replace(/\{ vDetW = [^}]*\}/, "{ vDetW = sfRoot.xz; }");
@@ -342,9 +347,9 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
           { float t = clamp(vSfT, 0.0, 1.0); vec3 V = normalize(cameraPosition - vSfW); float lit = ${D(5) ? `sfSoftSun(vSfW + upSun * 0.05, ${DP.JIT})` : "sfSun(vSfW + upSun * 0.05)"};
             float back = pow(max(dot(-V, normalize(upSun + vec3(0.0, -0.25, 0.0))), 0.0), 2.5);
             vec3 shade = mix(vec3(0.40, 0.46, 0.34), vec3(1.34, 1.27, 0.98), pow(t, 0.8)); shade *= mix(0.86, 1.16, clamp(vSfTone, 0.0, 1.0)); shade = mix(shade, vec3(0.86, 0.90, 0.80), 0.75 * (1.0 - lit));
-            vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0) * 0.85); g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t);
-            g *= 1.0 + ${D(6) ? "1.5" : "0.75"} * back * t * lit * vec3(1.15, 1.10, 0.55);
-            vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit;
+            vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0)); float nearer = 1.0 - clamp(vSfFade, 0.0, 1.0);${PH.LITE ? " g *= mix(1.0, 0.86, clamp(vSfFade, 0.0, 1.0));" : ""} g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t * nearer);
+            g *= 1.0 + ${D(6) ? "1.5" : "0.75"} * back * t * lit * nearer * vec3(1.15, 1.10, 0.55);
+            vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit * nearer;
             outgoingLight = g * mix(vec3(${MOOD.shade.map((v) => v.toFixed(3)).join(", ")}), vec3(1.0), lit); ${q.get("sfdebug") === "lit" ? "outgoingLight = vec3(lit, t, 0.0);" : ""} }
           #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => pk.call(m) + "|sfgrass" + ri;
@@ -358,7 +363,7 @@ export const EDGE = (turf, on) => `{ float em = texture2D(sfTex, w * 0.9).r * 0.
     float eg = smoothstep(0.10, 0.34, eo + (em - 0.5) * 0.5); vec3 worn = ${turf} * vec3(1.02, 0.86, 0.62) * (0.62 + 0.5 * em);
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(worn, ${turf} * (0.80 + 0.36 * em), eg), eb * 0.92); }`;
 // the ground under the blades: earth and shade between them, where they stand
-export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - smoothstep(14.0, 52.0, gd); float gt = texture2D(sfTex, w * 1.9).r;
+export const GROUND = `{ float gd = distance(cameraPosition.xz, w), gn = 1.0 - smoothstep(${(REACH * 0.16).toFixed(1)}, ${(REACH * 0.80).toFixed(1)}, gd); float gt = texture2D(sfTex, w * 1.9).r;
     diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.56, 0.61, 0.48), vec3(0.84, 0.88, 0.74), gt), onT * gn * SFG);
     // the trodden ground beside the course: grit, scuffs, bent straw, blades of grass coming through
     float sd = (1.0 - onT) * (1.0 - smoothstep(0.02, 0.10, diffuseColor.g - diffuseColor.r)); float a1 = texture2D(sfTex, w * 0.31).r, a2 = texture2D(sfTex, w * 1.7).r, a3 = texture2D(sfTex, w * 6.0).a, a4 = texture2D(sfTex, w * vec2(2.2, 9.0)).g;
@@ -384,11 +389,11 @@ export function spray(scene, going) {
   const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: u,
     vertexShader: `attribute vec4 aP, aV, aR; uniform float tNow; uniform vec3 upSun; varying vec3 vC; varying vec2 vQ; varying float vK;
       void main() { float age = tNow - aP.w, k = mix(1.9, 0.55, aR.x), e = (1.0 - exp(-k * age)) / k, g = 9.8; vec3 p = aP.xyz + vec3(aV.x, 0.0, aV.z) * e; p.y += (aV.y + g / k) * e - g * age / k; float fl = aP.y - 0.04, down = step(p.y, fl + 0.012); p.y = max(p.y, fl + 0.012);
-        float life = 1.5, s = aV.w * smoothstep(life, life * 0.8, age) * step(0.0, age) * step(age, life) * mix(1.0, 0.50 * step(aR.z, 0.45), down) * smoothstep(0.5, 1.5, distance(p, cameraPosition));      // (most of it vanishes among the grass where it lands)
+        float life = 1.5, s = aV.w * smoothstep(life, life * 0.8, age) * step(0.0, age) * step(age, life) * mix(1.0, 0.42 * step(aR.z, 0.22), down) * smoothstep(0.5, 1.5, distance(p, cameraPosition));      // (most of it vanishes among the grass where it lands)
         float an = aR.y * 6.283 + age * (aR.z - 0.5) * 34.0 * (1.0 - down), b = aR.w * 6.283 + age * (aR.y - 0.5) * 22.0 * (1.0 - down); vec3 R = vec3(cos(an) * cos(b), sin(b), sin(an) * cos(b)), F = normalize(cross(R, vec3(0.31, 0.9, 0.2) + 0.2 * R.zxy)); if (down > 0.5) { R = vec3(cos(an), 0.05, sin(an)); F = vec3(-sin(an), 0.0, cos(an)); }
         float earth = step(0.5, aR.x); vec2 q = position.xy * vec2(1.0, mix(0.24, 0.72, earth)); vQ = position.xy; vK = earth; vec3 w = p + (R * q.x + F * q.y) * s; vec3 N = normalize(cross(R, F)), V = normalize(cameraPosition - w);
-        float nl = abs(dot(N, upSun)), back = pow(max(dot(-V, normalize(upSun)), 0.0), 3.0); vec3 grass = mix(vec3(0.10, 0.20, 0.035), vec3(0.30, 0.38, 0.09), aR.z), soil = mix(vec3(0.060, 0.040, 0.022), vec3(0.150, 0.105, 0.058), aR.w);
-        vec3 sunny = ${wet ? "vec3(0.55)" : "vec3(2.3, 2.15, 1.85)"}, sky = ${wet ? "vec3(0.62, 0.66, 0.72)" : "vec3(0.42, 0.50, 0.62)"}; vC = mix(grass * (sky + sunny * (0.30 + 0.55 * nl) ${wet ? "" : "+ vec3(2.6, 2.3, 1.1) * back"}), soil * (sky + sunny * (0.25 + 0.6 * nl)), earth) * mix(1.0, 0.75, down);
+        float nl = abs(dot(N, upSun)), back = pow(max(dot(-V, normalize(upSun)), 0.0), 3.0); vec3 grass = mix(vec3(0.060, 0.120, 0.022), vec3(0.150, 0.215, 0.050), aR.z), soil = mix(vec3(0.060, 0.040, 0.022), vec3(0.150, 0.105, 0.058), aR.w);
+        vec3 sunny = ${wet ? "vec3(0.55)" : "vec3(1.7, 1.6, 1.4)"}, sky = ${wet ? "vec3(0.62, 0.66, 0.72)" : "vec3(0.42, 0.50, 0.62)"}; vC = mix(grass * (sky + sunny * (0.30 + 0.55 * nl) ${wet ? "" : "+ vec3(0.75, 0.70, 0.30) * back"}), soil * (sky + sunny * (0.25 + 0.6 * nl)), earth) * mix(1.0, 0.75, down);
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); if (s <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
     fragmentShader: `varying vec3 vC; varying vec2 vQ; varying float vK; void main() { if (mix(abs(vQ.y) + vQ.x * vQ.x * 0.9, dot(vQ, vQ) + 0.25 * vQ.x * vQ.y, vK) > 1.0) discard; gl_FragColor = vec4(vC, 1.0);
       #include <tonemapping_fragment>
@@ -402,11 +407,11 @@ export function spray(scene, going) {
 export function throwUp(at, t) {
   const S = SPRAY; if (!S) return; S.u.tNow.value = t; const first = S.t === null || t < S.t || t - S.t > 0.5, dt = first ? 1.4 : t - S.t; S.t = t; if (dt <= 0 || !at.length) return;
   const { rnd, N } = S, [P, V, R] = S.at, i0 = S.i; let made = 0;
-  at.forEach(([x, z, dx, dz, v, gy], h) => { if (v < 7) return; const hop = v / 6.4, rate = (PH.LITE ? 420 : 1100) * BITS * Math.min(1, 14 / at.length) * (v / 16) * (S.wet ? 0.8 : 1); let n = Math.floor(rate * dt + rnd());
+  at.forEach(([x, z, dx, dz, v, gy], h) => { if (v < 7) return; const hop = v / 6.4, rate = (PH.LITE ? 230 : 560) * BITS * Math.min(1, 14 / at.length) * (v / 16) * (S.wet ? 0.8 : 1); let n = Math.floor(rate * dt + rnd());
     while (n-- > 0 && made < N) { const back = rnd() * dt, beat = Math.sin((t - back) * hop * 6.283 + h * 2.1); if (beat < rnd() * 1.2 - 0.2) continue;      // (in bursts, with the stride)
       const hind = rnd() < 0.68, al = (hind ? -1.05 : 0.75) + (rnd() - 0.5) * 0.35 - v * back, sd = (rnd() < 0.5 ? -1 : 1) * (0.10 + rnd() * 0.16), earth = rnd() < (S.wet > 0.8 ? 0.62 : S.wet ? 0.45 : 0.30), i = S.i++ % N;
       const f = v * (0.10 + rnd() * 0.36), sideways = (rnd() - 0.5) * 2.6, up = (1.3 + rnd() * 3.3) * (S.wet ? 0.85 : 1);
-      P.array.set([x + dx * al - dz * sd, gy + 0.04, z + dz * al + dx * sd, t - back], 4 * i); V.array.set([dx * f - dz * sideways, up, dz * f + dx * sideways, earth ? 0.010 + rnd() * rnd() * 0.042 : 0.022 + rnd() * 0.034], 4 * i);
+      P.array.set([x + dx * al - dz * sd, gy + 0.04, z + dz * al + dx * sd, t - back], 4 * i); V.array.set([dx * f - dz * sideways, up, dz * f + dx * sideways, earth ? 0.009 + rnd() * rnd() * 0.034 : 0.014 + rnd() * 0.022], 4 * i);
       R.array.set([earth ? 0.5 + rnd() * 0.5 : rnd() * 0.49, rnd(), rnd(), rnd()], 4 * i); made++; } });
   if (!made) return; const a = i0 % N, whole = a + made > N; for (const b of S.at) { b.clearUpdateRanges(); if (!whole) b.addUpdateRange(4 * a, 4 * made); b.needsUpdate = true; }
 }
