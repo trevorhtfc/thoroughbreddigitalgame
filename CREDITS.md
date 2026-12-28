@@ -13,6 +13,7 @@ What the race view uses that other people made, and on what terms. Add a line wh
 | What | Used for | Licence |
 |---|---|---|
 | [ambientCG](https://ambientcg.com): Grass005, PaintedWood009C, WoodSiding009, PaintedPlaster017, Fabric028, Ground050 | turf, rails, boards, stands, cloth, bare ground | CC0 |
+| [ambientCG](https://ambientcg.com): LeafSet001, LeafSet010, LeafSet016, LeafSet024, Bark001 | leaves on the trees, bushes and hedges; bark | CC0 |
 | [Poly Haven](https://polyhaven.com): kloofendal_48d_partly_cloudy_puresky, kloofendal_overcast_puresky (Greg Zaal) | skies | CC0 |
 
 ## Bodies (new racegoers, test look only)

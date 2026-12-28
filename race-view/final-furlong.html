@@ -1598,12 +1598,12 @@ function instanceTrees(gltf, list) {
     if (t.scrub && UPLIFT && UPLIFT.shrubs(gltf, t.tree)) { shrubs.push(t); continue; }
     t.s0 = t.s;
     if (THIN_BELTS && (t.belt || !isNear(t.x, t.z))) { if ((Math.round(t.x * 7 + t.z * 13) & 1) === 1) continue; t.s *= 1.12; }
-    const near = !LITE_TREES && isNear(t.x, t.z);
+    const FR = UPLIFT && UPLIFT.FOLIAGE.ON, near = !LITE_TREES && (FR ? distToRails(t.x, t.z) < UPLIFT.FOLIAGE.NEAR : isNear(t.x, t.z));
     // belt trees also get an understorey: their light crown squashed low under the real one, so the belts read as
     // solid woodland down to the hedge instead of crowns floating over a strip of sky (owner, 7 Nov)
     // (the soft look thins the belts: about half their trees are understorey only, so the sky comes between the crowns)
     const parts = UPLIFT && !UPLIFT.thinBelt(t) ? ["_under"] : t.scrub ? ["_crown_far"] : [near ? "_crown" : "_crown_far"].concat(near || !t.belt ? ["_trunk"] : []).concat(t.belt ? ["_under"] : []);
-    const cell = flat && !near ? "@" + flat.cellOf(t) : "";
+    const cell = flat && (!near || FR) ? "@" + flat.cellOf(t, near) : "";      // (real leaves: a near tree too is a picture once the camera is far away)
     for (const part of parts) {
       const key = part === "_under" && thick ? "~" + thick[Math.round(Math.abs(t.x * 3 + t.z * 5)) % thick.length] : t.tree + part + (part === "_under" ? "" : cell);
       if (!groups.has(key)) groups.set(key, []);
@@ -1631,7 +1631,7 @@ function instanceTrees(gltf, list) {
         let c = under ? (CLAY_TREES ? clayLeaf(base, t, i).clone().multiplyScalar(0.7) : underColour(t, UNDER_CROWN)) : LOOKS.treeColour(key, t, i) || clayLeaf(key, t, i);
         if (c && t.tint) c = c.clone().multiplyScalar(t.tint);
         if (c) inst.setColorAt(i, c);
-        if (cell && !noted && key.endsWith("_crown_far")) flat.tree(cell, key.replace("_crown_far", ""), t, groundY(t.x, t.z) + (t.dy || 0), c);
+        if (cell && !noted && (key.endsWith("_crown_far") || key.endsWith("_crown") && UPLIFT.FOLIAGE.ON)) flat.tree(cell, key.replace(/_crown(_far)?$/, ""), t, groundY(t.x, t.z) + (t.dy || 0), c);
       });
       noted = true;
       inst.computeBoundingSphere();
@@ -3280,7 +3280,7 @@ try {
     // owner's pick in the landscape workshop, 11 Nov, was the leafy trees graded ("leafier... rather than bulbous"),
     // and then, from the tree workshop, trees built as trees: a plain trunk and boughs carrying loose clumps of
     // cut-out foliage (assets/trees/trees_soft, tools/blender/export_soft_trees.py; &trees=leafy for the old crowns)
-    !(params.get("trees") === "clay" || (params.get("trees") !== "leafy" && !SOFT && LIGHT && LIGHT.trees === "clay")) ? optional(loadModel("assets/trees", SOFT && !params.get("trees") ? "trees_soft" : "trees"), "Trees")
+    !(params.get("trees") === "clay" || (params.get("trees") !== "leafy" && !SOFT && LIGHT && LIGHT.trees === "clay")) ? optional(UPLIFT && UPLIFT.FOLIAGE.ON ? UPLIFT.FOLIAGE.ready().then(() => loadModel("assets/trees", UPLIFT.FOLIAGE.KIT)) : loadModel("assets/trees", SOFT && !params.get("trees") ? "trees_soft" : "trees"), "Trees")
       : Promise.all([optional(loadModel("assets/trees", "trees_clay"), "Trees"), json("assets/trees/trees_clay_info.json")])
           .then(([g, info]) => (g && info ? ((CLAY_TREES = info), g) : optional(loadModel("assets/trees", "trees"), "Trees"))),
     optional(loadModel("assets/course", "planting_belts"), "Planting belts"),

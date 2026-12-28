@@ -102,6 +102,7 @@ export function finish(renderer, COMc, base) {
   const vs = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", quad = new THREE.PlaneGeometry(2, 2);
   const mk = (fs, u) => { const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, depthTest: false, depthWrite: false, toneMapped: false, fragmentShader: fs }), s = new THREE.Scene(), me = new THREE.Mesh(quad, m); me.frustumCulled = false; s.add(me); return { s, u }; };
   const X = base.links, w = { value: new THREE.Vector2() };
+  // (28 Dec: the first few metres before the camera are kept clear of the field's dust, or each puff it rides through flashes the whole view grey)
   // the mist: walked through a step at a time from the eye, asking at each step whether the sun reaches it. Where a horse, a rail, a
   // tree or a tent stands in the way there is a dark shaft, and where it doesn't the air is lit
   const V = mk(`#include <packing>
@@ -113,7 +114,7 @@ export function finish(renderer, COMc, base) {
       for (int i = 0; i < ${LT ? 11 : 26}; i++) { float k = (float(i) + 1.0) / ${LT ? "11.0" : "26.0"}, t1 = dist * k * k, t = mix(t0, t1, jit), dt = t1 - t0; t0 = t1; vec3 p = ro + dir * t; float y = max(p.y, 0.0);
         float n = texture2D(upNoise, p.xz * 0.011 + vec2(upTime * 0.004, y * 0.03)).r * 0.6 + texture2D(upNoise, p.xz * 0.043 + vec2(y * 0.11, upTime * 0.01)).g * 0.4;
         float den = thick * (exp(-y / 5.5) * (0.35 + 1.5 * smoothstep(0.30, 0.72, n)) + 0.16);
-        vec2 du = (p.xz - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) { vec4 d = texture2D(sfDust, du); den += d.r * 0.10 * exp(-y / (0.35 + 1.6 * d.g)) * (0.25 + 1.6 * smoothstep(0.32, 0.70, texture2D(upNoise, p.xz * 0.13 + vec2(y * 0.35, upTime * 0.03)).g)); }
+        vec2 du = (p.xz - sfDustR.xy) / sfDustR.zw; if (du.x > 0.0 && du.x < 1.0 && du.y > 0.0 && du.y < 1.0) { vec4 d = texture2D(sfDust, du); den += smoothstep(3.0, 11.0, t) * d.r * 0.10 * exp(-y / (0.35 + 1.6 * d.g)) * (0.25 + 1.6 * smoothstep(0.32, 0.70, texture2D(upNoise, p.xz * 0.13 + vec2(y * 0.35, upTime * 0.03)).g)); }
         float a = 1.0 - exp(-den * dt); L += T * a * (air + sunny * ph * vis(p) + (du.x > 0.0 && du.x < 1.0 ? vec3(0.05, 0.035, 0.015) : vec3(0.0))); T *= 1.0 - a; if (T < 0.02) break; }
       gl_FragColor = vec4(L, T); }`, { ...base.u, ...X, sfDust: U.sfDust, sfDustR: U.sfDustR, air: { value: new THREE.Vector3(...(base.mood.air || [0.30, 0.34, 0.40])) }, sunny: { value: new THREE.Vector3(...(base.mood.sunny || [1.9, 1.45, 0.88])) }, thick: { value: num("fog", base.mood.thick || 0.0034) } });
   const H = mk(`uniform sampler2D tC, tA, tV; ${COMc} ${BLUR ? RUNFN : ""}

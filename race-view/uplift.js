@@ -15,6 +15,7 @@
 //   &upoff=a,b,...      leave parts out: heath, plants, clouds (their shadows), sky, relight, crowd, turf, wear
 //   &cloudAt=x,z        slide the cloud shadows (metres), for composing a still
 import * as THREE from "three";
+import * as FOL from "./foliage.js"; export const FOLIAGE = FOL;
 import * as PHOTO from "./photo.js";      // (does nothing unless ?surf=1&deep=12)
 
 const q = new URLSearchParams(location.search);
@@ -943,7 +944,7 @@ export function patchLit(mat, kind = "") {
   const baked = mat.isMeshBasicMaterial;                       // baked scenery: unlit colour x Blender's light
   const flat = !!mat.userData.flatTrees;                       // far trees as flat pictures: each point says how high up its tree it is
   const tent = !!mat.userData.tent;                            // festival canvas: striped in its piece's own pastel (see festival())
-  return chain(mat, "lit" + kind + (flat ? "flat" : "") + (tent ? "tent" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key + DETAIL.kindOf(mat, kind) + DETAIL.nameKey(mat) : ""), (sh) => {
+  return chain(mat, "lit" + kind + (mat.userData.real ? "real" + mat.userData.real + (mat.userData.low ? "low" : "") : "") + (flat ? "flat" : "") + (tent ? "tent" : "") + LOOK_ID + OFF.join("") + (DETAIL ? DETAIL.key + DETAIL.kindOf(mat, kind) + DETAIL.nameKey(mat) : ""), (sh) => {
     Object.assign(sh.uniforms, U);
     if (tent) sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpO;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvUpO = position;");
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUpP; varying vec3 vUpN; varying float vUpH;" + (flat ? " attribute float aUpH;" : ""))
@@ -958,6 +959,7 @@ export function patchLit(mat, kind = "") {
         #endif
         vUpN = mat3(modelMatrix) * upn; }`);
     let f = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + COMMON).replace("#include <fog_fragment>", HAZE);
+    if (mat.userData.real) { FOL.shade(sh, f, mat); return; }      // (test look: trees, bushes and hedges in real leaves)
     if (relight && baked && mat.lightMap) f = f.replace("reflectedLight.indirectDiffuse *= diffuseColor.rgb;", TONE_BAKED + "\n reflectedLight.indirectDiffuse *= diffuseColor.rgb;");
     if (!baked && tree) f = f.replace("#include <color_fragment>", "#include <color_fragment>\n" + TREE_COL);
     if (tent) f = f.replace("#include <common>", "#include <common>\nvarying vec3 vUpO;").replace("#include <color_fragment>", TENT);
@@ -973,7 +975,8 @@ export function patchLit(mat, kind = "") {
 // (anything clearer than its edge is left out), and are otherwise the trees' usual material, so the grading by
 // height, the form and the haze all apply.
 let CARD_MAT = null;
-function cardMat() {
+function cardMat(low = true) {
+  if (FOL.ON) return low ? FOL.low() : FOL.crown();
   if (!CARD_MAT) {
     const tex = new THREE.TextureLoader().load("assets/trees/leaf_clumps.png"); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.flipY = false;
     CARD_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, alphaTest: 0.4 }); CARD_MAT.userData.leafCards = true;
@@ -981,6 +984,7 @@ function cardMat() {
   return CARD_MAT;
 }
 export function treeMaterial(geo, base, treeMat, under) {
+  if (FOL.ON && LOOK.trees && !under) return FOL.treeMaterial(base);
   if (!LOOK.trees || under || !/_crown/.test(base) || !geo.attributes.uv || !geo.attributes.color || geo.attributes.position.count % 8 !== 0 || !geo.userData.cards && !isCards(geo)) return null;
   return cardMat();
 }
@@ -1002,7 +1006,7 @@ export function thickets(kit) {
 // One thicket under each of these belt trees: a bank of bushes over a dark heart, turned and sized tree by tree.
 export function placeThickets(kit, name, ts, { scene, LAYERS, groundY, treeMat }) {
   const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  for (const [part, mat] of [["_leaves", cardMat()], ["_core", treeMat]]) {
+  for (const [part, mat] of [["_leaves", cardMat()], ["_core", FOL.ON ? FOL.core() : treeMat]]) {
     const inst = new THREE.InstancedMesh(firstGeo(kit, name + part), mat, ts.length);
     ts.forEach((t, i) => {
       const h = hash2(t.x, t.z, 3.3), s = (t.s0 || t.s) * (0.9 + 0.3 * h);
@@ -1026,7 +1030,7 @@ export function dressHedge(mesh, kit, { scene, LAYERS, distToRails, quality }) {
   // (afterBuild gives it the trees' lighting): a neutral grey here, a little lighter up its height, which the trees'
   // grading turns into the same greens as the foot of the crowns behind it, the same form and the same haze far off.
   if (col) { for (let i = 0; i < col.count; i++) { const k = 0.3 + 0.08 * Math.min(Math.max(pos.getY(i) / 3.5, 0), 1); col.setXYZ(i, k, k, k); } col.needsUpdate = true; }
-  mesh.material.userData.foliage = true;
+  mesh.material.userData.foliage = true; if (FOL.ON) mesh.material = FOL.core();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
   // (tufts to the square metre; fewer on the lighter settings)
   // (owner, 3 Dec: "the low level bushes are still lumpy things rather than matching the graphics of the trees") the
@@ -1099,7 +1103,7 @@ export function dressBoxes(colour, list, kit, { scene, LAYERS, groundY, quality 
   console.log("uplift: clipped hedges dressed with", count, "tufts");
   // (owner, 21 Nov: hedges should match the trees' brightness) the box under the tufts takes the green of the foot of
   // the trees' crowns, not the dark heart
-  return new THREE.Color(GC.leaf[0]).lerp(new THREE.Color(GC.leaf[1]), 0.3);
+  return FOL.ON ? FOL.HEART.clone().multiplyScalar(1.6) : new THREE.Color(GC.leaf[0]).lerp(new THREE.Color(GC.leaf[1]), 0.3);
 }
 
 // ---------- The pile ----------
@@ -1228,6 +1232,16 @@ export function shrubs(kit, tree) {
 }
 export function placeShrubs(kit, list, { scene, LAYERS, groundY }) {
   const tufts = ["tuft_a", "tuft_b", "tuft_c"].map((n) => firstGeo(kit, n)).filter(Boolean), LIFT = 5, spots = tufts.map(() => []);
+  // (test look, real leaves: each one a bush of its own, rounded, with leaves down to the grass)
+  const bushes = FOL.ON ? ["bush_a", "bush_b", "bush_c"].map((n) => firstGeo(kit, n)).filter(Boolean) : [];
+  if (bushes.length) {
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), by = bushes.map(() => []);
+    for (const t of list) by[Math.floor(hash2(t.x, t.z, 4.3) * bushes.length) % bushes.length].push(t);
+    bushes.forEach((geo, b) => { const l = by[b]; if (!l.length) return; const inst = new THREE.InstancedMesh(geo, cardMat(), l.length);
+      l.forEach((t, i) => { const h = hash2(t.x, t.z, 1.7), h2 = hash2(t.x, t.z, 7.1), s = 4.9 * t.s / 2.2 * (0.88 + 0.34 * h); inst.setMatrixAt(i, M.compose(P.set(t.x, groundY(t.x, t.z) - 0.04, t.z), Q.setFromAxisAngle(Y, h2 * 6.283), S.set(s, s * (0.8 + 0.3 * h2), s))); });
+      inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst); });
+    return;
+  }
   for (const t of list) {
     const w = 4.9 * t.s;                                    // the bush's width as it was planted
     for (let k = 0; k < 2; k++) {
@@ -1253,14 +1267,14 @@ export function placeShrubs(kit, list, { scene, LAYERS, groundY }) {
 // FLAT_CELL metres across): a square whose nearest edge is further than FLAT_AT from the camera shows its pictures,
 // a nearer one its real trees, so nothing near the camera is ever flat. &upoff=flat for real trees everywhere;
 // &flatat=N to move the distance.
-const FLAT_CELL = 120, FLAT_AT = Number(q.get("flatat") || 220), FLAT_TILE = 256, FLAT_COLS = 4;
+const FLAT_CELL = 120, FLAT_AT = Number(q.get("flatat") || 220), FLAT_TILE = FOL.ON ? FOL.TILE : 256, FLAT_COLS = 4;
 const FLAT = { cells: new Map(), list: [], tiles: null, kit: null, rt: null, mat: null, taken: false };
 export function flatTrees(kit) {
   if (!LOOK.trees || !has("flat") || !firstGeo(kit, "oak_a_crown_far")) return null;
   FLAT.kit = kit;
   const cellFor = (id) => { if (!FLAT.cells.has(id)) FLAT.cells.set(id, { cards: [], trees: [], mesh: null, far: false }); return FLAT.cells.get(id); };
   return {
-    cellOf: (t) => Math.floor(t.x / FLAT_CELL) + "_" + Math.floor(t.z / FLAT_CELL),
+    cellOf: (t, near) => near ? "n" + Math.floor(t.x / 200) + "_" + Math.floor(t.z / 200) : Math.floor(t.x / FLAT_CELL) + "_" + Math.floor(t.z / FLAT_CELL),
     cards: (cell, inst) => cellFor(cell).cards.push(inst),
     tree: (cell, name, t, y, colour) => cellFor(cell).trees.push({ name, x: t.x, y, z: t.z, s: t.s, sy: t.sy || 1, turn: t.turn || 0, c: colour ? colour.clone() : null }),
   };
@@ -1284,22 +1298,23 @@ function flatSetup() {
   FLAT.rt.texture.anisotropy = 4;
   FLAT.mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: FLAT.rt.texture, alphaTest: 0.35 });
   FLAT.mat.userData.leafCards = true; FLAT.mat.userData.flatTrees = true;
+  if (FOL.ON) { FLAT.rt2 = FLAT.rt.clone(); FLAT.rt2.texture.anisotropy = 4; FLAT.mat = FOL.flatMaterial(FLAT.rt.texture, FLAT.rt2.texture, `${FLAT.rt.width}.0, ${FLAT.rt.height}.0`); }
 }
 // The pictures: each tree's far crown and trunk in their own colours, unlit, on nothing; front view, then side view.
-function flatTake(renderer) {
-  const leaf = cardMat().map;
+function flatTake(renderer, turn = 0) {
+  const leaf = cardMat().map, own = FOL.ON ? FOL.takers() : null;
   if (!leaf.image) return false;
   const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera();
   const leafMat = new THREE.MeshBasicMaterial({ vertexColors: true, map: leaf, alphaTest: 0.4, fog: false });
   const woodMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), plainWood = new THREE.MeshBasicMaterial({ color: "#6b5a48", fog: false });
-  const rt = FLAT.rt, was = renderer.getRenderTarget(), auto = renderer.autoClear, col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha();
+  const rt = turn ? FLAT.rt2 : FLAT.rt, was = renderer.getRenderTarget(), auto = renderer.autoClear, col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha();
   renderer.autoClear = false;
   rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height);
-  renderer.setRenderTarget(rt); renderer.setClearColor(new THREE.Color(0.2, 0.23, 0.2), 0); renderer.clear();
+  renderer.setRenderTarget(rt); renderer.setClearColor(own ? new THREE.Color(0, 0, 0) : new THREE.Color(0.2, 0.23, 0.2), 0); renderer.clear();
   for (const name of Object.keys(FLAT.tiles)) {
     const T = FLAT.tiles[name], parts = [];
-    if (T.crown) parts.push(new THREE.Mesh(T.crown, leafMat));
-    if (T.trunk) parts.push(new THREE.Mesh(T.trunk, T.trunk.attributes.color ? woodMat : plainWood));
+    if (T.crown) parts.push(new THREE.Mesh(T.crown, own ? own["0" + turn] : leafMat));
+    if (T.trunk) parts.push(new THREE.Mesh(T.trunk, own ? own["1" + turn] : T.trunk.attributes.color ? woodMat : plainWood));
     for (const m of parts) sc.add(m);
     const cy = (T.y0 + T.y1) / 2;
     Object.assign(cam, { left: -T.R, right: T.R, top: T.y1 - cy, bottom: T.y0 - cy, near: 0.5, far: T.R * 4 + 10 }); cam.updateProjectionMatrix();
@@ -1314,7 +1329,7 @@ function flatTake(renderer) {
   rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height);
   renderer.setRenderTarget(was); renderer.setClearColor(col, al); renderer.autoClear = auto;
   leafMat.dispose(); woodMat.dispose(); plainWood.dispose();
-  return true;
+  return own && !turn ? flatTake(renderer, 1) : true;
 }
 function buildFlat({ scene, LAYERS }) {
   if (!FLAT.kit || !FLAT.cells.size) return;
@@ -1323,7 +1338,7 @@ function buildFlat({ scene, LAYERS }) {
   for (const cell of FLAT.cells.values()) {
     const trees = cell.trees.filter((t) => FLAT.tiles[t.name]);
     if (!trees.length) continue;
-    const N = trees.length * 8, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), col = new Float32Array(N * 3), uph = new Float32Array(N), idx = [];
+    const N = trees.length * 8, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), uv = new Float32Array(N * 2), col = new Float32Array(N * 3), uph = new Float32Array(N), lf = FOL.ON ? new Float32Array(N * 4) : null, idx = [];
     let k = 0;
     for (const t of trees) {
       const T = FLAT.tiles[t.name], a = t.turn * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), c = t.c || { r: 1, g: 1, b: 1 };
@@ -1340,6 +1355,7 @@ function buildFlat({ scene, LAYERS }) {
           nor[k * 3] = nx * ca + nz * sa; nor[k * 3 + 1] = 0.5; nor[k * 3 + 2] = -nx * sa + nz * ca;
           uv[k * 2] = u0 + du * cu; uv[k * 2 + 1] = v0 + dv * cv;
           col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; uph[k] = ly;
+          if (lf) { lf.set([ca, sa, view, 0], k * 4); const hx = Math.floor(t.x * 8), hz = Math.floor(t.z * 8), h = Math.sin(hx * 12.9898 + hz * 78.233) * 43758.5453; col[k * 3] = h - Math.floor(h); }
           k++;
         }
         const o = k - 4;
@@ -1349,7 +1365,7 @@ function buildFlat({ scene, LAYERS }) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.setAttribute("aUpH", new THREE.BufferAttribute(uph, 1)); g.setIndex(idx); g.computeBoundingSphere();
+    g.setAttribute("aUpH", new THREE.BufferAttribute(uph, 1)); if (lf) g.setAttribute("aLf", new THREE.BufferAttribute(lf, 4)); g.setIndex(idx); g.computeBoundingSphere();
     cell.mesh = new THREE.Mesh(g, FLAT.mat); cell.mesh.visible = false;
     scene.add(cell.mesh); LAYERS.trees.push(cell.mesh); FLAT.list.push(cell); n += trees.length;
   }
@@ -1587,7 +1603,9 @@ function shadowPictures({ renderer, scene, LAYERS, quality }) {
     const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, depthTexture: dt, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const om = scene.overrideMaterial, was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate;
     scene.overrideMaterial = depthMat; renderer.shadowMap.autoUpdate = false;
-    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(was);
+    // (test look: the light comes between real leaves, so those pieces are drawn with their picture, not as solid cards)
+    const swap = []; if (FOL.ON) { scene.overrideMaterial = null; scene.traverse((o) => { if (o.isMesh && o.layers.isEnabled(LAYER)) { swap.push([o, o.material]); o.material = o.material.userData?.real === "leaf" ? FOL.depth() : depthMat; } }); }
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(was); for (const [o, m] of swap) o.material = m;
     scene.overrideMaterial = om; renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = true;
     return { tex: dt, M: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), allow: 0.2 / (cam.far - cam.near) };
   };

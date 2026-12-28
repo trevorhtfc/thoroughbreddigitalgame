@@ -346,8 +346,10 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
         .replace("#include <opaque_fragment>", `
           { float t = clamp(vSfT, 0.0, 1.0); vec3 V = normalize(cameraPosition - vSfW); float lit = ${D(5) ? `sfSoftSun(vSfW + upSun * 0.05, ${DP.JIT})` : "sfSun(vSfW + upSun * 0.05)"};
             float back = pow(max(dot(-V, normalize(upSun + vec3(0.0, -0.25, 0.0))), 0.0), 2.5);
-            vec3 shade = mix(vec3(0.40, 0.46, 0.34), vec3(1.34, 1.27, 0.98), pow(t, 0.8)); shade *= mix(0.86, 1.16, clamp(vSfTone, 0.0, 1.0)); shade = mix(shade, vec3(0.86, 0.90, 0.80), 0.75 * (1.0 - lit));
-            vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0)); float nearer = 1.0 - clamp(vSfFade, 0.0, 1.0);${PH.LITE ? " g *= mix(1.0, 0.86, clamp(vSfFade, 0.0, 1.0));" : ""} g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t * nearer);
+            float calm = smoothstep(5.0, 22.0, distance(vSfW, cameraPosition)), front = smoothstep(0.15, 0.75, dot(V, upSun));
+            // (28 Dec: with the sun behind the camera, blades further off were single pale dots, a scatter of white flecks: their tips now ease into the turf)
+            vec3 shade = mix(mix(vec3(0.40, 0.46, 0.34), vec3(0.72, 0.76, 0.66), calm * 0.7), mix(vec3(1.34, 1.27, 0.98), vec3(1.06, 1.05, 0.95), calm) * (1.0 - ${PH.LITE ? "0.42" : "0.18"} * front), pow(t, 0.8)); ${PH.LITE ? "shade = mix(shade, vec3(0.80, 0.84, 0.76), 0.45 * front);" : ""} shade *= mix(0.86, 1.16, clamp(vSfTone, 0.0, 1.0)); shade = mix(shade, vec3(0.86, 0.90, 0.80), 0.75 * (1.0 - lit));
+            vec3 g = outgoingLight * mix(shade, vec3(0.97), clamp(vSfFade, 0.0, 1.0)); float nearer = 1.0 - clamp(vSfFade, 0.0, 1.0);${PH.LITE ? " g *= mix(vec3(1.0), vec3(0.60, 0.68, 0.56), front);" : " g *= mix(vec3(1.0), mix(vec3(0.90, 0.93, 0.88), vec3(0.66, 0.74, 0.62), calm), front);"}${PH.LITE ? " g *= mix(1.0, 0.86, clamp(vSfFade, 0.0, 1.0));" : ""} g = mix(g, g * vec3(1.35, 1.10, 0.62), step(0.86, vSfTone) * 0.55 * t * nearer);
             g *= 1.0 + ${D(6) ? "1.5" : "0.75"} * back * t * lit * nearer * vec3(1.15, 1.10, 0.55);
             vec3 Hh = normalize(V + upSun); g += upSunCol * 0.05 * pow(max(dot(normalize(vSfN), Hh), 0.0), 18.0) * t * lit * nearer;
             outgoingLight = g * mix(vec3(${MOOD.shade.map((v) => v.toFixed(3)).join(", ")}), vec3(1.0), lit); ${q.get("sfdebug") === "lit" ? "outgoingLight = vec3(lit, t, 0.0);" : ""} }
