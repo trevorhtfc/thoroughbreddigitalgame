@@ -4,22 +4,26 @@
 <script>
 // The new look (28 Dec 2026), being tried in the live game: off for everyone unless this browser has been told otherwise. Open the game or this page
 // with ?newlook=1 to turn it on (remembered), ?newlook=0 to turn it off. Off: the race exactly as it was (no hoardings, no fuller crowd). Two starts
-// in a row that never got as far as the race (a phone out of memory) turn it off again.
+// in a row that never got as far as the race (a phone out of memory) turn it off again. So do two crashes in a row during a race: a note is kept while
+// one is running, and a page that was closed by the phone never takes it away. After the first, the next race opens at Low.
 (function () {
-  var p = new URLSearchParams(location.search), K = "tb-newlook", T = "tb-newlook-try", on = p.get("newlook") === "1", ask = p.get("newlook");
+  var p = new URLSearchParams(location.search), K = "tb-newlook", T = "tb-newlook-try", R = "tb-newlook-run", fell = 0, on = p.get("newlook") === "1", ask = p.get("newlook");
   try {
-    if (ask === "1") { localStorage.setItem(K, "1"); localStorage.removeItem(T); } else if (ask === "0") localStorage.removeItem(K);
+    if (ask === "1") { localStorage.setItem(K, "1"); localStorage.removeItem(T); localStorage.removeItem(R); } else if (ask === "0") localStorage.removeItem(K);
     on = localStorage.getItem(K) === "1";
-    if (on && !p.has("surf") && !p.has("still")) { var n = +(localStorage.getItem(T) || 0); if (n >= 2) { on = false; localStorage.removeItem(K); localStorage.removeItem(T); window.__newLookGaveUp = true; } else localStorage.setItem(T, String(n + 1)); }
+    if (on && !p.has("surf") && !p.has("still")) { var n = +(localStorage.getItem(T) || 0), was = localStorage.getItem(R); fell = was === null ? 0 : +was + 1; if (n >= 2 || fell >= 2) { on = false; localStorage.removeItem(K); localStorage.removeItem(T); localStorage.removeItem(R); window.__newLookGaveUp = true; } else localStorage.setItem(T, String(n + 1)); }
   } catch (e) {}
   if (p.has("surf")) return;                 // (the checking address, ?surf=1&deep=12, still says exactly what it wants)
   p.delete("newlook");
   if (on) { p.set("surf", "1"); p.set("deep", "12");
     // (a phone or tablet with High saved opens the new look at Medium: the full version is untried there. The buttons in Controls still work)
+    if (fell && !p.has("quality")) p.set("quality", "low");
     try { if (!p.has("quality") && localStorage.getItem("tb-quality") === "high" && matchMedia("(pointer: coarse)").matches) p.set("quality", "medium"); } catch (e) {} } else { if (!p.has("edge")) p.set("edge", "0"); if (!p.has("fuller")) p.set("fuller", "0"); }
   window.__newLook = on;
   history.replaceState(null, "", location.pathname + "?" + p.toString() + location.hash);
-  if (on) { var done = function () { try { localStorage.removeItem(T); } catch (e) {} }; addEventListener("pagehide", done); window.__newLookOK = done; }
+  if (on) { var done = function () { try { localStorage.removeItem(T); } catch (e) {} }; addEventListener("pagehide", done); window.__newLookOK = done;
+    var run = function () { try { if (document.hidden) localStorage.removeItem(R); else localStorage.setItem(R, String(fell)); } catch (e) {} }; run(); document.addEventListener("visibilitychange", run);
+    addEventListener("pagehide", function () { document.removeEventListener("visibilitychange", run); try { localStorage.removeItem(R); } catch (e) {} }); }
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -697,6 +701,7 @@ const FIT = !CANVAS ? null : { k: 1, aa: false, noaa: false, good: 0,
     else if (fps > 44) { if (++this.good >= 3) { this.good = 0; if (this.k < 1) this.k = Math.min(1, this.k * 1.1); else if (fps > 52 && !this.noaa && /^(medium|high)$/.test(qLevel)) this.aa = true; } } else this.good = 0;
     if (Math.abs(this.k + (this.aa ? 9 : 0) - was) < 0.015) return false; this.save(); this.apply(); perf.reset(); return true; } };
 if (FIT) FIT.load();
+if (FIT && matchMedia("(pointer: coarse)").matches) { FIT.aa = false; FIT.noaa = true; }      // (28 Dec: four looks at every edge is another 70 MB, and his iPhone had just run out)
 const ORDER = ["high", "medium", "low", "lightest"];
 let qMode = params.get("quality") || (() => { try { return localStorage.getItem("tb-quality"); } catch { return null; } })() || "auto";
 if (qMode !== "auto" && !QUALITY[qMode]) qMode = "auto";
@@ -709,7 +714,7 @@ let qLevel = qMode === "auto" ? (autoLevel || AUTO_START) : qMode;
 const LEGACY_GROUND = !!LOOKS.lookId;
 const canvas = document.getElementById("scene");
 // Multisampled edges on High and Medium; Low and Lightest leave them out (a quarter of the memory traffic on a big screen).
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY[qLevel].samples > 0, stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: params.has("still") });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY[qLevel].samples > 0 && !CANVAS /* (only the finished picture is laid on it) */, stencil: true, powerPreference: "high-performance", preserveDrawingBuffer: params.has("still") });
 renderer.info.autoReset = false;
 const LAYERS = { horses: [], trees: [], rails: [], kick: [], buildings: [], crowd: [], stalls: [], ground: [], sky: [], decals: [] };   // for the diagnostics panel
 renderer.shadowMap.enabled = true;
@@ -3295,7 +3300,7 @@ let TESTING = null;
 function speedTest(show) {
   const was = state.paused, hide = (k) => { const L = LAYERS[k].filter((o) => o.visible); L.forEach((o) => (o.visible = false)); return () => L.forEach((o) => (o.visible = true)); };
   const size = (m) => { FIT.apply(qLevel, m); return () => FIT.apply(); };
-  const jobs = [["As it is", () => () => {}], ["Half the dots", () => size(0.707)], [FIT.aa ? "Plain edges" : "Smooth edges", () => { SFX.smooth(FIT.aa ? 0 : 4); return () => FIT.apply(); }], ["No crowd", () => hide("crowd")], ["No trees", () => hide("trees")], ["No buildings", () => hide("buildings")], ["No horses", () => hide("horses")], ["No haze or glow", () => { SFX.SKIP.finish = true; return () => { SFX.SKIP.finish = false; }; }], ["No grass blades", () => { SFX.SKIP.blades = true; return () => { SFX.SKIP.blades = false; }; }]];
+  const jobs = [["As it is", () => () => {}], ["Half the dots", () => size(0.707)], ...(FIT.noaa ? [] : [[FIT.aa ? "Plain edges" : "Smooth edges", () => { SFX.smooth(FIT.aa ? 0 : 4); return () => FIT.apply(); }]]), ["No crowd", () => hide("crowd")], ["No trees", () => hide("trees")], ["No buildings", () => hide("buildings")], ["No horses", () => hide("horses")], ["No haze or glow", () => { SFX.SKIP.finish = true; return () => { SFX.SKIP.finish = false; }; }], ["No grass blades", () => { SFX.SKIP.blades = true; return () => { SFX.SKIP.blades = false; }; }]];
   const out = []; let i = -1, undo = null; state.paused = true;
   const next = () => { if (undo) undo(); if (++i >= jobs.length) { TESTING = null; state.paused = was; perf.reset(); show(out.join(" · ") + ` · ${SFX.dots(renderer).toArray().join("×")}`, true); return; } undo = jobs[i][1](); show(`Testing ${i + 1} of ${jobs.length}: ${jobs[i][0]}`); perf.reset(); perf.wait = 0.5; };
   TESTING = (fps) => { out.push(`${jobs[i][0]} ${fps}`); next(); }; next();
@@ -3303,7 +3308,7 @@ function speedTest(show) {
 const NEWTAG = (() => {
   if (!window.__newLook && !window.__newLookGaveUp || params.has("still")) return null;
   const el = document.createElement("div"); el.className = "newtag"; document.body.append(el);
-  if (window.__newLookGaveUp) { el.textContent = "New look turned off: it didn't load on this device"; setTimeout(() => el.remove(), 9000); return null; }
+  if (window.__newLookGaveUp) { el.textContent = "New look turned off: it kept stopping on this device"; setTimeout(() => el.remove(), 9000); return null; }
   let lo = 0, sum = 0, n = 0; const main = button(el, "New look", () => { more.hidden = !more.hidden; }), more = document.createElement("span"); more.hidden = true; el.append(more);
   const off = button(more, "Turn it off", () => { try { localStorage.removeItem("tb-newlook"); } catch (e) {} off.textContent = "Off from the next race"; off.disabled = true; });
   let busy = false; button(more, "Speed test", () => { if (busy || TESTING) return; busy = true; speedTest((t, end) => { main.textContent = t; if (end) setTimeout(() => (busy = false), 45000); }); });

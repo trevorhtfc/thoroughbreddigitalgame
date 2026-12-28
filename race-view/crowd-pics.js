@@ -13,7 +13,7 @@ const f2 = (v) => v.toFixed(5);
 // figs: [{ geo (the near figure, with aPart), n, mats, cols, cells, yaws, frock }]
 export function build({ figs, scene, look, crowdU, atlasOnly }) {
   const T = figs.length * YAWS * 2, rows = Math.ceil(T / COLS), n = figs.reduce((a, F) => a + F.n, 0);
-  const mk = () => { const r = new THREE.WebGLRenderTarget(TW * COLS, TH * rows, { samples: 4, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); r.texture.colorSpace = THREE.NoColorSpace; return r; };
+  const mk = () => { const r = new THREE.WebGLRenderTarget(TW * COLS, TH * rows, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); r.texture.colorSpace = THREE.NoColorSpace; return r; };
   S.rt = [mk(), mk()]; S.figs = figs.map((F, i) => {
     const P = F.geo.attributes.position; let R = 0, y1 = 0; for (let v = 0; v < P.count; v++) { R = Math.max(R, Math.hypot(P.getX(v), P.getZ(v))); y1 = Math.max(y1, P.getY(v)); }
     const H = Math.max(y1 * Math.cos(PITCH[0]) + 2 * R * Math.sin(PITCH[1]) + 0.06, 4 * R * 1.03);      // the card's height in metres; it is half as wide
@@ -99,16 +99,26 @@ export function take(renderer) {
   if (S.taken || !S.cards) return; S.taken = true;
   const sc = new THREE.Scene(), cam = new THREE.Camera(), was = renderer.getRenderTarget(), auto = renderer.autoClear, col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha();
   const mats = [0, 1].map((w) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, uniforms: { fig: { value: new THREE.Vector4() } }, uniformsNeedUpdate: true, vertexShader: `
-    attribute float aPart, aK; attribute vec3 normal2; uniform vec4 fig; varying vec3 vN; varying float vPt;
+    attribute float aPart, aK; attribute vec3 normal2; uniform vec4 fig, at; varying vec3 vN; varying float vPt;
     void main() { float yw = mod(aK, ${YAWS}.0) * ${f2(2 * Math.PI / YAWS)}, el = aK < ${YAWS}.0 ? ${f2(PITCH[0])} : ${f2(PITCH[1])}; vec3 F = vec3(sin(yw) * cos(el), sin(el), cos(yw) * cos(el)), R = vec3(cos(yw), 0.0, -sin(yw)), U = cross(F, R);
       vec3 p = position - vec3(0.0, fig.z, 0.0); vec2 c = vec2(dot(p, R) / (fig.y * 0.25), dot(p, U) / (fig.y * 0.5)); float k = fig.x + aK, cl = mod(k, ${COLS}.0), rw = floor((k + 0.5) / ${COLS}.0);
-      gl_Position = vec4(((vec2(cl, rw) + c * 0.5 + 0.5) / vec2(${COLS}.0, ${S.rows}.0)) * 2.0 - 1.0, -dot(p, F) / 3.0, 1.0); vN = vec3(dot(normal, R), dot(normal, U), dot(normal, F)); vPt = aPart; }`,
+      gl_Position = vec4(((vec2(cl, rw) + c * 0.5 + 0.5 - at.xy) / at.zw) * 2.0 - 1.0, -dot(p, F) / 3.0, 1.0); vN = vec3(dot(normal, R), dot(normal, U), dot(normal, F)); vPt = aPart; }`,
     fragmentShader: `varying vec3 vN; varying float vPt; void main() { float p = floor(vPt + 0.4); vec3 n = normalize(vN); if (n.z < 0.0) n = -n; float w0 = p < 0.5 || p > 10.5 ? 1.0 : p > 8.5 && p < 9.5 ? 0.72 : 0.0, w1 = p > 0.5 && p < 1.5 ? 1.0 : p > 9.5 && p < 10.5 ? 0.55 : 0.0, w2 = p > 1.5 && p < 2.5 ? 1.0 : 0.0, w3 = p > 2.5 && p < 3.5 ? 1.0 : 0.0, k = p > 4.5 && p < 5.5 ? 0.80 : p > 6.5 && p < 7.5 ? 0.17 : p > 7.5 && p < 8.5 ? 0.57 : 0.0;
       gl_FragColor = ${w ? "vec4(n.xy * 0.5 + 0.5, w3, k)" : "vec4(w0, w1, w2, 1.0)"}; }` }));
   const ks = new Float32Array(YAWS * 2).map((_, i) => i), geos = S.figs.map((F) => { const g = new THREE.InstancedBufferGeometry(); g.index = F.geo.index; for (const a of ["position", "normal", "aPart"]) g.setAttribute(a, F.geo.attributes[a]); g.setAttribute("aK", new THREE.InstancedBufferAttribute(ks, 1)); g.instanceCount = YAWS * 2; return g; });
   renderer.autoClear = false; renderer.setClearColor(0x000000, 0);
-  for (const w of [0, 1]) { const made = S.figs.map((F, i) => { const mt = mats[w].clone(); mt.uniforms = { fig: { value: new THREE.Vector4(F.first, F.H, F.mid, 0) } }; const me = new THREE.Mesh(geos[i], mt); me.frustumCulled = false; sc.add(me); return me; });
-    renderer.setRenderTarget(S.rt[w]); renderer.clear(); renderer.render(sc, cam); for (const me of made) { sc.remove(me); me.material.dispose(); } }
+  // Half a row at a time on one small sheet, twice the size, then shrunk into its place. (28 Dec: drawn whole, with four looks at every edge, the working
+  // surfaces came to 400 MB that were never given back, and his iPhone closed the page)
+  const at = { value: new THREE.Vector4(0, 0, COLS / 2, 1) }, sheet = new THREE.WebGLRenderTarget(TW * COLS, TH * 2, { depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); sheet.texture.colorSpace = THREE.NoColorSpace;
+  const put = new THREE.ShaderMaterial({ uniforms: { t: { value: sheet.texture } }, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform sampler2D t; varying vec2 vUv; void main() { gl_FragColor = texture2D(t, vUv); }" }), sq = new THREE.Scene(), qm = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), put); qm.frustumCulled = false; sq.add(qm);
+  for (const w of [0, 1]) {
+    const rt = S.rt[w], made = S.figs.map((F, i) => { const mt = mats[w].clone(); mt.uniforms = { fig: { value: new THREE.Vector4(F.first, F.H, F.mid, 0) }, at }; const me = new THREE.Mesh(geos[i], mt); me.frustumCulled = false; sc.add(me); return me; });
+    for (let y = 0; y < S.rows; y++) for (const x of [0, COLS / 2]) { const a = y * COLS + x, b = a + COLS / 2, last = y === S.rows - 1 && x > 0; at.value.set(x, y, COLS / 2, 1);
+      made.forEach((me, i) => { const f = S.figs[i].first; me.visible = f < b && f + YAWS * 2 > a; });
+      renderer.setRenderTarget(sheet); renderer.clear(); renderer.render(sc, cam);
+      rt.texture.generateMipmaps = last; rt.viewport.set(x * TW, y * TH, TW * COLS / 2, TH); renderer.setRenderTarget(rt); renderer.render(sq, cam); }
+    rt.viewport.set(0, 0, rt.width, rt.height); for (const me of made) { sc.remove(me); me.material.dispose(); } }
+  sheet.dispose(); put.dispose(); mats.forEach((m) => m.dispose());
   renderer.setRenderTarget(was); renderer.setClearColor(col, al); renderer.autoClear = auto;
   S.cards.visible = true;
 }

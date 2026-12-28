@@ -820,6 +820,7 @@ function watch(T, k) {
 function closeWatch() {
   if (!WATCH) return;
   try { WATCH.frame.contentWindow.__soundStop && WATCH.frame.contentWindow.__soundStop(); } catch (e) {}   // (its sound is the lab's: stop it here)
+  try { WATCH.frame.contentWindow.__teardown && WATCH.frame.contentWindow.__teardown(); } catch (e) {}      // (and give its memory back at once: a phone running race after race ran out)
   WATCH.box.remove(); WATCH = null; document.body.style.overflow = "";
 }
 addEventListener("message", (e) => {

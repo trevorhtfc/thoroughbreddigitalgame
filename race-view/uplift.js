@@ -1342,8 +1342,13 @@ function flatTake(renderer, turn = 0) {
   rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height);
   renderer.setRenderTarget(was); renderer.setClearColor(col, al); renderer.autoClear = auto;
   leafMat.dispose(); woodMat.dispose(); plainWood.dispose();
+  if (DETAIL && DETAIL.PHOTO.LITE) spent(renderer, rt);
   return own && !turn ? flatTake(renderer, 1) : true;
 }
+// a picture taken once and only looked at from then on: give back the surfaces it was drawn on (four times its size), keep the picture
+function spent(renderer, rt) { const p = renderer.properties.get(rt), gl = renderer.getContext(); renderer.setRenderTarget(null);
+  for (const b of [].concat(p.__webglColorRenderbuffer || [], p.__webglDepthRenderbuffer || [], p.__webglDepthbuffer || [])) if (b) gl.deleteRenderbuffer(b);
+  for (const f of [p.__webglMultisampledFramebuffer, p.__webglFramebuffer]) if (f && !Array.isArray(f)) gl.deleteFramebuffer(f); renderer.resetState(); }
 function buildFlat({ scene, LAYERS }) {
   if (!FLAT.kit || !FLAT.cells.size) return;
   flatSetup();
