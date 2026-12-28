@@ -692,12 +692,12 @@ const QUALITY = {
 if (SFX && SFX.PHOTO.LITE) for (const [k, mp, most] of [["medium", 1.45e6, 2], ["low", 0.95e6, 1.6], ["lightest", 0.6e6, 1.2]]) QUALITY[k].scale = Math.min(DPR >= 2 ? Math.min(DPR, most) : QUALITY[k].scale, Math.sqrt(mp / (innerWidth * innerHeight)));
 const CANVAS = SFX && SFX.PHOTO.LITE ? Math.min(DPR, Math.sqrt(2.7e6 / (innerWidth * innerHeight))) : 0;      // (the lighter version: the canvas keeps the screen's own dots, and only the scene inside it is drawn smaller, then enlarged cleanly: deep.js)
 const FIT = !CANVAS ? null : { k: 1, aa: false, noaa: false, good: 0,
-  load() { try { const o = JSON.parse(localStorage.getItem("tb-newlook-fit2") || "{}"); this.k = Math.min(1, Math.max(0.5, o.k || 1)); this.aa = !!o.aa; this.noaa = !!o.noaa; } catch (e) {} }, save() { try { localStorage.setItem("tb-newlook-fit2", JSON.stringify({ k: +this.k.toFixed(3), aa: this.aa, noaa: this.noaa })); } catch (e) {} },
-  floor: (s) => Math.min(1, (DPR >= 2 ? 1.3 : 0.8) / s),
+  load() { try { const o = JSON.parse(localStorage.getItem("tb-newlook-fit3") || "{}"); this.k = Math.min(1, Math.max(0.5, o.k || 1)); this.aa = !!o.aa; this.noaa = !!o.noaa; } catch (e) {} }, save() { try { localStorage.setItem("tb-newlook-fit3", JSON.stringify({ k: +this.k.toFixed(3), aa: this.aa, noaa: this.noaa })); } catch (e) {} },
+  floor: (s) => Math.min(1, (DPR >= 2 ? 1.75 : 0.8) / s), slow: DPR >= 2 ? 14 : 29,      // (28 Dec, his iPhone: 487 dots across, 507, 646 or 780, always about 24 a second. Fewer dots bought nothing and spoilt the picture, so a phone keeps them)
   apply(level = qLevel, m = 1) { const k = params.has("still") ? 1 : this.k; SFX.setK(Math.min(1, QUALITY[level].scale * k * m / CANVAS)); SFX.smooth(params.get("msaa") ? +params.get("msaa") : this.aa ? 4 : 0); },
   // too slow: first the smoother edges go, then dots; plenty in hand: dots come back, then the smoother edges
   step(fps) { const s = QUALITY[qLevel].scale, was = this.k + (this.aa ? 9 : 0);
-    if (fps < 29) { this.good = 0; if (this.aa) { this.aa = false; this.noaa = true; } else this.k = Math.max(this.floor(s), this.k * Math.max(0.8, Math.sqrt(fps / 32))); }
+    if (fps < this.slow) { this.good = 0; if (this.aa) { this.aa = false; this.noaa = true; } else this.k = Math.max(this.floor(s), this.k * Math.max(0.8, Math.sqrt(fps / (this.slow * 1.1)))); }
     else if (fps > 44) { if (++this.good >= 3) { this.good = 0; if (this.k < 1) this.k = Math.min(1, this.k * 1.1); else if (fps > 52 && !this.noaa && /^(medium|high)$/.test(qLevel)) this.aa = true; } } else this.good = 0;
     if (Math.abs(this.k + (this.aa ? 9 : 0) - was) < 0.015) return false; this.save(); this.apply(); perf.reset(); return true; } };
 if (FIT) FIT.load();
@@ -3313,7 +3313,8 @@ const NEWTAG = (() => {
   const off = button(more, "Turn it off", () => { try { localStorage.removeItem("tb-newlook"); } catch (e) {} off.textContent = "Off from the next race"; off.disabled = true; });
   let busy = false; button(more, "Speed test", () => { if (busy || TESTING) return; busy = true; speedTest((t, end) => { main.textContent = t; if (end) setTimeout(() => (busy = false), 45000); }); });
   button(more, "Hide this", () => el.remove());
-  return { say(fps) { if (busy) return; n++; sum += fps; lo = lo ? Math.min(lo, fps) : fps; main.textContent = `New look · ${fps} fps · ${QUALITY[qLevel].label} · average ${Math.round(sum / n)}, lowest ${lo} · ${SFX.dots(renderer).toArray().join("×")}${FIT && FIT.aa ? " smooth" : ""}`; if (n === 4 && window.__newLookOK) window.__newLookOK(); } };
+  let j0 = 0, d0 = 0, n0 = 0;
+  return { say(fps) { if (busy) return; const dn = Math.max(1, diag.n - n0), js = dn > 0 && diag.n > n0 ? ` · ${Math.round((diag.js - j0) / dn)}+${Math.round((diag.draw - d0) / dn)} ms` : ""; j0 = diag.js; d0 = diag.draw; n0 = diag.n; n++; sum += fps; lo = lo ? Math.min(lo, fps) : fps; main.textContent = `New look · ${fps} fps · ${QUALITY[qLevel].label} · average ${Math.round(sum / n)}, lowest ${lo} · ${SFX.dots(renderer).x}${js}`; if (n === 4 && window.__newLookOK) window.__newLookOK(); } };
 })();
 document.getElementById("pause").onclick = (e) => {
   state.paused = !state.paused;
