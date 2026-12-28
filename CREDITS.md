@@ -21,6 +21,9 @@ What the race view uses that other people made, and on what terms. Add a line wh
 |---|---|---|
 | [MakeHuman](https://github.com/makehumancommunity/makehuman) base body, skeleton and body types | the racegoers' bodies, faces and hands | CC0 |
 
+## Methods
+- [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (AMD, MIT licence): how the lighter new look enlarges its picture to a phone's screen along the edges (`race-view/deep.js`), written out again in our own shader.
+
 ## Ideas, no code taken
 - [Wicked Engine](https://github.com/turanszkij/WickedEngine) (MIT): small shadows where people meet the ground, which led to ours.
 - The owner's rally kit: weight under the runners, shadows that don't crawl, speed blur, turf thrown up as thousands of small pieces.

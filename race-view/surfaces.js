@@ -14,6 +14,7 @@ export const has = (k) => !OFF.includes(k);
 let MOOD = { shade: [0.17, 0.205, 0.20], bounce: 1 };      // from the day (uplift.js)
 let LINKS = null, DAY = {}; export const link = (u) => { LINKS = u; };
 export { dust, motion } from "./deep.js"; export const lines = (list, L) => { DP.U.sfLineL.value = L; list.slice(0, 3).forEach((l, i) => DP.U.sfLine.value[i].set(...l)); }; export const DEEP = DP.DEEP;
+export const bounce = () => num("bounce", 1.25) * MOOD.bounce;
 export const setMood = (L) => { DAY = L; if (L.grade) MOOD = { shade: L.gndShade.map((v, i) => Math.min(1, v / L.gndSun[i] * [0.98, 0.93, 0.78][i])), bounce: L.bounce ?? 1 }; };
 const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 
@@ -37,7 +38,7 @@ function detailTex(n = 512) {
     d[i * 4 + 2] = 255 * rnd(); d[i * 4 + 3] = 255 * Math.min(1, Math.sqrt(m));
   }
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PH.LITE ? 1 : 8; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
   return t;
 }
 const TEX = detailTex();
@@ -62,10 +63,11 @@ export function kindOf(mat, kind = "") {
   return "";
 }
 
+const WORLD9 = `vec2 g = s.xy / (tx * 2.1), c = floor(g + 0.5), e = g - c; vec3 wx = vec3(0.5 * (0.5 - e.x) * (0.5 - e.x), 0.75 - e.x * e.x, 0.5 * (0.5 + e.x) * (0.5 + e.x)), wy = vec3(0.5 * (0.5 - e.y) * (0.5 - e.y), 0.75 - e.y * e.y, 0.5 * (0.5 + e.y) * (0.5 + e.y)); float l = 0.0; for (int i = 0; i < 9; i++) { int x = i - (i / 3) * 3, y = i / 3; l += wx[x] * wy[y] * smoothstep(-0.5, 0.5, (texture2D(m, (c + vec2(float(x), float(y)) - 1.0) * 2.1 * tx).r - s.z + bias) / max(bias, 1e-5)); } return l; }`;      // (nine fixed points, blended: no speckle)
 export const WORLD_SUN = `// the stands' and trees' own shadows: looked up from the plain wall, not its bumps (that tore ragged holes along the edge), and read
 // over a wider round, each dot its own way, so the edge is soft and not in steps
 float sfWorldMap(sampler2D m, mat4 M, vec3 p, float tx, float bias) { vec3 s = (M * vec4(p, 1.0)).xyz * 0.5 + 0.5; if (s.x < 0.006 || s.x > 0.994 || s.y < 0.006 || s.y > 0.994 || s.z > 1.0) return -1.0;
-  float l = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318; for (int i = 0; i < 16; i++) { float a = float(i) * 2.39996 + j, r = sqrt((float(i) + 0.5) / 16.0) * 3.0; l += smoothstep(-0.5, 0.5, (texture2D(m, s.xy + vec2(cos(a), sin(a)) * r * tx).r - s.z + bias) / max(bias, 1e-5)); } return l / 16.0; }
+  ${PH.LITE ? WORLD9 : `float l = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318; for (int i = 0; i < 16; i++) { float a = float(i) * 2.39996 + j, r = sqrt((float(i) + 0.5) / 16.0) * 3.0; l += smoothstep(-0.5, 0.5, (texture2D(m, s.xy + vec2(cos(a), sin(a)) * r * tx).r - s.z + bias) / max(bias, 1e-5)); } return l / 16.0; }`}
 float sfWorldSun(vec3 p, vec3 n) { vec3 o = p + n * (0.3 + 0.8 * (1.0 - abs(n.y)) * (1.0 - clamp(dot(n, upSun), 0.0, 1.0))) + upSun * 0.3; float a = sfWorldMap(upSh1, upShM1, o, upShT.x, upShT.z);
   if (a < 0.0) { a = sfWorldMap(upSh2, upShM2, o + n * 0.5 + upSun * 0.5, upShT.y, upShT.w); if (a < 0.0) a = 1.0; } return a * (1.0 - upCloud(p.xz)); }
 `;
@@ -458,7 +460,7 @@ export function head(geo) {
 // one stands, so each has a flat one of their own: legs, shoulders and hat, laid from their feet away from the sun, softer the further it
 // falls, along the slope of the bank, and only where the sun reaches the ground. A grey day: just the sky they shut out round their feet.
 // (27 Dec 2026, from looking through Wicked Engine's small shadows. ?touch=0 leaves them out.) n: how many people at most
-export function shadows(n) {
+export function shadows(n, still) {      // still: everybody's in one, laid once; the far ones, too small to see, are left out as it draws
   const wet = PH.WET, g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
   const at = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aGround", at);      // the ground's slope along x and z, and whether they stand on it at all
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
@@ -467,14 +469,14 @@ export function shadows(n) {
     vertexShader: `attribute vec3 aGround; uniform vec3 upSun; varying vec2 vS; varying vec3 vW; varying float vL;
       void main() { vec3 o = instanceMatrix[3].xyz; float s = length(instanceMatrix[1].xyz), el = max(upSun.y / max(length(upSun.xz), 1e-3), 0.42), L = ${wet ? "0.62" : "1.78 * s / el"}; vec2 a = -normalize(upSun.xz), b = vec2(-a.y, a.x);
         float along = ${wet ? "(position.z * 2.0 - 1.0) * L" : "mix(-0.16, L + 0.12, position.z)"}, across = position.x * ${wet ? "L" : "0.46"}; vec2 d = a * along + b * across; vS = vec2(across, along); vL = L;
-        vec3 w = o + vec3(d.x, dot(d, aGround.xy) + 0.025, d.y); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); if (aGround.z < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+        vec3 w = o + vec3(d.x, dot(d, aGround.xy) + 0.025, d.y); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); if (aGround.z < 0.5${still ? " || projectionMatrix[1][1] * 0.9 / max(gl_Position.w, 0.01) < 0.008" : ""}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
     fragmentShader: `#include <packing>
       uniform sampler2D sfShMap, upSh1; uniform mat4 sfShM, upShM1; uniform float sfShOn; varying vec2 vS; varying vec3 vW; varying float vL; ${DP.VIS}
       void main() { ${wet ? "float a = 0.42 * exp(-dot(vS, vS) * 11.0);" : `float t = vS.y / vL, x = abs(vS.x), soft = 0.03 + 0.11 * max(t, 0.0);
         float hw = t < 0.46 ? 0.17 : t < 0.80 ? mix(0.19, 0.25, (t - 0.46) / 0.34) : t < 0.86 ? 0.085 : t < 0.93 ? 0.11 : 0.17;
         float a = (1.0 - smoothstep(hw - soft, hw + soft, x)) * smoothstep(-0.10, 0.0, vS.y) * (1.0 - smoothstep(vL - soft * 2.0, vL + soft, vS.y)) * mix(1.0, 0.72, clamp(t, 0.0, 1.0)); a *= vis(vW + vec3(0.0, 0.05, 0.0));`}
         if (a < 0.10) discard; gl_FragColor = vec4(mix(vec3(1.0), ${wet ? "vec3(0.50, 0.52, 0.56)" : "vec3(0.62, 0.64, 0.71)"}, a), 1.0); }` });
-  const inst = new THREE.InstancedMesh(g, m, n); inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage); inst.count = 0; inst.frustumCulled = false; inst.castShadow = inst.receiveShadow = false; inst.renderOrder = 1; return { inst, at };
+  const inst = new THREE.InstancedMesh(g, m, n); inst.instanceMatrix.setUsage(still ? THREE.StaticDrawUsage : THREE.DynamicDrawUsage); inst.count = 0; inst.frustumCulled = false; inst.castShadow = inst.receiveShadow = false; inst.renderOrder = 1; return { inst, at };
 }
 export function frame(sun) {
   const s = sun.shadow; U.sfShOn.value = s && s.map ? 1 : 0; if (s && s.map) { U.sfShMap.value = s.map.texture; U.sfShM.value = s.matrix; U.sfShTx.value = 1 / s.mapSize.x; }
@@ -487,7 +489,7 @@ export function frame(sun) {
 let POST = null; const _sz = new THREE.Vector2();
 function post(renderer) {
   const depth = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type); depth.format = THREE.DepthStencilFormat;
-  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: num("msaa", PH.LITE ? 0 : 4), depthBuffer: true, stencilBuffer: true, depthTexture: depth });
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: num("msaa", PH.LITE ? AA : 4), depthBuffer: true, stencilBuffer: true, depthTexture: depth });
   rt.isXRRenderTarget = true; rt.texture.colorSpace = THREE.SRGBColorSpace;      // (drawn exactly as to the screen: the view's own tone and grade)
   const ao = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false });
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.PlaneGeometry(2, 2), vs = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -518,12 +520,15 @@ function post(renderer) {
   const fin = DP.DEEP ? DP.finish(renderer, COM, { u, mood: DAY, links: { sfShMap: U.sfShMap, sfShM: U.sfShM, sfShOn: U.sfShOn, upSh1: LINKS.upSh1, upShM1: LINKS.upShM1, upNoise: LINKS.upNoise, upSun: LINKS.upSun, upTime: LINKS.upTime } }) : null;
   return { rt, ao, cam, u, fin, A: sc(mA), C: sc(mC) };
 }
+// (28 Dec, the lighter version: the scene is drawn at a share K of the screen's own dots, and enlarged to them by deep.js; the canvas never changes size)
+let K = 1; export const setK = (k) => { K = PH.LITE ? Math.min(1, k) : 1; }; export const dots = (renderer) => { renderer.getDrawingBufferSize(_sz); if (K < 1) _sz.multiplyScalar(K).floor(); return _sz; };
+let AA = 0; export const smooth = (n) => { AA = n; if (!POST || POST.rt.samples === n) return; POST.rt.samples = n; POST.rt.dispose(); };      // (four looks at every edge: where the device has room for it)
 export const SKIP = { finish: false, blades: false };      // (the speed test's switches, final-furlong.html)
 export function render(renderer, scene, camera) {
   // (blades stand only round the camera: from a high or long-lens camera none is in the picture, but all were being worked out)
   if (GRASS) GRASS.group.visible = !SKIP.blades && !(PH.LITE && (camera.fov < 26 || camera.position.y > 14));
   if (!POST) POST = post(renderer);
-  renderer.getDrawingBufferSize(_sz); const P = POST;
+  dots(renderer); const P = POST;
   if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(PH.LITE ? _sz.x >> 1 : _sz.x, PH.LITE ? _sz.y >> 1 : _sz.y); if (P.fin) P.fin.size(_sz.x, _sz.y); }
   P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t); P.u.cm.value.copy(camera.matrixWorld); DP.U.sfK.value = 2 * t / _sz.y; PH.rainAt(LINKS.upTime.value, DP.U.sfK.value);
   renderer.setRenderTarget(P.rt); renderer.render(scene, camera);

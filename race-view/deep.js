@@ -12,7 +12,7 @@ const num = (k, d) => (q.get(k) === null ? d : Number(q.get(k)));
 const { max, min } = Math, LT = PH.LITE;
 
 /* (LT: the lighter version) */
-let THICK = null;
+let THICK = null; const DB = new THREE.Vector2();
 export const U = { sfK: { value: 0.0012 }, sfDust: { value: null }, sfDustR: { value: new THREE.Vector4(0, 0, 1, 1) }, sfLine: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, sfLineL: { value: 0 } };
 
 // ---------- 5: soft shadows ----------
@@ -30,7 +30,7 @@ export const JIT = "fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.0671105
 // Read at the size it is on screen, so it never shimmers, for the ground and for the blades standing on it alike.
 export const TURF_HEAD = `uniform float sfK; ${D(12) ? "uniform sampler2D sfDust; uniform vec4 sfDustR; uniform vec4 sfLine[3]; uniform float sfLineL;" : ""}
   vec4 sfT(vec2 w, float f, float gd) { return textureLod(sfTex, w * f, max(0.0, log2(max(gd * sfK * f * 512.0 * 2.2, 1e-4)))); }
-  float sfHt(vec2 w, float gd) { return 0.34 * sfT(w, 0.041, gd).r + 0.15 * sfT(w, 0.16, gd).r + 0.055 * sfT(w, 0.62, gd).r + 0.020 * sfT(w, 2.3, gd).r; }
+  float sfHt(vec2 w, float gd) { return 0.34 * sfT(w, 0.041, gd).r + 0.15 * sfT(w, 0.16, gd).r ${LT ? "" : "+ 0.055 * sfT(w, 0.62, gd).r + 0.020 * sfT(w, 2.3, gd).r"}; }
   // a galloped-on course: hoof cuts, each a horseshoe pressed in the turf with a lip of earth pushed up behind it
   vec2 sfHoof(vec2 w, float amount) { vec2 g = w * vec2(1.35, 1.9), id = floor(g), f = fract(g) - 0.5; float h1 = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 57.31), h3 = fract(h1 * 131.7);
     f += (vec2(h2, h3) - 0.5) * 0.42; vec2 m = f / vec2(1.35, 1.9); float an = (h3 - 0.5) * 0.7; m = mat2(cos(an), -sin(an), sin(an), cos(an)) * m; float r = length(m * vec2(0.85, 1.0));
@@ -52,7 +52,7 @@ export const TURF = (sun) => `{ float gd = distance(cameraPosition, vec3(w.x, 0.
     c = mix(c, c * vec3(0.46, 0.66, 0.42), 0.45 * amt * smoothstep(0.58, 0.74, sfT(w + 37.0, 0.21, gd).r));                                // clover and thicker growth
     c *= mix(1.0, 0.74 + 0.52 * fin, amt);
     // worn most where they race: near either rail, in streaks along the course
-    float e1 = 0.25 * (texture2D(upSite, (w + vec2(0.0, 5.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w - vec2(0.0, 5.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w + vec2(5.0, 0.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w - vec2(5.0, 0.0) - upArea.xy) / (upArea.zw - upArea.xy)).b);
+    float e1 = ${LT ? "0.5 * (texture2D(upSite, (w + vec2(3.5) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w - vec2(3.5) - upArea.xy) / (upArea.zw - upArea.xy)).b)" : `0.25 * (texture2D(upSite, (w + vec2(0.0, 5.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w - vec2(0.0, 5.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w + vec2(5.0, 0.0) - upArea.xy) / (upArea.zw - upArea.xy)).b + texture2D(upSite, (w - vec2(5.0, 0.0) - upArea.xy) / (upArea.zw - upArea.xy)).b)`};
     float race = clamp(0.30 + 1.5 * (1.0 - e1), 0.0, 1.0) * smoothstep(0.30, 0.62, stk * 0.6 + mid * 0.4), near = 1.0 - smoothstep(16.0, 46.0, gd);
     float ran = clamp(SFWR * 1.5, 0.0, 1.0) * smoothstep(0.22, 0.52, mid * 0.5 + sm1 * 0.5);      // where this field has galloped: cut up in patches behind them, never an even band
     vec2 hf = max(sfHoof(w, clamp(0.30 * race + 0.60 * ran, 0.0, 0.85)), sfHoof(w * mat2(0.83, 0.56, -0.56, 0.83) + 5.3, 0.55 * ran) * 0.9) * near; float scuff = max(race, ran) * smoothstep(0.50, 0.72, stk * 0.55 + fin * 0.45);
@@ -144,16 +144,29 @@ export function finish(renderer, COMc, base) {
   const out = mk(`uniform sampler2D tH, tB; varying vec2 vUv; ${LT ? EDGE : ""} vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
     void main() { vec3 c = ${LT ? `edged(tH, vUv); { // crisp: each dot drawn a little away from its neighbours, never past the lightest or darkest of them, so edges sharpen without halos
         vec3 a1 = texture2D(tH, vUv + dot1 * vec2(1.0, 0.0)).rgb, a2 = texture2D(tH, vUv - dot1 * vec2(1.0, 0.0)).rgb, a3 = texture2D(tH, vUv + dot1 * vec2(0.0, 1.0)).rgb, a4 = texture2D(tH, vUv - dot1 * vec2(0.0, 1.0)).rgb;
-        vec3 lo = min(c, min(min(a1, a2), min(a3, a4))), hi = max(c, max(max(a1, a2), max(a3, a4))); c = clamp(c + (c - (a1 + a2 + a3 + a4) * 0.25) * ${num("crisp", 0.55).toFixed(2)}, lo, hi); }` : "texture2D(tH, vUv).rgb;"} ${D(10) ? `c += texture2D(tB, vUv).rgb * ${num("glow", 0.026).toFixed(3)};` : ""}
+        vec3 lo = min(c, min(min(a1, a2), min(a3, a4))), hi = max(c, max(max(a1, a2), max(a3, a4))); c = clamp(c + (c - (a1 + a2 + a3 + a4) * 0.25) * ${num("crisp", 0.35).toFixed(2)}, lo, hi); }` : "texture2D(tH, vUv).rgb;"} ${D(10) ? `c += texture2D(tB, vUv).rgb * ${num("glow", 0.026).toFixed(3)};` : ""}
       ${D(11) ? `c = aces(c * ${num("exp", 0.56).toFixed(3)}); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, ${num("sat", 1.0).toFixed(3)});` : "c = c * 1.055 / (1.0 + c);"} c = pow(max(c, 0.0), vec3(1.0 / 2.2));
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }`, { dot1: { value: new THREE.Vector2() }, tH: { value: hdr.texture }, tB: { value: ups[0].texture } });
-  return { size(W, H_) { out.u.dot1.value.set(1 / W, 1 / H_); vol.setSize(max(1, W >> (LT ? 2 : 1)), max(1, H_ >> (LT ? 2 : 1))); hdr.setSize(W, H_); if (mb) mb.setSize(W, H_); mips.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); ups.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); },
+  // Enlarging the finished picture to the screen's own dots along its edges, not across them, so a rail or a roof line stays one clean line
+  // (the method of AMD's FidelityFX Super Resolution 1, MIT licence: twelve dots, weighed along the way the edge runs)
+  const ldr = LT ? half(THREE.UnsignedByteType) : null, big = !LT ? null : mk(`uniform sampler2D t; uniform vec2 src; varying vec2 vUv; float lu(vec3 c) { return c.r * 0.5 + c.g + c.b * 0.5; }
+    void dirs(inout vec2 dir, inout float len, float w, float a, float b, float c, float d, float e) { float x = d - b, y = e - a, lx = clamp(abs(x) / max(max(abs(d - c), abs(c - b)), 1e-5), 0.0, 1.0), ly = clamp(abs(y) / max(max(abs(e - c), abs(c - a)), 1e-5), 0.0, 1.0); dir += vec2(x, y) * w; len += (lx * lx + ly * ly) * w; }
+    void main() { vec2 p = vUv * src - 0.5, f = floor(p); p -= f; ivec2 at = ivec2(f), mx = ivec2(src) - 1;
+      #define TX(x, y) texelFetch(t, clamp(at + ivec2(x, y), ivec2(0), mx), 0).rgb
+      vec3 b = TX(0, -1), c = TX(1, -1), e = TX(-1, 0), g0 = TX(0, 0), g = TX(1, 0), h = TX(2, 0), i = TX(-1, 1), j = TX(0, 1), k = TX(1, 1), l = TX(2, 1), n = TX(0, 2), o = TX(1, 2);
+      float B = lu(b), C = lu(c), E = lu(e), F = lu(g0), G = lu(g), H = lu(h), I = lu(i), J = lu(j), K = lu(k), L = lu(l), N = lu(n), O = lu(o); vec2 dir = vec2(0.0); float len = 0.0;
+      dirs(dir, len, (1.0 - p.x) * (1.0 - p.y), B, E, F, G, J); dirs(dir, len, p.x * (1.0 - p.y), C, F, G, H, K); dirs(dir, len, (1.0 - p.x) * p.y, F, I, J, K, N); dirs(dir, len, p.x * p.y, G, J, K, L, O);
+      float d2 = dot(dir, dir); dir = d2 < 3e-5 ? vec2(1.0, 0.0) : dir / sqrt(d2); len = len * 0.5; len *= len; float st = 1.0 / max(abs(dir.x), abs(dir.y)); vec2 l2 = vec2(1.0 + (st - 1.0) * len, 1.0 - 0.5 * len); float lob = 0.5 - 0.29 * len, cp = 1.0 / lob; vec3 s = vec3(0.0); float W = 0.0;
+      #define TAP(q, X, Y) { vec2 v = vec2(X, Y) - p; v = vec2(dot(v, dir), dot(v, vec2(-dir.y, dir.x))) * l2; float r = min(dot(v, v), cp), wb = 0.4 * r - 1.0, wa = lob * r - 1.0; wb = 1.5625 * wb * wb - 0.5625; float w = wb * wa * wa; s += q * w; W += w; }
+      TAP(b, 0.0, -1.0) TAP(c, 1.0, -1.0) TAP(e, -1.0, 0.0) TAP(g0, 0.0, 0.0) TAP(g, 1.0, 0.0) TAP(h, 2.0, 0.0) TAP(i, -1.0, 1.0) TAP(j, 0.0, 1.0) TAP(k, 1.0, 1.0) TAP(l, 2.0, 1.0) TAP(n, 0.0, 2.0) TAP(o, 1.0, 2.0)
+      gl_FragColor = vec4(clamp(s / W, min(min(g0, g), min(j, k)), max(max(g0, g), max(j, k))), 1.0); }`, { t: { value: ldr.texture }, src: { value: new THREE.Vector2(1, 1) } });
+  return { size(W, H_) { if (ldr) { ldr.setSize(W, H_); big.u.src.value.set(W, H_); } out.u.dot1.value.set(1 / W, 1 / H_); vol.setSize(max(1, W >> (LT ? 2 : 1)), max(1, H_ >> (LT ? 2 : 1))); hdr.setSize(W, H_); if (mb) mb.setSize(W, H_); mips.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); ups.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); },
     draw(cam) { const R = (s, t) => { renderer.setRenderTarget(t); renderer.render(s, cam); };
       // (wet air thins through a long lens, or the far cameras see one grey sheet)
       if (D(9)) { { THICK ??= V.u.thick.value; const t = base.u.th.value, y = t.y ?? t; V.u.thick.value = THICK * Math.max(0.35, Math.min(1, y / 0.16)); } R(V.s, vol); } R(H.s, hdr); const bl = MB && MOV.amt.value > 0; if (bl) R(MB.s, mb); out.u.tH.value = (bl ? mb : hdr).texture;
       if (D(10)) { let p = bl ? mb : hdr; mips.forEach((m, i) => { src.value = p.texture; w.value.set(1 / p.width, 1 / p.height); down.u.first.value = i ? 0 : 1; R(down.s, m); p = m; });
         let b = mips[5]; for (let i = 4; i >= 0; i--) { src.value = b.texture; s2.value = mips[i].texture; w.value.set(1 / b.width, 1 / b.height); R(up.s, ups[i]); b = ups[i]; } }
-      R(out.s, null); } };
+      if (ldr) { renderer.getDrawingBufferSize(DB); if (DB.x > hdr.width) { R(out.s, ldr); R(big.s, null); return; } } R(out.s, null); } };
 }
 
 // ---------- Speed ----------

@@ -686,10 +686,17 @@ const QUALITY = {
 // (28 Dec: on his iPhone Medium drew 487 dots across a screen of 1,170: "fuzzy... like being long sighted". A fine screen now gets up to two dots a point,
 // and FIT lets that size drift down only as far as the device needs to keep up 30 pictures a second, and back up again; remembered)
 if (SFX && SFX.PHOTO.LITE) for (const [k, mp, most] of [["medium", 1.45e6, 2], ["low", 0.95e6, 1.6], ["lightest", 0.6e6, 1.2]]) QUALITY[k].scale = Math.min(DPR >= 2 ? Math.min(DPR, most) : QUALITY[k].scale, Math.sqrt(mp / (innerWidth * innerHeight)));
-const FIT = !(SFX && SFX.PHOTO.LITE) ? null : { k: Math.min(1, Math.max(0.5, (() => { try { return +(localStorage.getItem("tb-newlook-fit") || 1); } catch (e) { return 1; } })())), good: 0,
+const CANVAS = SFX && SFX.PHOTO.LITE ? Math.min(DPR, Math.sqrt(2.7e6 / (innerWidth * innerHeight))) : 0;      // (the lighter version: the canvas keeps the screen's own dots, and only the scene inside it is drawn smaller, then enlarged cleanly: deep.js)
+const FIT = !CANVAS ? null : { k: 1, aa: false, noaa: false, good: 0,
+  load() { try { const o = JSON.parse(localStorage.getItem("tb-newlook-fit2") || "{}"); this.k = Math.min(1, Math.max(0.5, o.k || 1)); this.aa = !!o.aa; this.noaa = !!o.noaa; } catch (e) {} }, save() { try { localStorage.setItem("tb-newlook-fit2", JSON.stringify({ k: +this.k.toFixed(3), aa: this.aa, noaa: this.noaa })); } catch (e) {} },
   floor: (s) => Math.min(1, (DPR >= 2 ? 1.3 : 0.8) / s),
-  step(fps) { const s = QUALITY[qLevel].scale, was = this.k; if (fps < 29) { this.good = 0; this.k = Math.max(this.floor(s), this.k * Math.max(0.8, Math.sqrt(fps / 32))); } else if (fps > 44 && this.k < 1) { if (++this.good >= 3) { this.good = 0; this.k = Math.min(1, this.k * 1.1); } } else this.good = 0;
-    if (Math.abs(this.k - was) < 0.015) { this.k = was; return false; } try { localStorage.setItem("tb-newlook-fit", this.k.toFixed(3)); } catch (e) {} renderer.setPixelRatio(s * this.k); resize(); perf.reset(); return true; } };
+  apply(level = qLevel, m = 1) { const k = params.has("still") ? 1 : this.k; SFX.setK(Math.min(1, QUALITY[level].scale * k * m / CANVAS)); SFX.smooth(params.get("msaa") ? +params.get("msaa") : this.aa ? 4 : 0); },
+  // too slow: first the smoother edges go, then dots; plenty in hand: dots come back, then the smoother edges
+  step(fps) { const s = QUALITY[qLevel].scale, was = this.k + (this.aa ? 9 : 0);
+    if (fps < 29) { this.good = 0; if (this.aa) { this.aa = false; this.noaa = true; } else this.k = Math.max(this.floor(s), this.k * Math.max(0.8, Math.sqrt(fps / 32))); }
+    else if (fps > 44) { if (++this.good >= 3) { this.good = 0; if (this.k < 1) this.k = Math.min(1, this.k * 1.1); else if (fps > 52 && !this.noaa && /^(medium|high)$/.test(qLevel)) this.aa = true; } } else this.good = 0;
+    if (Math.abs(this.k + (this.aa ? 9 : 0) - was) < 0.015) return false; this.save(); this.apply(); perf.reset(); return true; } };
+if (FIT) FIT.load();
 const ORDER = ["high", "medium", "low", "lightest"];
 let qMode = params.get("quality") || (() => { try { return localStorage.getItem("tb-quality"); } catch { return null; } })() || "auto";
 if (qMode !== "auto" && !QUALITY[qMode]) qMode = "auto";
@@ -753,7 +760,7 @@ renderer.toneMappingExposure = Math.pow(2, (LIGHT && LIGHT.exposure) ?? 0.12);
 
 
 renderer.shadowMap.type = QUALITY[qLevel].soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-renderer.setPixelRatio(QUALITY[qLevel].scale * (FIT && !params.has("still") ? FIT.k : 1));
+renderer.setPixelRatio(CANVAS || QUALITY[qLevel].scale); if (FIT) FIT.apply();
 const KICK = { perSecond: 26, maxClods: 4200, maxDust: 1200, share: QUALITY[qLevel].kick };   // turf kick-back
 
 const scene = new THREE.Scene();
@@ -841,7 +848,7 @@ sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 LOOKS.setupScene({ scene, hemi: sky, sun, cloudMat: scene.userData.cloudMat });
 const SUN_OFFSET = new THREE.Vector3(...((LIGHT && LIGHT.sunDir) || VIEW.sun || [-110, 49.5, -35.2]));   // (a course's view file may move it: the July Course's stands face the other way)   // the bake's sun direction (Blender (-1, 0.32, 0.45)), in the course's axes
-if (UPLIFT) UPLIFT.init({ COURSE, VIEW, scene, sun, hemi: sky, sunOffset: SUN_OFFSET, renderer, going: GOING, quality: qLevel });   // (the going: its weather, and how the turf wears)
+if (UPLIFT) UPLIFT.init({ COURSE, VIEW, scene, sun, hemi: sky, sunOffset: SUN_OFFSET, renderer, going: GOING, quality: qLevel, dots: CANVAS ? () => SFX.dots(renderer).y : null });   // (the going: its weather, and how the turf wears)
 
 let shadowCatcher = null;
 // ---------- Textures ----------
@@ -910,6 +917,7 @@ function inRing(r, x, z) {
   }
   return inside;
 }
+const PICS = SFX && SFX.MASS && SFX.PHOTO.LITE && UPLIFT && new URLSearchParams(location.search).get("pics") !== "0" ? await import("./crowd-pics.js") : null;      // (the far crowd as pictures of the full racegoers)
 const TRACKSIDE = await import("./trackside.js"), RAIL_BAYS = [], BUILDING = [], HOOVES = [];      // (the hoardings along the home straight; every bay of rail laid)
 const SURF = COURSE.track.surface;
 const onTrack = (x, z) => inRing(SURF[0], x, z) && !SURF.slice(1).some((h) => inRing(h, x, z));
@@ -2332,7 +2340,7 @@ function buildCrowd(gltf, data, pieceAt) {
     const F = { n, mats: new Float32Array(16 * n), cols: CROWD_PARTS.map(() => new Float32Array(3 * n)), cells: [] };
     if (SFX && SFX.TOUCH) F.cols.push(new Float32Array(3 * n).fill(1e4), new Float32Array(3 * n).fill(1e4));      // (who stands between each of them and the sun: worked out below, once everybody is in place)
     if (MASS) F.cols.push(new Float32Array(3 * n));      // (how hemmed in, and which jacket)
-    if (SFX && SFX.TOUCH) { F.gnd = new Float32Array(3 * n); F.shade = SFX.shadows(n); scene.add(F.shade.inst); LAYERS.crowd.push(F.shade.inst); }      // (their shadows on the lawn: surfaces.js)
+    if (SFX && SFX.TOUCH) { F.gnd = new Float32Array(3 * n); if (!PICS || +CROWD_SET < 15) { F.shade = SFX.shadows(n); scene.add(F.shade.inst); LAYERS.crowd.push(F.shade.inst); } }      // (their shadows on the lawn: surfaces.js)
     if (MINI) { F.colsBase = F.cols; F.colsMini = CROWD_PARTS.map(() => new Float32Array(3 * n)); }
     let i = 0;
     for (const list of cells.values()) {
@@ -2352,7 +2360,7 @@ function buildCrowd(gltf, data, pieceAt) {
       }
       const sphere = box.getBoundingSphere(new THREE.Sphere());
       sphere.radius += 2.5; sphere.center.y += 0.9;
-      F.cells.push({ start, count: list.length, sphere });
+      F.cells.push({ start, count: list.length, sphere, box: PICS ? box.clone().expandByVector(new THREE.Vector3(0.6, 0, 0.6)).expandByPoint(new THREE.Vector3(box.min.x, box.max.y + 2.1, box.min.z)) : null });
     }
     const LIMB = (n) => (n.endsWith("_h") ? 0.25 : n.endsWith("_cr") ? 0.42 : n.endsWith("_cl") ? 0.44 : n.endsWith("_w") ? 0.47 : 0);      // (heads turn, hands clap, arms wave)
     // One mesh per figure for each level of detail, its parts merged and told apart by aPart (0 clothes,
@@ -2399,9 +2407,9 @@ function buildCrowd(gltf, data, pieceAt) {
     };
     F.near = make(nearGeo);
     F.far = make(farGeo);
-    const LEAN = SFX && SFX.PHOTO.LITE && +CROWD_SET >= 15;
-    F.speck = LEAN ? make(tinyFigure(farGeo, 3)) : null; F.small = LEAN ? make(tinyFigure(farGeo, 5)) : null;
-    F.tiny = LEAN ? make(tinyFigure(fig.name.includes("_sit") ? farGeo : nearGeo)) : FULLER || TINY ? make(+CROWD_SET < 15 ? tinyFigure(farGeo) : fig.name.includes("_sit") ? farGeo.clone() : tinyFigure(nearGeo)) : null;
+    const LEAN = SFX && SFX.PHOTO.LITE && +CROWD_SET >= 15, CARDS = PICS && +CROWD_SET >= 15; if (CARDS) { F.geo = nearGeo; F.frock = nearGeo.attributes.aPart.array.some((v) => Math.floor(v + 0.4) === 11); }
+    F.speck = LEAN && !CARDS ? make(tinyFigure(farGeo, 3)) : null; F.small = LEAN && !CARDS ? make(tinyFigure(farGeo, 5)) : null;
+    F.tiny = CARDS ? null : LEAN ? make(tinyFigure(fig.name.includes("_sit") ? farGeo : nearGeo)) : FULLER || TINY ? make(+CROWD_SET < 15 ? tinyFigure(farGeo) : fig.name.includes("_sit") ? farGeo.clone() : tinyFigure(nearGeo)) : null;
     if (MINI && MINI.S.crowd) F.cols = F.colsMini;
     F.tall = 0; { const y = nearGeo.attributes.position; for (let v = 0; v < y.count; v++) F.tall = Math.max(F.tall, y.getY(v)); F.tall = Math.min(F.tall, headOf && headOf.hat.x ? headOf.hat.x + 0.13 : 1.8);
       if (+CROWD_SET >= 15 && headOf && !headOf.hat.x) { const pa = nearGeo.attributes.aPart; F.tall = 0; for (let v = 0; v < y.count; v++) if (Math.abs(pa.getX(v) - 4.25) < 0.1) F.tall = Math.max(F.tall, y.getY(v)); } }
@@ -2418,6 +2426,11 @@ function buildCrowd(gltf, data, pieceAt) {
           const top = o.y + o.h - p.y - al * tan; if (top > 0.25 && o.y - p.y < 1.2 + al * tan) best.push([top * (1 - la * 1.4), dx, o.y + o.h - p.y, dz]); } }
       best.sort((a, b) => b[0] - a[0]); for (let j = 0; j < 2 && j < best.length; j++) p.F.cols[CROWD_PARTS.length + j].set(best[j].slice(1), 3 * p.i); }
   }
+  if (PICS && +CROWD_SET >= 15) { // everyone further off is a picture (crowd-pics.js), and all their shadows are one drawing, laid once
+    CROWD.cards = PICS.build({ figs: CROWD.figs, scene, crowdU: CROWD.uniforms, look: { ...UPLIFT.light(), hemmed: SFX.MASS.HEMMED, bounce: SFX.bounce() } }); LAYERS.crowd.push(CROWD.cards);
+    const N = CROWD.figs.reduce((a, F) => a + F.n, 0), sh = SFX.shadows(N, true); let k = 0;
+    for (const F of CROWD.figs) for (let i = 0; i < F.n; i++) { if (!F.gnd[3 * i + 2]) continue; sh.inst.instanceMatrix.array.set(F.mats.subarray(16 * i, 16 * i + 16), 16 * k); sh.at.array.set(F.gnd.subarray(3 * i, 3 * i + 3), 3 * k); k++; }
+    sh.inst.count = k; scene.add(sh.inst); LAYERS.crowd.push(sh.inst); }
   console.log("crowd:", spots.length, "people");
   setCrowdShare(QUALITY[qLevel].crowd, QUALITY[qLevel].crowdNear);
 }
@@ -2498,16 +2511,18 @@ const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4();
 const _fr2 = new THREE.Frustum();
 function updateCrowd(cam, cam2) {                       // cam2: the TV picture in the corner, when it's showing
   if (!CROWD.figs.length) return;
+  if (CROWD.cards) { PICS.take(renderer); PICS.frame(cam, cam2, CROWD.near > 0 ? Math.min(CROWD.near, 11) : 0, 1, SFX.dots(renderer).y); }
   _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   _fr.setFromProjectionMatrix(_pm);
   if (cam2) { _pm.multiplyMatrices(cam2.projectionMatrix, cam2.matrixWorldInverse); _fr2.setFromProjectionMatrix(_pm); }
   // the plasticine figures: full ones only in cells whose middle is within reach (0: light figures throughout);
   // 3: far off, every few people only (9 Nov, the Newmarket crowds)
   const lod = (c, C, fr) => {
-    if (!fr.intersectsSphere(c.sphere)) return 0;
+    if (!fr.intersectsSphere(c.sphere) || (c.box && !fr.intersectsBox(c.box))) return 0;
     const dc = c.sphere.center.distanceTo(C.position), dd = dc - c.sphere.radius;
     const near = CLAY_CROWD ? CROWD.near > 0 && dc < (SFX && SFX.PHOTO.LITE ? Math.min(CROWD.near, 11) : CROWD.near) : dd < CROWD.near;
     if (near) return 1;
+    if (CROWD.cards) return 0.9 / (Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)) > PICS.from(C) ? 2 : 0;      // (smaller on the screen than that: a picture)
     if (SFX && SFX.PHOTO.LITE && NATURAL && FULLER) { const size = 1.8 / (2 * Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)); return size > 0.17 ? 2 : size > 0.017 ? 4 : size > 0.0105 ? 8 : dd < 260 ? 6 : 7; }      // (a phone: how tall on the screen decides, and a speck is drawn as one)
     if (TINY && !near && 1.8 / (2 * Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)) < 0.034) return dd < CROWD.thinFrom ? 4 : 5;
     if (!FULLER) return dd < CROWD.thinFrom ? 2 : 3;
@@ -2522,11 +2537,12 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
   if (sig === CROWD.sig) return;
   CROWD.sig = sig;
   CROWD.figs.forEach((F, fi) => {
+    const own = CROWD.share + ":" + plan[fi].join(""); if (F.sig === own && !MINI) return; F.sig = own;      // (nothing changed for this figure)
     const k = { 1: 0, 2: 0, 4: 0, 6: 0, 8: 0 }; let sh = 0;
     F.cells.forEach((c, ci) => {
       const lod = plan[fi][ci];
       if (!lod) return;
-      const take = Math.round(c.count * (FULLER ? Math.min(1, CROWD.share * 1.45) * (lod === 5 || lod === 7 ? 0.6 : 1) : CROWD.share * (lod === 3 ? CROWD.thin : lod === 5 ? 0.6 : 1)));
+      const take = Math.round(c.count * (CROWD.cards ? 1 : FULLER ? Math.min(1, CROWD.share * 1.45) * (lod === 5 || lod === 7 ? 0.6 : 1) : CROWD.share * (lod === 3 ? CROWD.thin : lod === 5 ? 0.6 : 1)));
       if (!take) return;
       const L = lod === 3 ? 2 : lod === 5 ? 4 : lod === 7 ? 6 : lod, T = L === 1 ? F.near : L === 4 ? F.tiny : L === 6 ? F.speck : L === 8 ? F.small : F.far, at = k[L];
       T.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * at);
@@ -2534,10 +2550,11 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
       k[L] += take;
       if (F.shade && L !== 6) { F.shade.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * sh); F.shade.at.array.set(F.gnd.subarray(3 * c.start, 3 * (c.start + take)), 3 * sh); sh += take; }
     });
-    if (F.shade) { F.shade.inst.count = sh; for (const [a, w] of [[F.shade.inst.instanceMatrix, 16], [F.shade.at, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, w * sh); a.needsUpdate = true; } }
+    if (F.shade) { F.shade.inst.count = sh; F.shade.inst.visible = sh > 0; if (sh) for (const [a, w] of [[F.shade.inst.instanceMatrix, 16], [F.shade.at, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, w * sh); a.needsUpdate = true; } }
     for (const [lod, T] of [[1, F.near], [2, F.far], [4, F.tiny], [6, F.speck], [8, F.small]]) {
       if (!T) continue;
       T.inst.count = k[lod];
+      if (!k[lod]) continue;      // (28 Dec: a range of no length is read as "all of it": the lists of every level nobody was in were being sent whole, some 20 MB a picture)
       T.inst.instanceMatrix.clearUpdateRanges(); T.inst.instanceMatrix.addUpdateRange(0, 16 * k[lod]); T.inst.instanceMatrix.needsUpdate = true;
       for (const a of T.cs) { a.clearUpdateRanges(); a.addUpdateRange(0, 3 * k[lod]); a.needsUpdate = true; }
     }
@@ -2607,7 +2624,7 @@ function horseLod(horse, light) {
 // follow suit.
 const _hp = new THREE.Vector3(), _hs = new THREE.Vector2(), LOD_ALL = params.get("lod") === "all";     // ?lod=all: the light horse everywhere, for checking it
 function chooseHorseDetail() {
-  const k = renderer.getDrawingBufferSize(_hs).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  const k = (CANVAS ? SFX.dots(renderer) : renderer.getDrawingBufferSize(_hs)).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   for (const r of runners) {
     if (!r.light) continue;
     r.obj.getWorldPosition(_hp);
@@ -3216,7 +3233,7 @@ function applyQuality(level) {
   qLevel = level;
   if (UPLIFT) UPLIFT.setQuality(level);
   const Q = QUALITY[level];
-  renderer.setPixelRatio(Q.scale * (FIT && !params.has("still") ? FIT.k : 1));
+  renderer.setPixelRatio(CANVAS || Q.scale); if (FIT) FIT.apply(level);
   const shadowsOn = Q.shadow > 0 && diag.shadows !== false;
   if (sun.castShadow !== shadowsOn) { sun.castShadow = shadowsOn; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); }); }
   if (Q.shadow > 0 && sun.shadow.mapSize.x !== Q.shadow) {
@@ -3276,11 +3293,11 @@ addEventListener("visibilitychange", () => perf.reset());
 let TESTING = null;
 // The speed test in the tag: the race held still, one thing left out at a time, so a picture of the answer says what is slow on that device
 function speedTest(show) {
-  const was = state.paused, pr = renderer.getPixelRatio(), hide = (k) => { const L = LAYERS[k].filter((o) => o.visible); L.forEach((o) => (o.visible = false)); return () => L.forEach((o) => (o.visible = true)); };
-  const size = (m) => { renderer.setPixelRatio(pr * m); resize(); return () => { renderer.setPixelRatio(pr); resize(); }; };
-  const jobs = [["As it is", () => () => {}], ["Half the dots", () => size(0.707)], ["No crowd", () => hide("crowd")], ["No trees", () => hide("trees")], ["No buildings", () => hide("buildings")], ["No horses", () => hide("horses")], ["No haze or glow", () => { SFX.SKIP.finish = true; return () => { SFX.SKIP.finish = false; }; }], ["No grass blades", () => { SFX.SKIP.blades = true; return () => { SFX.SKIP.blades = false; }; }]];
+  const was = state.paused, hide = (k) => { const L = LAYERS[k].filter((o) => o.visible); L.forEach((o) => (o.visible = false)); return () => L.forEach((o) => (o.visible = true)); };
+  const size = (m) => { FIT.apply(qLevel, m); return () => FIT.apply(); };
+  const jobs = [["As it is", () => () => {}], ["Half the dots", () => size(0.707)], [FIT.aa ? "Plain edges" : "Smooth edges", () => { SFX.smooth(FIT.aa ? 0 : 4); return () => FIT.apply(); }], ["No crowd", () => hide("crowd")], ["No trees", () => hide("trees")], ["No buildings", () => hide("buildings")], ["No horses", () => hide("horses")], ["No haze or glow", () => { SFX.SKIP.finish = true; return () => { SFX.SKIP.finish = false; }; }], ["No grass blades", () => { SFX.SKIP.blades = true; return () => { SFX.SKIP.blades = false; }; }]];
   const out = []; let i = -1, undo = null; state.paused = true;
-  const next = () => { if (undo) undo(); if (++i >= jobs.length) { TESTING = null; state.paused = was; perf.reset(); show(out.join(" · ") + ` · ${renderer.domElement.width}×${renderer.domElement.height}`, true); return; } undo = jobs[i][1](); show(`Testing ${i + 1} of ${jobs.length}: ${jobs[i][0]}`); perf.reset(); perf.wait = 0.5; };
+  const next = () => { if (undo) undo(); if (++i >= jobs.length) { TESTING = null; state.paused = was; perf.reset(); show(out.join(" · ") + ` · ${SFX.dots(renderer).toArray().join("×")}`, true); return; } undo = jobs[i][1](); show(`Testing ${i + 1} of ${jobs.length}: ${jobs[i][0]}`); perf.reset(); perf.wait = 0.5; };
   TESTING = (fps) => { out.push(`${jobs[i][0]} ${fps}`); next(); }; next();
 }
 const NEWTAG = (() => {
@@ -3291,7 +3308,7 @@ const NEWTAG = (() => {
   const off = button(more, "Turn it off", () => { try { localStorage.removeItem("tb-newlook"); } catch (e) {} off.textContent = "Off from the next race"; off.disabled = true; });
   let busy = false; button(more, "Speed test", () => { if (busy || TESTING) return; busy = true; speedTest((t, end) => { main.textContent = t; if (end) setTimeout(() => (busy = false), 45000); }); });
   button(more, "Hide this", () => el.remove());
-  return { say(fps) { if (busy) return; n++; sum += fps; lo = lo ? Math.min(lo, fps) : fps; main.textContent = `New look · ${fps} fps · ${QUALITY[qLevel].label} · average ${Math.round(sum / n)}, lowest ${lo} · ${renderer.domElement.width}×${renderer.domElement.height}`; if (n === 4 && window.__newLookOK) window.__newLookOK(); } };
+  return { say(fps) { if (busy) return; n++; sum += fps; lo = lo ? Math.min(lo, fps) : fps; main.textContent = `New look · ${fps} fps · ${QUALITY[qLevel].label} · average ${Math.round(sum / n)}, lowest ${lo} · ${SFX.dots(renderer).toArray().join("×")}${FIT && FIT.aa ? " smooth" : ""}`; if (n === 4 && window.__newLookOK) window.__newLookOK(); } };
 })();
 document.getElementById("pause").onclick = (e) => {
   state.paused = !state.paused;
@@ -4308,5 +4325,5 @@ requestAnimationFrame(frame);
 if (params.has("still")) window.__advance = (dt) => { FIXED_DT = dt; state.paused = false; stillFrames = 99; frame(); state.paused = true; FIXED_DT = 0; };
 if (params.has("still")) window.__seek = (t) => { if (UPLIFT && t < state.t) UPLIFT.wearReset(); live.length = 0; dust.length = 0; kickWarm = false; state.phase = "race"; state.t = t; snap = true; TV.snap = true; stillFrames = 0; window.__ready = false; requestAnimationFrame(frame); };
 // Checking aid (?bench=1): the scene's parts, for timing each one on its own (see the rig's bench script).
-if (params.has("bench")) window.__dbg = { THREE, renderer, scene, camera, LAYERS, sun, QUALITY, runners, get qLevel() { return qLevel; } };
+if (params.has("bench")) window.__dbg = { THREE, SFX, renderer, scene, camera, LAYERS, sun, QUALITY, runners, get qLevel() { return qLevel; } };
 </script>

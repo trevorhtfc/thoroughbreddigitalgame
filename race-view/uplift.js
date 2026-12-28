@@ -412,7 +412,7 @@ export function init(ctx) {
   N = makeNoise();
   const nt = new THREE.DataTexture(N.data, N.size, N.size, THREE.RGBAFormat);
   nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter;
-  nt.generateMipmaps = true; nt.anisotropy = 8; nt.colorSpace = THREE.NoColorSpace; nt.needsUpdate = true;
+  nt.generateMipmaps = true; nt.anisotropy = DETAIL && DETAIL.PHOTO.LITE ? 1 : 8;      /* (28 Dec: read eight times over at every one of some fifteen places in the ground's shader: half the cost of the grass) */ nt.colorSpace = THREE.NoColorSpace; nt.needsUpdate = true;
   U.upNoise.value = nt;
   const off = (q.get("cloudAt") || "").split(",").map(Number);
   if (off.length === 2 && off.every(Number.isFinite)) U.upOff.value.set(off[0], off[1]);
@@ -687,7 +687,7 @@ export function patchGround(mat, which) {
         if (tn > 0.01) {
           float H = 0.05 * mix(0.55, 1.35, smoothstep(0.3, 0.7, big)), lod = clamp(log2(px / 0.0117), 0.0, 5.0), hit = 0.0, kind = 0.5;
           for (int i = 0; i < 8; i++) {
-            if (float(i) >= upTuftN) break;
+            if (float(i) >= upTuftN${DETAIL ? " || td > 45.0" : ""}) break;
             float hh = 1.0 - (float(i) + 0.5) / upTuftN;
             vec4 g = textureLod(upStrand, (w + lean * hh * H) / 1.5, lod);
             float bl = g.r * 0.7 + g.g * 0.3;
@@ -940,6 +940,7 @@ const TENT = `
 export function airColours() { return { haze: U.upHazeCol.value, horizon: U.upHorizon.value }; }
 // the trees' greens on this day (a wood's canopy beyond the belts, drawn by the race view, is graded in them)
 export function leafPalette() { return LOOK.trees ? { leaf: GC.leaf, heart: GC.heart, far: GC.leafFar } : null; }
+export const light = () => ({ U, COMMON });      // (the day's light, for things that bring their own shader: crowd-pics.js)
 export function patchLit(mat, kind = "") {
   if (mat.userData.up) return mat;
   const relight = has("relight"), crowd = kind === "crowd" && has("crowd"), tree = kind === "tree" && LOOK.trees;
@@ -1136,7 +1137,7 @@ function strandTex() {
   for (let i = 0; i < n * n; i++) { d[i * 4] = Math.floor(rnd() * 256); d[i * 4 + 1] = Math.floor(rnd() * 256); d[i * 4 + 2] = Math.floor(rnd() * 256); d[i * 4 + 3] = 255; }
   STRAND = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
   STRAND.wrapS = STRAND.wrapT = THREE.RepeatWrapping; STRAND.magFilter = THREE.LinearFilter; STRAND.minFilter = THREE.LinearMipmapLinearFilter;
-  STRAND.generateMipmaps = true; STRAND.anisotropy = 8; STRAND.colorSpace = THREE.NoColorSpace; STRAND.needsUpdate = true;
+  STRAND.generateMipmaps = true; STRAND.anisotropy = DETAIL && DETAIL.PHOTO.LITE ? 1 : 8; STRAND.colorSpace = THREE.NoColorSpace; STRAND.needsUpdate = true;
   return STRAND;
 }
 // mesh: a bank, built as nr rows of nc points across it, the first point of each row at its foot on the course side.
@@ -1840,7 +1841,7 @@ function bladesFollow(camera) {
   if (d.y > -0.004) { B.group.visible = false; return; }
   const t = Math.min(-c.y / d.y, 600);
   // the width of turf one dot of the screen covers where the camera is looking: too much, and no blade would show
-  const px = (2 * t * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, CTX.renderer.domElement.height);
+  const px = (2 * t * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, CTX.dots ? CTX.dots() : CTX.renderer.domElement.height);
   B.group.visible = px < B.show;
   if (!B.group.visible) return;
   const x = Math.round((c.x + d.x * t) / B.step) * B.step, z = Math.round((c.z + d.z * t) / B.step) * B.step;

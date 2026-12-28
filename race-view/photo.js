@@ -14,7 +14,7 @@ const LEVEL = (() => { const at = (k) => { try { return localStorage.getItem(k);
 export const LITE = q.get("surf") === "1" && (q.get("lite") === null ? LEVEL !== "high" : q.get("lite") === "1"), LEAST = LITE && /^low/.test(LEVEL) || (LITE && LEVEL === "lightest");
 
 const READY = [], load = (n, wrapY = true) => { let ok; READY.push(new Promise((r) => { ok = r; })); const t = new THREE.TextureLoader().load("assets/photo/" + (LITE ? "small/" : "") + n + ".webp", ok, undefined, () => { console.error("photo missing: " + n); ok(); });
-  t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = wrapY ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = LITE ? 4 : 8; t.minFilter = THREE.LinearMipmapLinearFilter; return { value: t }; };
+  t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = wrapY ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = LITE ? 2 : 8; t.minFilter = THREE.LinearMipmapLinearFilter; return { value: t }; };
 const T = ON ? { wood: load("wood"), siding: load("siding"), plaster: load("plaster"), cloth: load("cloth") } : {};
 export const GROUND_U = ON ? { sfPC: load("turf_c"), sfPN: load("turf_n"), ...(WET ? { sfPM: load("mud") } : {}) } : {};
 export const SKY_U = ON ? { sfSky: load(WET ? "sky_wet" : "sky_fair", false) } : {};
