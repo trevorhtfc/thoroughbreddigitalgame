@@ -13,7 +13,7 @@
 <script>document.documentElement.lang = "en-GB"; if (matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700) document.documentElement.classList.add("lite"); document.documentElement.classList.add("career"); document.documentElement.style.setProperty("--horse", "url(\"%%HORSE%%\")");</script>
 <script src="js/crashlog.js"></script>
 <script>/* the race view's new look on trial: ?newlook=1 on, ?newlook=0 off, remembered here (race-view/final-furlong.html) */
-try { const nl = new URLSearchParams(location.search).get("newlook"); if (nl === "1") { localStorage.setItem("tb-newlook", "1"); localStorage.removeItem("tb-newlook-try"); localStorage.removeItem("tb-newlook-run"); } else if (nl === "0") localStorage.removeItem("tb-newlook"); } catch (e) {}</script>
+try { const nl = new URLSearchParams(location.search).get("newlook"); if (nl === "1") { localStorage.setItem("tb-newlook", "1"); localStorage.removeItem("tb-newlook-try"); localStorage.removeItem("tb-newlook-run"); } else if (nl === "0") localStorage.removeItem("tb-newlook"); if (nl !== null) { const u = new URL(location.href); u.searchParams.delete("newlook"); history.replaceState(null, "", u); } } catch (e) {}</script>
 <!-- Thoroughbred, the full game's home (prototype, 20 Nov 2026): the Newmarket board is the hub. Every place on it is a
      part of the stable (the same screens are on the tab bar), a card on the board says what needs doing this week, and one
      gold button moves the week on. The races themselves are not in this prototype: a week's runners are settled at once.
