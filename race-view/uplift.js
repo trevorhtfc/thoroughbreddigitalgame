@@ -693,6 +693,7 @@ export function patchGround(mat, which) {
             float bl = g.r * 0.7 + g.g * 0.3;
             if (bl > 0.52 + 0.42 * hh) { hit = hh; kind = g.b; break; }
           }
+          ${DETAIL ? "{ float fr = smoothstep(16.0, 45.0, td); hit *= 1.0 - 0.88 * fr; kind = mix(kind, 0.5, 0.85 * fr); }      // (28 Dec: far off only a rare blade is met, and on a sharper picture each one was a pale speck, which he finds distracting)" : ""}
           float shade = mix(0.62, 1.24, smoothstep(0.0, 0.75, hit)) * mix(0.86, 1.14, kind);
           diffuseColor.rgb *= mix(vec3(1.0), shade * mix(vec3(0.92, 0.98, 0.9), vec3(1.1, 1.05, 0.82), hit * kind), tn);
         }
