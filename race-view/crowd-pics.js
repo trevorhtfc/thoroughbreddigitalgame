@@ -49,6 +49,7 @@ export function build({ figs, scene, look, crowdU, atlasOnly }) {
       float ex = smoothstep(75.0, 15.0, abs(at.x - uLeader.x)) * smoothstep(55.0, 18.0, abs(at.z - uLeader.y)) * step(0.2, seed);
       at.y += ex * step(0.35, seed) * 0.035 * pow(abs(sin(uTime * (5.0 + 2.5 * seed) + seed * 40.0)), 1.6);
       vec3 mid = at + vec3(0.0, aFg.z * aSz.y, 0.0), F = normalize(cameraPosition - mid), R = normalize(vec3(F.z, 0.0, -F.x)), U = cross(F, R);
+      { vec4 q = projectionMatrix * viewMatrix * vec4(mid, 1.0); float m = 1.4 * aFg.y; if (q.w < 0.05 || abs(q.x) > q.w + m * projectionMatrix[0][0] || abs(q.y) > q.w + m * projectionMatrix[1][1]) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } }      // (out of the picture: no more sums)
       float el = asin(clamp(F.y, -1.0, 1.0)), hi = step(${f2((PITCH[0] + PITCH[1]) / 2)}, el);
       // which side of them we see; they turn a little to watch the horses
       float face = aAt.w, side = (atan(F.x, F.z) - face) / 6.2831853 * ${YAWS}.0, s0 = floor(side), fr = side - s0;

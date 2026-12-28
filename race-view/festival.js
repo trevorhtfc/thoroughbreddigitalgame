@@ -13,11 +13,14 @@ const CREAM = "#efe8d8", WHITE = "#f4f2ec", PAINT = "#eceae2", WOOD = "#8d7355",
 const STRIPES = ["#9c3a46", "#4c7558", "#3a527c", "#c49a4c", "#b9707a"];
 
 // ---------- A bag of triangles for each material ----------
+// (a list of numbers that grows in place: plain lists of half a million points took several times the room)
+class Pile { constructor(w = 3000, ints) { this.a = ints ? new Uint32Array(w) : new Float32Array(w); this.length = 0; } room(n) { if (this.length + n > this.a.length) { const b = new this.a.constructor(Math.max(this.a.length * 2, this.length + n)); b.set(this.a.subarray(0, this.length)); this.a = b; } }
+  push(...v) { this.room(v.length); for (let i = 0; i < v.length; i++) this.a[this.length++] = v[i]; } add3(x, y, z) { this.room(3); const a = this.a; a[this.length++] = x; a[this.length++] = y; a[this.length++] = z; } done() { const o = this.a.slice(0, this.length); this.a = null; return o; } }
 const BAGS = new Map(); let M = new THREE.Matrix4(), N3 = new THREE.Matrix3();
 const at = (m) => { M = m.clone(); N3.getNormalMatrix(M); };
-const bag = (n0) => { const n = n0 === "flag" ? n0 : n0 + "@" + Math.round(M.elements[12] / 110) + "_" + Math.round(M.elements[14] / 110); if (!BAGS.has(n)) BAGS.set(n, { p: [], n: [], c: [], u: [], f: [], i: [] }); return BAGS.get(n); };
+const bag = (n0) => { const n = n0 === "flag" ? n0 : n0 + "@" + Math.round(M.elements[12] / 110) + "_" + Math.round(M.elements[14] / 110); if (!BAGS.has(n)) BAGS.set(n, { p: new Pile(), n: new Pile(), c: new Pile(), u: new Pile(300), f: new Pile(300), i: new Pile(6000, true) }); return BAGS.get(n); };
 const V = new THREE.Vector3(), W = new THREE.Vector3();
-function vert(b, p, n, c, u = [0, 0], f) { V.set(...p).applyMatrix4(M); W.set(...n).applyMatrix3(N3).normalize(); b.p.push(V.x, V.y, V.z); b.n.push(W.x, W.y, W.z); b.c.push(...c); b.u.push(u[0], u[1]); if (f) b.f.push(...f); return b.p.length / 3 - 1; }
+function vert(b, p, n, c, u = [0, 0], f) { V.set(p[0], p[1], p[2]).applyMatrix4(M); W.set(n[0], n[1], n[2]).applyMatrix3(N3).normalize(); b.p.add3(V.x, V.y, V.z); b.n.add3(W.x, W.y, W.z); b.c.add3(c[0], c[1], c[2]); if (f) b.u.push(u[0], u[1]); if (f) b.f.push(...f); return b.p.length / 3 - 1; }
 // a curved sheet from a formula; its normals come from the formula too, so sheets laid side by side shade as one cloth
 function sheet(mat, fn, nu, nv, colour, uv) { if (LITE) { nu = max(min(nu, 3), Math.ceil(nu * 0.5)); nv = max(min(nv, 2), Math.ceil(nv * 0.5)); } const b = bag(mat), e = 1e-3, k = b.p.length / 3; const c0 = typeof colour === "string" ? col(colour) : null;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, p = fn(u, v), a = fn(u + e, v), a2 = fn(u - e, v), d = fn(u, min(1, v + e)), d2 = fn(u, max(0, v - e)), x = [a[0] - a2[0], a[1] - a2[1], a[2] - a2[2]], y = [d[0] - d2[0], d[1] - d2[1], d[2] - d2[2]];
@@ -51,14 +54,15 @@ const AW = 2048, AH = 2048, CELLS = []; for (let i = 0; i < 8; i++) CELLS.push([
 const uvOf = (c, s, v) => { const [x, y, w, h] = CELLS[c]; return [(x + 3 + s * (w - 6)) / AW, 1 - (y + 3 + (1 - v) * (h - 6)) / AH]; };
 async function cloth(name) {
   try { await Promise.race([document.fonts.load('700 100px "Crimson Pro"', "THOROUGHBRED"), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* the fallback serif will do */ }
-  const c = document.createElement("canvas"); c.width = AW; c.height = AH; const g = c.getContext("2d"), serif = '"Crimson Pro", Georgia, serif', navy = "#1f2b46", green = "#1f5c39", claret = "#7a2338", cream = "#f0e8d4", gold = "#c9a14e";
+  const c = document.createElement("canvas"); c.width = LITE ? AW / 2 : AW; c.height = LITE ? AH / 2 : AH; const g = c.getContext("2d"), serif = '"Crimson Pro", Georgia, serif', navy = "#1f2b46", green = "#1f5c39", claret = "#7a2338", cream = "#f0e8d4", gold = "#c9a14e";
+  if (LITE) g.scale(0.5, 0.5);
   const crest = (x, y, r, ink) => { g.strokeStyle = ink; g.lineWidth = r * 0.10; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.lineWidth = r * 0.035; g.strokeStyle = gold; g.beginPath(); g.arc(x, y, r * 0.82, 0, 7); g.stroke(); g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.font = `700 ${r * 1.3}px ${serif}`; g.fillText("T", x, y + r * 0.43); };
   const base = (i, a) => { const [x, y, w, h] = CELLS[i]; g.fillStyle = a; g.fillRect(x, y, w, h); return [x, y, w, h]; }, words = (t, x, y, size, room, ink) => { g.fillStyle = ink; g.textAlign = "center"; g.font = `700 ${size}px ${serif}`; const w = g.measureText(t).width; if (w > room) g.font = `700 ${size * room / w}px ${serif}`; g.fillText(t, x, y); };
   const own = (name || "ASCOT").replace(/\b(racecourse|the)\b/gi, "").trim().toUpperCase(); let r;
   r = base(0, navy); crest(r[0] + 256, r[1] + 160, 104, cream); r = base(1, green); crest(r[0] + 256, r[1] + 160, 104, cream); r = base(2, claret); words(own, r[0] + 256, r[1] + 188, 96, 420, cream); r = base(3, cream); g.fillStyle = navy; g.fillRect(r[0], r[1], 512, 44); g.fillRect(r[0], r[1] + 276, 512, 44); crest(r[0] + 256, r[1] + 160, 82, navy);
   r = base(4, cream); g.fillStyle = claret; g.fillRect(r[0], r[1], 512, 107); g.fillRect(r[0], r[1] + 213, 512, 107); r = base(5, navy); g.fillStyle = cream; g.beginPath(); g.moveTo(r[0], r[1]); g.lineTo(r[0] + 110, r[1]); g.lineTo(r[0] + 512, r[1] + 250); g.lineTo(r[0] + 512, r[1] + 320); g.lineTo(r[0] + 402, r[1] + 320); g.lineTo(r[0], r[1] + 70); g.fill(); r = base(6, claret); r = base(7, green);
   [[navy, cream], [green, cream], [claret, cream], [cream, navy], [navy, gold], [claret, gold]].forEach(([a, ink], i) => { const [x, y, w, h] = base(8 + i, a); g.strokeStyle = gold; g.lineWidth = 7; g.strokeRect(x + 20, y + 20, w - 40, h - 40); crest(x + w / 2, y + 190, 100, ink); g.save(); g.translate(x + w / 2, y + 790); g.rotate(-PI / 2); words(i % 3 === 2 ? own : "THOROUGHBRED", 0, 52, 158, 900, ink); g.restore(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.onUpdate = () => { c.width = c.height = 1; t.onUpdate = null; }; return t;      // (once it is on the graphics card the sheet it was drawn on is let go)
 }
 
 // ---------- Canvas ----------
@@ -148,7 +152,7 @@ export const BUNTING = { cols: ["#1f2b46", "#efe8d8", "#7a2338", "#efe8d8", "#2c
 // ---------- Into the scene ----------
 export async function build({ scene, LAYERS, time, name }) {
   if (!MADE) return; const KIND = { cloth: "cloth", flag: "cloth", gloss: "gloss", wood: "gloss", rope: "gloss", dark: "gloss", leaf: "leaf", leafcore: "leaf", petal: "leaf", pane: "pane", roof: "gloss", metal: "metal", stone: "stone" }; let tris = 0; const MADEOF = {};
-  for (const [n0, b] of BAGS) { const n = n0.split("@")[0]; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.c, 3)); if (n === "flag") { g.setAttribute("uv", new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute("aF", new THREE.Float32BufferAttribute(b.f, 4)); } g.setIndex(b.i); tris += b.i.length / 3;
+  for (const [n0, b] of BAGS) { const n = n0.split("@")[0]; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(b.p.done(), 3)); g.setAttribute("normal", new THREE.BufferAttribute(b.n.done(), 3)); g.setAttribute("color", new THREE.BufferAttribute(b.c.done(), 3)); if (n === "flag") { g.setAttribute("uv", new THREE.BufferAttribute(b.u.done(), 2)); g.setAttribute("aF", new THREE.BufferAttribute(b.f.done(), 4)); } g.setIndex(new THREE.BufferAttribute(b.i.done(), 1)); tris += b.i.length / 3;
     const mat = MADEOF[n] || new THREE.MeshLambertMaterial({ vertexColors: true, side: /cloth|flag|leaf|petal|dark|gloss|roof/.test(n) ? THREE.DoubleSide : THREE.FrontSide }); mat.name = "fest_" + n; mat.userData.sf = KIND[n];
     MADEOF[n] = mat;
     if (n === "flag") { mat.map = await cloth(name); mat.onBeforeCompile = (sh) => { sh.uniforms.uFly = time; const w = [WIND, SIDE].map((v) => `vec3(${v.x.toFixed(4)}, 0.0, ${v.z.toFixed(4)})`);

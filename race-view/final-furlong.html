@@ -917,7 +917,7 @@ async function loadModel(dir, name) {
 function inRing(r, x, z) {
   let inside = false;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const [xi, zi] = r[i], [xj, zj] = r[j];
+    const p = r[i], q = r[j], xi = p[0], zi = p[1], xj = q[0], zj = q[1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
@@ -934,7 +934,7 @@ function distToRails(x, z) {
   let best = Infinity;
   for (const line of COURSE.rails.lines) {
     for (let i = 1; i < line.length; i++) {
-      const [ax, az] = line[i - 1], [bx, bz] = line[i];
+      const a = line[i - 1], b = line[i], ax = a[0], az = a[1], bx = b[0], bz = b[1];
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
       best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
@@ -2272,9 +2272,9 @@ function buildCrowd(gltf, data, pieceAt) {
   // crowd before): wherever two people stand in the same row with room between them, somebody stands in the gap, so
   // rows close up shoulder to shoulder. Only ever between two people on the same floor, so nobody ends up off a balcony.
   if (FULLER) {
-    const at = new Map(), K = (x, y, z) => Math.round(x / 0.8) + "," + Math.round(y / 0.5) + "," + Math.round(z / 0.8);
+    const at = new Map(), K = (x, y, z) => ((Math.round(x / 0.8) + 20000) * 1024 + Math.round(y / 0.5) + 256) * 40000 + Math.round(z / 0.8) + 20000, NONE = [];
     const put = (sp) => { const k = K(sp.x, sp.y, sp.z); if (!at.has(k)) at.set(k, []); at.get(k).push(sp); };
-    const near = (x, y, z, fn) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const sp of at.get(K(x + i * 0.8, y, z + j * 0.8)) || []) if (fn(sp)) return true; return false; };
+    const near = (x, y, z, fn) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const l = at.get(K(x + i * 0.8, y, z + j * 0.8)) || NONE; for (let n = 0; n < l.length; n++) if (fn(l[n])) return true; } return false; };
     spots.forEach(put);
     const add2 = [], rf = seeded(57);
     for (const sp of spots) {
@@ -2400,8 +2400,9 @@ function buildCrowd(gltf, data, pieceAt) {
     }).map((g) => (g.index ? g.toNonIndexed() : g)));
     const headOf = SFX && SFX.TOUCH ? SFX.head(nearGeo) : null;
     const make = (geo) => {
-      const cs = F.cols.map((_, j) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute("aC" + j, a); return a; });
-      const inst = new THREE.InstancedMesh(geo, crowdMaterial(), n);
+      const room = F.room = PICS && +CROWD_SET >= 15 ? Math.min(n, 700) : n;      // (with the rest as pictures: room only for the few ever drawn in full)
+      const cs = F.cols.map((_, j) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(3 * room), 3); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute("aC" + j, a); return a; });
+      const inst = new THREE.InstancedMesh(geo, crowdMaterial(), room);
       if (headOf) { inst.material.userData.head = headOf; inst.material.userData.painted = geo !== nearGeo; }      // (where the hat and the face are: surfaces.js)
       inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       inst.count = 0; inst.frustumCulled = false;
@@ -2423,13 +2424,19 @@ function buildCrowd(gltf, data, pieceAt) {
   // who stands between each racegoer and the sun (27 Dec 2026): the two who shade them most, kept as where they stand from them and how high
   // the top of their hat is. In a packed crowd under a low sun it is heads and shoulders that catch the light (surfaces.js: sfNeighbour)
   if (SFX && SFX.TOUCH) {
-    const all = [], cell = new Map(), key = (x, z) => Math.floor(x) + "," + Math.floor(z), d0 = SUN_OFFSET.clone().normalize(), hl = Math.hypot(d0.x, d0.z), ax = d0.x / hl, az = d0.z / hl, tan = d0.y / hl;
-    CROWD.figs.forEach((F, f) => { for (let i = 0; i < F.n; i++) { const o = 16 * i, p = { F, i, x: F.mats[o + 12], y: F.mats[o + 13], z: F.mats[o + 14], h: F.mats[o + 5] * F.tall }; all.push(p); const k = key(p.x, p.z); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(p); } });
-    for (const p of all) { const best = [], seen = new Set();
-      for (let s = 0; s < 4.6; s += 0.5) for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(p.x + ax * s + ox, p.z + az * s + oz); if (seen.has(k)) continue; seen.add(k);
-        for (const o of cell.get(k) || []) { if (o === p) continue; const dx = o.x - p.x, dz = o.z - p.z, al = dx * ax + dz * az, la = Math.abs(dz * ax - dx * az); if (al < 0.25 || al > 4.6 || la > 0.42) continue;
-          const top = o.y + o.h - p.y - al * tan; if (top > 0.25 && o.y - p.y < 1.2 + al * tan) best.push([top * (1 - la * 1.4), dx, o.y + o.h - p.y, dz]); } }
-      best.sort((a, b) => b[0] - a[0]); for (let j = 0; j < 2 && j < best.length; j++) p.F.cols[CROWD_PARTS.length + j].set(best[j].slice(1), 3 * p.i); }
+    // (28 Dec: in flat lists of numbers. There are sixty thousand of them, and a handful of little lists for each came to some hundreds of MB just as the race opened)
+    const d0 = SUN_OFFSET.clone().normalize(), hl = Math.hypot(d0.x, d0.z), ax = d0.x / hl, az = d0.z / hl, tan = d0.y / hl, N = CROWD.figs.reduce((a, F) => a + F.n, 0);
+    const X = new Float64Array(N), Y = new Float64Array(N), Z = new Float64Array(N), H = new Float64Array(N), next = new Int32Array(N); let n = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const F of CROWD.figs) for (let i = 0; i < F.n; i++, n++) { const o = 16 * i; X[n] = F.mats[o + 12]; Y[n] = F.mats[o + 13]; Z[n] = F.mats[o + 14]; H[n] = F.mats[o + 5] * F.tall; x0 = Math.min(x0, X[n]); x1 = Math.max(x1, X[n]); z0 = Math.min(z0, Z[n]); z1 = Math.max(z1, Z[n]); }
+    x0 = Math.floor(x0) - 7; z0 = Math.floor(z0) - 7; const W = Math.floor(x1) + 8 - x0, D = Math.floor(z1) + 8 - z0, head = new Int32Array(W * D).fill(-1), seen = new Int32Array(W * D).fill(-1);
+    for (let i = N - 1; i >= 0; i--) { const k = (Math.floor(X[i]) - x0) * D + Math.floor(Z[i]) - z0; next[i] = head[k]; head[k] = i; }
+    const OX = [0, 1, -1, 0, 0], OZ = [0, 0, 0, 1, -1]; let p = 0;
+    for (const F of CROWD.figs) for (let fi = 0; fi < F.n; fi++, p++) { let s1 = -Infinity, s2 = -Infinity, a0 = 0, a1 = 0, a2 = 0, b0 = 0, b1 = 0, b2 = 0;
+      for (let s = 0; s < 4.6; s += 0.5) for (let q = 0; q < 5; q++) { const k = (Math.floor(X[p] + ax * s + OX[q]) - x0) * D + Math.floor(Z[p] + az * s + OZ[q]) - z0; if (seen[k] === p) continue; seen[k] = p;
+        for (let o = head[k]; o >= 0; o = next[o]) { if (o === p) continue; const dx = X[o] - X[p], dz = Z[o] - Z[p], al = dx * ax + dz * az, la = Math.abs(dz * ax - dx * az); if (al < 0.25 || al > 4.6 || la > 0.42) continue;
+          const top = Y[o] + H[o] - Y[p] - al * tan; if (!(top > 0.25 && Y[o] - Y[p] < 1.2 + al * tan)) continue; const w = top * (1 - la * 1.4), u = Y[o] + H[o] - Y[p];
+          if (w > s1) { s2 = s1; b0 = a0; b1 = a1; b2 = a2; s1 = w; a0 = dx; a1 = u; a2 = dz; } else if (w > s2) { s2 = w; b0 = dx; b1 = u; b2 = dz; } } }
+      const c1 = F.cols[CROWD_PARTS.length], c2 = F.cols[CROWD_PARTS.length + 1], e = 3 * fi; if (s1 > -Infinity) { c1[e] = a0; c1[e + 1] = a1; c1[e + 2] = a2; } if (s2 > -Infinity) { c2[e] = b0; c2[e + 1] = b1; c2[e + 2] = b2; } }
   }
   if (PICS && +CROWD_SET >= 15) { // everyone further off is a picture (crowd-pics.js), and all their shadows are one drawing, laid once
     CROWD.cards = PICS.build({ figs: CROWD.figs, scene, crowdU: CROWD.uniforms, look: { ...UPLIFT.light(), hemmed: SFX.MASS.HEMMED, bounce: SFX.bounce() } }); LAYERS.crowd.push(CROWD.cards);
@@ -2547,9 +2554,9 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
     F.cells.forEach((c, ci) => {
       const lod = plan[fi][ci];
       if (!lod) return;
-      const take = Math.round(c.count * (CROWD.cards ? 1 : FULLER ? Math.min(1, CROWD.share * 1.45) * (lod === 5 || lod === 7 ? 0.6 : 1) : CROWD.share * (lod === 3 ? CROWD.thin : lod === 5 ? 0.6 : 1)));
+      let take = Math.round(c.count * (CROWD.cards ? 1 : FULLER ? Math.min(1, CROWD.share * 1.45) * (lod === 5 || lod === 7 ? 0.6 : 1) : CROWD.share * (lod === 3 ? CROWD.thin : lod === 5 ? 0.6 : 1)));
       if (!take) return;
-      const L = lod === 3 ? 2 : lod === 5 ? 4 : lod === 7 ? 6 : lod, T = L === 1 ? F.near : L === 4 ? F.tiny : L === 6 ? F.speck : L === 8 ? F.small : F.far, at = k[L];
+      const L = lod === 3 ? 2 : lod === 5 ? 4 : lod === 7 ? 6 : lod, T = L === 1 ? F.near : L === 4 ? F.tiny : L === 6 ? F.speck : L === 8 ? F.small : F.far, at = k[L]; if (at + take > F.room) take = F.room - at; if (take <= 0) return;
       T.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * at);
       T.cs.forEach((a, j) => a.array.set(F.cols[j].subarray(3 * c.start, 3 * (c.start + take)), 3 * at));
       k[L] += take;
@@ -3458,6 +3465,11 @@ try {
   // Compile every shader now, while the loading note is up (in parallel where the browser can), instead of the first
   // time each thing comes into shot, which stalled a frame or two mid-race and could tip Auto into dropping a level.
   // the uplift test, once everything stands in the scene (the horses too): the sun's shadow pictures, and its light on everything
+  if (SFX && SFX.PHOTO.LITE) { // (28 Dec: his iPhone runs out as a race opens. Shapes that never change are kept twice, once here and once on the graphics card: let ours go as each is sent)
+    const gone = function () { this.array = new this.array.constructor(0); }, keep = new Set(); for (const F of CROWD.figs) if (F.geo) keep.add(F.geo);
+    window.__letGo = () => { const all = new Set(); scene.traverse((o) => { if (o.geometry && o !== shadowCatcher && !o.isSkinnedMesh && !keep.has(o.geometry)) all.add(o.geometry); });
+      for (const g of all) { if (!g.boundingSphere && g.attributes.position && !g.isInstancedBufferGeometry) try { g.computeBoundingSphere(); } catch (e) {} for (const a of [g.index, ...Object.values(g.attributes)]) if (a && a.isBufferAttribute && !a.isInstancedBufferAttribute && a.usage === THREE.StaticDrawUsage && a.array.byteLength > 60000 && !a.updateRanges.length) a.onUpload(gone); }
+      if (CROWD.cards) for (const a of Object.values(CROWD.cards.geometry.attributes)) if (a.isInstancedBufferAttribute) a.onUpload(gone); }; }
   if (UPLIFT) UPLIFT.afterBuild({ scene, LAYERS, shadowCatcher, crowd: CROWD.figs, crowdShare: QUALITY[qLevel].crowd, sunOffset: SUN_OFFSET, renderer, quality: qLevel });
   if (SFX) { const gm = LAYERS.ground.find((o) => o.material && o.material.map && o.geometry && o.geometry.attributes.uv && /ground/.test(o.name || o.material.name || ""));
     if (gm) { gm.updateMatrixWorld(true); SFX.grass({ scene, ground: gm, sun, groundY, catcher: shadowCatcher && shadowCatcher.material,
@@ -3470,7 +3482,7 @@ try {
   // silks 1024. Safari on an iPad or phone closes a page that holds too much. On a touch screen (or &texcap=N) each
   // picture is halved until it is no bigger than TEX_CAP (2048; the horse's maps 1024, silks 512), before any of
   // them goes to the graphics chip: about a quarter of the memory, a little softer close to. &texcap=0: off.
-  shrinkPictures(scene);
+  shrinkPictures(scene); if (window.__letGo) window.__letGo();
   window.__stage = "preparing the graphics (shaders)";
   // (never wait more than 12 s for the graphics chip to prepare its shaders: some drivers never report back)
   try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 12000))]); } catch (e) { console.warn("compile", e); }

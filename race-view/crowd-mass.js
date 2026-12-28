@@ -10,7 +10,7 @@ class Grid {
   constructor(c) { this.c = c; this.m = new Map(); }
   k(x, z) { return Math.floor(x / this.c) * 100003 + Math.floor(z / this.c); }
   put(s) { const k = this.k(s.x, s.z); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(s); }
-  near(s, r, fn) { const n = Math.ceil(r / this.c); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const o of this.m.get(this.k(s.x + i * this.c, s.z + j * this.c)) || []) if (o !== s && Math.abs(o.y - s.y) < 1 && (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < r * r && fn(o) === false) return; }
+  near(s, r, fn) { const n = Math.ceil(r / this.c); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = this.m.get(this.k(s.x + i * this.c, s.z + j * this.c)); if (l) for (let q = 0; q < l.length; q++) { const o = l[q]; if (o !== s && Math.abs(o.y - s.y) < 1 && (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < r * r && fn(o) === false) return; } } }
 }
 // more rows behind the hoardings, wherever a crowd is already standing: a dozen deep, thinning at the back
 export function deepen(spots, units, { ok, lift }) {
