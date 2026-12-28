@@ -3,6 +3,7 @@
 // places as the site kit (tools/blender/build_site_props.py), so any course that uses the kit gets them. Test look only (?surf=1); &fest=0 for the old ones.
 // Each piece: x to its right, y up, front towards +z.
 import * as THREE from "three";
+import { LITE } from "./photo.js";
 const q = new URLSearchParams(location.search);
 const dice = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const { sin, cos, PI, abs, max, min, floor, hypot } = Math, sm = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
@@ -14,11 +15,11 @@ const STRIPES = ["#9c3a46", "#4c7558", "#3a527c", "#c49a4c", "#b9707a"];
 // ---------- A bag of triangles for each material ----------
 const BAGS = new Map(); let M = new THREE.Matrix4(), N3 = new THREE.Matrix3();
 const at = (m) => { M = m.clone(); N3.getNormalMatrix(M); };
-const bag = (n) => { if (!BAGS.has(n)) BAGS.set(n, { p: [], n: [], c: [], u: [], f: [], i: [] }); return BAGS.get(n); };
+const bag = (n0) => { const n = n0 === "flag" ? n0 : n0 + "@" + Math.round(M.elements[12] / 110) + "_" + Math.round(M.elements[14] / 110); if (!BAGS.has(n)) BAGS.set(n, { p: [], n: [], c: [], u: [], f: [], i: [] }); return BAGS.get(n); };
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 function vert(b, p, n, c, u = [0, 0], f) { V.set(...p).applyMatrix4(M); W.set(...n).applyMatrix3(N3).normalize(); b.p.push(V.x, V.y, V.z); b.n.push(W.x, W.y, W.z); b.c.push(...c); b.u.push(u[0], u[1]); if (f) b.f.push(...f); return b.p.length / 3 - 1; }
 // a curved sheet from a formula; its normals come from the formula too, so sheets laid side by side shade as one cloth
-function sheet(mat, fn, nu, nv, colour, uv) { const b = bag(mat), e = 1e-3, k = b.p.length / 3; const c0 = typeof colour === "string" ? col(colour) : null;
+function sheet(mat, fn, nu, nv, colour, uv) { if (LITE) { nu = max(min(nu, 3), Math.ceil(nu * 0.5)); nv = max(min(nv, 2), Math.ceil(nv * 0.5)); } const b = bag(mat), e = 1e-3, k = b.p.length / 3; const c0 = typeof colour === "string" ? col(colour) : null;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, p = fn(u, v), a = fn(u + e, v), a2 = fn(u - e, v), d = fn(u, min(1, v + e)), d2 = fn(u, max(0, v - e)), x = [a[0] - a2[0], a[1] - a2[1], a[2] - a2[2]], y = [d[0] - d2[0], d[1] - d2[1], d[2] - d2[2]];
     vert(b, p, [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], c0 || col(colour(u, v)), uv ? uv(u, v) : [u, v]); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const o = k + j * (nu + 1) + i; b.i.push(o, o + 1, o + nu + 1, o + 1, o + nu + 2, o + nu + 1); } }
@@ -79,7 +80,7 @@ function sash(cx, y0, y1, z, w, dz = 1) { box("pane", cx - w / 2, cx + w / 2, y0
 function boards(axis, a, b, y0, y1, at_, out, colour) { const n = Math.round((y1 - y0) / 0.17), h = (y1 - y0) / n; for (let i = 0; i < n; i++) { const p = y0 + i * h, f = (u, v) => { const o = at_ + out * (0.035 - 0.026 * v), s = mix(a, b, u); return axis === "x" ? [out > 0 ? s : a + b - s, p + v * h, o] : [o, p + v * h, out > 0 ? a + b - s : s]; }; sheet("gloss", f, 1, 1, i % 3 === 1 ? colour[1] : colour[0]); const g = (u, v) => { const o = at_ + out * mix(0.009, 0.035, v), s = mix(a, b, u); return axis === "x" ? [out > 0 ? s : a + b - s, p, o] : [o, p, out > 0 ? a + b - s : s]; }; sheet("gloss", g, 1, 1, "#77746c"); } }
 
 // ---------- Leaves and flowers ----------
-const LEAF = ["#41632f", "#4e7638", "#5d8840", "#729c4d", "#8ab35c"], ROSE = ["#f3efe6", "#f3efe6", "#e9a9b4", "#c8324a", "#d86a80"], THIN = q.get("quality") === "low" ? 0.35 : q.get("quality") === "medium" ? 0.6 : 1;
+const LEAF = ["#41632f", "#4e7638", "#5d8840", "#729c4d", "#8ab35c"], ROSE = ["#f3efe6", "#f3efe6", "#e9a9b4", "#c8324a", "#d86a80"], THIN = LITE ? 0.5 : 1;
 function leaf(b, r, p, n, size, c) { const f = [n[0] + (r() - 0.5) * 1.5, n[1] + (r() - 0.5) * 1.5 + 0.25, n[2] + (r() - 0.5) * 1.5], l = hypot(...f), a = r() * 6.283; W.set(f[0] / l, f[1] / l, f[2] / l); const X = new THREE.Vector3(cos(a), 0.3, sin(a)).cross(W).normalize(), Y = new THREE.Vector3().crossVectors(W, X), nn = [mix(n[0], W.x, 0.55), mix(n[1], W.y, 0.55), mix(n[2], W.z, 0.55)], w = size * 0.30, h = size * 0.5, P = [[0, -h], [w, 0], [0, h], [-w, 0]].map(([s, t]) => [p[0] + X.x * s + Y.x * t, p[1] + X.y * s + Y.y * t, p[2] + X.z * s + Y.z * t]); const k = P.map((o) => vert(b, o, nn, c)); b.i.push(k[0], k[1], k[2], k[0], k[2], k[3]); }
 const shade = (h, k) => col(h).map((v) => v * k);
 // a clipped box hedge: a dark heart, and thousands of small leaves over the top and the faces
@@ -146,9 +147,10 @@ export const BUNTING = { cols: ["#1f2b46", "#efe8d8", "#7a2338", "#efe8d8", "#2c
 
 // ---------- Into the scene ----------
 export async function build({ scene, LAYERS, time, name }) {
-  if (!MADE) return; const KIND = { cloth: "cloth", flag: "cloth", gloss: "gloss", wood: "gloss", rope: "gloss", dark: "gloss", leaf: "leaf", leafcore: "leaf", petal: "leaf", pane: "pane", roof: "gloss", metal: "metal", stone: "stone" }; let tris = 0;
-  for (const [n, b] of BAGS) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.c, 3)); if (n === "flag") { g.setAttribute("uv", new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute("aF", new THREE.Float32BufferAttribute(b.f, 4)); } g.setIndex(b.i); tris += b.i.length / 3;
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: /cloth|flag|leaf|petal|dark|gloss|roof/.test(n) ? THREE.DoubleSide : THREE.FrontSide }); mat.name = "fest_" + n; mat.userData.sf = KIND[n];
+  if (!MADE) return; const KIND = { cloth: "cloth", flag: "cloth", gloss: "gloss", wood: "gloss", rope: "gloss", dark: "gloss", leaf: "leaf", leafcore: "leaf", petal: "leaf", pane: "pane", roof: "gloss", metal: "metal", stone: "stone" }; let tris = 0; const MADEOF = {};
+  for (const [n0, b] of BAGS) { const n = n0.split("@")[0]; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.c, 3)); if (n === "flag") { g.setAttribute("uv", new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute("aF", new THREE.Float32BufferAttribute(b.f, 4)); } g.setIndex(b.i); tris += b.i.length / 3;
+    const mat = MADEOF[n] || new THREE.MeshLambertMaterial({ vertexColors: true, side: /cloth|flag|leaf|petal|dark|gloss|roof/.test(n) ? THREE.DoubleSide : THREE.FrontSide }); mat.name = "fest_" + n; mat.userData.sf = KIND[n];
+    MADEOF[n] = mat;
     if (n === "flag") { mat.map = await cloth(name); mat.onBeforeCompile = (sh) => { sh.uniforms.uFly = time; const w = [WIND, SIDE].map((v) => `vec3(${v.x.toFixed(4)}, 0.0, ${v.z.toFixed(4)})`);
       sh.vertexShader = "attribute vec4 aF; uniform float uFly; vec3 flagN = vec3(0.0, 0.0, 1.0);\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         { float s = aF.x, a1 = 4.6 * s - uFly * 5.2 + aF.y, a2 = 9.7 * s - uFly * 8.3 + aF.y * 2.0, am = 0.105 * aF.z * aF.w; transformed += ${w[1]} * am * (s * sin(a1) + 0.32 * s * sin(a2)); transformed.y += 0.03 * aF.z * aF.w * s * sin(uFly * 2.1 + aF.y);

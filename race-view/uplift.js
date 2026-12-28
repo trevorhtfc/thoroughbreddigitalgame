@@ -1005,6 +1005,16 @@ export function thickets(kit) {
   return names.length ? names : null;
 }
 // One thicket under each of these belt trees: a bank of bushes over a dark heart, turned and sized tree by tree.
+// A long hedge or belt planted as one piece is drawn whole however little of it is in view. With the real leaves it is planted in squares, and one
+// out of view costs nothing; on the lighter version a square far off keeps every other tuft (28 Dec, for phones).
+const PLOTS = [];
+function plantOut(inst, { scene, LAYERS }) {
+  if (!FOL.ON) { inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst); return; }
+  const by = new Map(), m = new THREE.Matrix4(); for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, m); const k = Math.floor(m.elements[12] / 130) + "_" + Math.floor(m.elements[14] / 130); if (!by.has(k)) by.set(k, []); by.get(k).push(m.clone()); }
+  const small = inst.geometry.index.count / 3 < 60;
+  for (const l of by.values()) { const o = new THREE.InstancedMesh(inst.geometry, inst.material, l.length), step = 7, order = []; for (let s = 0; s < step; s++) for (let i = s; i < l.length; i += step) order.push(l[i]); order.forEach((x, i) => o.setMatrixAt(i, x)); o.computeBoundingSphere(); scene.add(o); LAYERS.trees.push(o); if (small && FOL.LEAN) PLOTS.push([o, l.length]); }
+  inst.dispose();
+}
 export function placeThickets(kit, name, ts, { scene, LAYERS, groundY, treeMat }) {
   const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const [part, mat] of [["_leaves", cardMat()], ["_core", FOL.ON ? FOL.core() : treeMat]]) {
@@ -1014,7 +1024,7 @@ export function placeThickets(kit, name, ts, { scene, LAYERS, groundY, treeMat }
       qt.setFromAxisAngle(up, ((t.turn || 0) + 70 + 360 * h) * Math.PI / 180);
       inst.setMatrixAt(i, m4.compose(p.set(t.x, groundY(t.x, t.z) + (t.dy || 0) - 0.2, t.z), qt, sc.set(s, s * (0.85 + 0.3 * hash2(t.x, t.z, 5.1)), s)));
     });
-    inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst);
+    plantOut(inst, { scene, LAYERS });
   }
 }
 // The belt hedge: the smooth bank stays as the hedge's dark heart, and tufts of leaves stand all over its top and
@@ -1068,7 +1078,7 @@ export function dressHedge(mesh, kit, { scene, LAYERS, distToRails, quality }) {
     const list = spots[gi]; if (!list.length) return; count += list.length;
     const inst = new THREE.InstancedMesh(geo, cardMat(), list.length);
     list.forEach(([x, y, z, r1, r2], i) => { const s = 0.9 + 0.8 * r2 * r2; inst.setMatrixAt(i, m4.compose(p.set(x, y - LIFT * s - 0.15, z), qt.setFromAxisAngle(up, r1 * 6.283), sc.set(s, s * (0.85 + 0.3 * r1), s))); });
-    inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst);
+    plantOut(inst, { scene, LAYERS });
   });
   console.log("uplift: hedge dressed with", count, "tufts");
 }
@@ -1099,7 +1109,7 @@ export function dressBoxes(colour, list, kit, { scene, LAYERS, groundY, quality 
     const l = spots[gi]; if (!l.length) return; count += l.length;
     const inst = new THREE.InstancedMesh(geo, cardMat(), l.length);
     l.forEach(([x, y, z, r1, s], i) => inst.setMatrixAt(i, m4.compose(p.set(x, y - LIFT * s - 0.1 * s, z), qt.setFromAxisAngle(up, r1 * 6.283), sc.set(s, s, s))));
-    inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst);
+    plantOut(inst, { scene, LAYERS });
   });
   console.log("uplift: clipped hedges dressed with", count, "tufts");
   // (owner, 21 Nov: hedges should match the trees' brightness) the box under the tufts takes the green of the foot of
@@ -1240,7 +1250,7 @@ export function placeShrubs(kit, list, { scene, LAYERS, groundY }) {
     for (const t of list) by[Math.floor(hash2(t.x, t.z, 4.3) * bushes.length) % bushes.length].push(t);
     bushes.forEach((geo, b) => { const l = by[b]; if (!l.length) return; const inst = new THREE.InstancedMesh(geo, cardMat(), l.length);
       l.forEach((t, i) => { const h = hash2(t.x, t.z, 1.7), h2 = hash2(t.x, t.z, 7.1), s = 4.9 * t.s / 2.2 * (0.88 + 0.34 * h); inst.setMatrixAt(i, M.compose(P.set(t.x, groundY(t.x, t.z) - 0.04, t.z), Q.setFromAxisAngle(Y, h2 * 6.283), S.set(s, s * (0.8 + 0.3 * h2), s))); });
-      inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst); });
+      plantOut(inst, { scene, LAYERS }); });
     return;
   }
   for (const t of list) {
@@ -1255,7 +1265,7 @@ export function placeShrubs(kit, list, { scene, LAYERS, groundY }) {
     const l = spots[gi]; if (!l.length) return;
     const inst = new THREE.InstancedMesh(geo, cardMat(), l.length);
     l.forEach(([x, y, z, r, s], i) => inst.setMatrixAt(i, m4.compose(p.set(x, y - LIFT * s * 0.8, z), qt.setFromAxisAngle(up, r * 6.283), sc.set(s, s * 0.8, s))));
-    inst.computeBoundingSphere(); scene.add(inst); LAYERS.trees.push(inst);
+    plantOut(inst, { scene, LAYERS });
   });
   console.log("uplift: low planting,", list.length, "bushes as tufts");
 }
@@ -1268,7 +1278,7 @@ export function placeShrubs(kit, list, { scene, LAYERS, groundY }) {
 // FLAT_CELL metres across): a square whose nearest edge is further than FLAT_AT from the camera shows its pictures,
 // a nearer one its real trees, so nothing near the camera is ever flat. &upoff=flat for real trees everywhere;
 // &flatat=N to move the distance.
-const FLAT_CELL = 120, FLAT_AT = Number(q.get("flatat") || 220), FLAT_TILE = FOL.ON ? FOL.TILE : 256, FLAT_COLS = 4;
+const FLAT_CELL = 120, FLAT_AT = Number(q.get("flatat") || (FOL.LEAN ? 140 : 220)), FLAT_TILE = FOL.ON ? FOL.TILE : 256, FLAT_COLS = 4;
 const FLAT = { cells: new Map(), list: [], tiles: null, kit: null, rt: null, mat: null, taken: false };
 export function flatTrees(kit) {
   if (!LOOK.trees || !has("flat") || !firstGeo(kit, "oak_a_crown_far")) return null;
@@ -1375,9 +1385,12 @@ function buildFlat({ scene, LAYERS }) {
 function flatSwitch(camera) {
   if (!FLAT.list.length) return;
   if (!FLAT.taken) { if (!CTX.renderer || !flatTake(CTX.renderer)) return; FLAT.taken = true; }
+  // (a long lens brings a far tree near: how big it is on the screen decides, not only how far away it stands)
+  const LENS = FOL.ON ? Math.min(1, Math.max(0.34, Math.tan((camera.fov || 50) * Math.PI / 360) / 0.42)) : 1;
+  for (const [o, n] of PLOTS) { const s = o.boundingSphere, d = s.center.distanceTo(camera.position) - s.radius; o.count = d > 220 ? Math.ceil(n * 0.45) : d > 110 ? Math.ceil(n * 0.7) : n; }
   for (const c of FLAT.list) {
     const s = c.mesh.geometry.boundingSphere, d = s.center.distanceTo(camera.position) - s.radius;
-    const far = d > FLAT_AT * (c.far ? 0.94 : 1.06);          // (a little slack, so a square on the line doesn't flicker)
+    const far = d * LENS > FLAT_AT * (c.far ? 0.94 : 1.06);          // (a little slack, so a square on the line doesn't flicker)
     if (far === c.far) continue;
     c.far = far; c.mesh.visible = far;
     for (const m of c.cards) m.visible = !far;

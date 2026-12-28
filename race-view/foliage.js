@@ -50,15 +50,16 @@ const LIGHT = `
     vec3 thin = pow(alb, vec3(0.80)) * vec3(0.62, 1.0, 0.30);
     outgoingLight = sky * LFSKY + (alb * wrap * mix(0.22, 1.0, open) + thin * through * 0.42) * sunC * vis * upLitTint * LFSUN;
     vec3 H = normalize(upSun - V); outgoingLight += sunC * vis * open * wrap * 0.030 * pow(clamp(dot(N, H), 0.0, 1.0), 14.0); }`;
+// (the lighter version reads nine fixed points and blends between them: smooth, no speckle, no squares)
 // the crown's shade on itself and on its neighbours: read over a wide round, each dot its own way, so it is dapple, not steps
 const VIS = `
 float lfMap(sampler2D m, mat4 M, vec3 p, float tx, float bias, float wide) { vec3 s = (M * vec4(p, 1.0)).xyz * 0.5 + 0.5; if (s.x < 0.006 || s.x > 0.994 || s.y < 0.006 || s.y > 0.994 || s.z > 1.0) return -1.0;
-  float l = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318; for (int i = 0; i < LFTAPS; i++) { float a = float(i) * 2.39996 + j, r = sqrt((float(i) + 0.5) / float(LFTAPS)) * wide; l += smoothstep(-1.0, 1.0, (texture2D(m, s.xy + vec2(cos(a), sin(a)) * r * tx).r - s.z + bias) / max(bias * 2.0, 1e-5)); } return l / float(LFTAPS); }
+ ${LITE ? ` vec2 g = s.xy / (tx * 2.0), c = floor(g + 0.5), e = g - c; vec3 wx = vec3(0.5 * (0.5 - e.x) * (0.5 - e.x), 0.75 - e.x * e.x, 0.5 * (0.5 + e.x) * (0.5 + e.x)), wy = vec3(0.5 * (0.5 - e.y) * (0.5 - e.y), 0.75 - e.y * e.y, 0.5 * (0.5 + e.y) * (0.5 + e.y)); float l = 0.0; for (int i = 0; i < 9; i++) { int x = i - (i / 3) * 3, y = i / 3; l += wx[x] * wy[y] * smoothstep(-1.0, 1.0, (texture2D(m, ((c + vec2(float(x), float(y)) - 1.0) * 2.0 + 0.5) * tx).r - s.z + bias) / max(bias * 2.0, 1e-5)); } return l; }` : ` float l = 0.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318; for (int i = 0; i < LFTAPS; i++) { float a = float(i) * 2.39996 + j, r = sqrt((float(i) + 0.5) / float(LFTAPS)) * wide; l += smoothstep(-1.0, 1.0, (texture2D(m, s.xy + vec2(cos(a), sin(a)) * r * tx).r - s.z + bias) / max(bias * 2.0, 1e-5)); } return l / float(LFTAPS); }`}
 float lfVis(vec3 p) { float a = lfMap(upSh1, upShM1, p, upShT.x, upShT.z, 3.2); if (a < 0.0) { a = lfMap(upSh2, upShM2, p + upSun * 0.8, upShT.y, upShT.w, 2.4); if (a < 0.0) a = 1.0; } return a * (1.0 - upCloud(p.xz)); }
 `;
 const GREENS = `
   { float t = lfTree; lfC *= vec3(0.90, 1.0, 0.94) * mix(vec3(0.80, 0.90, 0.92), vec3(1.03, 1.07, 0.88), t * t * (3.0 - 2.0 * t)) * mix(0.93, 1.07, lfOne); lfC = mix(vec3(dot(lfC, UPLUM)), lfC, 0.94) * LFTONE; }`;
-const finish = (f) => f.replaceAll("LFSKY", num("lfsky", 1.0).toFixed(3)).replaceAll("LFSUN", num("lfsun", 0.84).toFixed(3)).replaceAll("LFTONE", num("lftone", 1.0).toFixed(3)).replaceAll("LFTAPS", LITE ? "5" : "10").replaceAll("TEXSIZE", "2048.0, 1024.0");
+const finish = (f) => f.replaceAll("LFSKY", num("lfsky", 1.0).toFixed(3)).replaceAll("LFSUN", num("lfsun", 0.84).toFixed(3)).replaceAll("LFTONE", num("lftone", 1.0).toFixed(3)).replaceAll("LFTAPS", "10").replaceAll("TEXSIZE", "2048.0, 1024.0");
 
 // called by uplift.js for each of these materials, f being the fragment shader with the look's shared code already in it
 export function shade(sh, f, mat) {
@@ -75,7 +76,7 @@ export function shade(sh, f, mat) {
   if (flat) {
     sh.uniforms.lfTurn = { value: mat.userData.turn };
     R("#include <map_fragment>", "vec4 lfM = texture2D(map, vMapUv), lfN = texture2D(lfTurn, vMapUv); diffuseColor = vec4(1.0, 1.0, 1.0, lfM.a);");
-    R("#include <alphatest_fragment>", EDGE.replace("TEXSIZE", mat.userData.size).replace("LFEDGE", "")); 
+    R("#include <alphatest_fragment>", EDGE.replace("TEXSIZE", mat.userData.size).replace("LFEDGE", "{ vec3 cn = cross(dFdx(vUpP), dFdy(vUpP)); diffuseColor.a *= smoothstep(0.05, 0.22, abs(dot(normalize(cn), normalize(vUpP - cameraPosition)))); }      // (seen on edge a picture is a thin upright line)")); 
     R("#include <color_fragment>", `vec3 lfC = lfM.rgb / max(lfM.a, 0.02); lfC *= lfC; float lfAo = clamp(lfN.a / max(lfM.a, 0.02), 0.0, 1.0), lfOne = 0.5, lfTip = 0.45, lfTree = vLfT, lfOff = 2.5; ${GREENS} diffuseColor.rgb = lfC;`);
     R("#include <normal_fragment_begin>", `vec3 lfO = normalize(lfN.rgb / max(lfM.a, 0.02) * 2.0 - 1.0); { vec3 ax = vLfF.z > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0), wv = normalize(cameraPosition - vUpP); vec3 lv = vec3(wv.x * vLfF.x - wv.z * vLfF.y, 0.0, wv.x * vLfF.y + wv.z * vLfF.x); if (dot(lv, ax) < 0.0) lfO -= 2.0 * dot(lfO, ax) * ax; }
       vec3 normal = normalize(mat3(viewMatrix) * vec3(lfO.x * vLfF.x + lfO.z * vLfF.y, lfO.y, -lfO.x * vLfF.y + lfO.z * vLfF.x)); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;`);
@@ -107,4 +108,4 @@ export const flatMaterial = (a, b, size) => { const m = new THREE.MeshLambertMat
 let DEPTH = null; export const depth = () => (DEPTH ||= new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, map: TEX.leaf, alphaTest: 0.4 }));
 
 // Which trees are worth their full crown: those standing by the course. The rest wear the light one. (metres from the rails)
-export const NEAR = LITE ? 40 : 70;
+export const NEAR = LITE ? 34 : 70, LEAN = ON && LITE;

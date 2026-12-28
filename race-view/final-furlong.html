@@ -683,7 +683,13 @@ const QUALITY = {
   lightest: { label: "Lightest", scale: Math.min(DPR, 0.65), samples: 0, shadow: 0, soft: false, kick: 0.15, edges: false, shadowEvery: 3, crowd: 0.06, crowdNear: 0 },
 };
 // (the lighter version of the real-surfaces look: never more than about 1.4 million dots, however fine the screen; from the owner's rally kit)
-if (SFX && SFX.PHOTO.LITE) for (const [k, mp] of [["medium", 1.4e6], ["low", 0.9e6], ["lightest", 0.6e6]]) QUALITY[k].scale = Math.min(QUALITY[k].scale, Math.sqrt(mp / (innerWidth * innerHeight)));
+// (28 Dec: on his iPhone Medium drew 487 dots across a screen of 1,170: "fuzzy... like being long sighted". A fine screen now gets up to two dots a point,
+// and FIT lets that size drift down only as far as the device needs to keep up 30 pictures a second, and back up again; remembered)
+if (SFX && SFX.PHOTO.LITE) for (const [k, mp, most] of [["medium", 1.45e6, 2], ["low", 0.95e6, 1.6], ["lightest", 0.6e6, 1.2]]) QUALITY[k].scale = Math.min(DPR >= 2 ? Math.min(DPR, most) : QUALITY[k].scale, Math.sqrt(mp / (innerWidth * innerHeight)));
+const FIT = !(SFX && SFX.PHOTO.LITE) ? null : { k: Math.min(1, Math.max(0.5, (() => { try { return +(localStorage.getItem("tb-newlook-fit") || 1); } catch (e) { return 1; } })())), good: 0,
+  floor: (s) => Math.min(1, (DPR >= 2 ? 1.3 : 0.8) / s),
+  step(fps) { const s = QUALITY[qLevel].scale, was = this.k; if (fps < 29) { this.good = 0; this.k = Math.max(this.floor(s), this.k * Math.max(0.8, Math.sqrt(fps / 32))); } else if (fps > 44 && this.k < 1) { if (++this.good >= 3) { this.good = 0; this.k = Math.min(1, this.k * 1.1); } } else this.good = 0;
+    if (Math.abs(this.k - was) < 0.015) { this.k = was; return false; } try { localStorage.setItem("tb-newlook-fit", this.k.toFixed(3)); } catch (e) {} renderer.setPixelRatio(s * this.k); resize(); perf.reset(); return true; } };
 const ORDER = ["high", "medium", "low", "lightest"];
 let qMode = params.get("quality") || (() => { try { return localStorage.getItem("tb-quality"); } catch { return null; } })() || "auto";
 if (qMode !== "auto" && !QUALITY[qMode]) qMode = "auto";
@@ -747,7 +753,7 @@ renderer.toneMappingExposure = Math.pow(2, (LIGHT && LIGHT.exposure) ?? 0.12);
 
 
 renderer.shadowMap.type = QUALITY[qLevel].soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-renderer.setPixelRatio(QUALITY[qLevel].scale);
+renderer.setPixelRatio(QUALITY[qLevel].scale * (FIT && !params.has("still") ? FIT.k : 1));
 const KICK = { perSecond: 26, maxClods: 4200, maxDust: 1200, share: QUALITY[qLevel].kick };   // turf kick-back
 
 const scene = new THREE.Scene();
@@ -2102,8 +2108,8 @@ const TINY = !!COURSE.grandstand?.bank && params.get("tiny") !== "0";
 const FULLER = params.get("fuller") !== "0";
 // The figure for people only a few dots high: turned from the light figure's own outline, part by part (coat, head, hat),
 // as a few eight-sided rings. About a quarter of its triangles, so a full stand costs what the thin one did.
-function tinyFigure(geo) {
-  const P = geo.attributes.position, A = geo.attributes.aPart, N = 7, pos = [], nor = [], part = [], idx = [];
+function tinyFigure(geo, N = 7) {          // (N: how many sides; 5 and 3 are the lighter new look's, for a phone: 5 for a person a few dots wide, 3 for a speck)
+  const P = geo.attributes.position, A = geo.attributes.aPart, pos = [], nor = [], part = [], idx = [];
   const loft = (k, levels, from, to = 9, leg = 0) => {
     const V = []; for (let i = 0; i < P.count; i++) if ((NATURAL && k === 0 ? [0, 11].includes(Math.round(A.getX(i))) : Math.round(A.getX(i)) === k) && P.getY(i) >= from && P.getY(i) <= to && P.getX(i) * leg >= 0) V.push([P.getX(i), P.getY(i), P.getZ(i)]);
     if (V.length < 6) return;
@@ -2116,11 +2122,18 @@ function tinyFigure(geo) {
     for (let l = 0; l + 1 < R.length; l++) for (let a = 0; a < N; a++) { const p = base + l * N + a, q = base + l * N + (a + 1) % N; idx.push(p, p + N, q, q, p + N, q + N); }
     for (let a = 0; a < N; a++) idx.push(base + (R.length - 1) * N + a, top, base + (R.length - 1) * N + (a + 1) % N);
   };
+  if (N < 7) {
+    const S = N < 5, body = S ? [0, 0.8, 1] : [0, 0.5, 0.84, 1]; let coat = 0, hat = 0; for (let i = 0; i < P.count; i++) { const k = Math.round(A.getX(i)); if (k === 0 || k === 11) coat++; if (Math.abs(A.getX(i) - 2.25) < 0.1) hat++; }
+    if (coat < 6) loft(5, body, -1, 1.5); loft(0, body, -1);
+    for (const k of [7, 8, 9]) if (S) loft(k, [0, 1], 0.12, 0.85); else { loft(k, [0, 1], 0.12, 0.85, 1); loft(k, [0, 1], 0.12, 0.85, -1); }
+    loft(1, [0, 1], 1.0, 1.95); loft(2, S ? [0, 1] : [0, 0.25, 1], 1.0, 2.0); if (hat < 6) loft(4, S ? [0, 1] : [0, 0.6, 1], 1.0);
+  } else {
   if (+CROWD_SET >= 15) { let c = 0; for (let i = 0; i < P.count; i++) if ([0, 11].includes(Math.round(A.getX(i)))) c++; if (c < 6) loft(5, [0, 0.3, 0.62, 0.84, 1], -1, 1.5); loft(1, [0, 1], 0.05, 0.52, 1); loft(1, [0, 1], 0.05, 0.52, -1); }      // (shirtsleeves; and a lady's legs below her hem)
   loft(0, [0, 0.3, 0.62, 0.84, 1], -1); if (!NATURAL) { loft(3, [0, 1], -1, 0.95, 1); loft(3, [0, 1], -1, 0.95, -1); }     // (the gents' trousers, a leg each)
   if (NATURAL) for (const k of [7, 8, 9]) { loft(k, [0, 1], 0.12, 0.85, 1); loft(k, [0, 1], 0.12, 0.85, -1); }
   loft(1, [0, 0.5, 1], 1.25, 1.95); loft(2, [0, 0.14, 0.3, 1], 1.25, +CROWD_SET >= 15 ? 2.0 : 9);
   if (+CROWD_SET >= 15) { let c = 0; for (let i = 0; i < P.count; i++) if (Math.abs(A.getX(i) - 2.25) < 0.1) c++; if (c < 6) loft(4, [0, 0.45, 0.8, 1], 1.25); }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1)); g.setIndex(idx);
   return g;
@@ -2386,7 +2399,9 @@ function buildCrowd(gltf, data, pieceAt) {
     };
     F.near = make(nearGeo);
     F.far = make(farGeo);
-    F.tiny = FULLER || TINY ? make(+CROWD_SET < 15 ? tinyFigure(farGeo) : fig.name.includes("_sit") ? farGeo.clone() : tinyFigure(nearGeo)) : null;
+    const LEAN = SFX && SFX.PHOTO.LITE && +CROWD_SET >= 15;
+    F.speck = LEAN ? make(tinyFigure(farGeo, 3)) : null; F.small = LEAN ? make(tinyFigure(farGeo, 5)) : null;
+    F.tiny = LEAN ? make(tinyFigure(fig.name.includes("_sit") ? farGeo : nearGeo)) : FULLER || TINY ? make(+CROWD_SET < 15 ? tinyFigure(farGeo) : fig.name.includes("_sit") ? farGeo.clone() : tinyFigure(nearGeo)) : null;
     if (MINI && MINI.S.crowd) F.cols = F.colsMini;
     F.tall = 0; { const y = nearGeo.attributes.position; for (let v = 0; v < y.count; v++) F.tall = Math.max(F.tall, y.getY(v)); F.tall = Math.min(F.tall, headOf && headOf.hat.x ? headOf.hat.x + 0.13 : 1.8);
       if (+CROWD_SET >= 15 && headOf && !headOf.hat.x) { const pa = nearGeo.attributes.aPart; F.tall = 0; for (let v = 0; v < y.count; v++) if (Math.abs(pa.getX(v) - 4.25) < 0.1) F.tall = Math.max(F.tall, y.getY(v)); } }
@@ -2491,8 +2506,9 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
   const lod = (c, C, fr) => {
     if (!fr.intersectsSphere(c.sphere)) return 0;
     const dc = c.sphere.center.distanceTo(C.position), dd = dc - c.sphere.radius;
-    const near = CLAY_CROWD ? CROWD.near > 0 && dc < CROWD.near : dd < CROWD.near;
+    const near = CLAY_CROWD ? CROWD.near > 0 && dc < (SFX && SFX.PHOTO.LITE ? Math.min(CROWD.near, 11) : CROWD.near) : dd < CROWD.near;
     if (near) return 1;
+    if (SFX && SFX.PHOTO.LITE && NATURAL && FULLER) { const size = 1.8 / (2 * Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)); return size > 0.17 ? 2 : size > 0.017 ? 4 : size > 0.0105 ? 8 : dd < 260 ? 6 : 7; }      // (a phone: how tall on the screen decides, and a speck is drawn as one)
     if (TINY && !near && 1.8 / (2 * Math.max(dd, 1) * Math.tan(THREE.MathUtils.degToRad(C.fov) / 2)) < 0.034) return dd < CROWD.thinFrom ? 4 : 5;
     if (!FULLER) return dd < CROWD.thinFrom ? 2 : 3;
     // a person this small on the screen (a share of the picture's height) takes the turned figure, however long the lens
@@ -2506,20 +2522,20 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
   if (sig === CROWD.sig) return;
   CROWD.sig = sig;
   CROWD.figs.forEach((F, fi) => {
-    const k = { 1: 0, 2: 0, 4: 0 }; let sh = 0;
+    const k = { 1: 0, 2: 0, 4: 0, 6: 0, 8: 0 }; let sh = 0;
     F.cells.forEach((c, ci) => {
       const lod = plan[fi][ci];
       if (!lod) return;
-      const take = Math.round(c.count * (FULLER ? Math.min(1, CROWD.share * 1.45) * (lod === 5 ? 0.6 : 1) : CROWD.share * (lod === 3 ? CROWD.thin : lod === 5 ? 0.6 : 1)));
+      const take = Math.round(c.count * (FULLER ? Math.min(1, CROWD.share * 1.45) * (lod === 5 || lod === 7 ? 0.6 : 1) : CROWD.share * (lod === 3 ? CROWD.thin : lod === 5 ? 0.6 : 1)));
       if (!take) return;
-      const L = lod === 3 ? 2 : lod === 5 ? 4 : lod, T = L === 1 ? F.near : L === 4 ? F.tiny : F.far, at = k[L];
+      const L = lod === 3 ? 2 : lod === 5 ? 4 : lod === 7 ? 6 : lod, T = L === 1 ? F.near : L === 4 ? F.tiny : L === 6 ? F.speck : L === 8 ? F.small : F.far, at = k[L];
       T.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * at);
       T.cs.forEach((a, j) => a.array.set(F.cols[j].subarray(3 * c.start, 3 * (c.start + take)), 3 * at));
       k[L] += take;
-      if (F.shade) { F.shade.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * sh); F.shade.at.array.set(F.gnd.subarray(3 * c.start, 3 * (c.start + take)), 3 * sh); sh += take; }
+      if (F.shade && L !== 6) { F.shade.inst.instanceMatrix.array.set(F.mats.subarray(16 * c.start, 16 * (c.start + take)), 16 * sh); F.shade.at.array.set(F.gnd.subarray(3 * c.start, 3 * (c.start + take)), 3 * sh); sh += take; }
     });
     if (F.shade) { F.shade.inst.count = sh; for (const [a, w] of [[F.shade.inst.instanceMatrix, 16], [F.shade.at, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, w * sh); a.needsUpdate = true; } }
-    for (const [lod, T] of [[1, F.near], [2, F.far], [4, F.tiny]]) {
+    for (const [lod, T] of [[1, F.near], [2, F.far], [4, F.tiny], [6, F.speck], [8, F.small]]) {
       if (!T) continue;
       T.inst.count = k[lod];
       T.inst.instanceMatrix.clearUpdateRanges(); T.inst.instanceMatrix.addUpdateRange(0, 16 * k[lod]); T.inst.instanceMatrix.needsUpdate = true;
@@ -2528,7 +2544,7 @@ function updateCrowd(cam, cam2) {                       // cam2: the TV picture 
   });
 }
 
-window.__crowdCount = () => CROWD.figs.reduce((o, F) => { for (const k of ["near", "far", "tiny"]) if (F[k]) { const n = F[k].inst.count, g = F[k].inst.geometry; o[k] = (o[k] || 0) + n; o.tris = (o.tris || 0) + n * (g.index ? g.index.count : g.attributes.position.count) / 3; } return o; }, {});   // checking aid
+window.__crowdCount = () => CROWD.figs.reduce((o, F) => { for (const k of ["near", "far", "tiny", "small", "speck"]) if (F[k]) { const n = F[k].inst.count, g = F[k].inst.geometry; o[k] = (o[k] || 0) + n; o.tris = (o.tris || 0) + n * (g.index ? g.index.count : g.attributes.position.count) / 3; } return o; }, {});   // checking aid
 // ---------- Horses ----------
 const silkTextures = new Map();
 function silkTexture(id) {
@@ -3200,7 +3216,7 @@ function applyQuality(level) {
   qLevel = level;
   if (UPLIFT) UPLIFT.setQuality(level);
   const Q = QUALITY[level];
-  renderer.setPixelRatio(Q.scale);
+  renderer.setPixelRatio(Q.scale * (FIT && !params.has("still") ? FIT.k : 1));
   const shadowsOn = Q.shadow > 0 && diag.shadows !== false;
   if (sun.castShadow !== shadowsOn) { sun.castShadow = shadowsOn; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); }); }
   if (Q.shadow > 0 && sun.shadow.mapSize.x !== Q.shadow) {
@@ -3239,6 +3255,8 @@ const perf = {
     const fps = Math.round(this.n / this.sum);
     this.fps = fps;
     this.n = 0; this.sum = 0;
+    if (FIT && !TESTING && FIT.step(fps)) { if (NEWTAG) NEWTAG.say(fps); return; }
+    if (TESTING) { TESTING(fps); return; }
     if (qMode === "auto") {
       const at = ORDER.indexOf(qLevel);
       // a step down is remembered at once (not only when the race ends), so leaving a race early still starts the next
@@ -3255,14 +3273,25 @@ const perf = {
 };
 addEventListener("visibilitychange", () => perf.reset());
 // The new look on trial (?newlook=1, see the top of this page): a small tag with the frame rate, and the way back to the old look
+let TESTING = null;
+// The speed test in the tag: the race held still, one thing left out at a time, so a picture of the answer says what is slow on that device
+function speedTest(show) {
+  const was = state.paused, pr = renderer.getPixelRatio(), hide = (k) => { const L = LAYERS[k].filter((o) => o.visible); L.forEach((o) => (o.visible = false)); return () => L.forEach((o) => (o.visible = true)); };
+  const size = (m) => { renderer.setPixelRatio(pr * m); resize(); return () => { renderer.setPixelRatio(pr); resize(); }; };
+  const jobs = [["As it is", () => () => {}], ["Half the dots", () => size(0.707)], ["No crowd", () => hide("crowd")], ["No trees", () => hide("trees")], ["No buildings", () => hide("buildings")], ["No horses", () => hide("horses")], ["No haze or glow", () => { SFX.SKIP.finish = true; return () => { SFX.SKIP.finish = false; }; }], ["No grass blades", () => { SFX.SKIP.blades = true; return () => { SFX.SKIP.blades = false; }; }]];
+  const out = []; let i = -1, undo = null; state.paused = true;
+  const next = () => { if (undo) undo(); if (++i >= jobs.length) { TESTING = null; state.paused = was; perf.reset(); show(out.join(" · ") + ` · ${renderer.domElement.width}×${renderer.domElement.height}`, true); return; } undo = jobs[i][1](); show(`Testing ${i + 1} of ${jobs.length}: ${jobs[i][0]}`); perf.reset(); perf.wait = 0.5; };
+  TESTING = (fps) => { out.push(`${jobs[i][0]} ${fps}`); next(); }; next();
+}
 const NEWTAG = (() => {
   if (!window.__newLook && !window.__newLookGaveUp || params.has("still")) return null;
   const el = document.createElement("div"); el.className = "newtag"; document.body.append(el);
   if (window.__newLookGaveUp) { el.textContent = "New look turned off: it didn't load on this device"; setTimeout(() => el.remove(), 9000); return null; }
   let lo = 0, sum = 0, n = 0; const main = button(el, "New look", () => { more.hidden = !more.hidden; }), more = document.createElement("span"); more.hidden = true; el.append(more);
   const off = button(more, "Turn it off", () => { try { localStorage.removeItem("tb-newlook"); } catch (e) {} off.textContent = "Off from the next race"; off.disabled = true; });
+  let busy = false; button(more, "Speed test", () => { if (busy || TESTING) return; busy = true; speedTest((t, end) => { main.textContent = t; if (end) setTimeout(() => (busy = false), 45000); }); });
   button(more, "Hide this", () => el.remove());
-  return { say(fps) { n++; sum += fps; lo = lo ? Math.min(lo, fps) : fps; main.textContent = `New look · ${fps} fps · ${QUALITY[qLevel].label} · average ${Math.round(sum / n)}, lowest ${lo}`; if (n === 4 && window.__newLookOK) window.__newLookOK(); } };
+  return { say(fps) { if (busy) return; n++; sum += fps; lo = lo ? Math.min(lo, fps) : fps; main.textContent = `New look · ${fps} fps · ${QUALITY[qLevel].label} · average ${Math.round(sum / n)}, lowest ${lo} · ${renderer.domElement.width}×${renderer.domElement.height}`; if (n === 4 && window.__newLookOK) window.__newLookOK(); } };
 })();
 document.getElementById("pause").onclick = (e) => {
   state.paused = !state.paused;

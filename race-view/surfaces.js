@@ -304,7 +304,7 @@ export function grass({ scene, make, ground, sun, catcher, groundY }) {
       ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); }
     return { p, a, ix }; };
   const group = new THREE.Group(); group.name = "sf_grass";
-  const rings = PH.LEAST || q.get("fewblades") === "1" ? [[4.6, 0.12, 5, 0.08, 0.0050, 0, 5.6]] : PH.LITE ? [[4.6, 0.10, 5, 0.070, 0.0042, 0, 5.6], [13.5, 0.20, 6, 0.14, 0.0100, 4.8, 16.5], [21.5, 0.40, 6, 0.27, 0.020, 14, 26]]      // (lighter: a third of the blades, each a little broader)
+  const rings = PH.LEAST || q.get("fewblades") === "1" ? [[4.6, 0.12, 5, 0.08, 0.0050, 0, 5.6]] : PH.LITE ? [[4.6, 0.115, 5, 0.075, 0.0040, 0, 5.6], [13.5, 0.25, 6, 0.16, 0.0100, 4.8, 16.5], [21.5, 0.50, 6, 0.30, 0.020, 14, 26]]      // (lighter: a third of the blades, each a little broader)
     : [[5.5, 0.085, 6, 0.060, 0.0032, 0, 6.6], [17.3, 0.145, 8, 0.10, 0.0060, 5.6, 21], [46, 0.36, 8, 0.24, 0.016, 18, 56]];   // half-width, spacing, blades a tuft, its spread, blade half-width, from, to (m)
   rings.forEach(([R, gap, nb, spread, bw, from, to], ri) => {
     const T = tuft(nb, spread, 77 + ri), g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(T.a, 4)); g.setIndex(T.ix);
@@ -518,12 +518,15 @@ function post(renderer) {
   const fin = DP.DEEP ? DP.finish(renderer, COM, { u, mood: DAY, links: { sfShMap: U.sfShMap, sfShM: U.sfShM, sfShOn: U.sfShOn, upSh1: LINKS.upSh1, upShM1: LINKS.upShM1, upNoise: LINKS.upNoise, upSun: LINKS.upSun, upTime: LINKS.upTime } }) : null;
   return { rt, ao, cam, u, fin, A: sc(mA), C: sc(mC) };
 }
+export const SKIP = { finish: false, blades: false };      // (the speed test's switches, final-furlong.html)
 export function render(renderer, scene, camera) {
+  // (blades stand only round the camera: from a high or long-lens camera none is in the picture, but all were being worked out)
+  if (GRASS) GRASS.group.visible = !SKIP.blades && !(PH.LITE && (camera.fov < 26 || camera.position.y > 14));
   if (!POST) POST = post(renderer);
   renderer.getDrawingBufferSize(_sz); const P = POST;
   if (P.rt.width !== _sz.x || P.rt.height !== _sz.y) { P.rt.setSize(_sz.x, _sz.y); P.ao.setSize(PH.LITE ? _sz.x >> 1 : _sz.x, PH.LITE ? _sz.y >> 1 : _sz.y); if (P.fin) P.fin.size(_sz.x, _sz.y); }
   P.u.res.value.copy(_sz); P.u.nf.value.set(camera.near, camera.far); const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2); P.u.th.value.set(t * camera.aspect, t); P.u.cm.value.copy(camera.matrixWorld); DP.U.sfK.value = 2 * t / _sz.y; PH.rainAt(LINKS.upTime.value, DP.U.sfK.value);
   renderer.setRenderTarget(P.rt); renderer.render(scene, camera);
   renderer.setRenderTarget(P.ao); renderer.render(P.A, P.cam);
-  if (P.fin) P.fin.draw(P.cam); else { renderer.setRenderTarget(null); renderer.render(P.C, P.cam); }
+  if (P.fin && !SKIP.finish) P.fin.draw(P.cam); else { renderer.setRenderTarget(null); renderer.render(P.C, P.cam); }
 }

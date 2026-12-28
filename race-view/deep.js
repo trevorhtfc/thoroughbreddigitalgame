@@ -142,13 +142,15 @@ export function finish(renderer, COMc, base) {
       float lo = min(M, min(min(a, b), min(c, d))), hi = max(M, max(max(a, b), max(c, d))); if (hi - lo < max(0.035, hi * 0.10)) return m; vec2 g = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float r = 1.0 / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * 0.03, 0.004)); g = clamp(g * r, -6.0, 6.0) * dot1;
       vec3 A = 0.5 * (texture2D(t, u - g / 6.0).rgb + texture2D(t, u + g / 6.0).rgb), B = A * 0.5 + 0.25 * (texture2D(t, u - g * 0.5).rgb + texture2D(t, u + g * 0.5).rgb); float lb = lm(B); return lb < lo || lb > hi ? A : B; }`;
   const out = mk(`uniform sampler2D tH, tB; varying vec2 vUv; ${LT ? EDGE : ""} vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-    void main() { vec3 c = ${LT ? "edged(tH, vUv)" : "texture2D(tH, vUv).rgb"}; ${D(10) ? `c += texture2D(tB, vUv).rgb * ${num("glow", 0.026).toFixed(3)};` : ""}
+    void main() { vec3 c = ${LT ? `edged(tH, vUv); { // crisp: each dot drawn a little away from its neighbours, never past the lightest or darkest of them, so edges sharpen without halos
+        vec3 a1 = texture2D(tH, vUv + dot1 * vec2(1.0, 0.0)).rgb, a2 = texture2D(tH, vUv - dot1 * vec2(1.0, 0.0)).rgb, a3 = texture2D(tH, vUv + dot1 * vec2(0.0, 1.0)).rgb, a4 = texture2D(tH, vUv - dot1 * vec2(0.0, 1.0)).rgb;
+        vec3 lo = min(c, min(min(a1, a2), min(a3, a4))), hi = max(c, max(max(a1, a2), max(a3, a4))); c = clamp(c + (c - (a1 + a2 + a3 + a4) * 0.25) * ${num("crisp", 0.55).toFixed(2)}, lo, hi); }` : "texture2D(tH, vUv).rgb;"} ${D(10) ? `c += texture2D(tB, vUv).rgb * ${num("glow", 0.026).toFixed(3)};` : ""}
       ${D(11) ? `c = aces(c * ${num("exp", 0.56).toFixed(3)}); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, ${num("sat", 1.0).toFixed(3)});` : "c = c * 1.055 / (1.0 + c);"} c = pow(max(c, 0.0), vec3(1.0 / 2.2));
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor = vec4(c, 1.0); }`, { dot1: { value: new THREE.Vector2() }, tH: { value: hdr.texture }, tB: { value: ups[0].texture } });
   return { size(W, H_) { out.u.dot1.value.set(1 / W, 1 / H_); vol.setSize(max(1, W >> (LT ? 2 : 1)), max(1, H_ >> (LT ? 2 : 1))); hdr.setSize(W, H_); if (mb) mb.setSize(W, H_); mips.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); ups.forEach((m, i) => m.setSize(max(1, W >> (i + 1)), max(1, H_ >> (i + 1)))); },
     draw(cam) { const R = (s, t) => { renderer.setRenderTarget(t); renderer.render(s, cam); };
       // (wet air thins through a long lens, or the far cameras see one grey sheet)
-      if (D(9)) { if (PH.WET) { THICK ??= V.u.thick.value; const t = base.u.th.value, y = t.y ?? t; V.u.thick.value = THICK * Math.max(0.35, Math.min(1, y / 0.16)); } R(V.s, vol); } R(H.s, hdr); const bl = MB && MOV.amt.value > 0; if (bl) R(MB.s, mb); out.u.tH.value = (bl ? mb : hdr).texture;
+      if (D(9)) { { THICK ??= V.u.thick.value; const t = base.u.th.value, y = t.y ?? t; V.u.thick.value = THICK * Math.max(0.35, Math.min(1, y / 0.16)); } R(V.s, vol); } R(H.s, hdr); const bl = MB && MOV.amt.value > 0; if (bl) R(MB.s, mb); out.u.tH.value = (bl ? mb : hdr).texture;
       if (D(10)) { let p = bl ? mb : hdr; mips.forEach((m, i) => { src.value = p.texture; w.value.set(1 / p.width, 1 / p.height); down.u.first.value = i ? 0 : 1; R(down.s, m); p = m; });
         let b = mips[5]; for (let i = 4; i >= 0; i--) { src.value = b.texture; s2.value = mips[i].texture; w.value.set(1 / b.width, 1 / b.height); R(up.s, ups[i]); b = ups[i]; } }
       R(out.s, null); } };
@@ -160,7 +162,8 @@ export function finish(renderer, COMc, base) {
 // stands barely move. ONLY on the camera that rides low among the field, where it gives the speed (the owner: "the motion blur should only be
 // deployed if/where its good to do so"): the TV, stand and post cameras stay sharp, the crowd and the boards readable. The horses go with the camera, so each is reckoned by its own movement, and the ground is never smeared over them.
 const NR = 16, MOV = { run: { value: Array.from({ length: NR }, () => new THREE.Vector4(0, -1e5, 0, 0)) }, dir: { value: Array.from({ length: NR }, () => new THREE.Vector4(1, 0, 0, 0)) }, pVP: { value: new THREE.Matrix4() }, amt: { value: 0 } };
-export const BLUR = num("blur", PH.LEAST ? 0 : 1); let lastT = -1, had = false; const EYE = new THREE.Vector3(); const VPn = new THREE.Matrix4();
+export const BLUR = num("blur", LT ? 0 : 1);      // (none on the lighter version: on a phone it only read as out of focus)
+ let lastT = -1, had = false; const EYE = new THREE.Vector3(); const VPn = new THREE.Matrix4();
 export function motion(at, t, camera) {
   if (!BLUR) return; const dt = t - lastT; lastT = t; const e = camera.matrixWorld.elements, v = Math.hypot(e[12] - EYE.x, e[14] - EYE.z) / Math.max(dt, 1e-4), ok = had && dt > 1e-4 && dt < 0.12 && camera.fov > 35 && v > 6 && Math.min(...at.map((h) => Math.hypot(h[0] - e[12], h[1] - e[14]))) < 14; EYE.set(e[12], e[13], e[14]); let jump = false;
   for (let i = 0; i < NR; i++) { const r = MOV.run.value[i], d = MOV.dir.value[i], h = at[i]; if (!h) { r.set(0, -1e5, 0, 0); continue; } const dx = h[0] - r.x, dz = h[1] - r.y; if (dx * dx + dz * dz > 9) jump = true; r.set(h[0], h[1], dx, dz); d.set(h[2], h[3], 0, 0); }
