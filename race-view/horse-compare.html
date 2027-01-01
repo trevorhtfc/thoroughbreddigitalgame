@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Current and new horse</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#b9cfe0}canvas{display:block;width:100%;height:100%}</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script></head><body><canvas id="c"></canvas>
+<script type="module">
+// Checking page, not published: the current horse (v2) and the new one in the same light, at the same scale and the same
+// moment of the stride. window.shot({...}) draws one still. Phases are lined up by the trailing hind hoof's landing.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import * as V2 from "./horse-v2.js";
+import * as NEW from "./horse-new.js";
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = Math.pow(2, 0.35); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color("#b9cfe0"); scene.add(new THREE.HemisphereLight("#7fb2e2", "#5c7c38", 2.4));
+const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1, 0.9, 0.76, THREE.LinearSRGBColorSpace), 5); sun.position.set(-6, 12, 8); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01; scene.add(sun);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.2;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: "#6f9a4a" })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+let pending = 0; const tl = new THREE.TextureLoader();
+const tex = (url, srgb = true) => { pending++; const t = tl.load(url, () => pending--, undefined, () => { pending--; console.error("missing picture", url); }); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+async function loadModel(dir, name) {
+  const text = (f) => fetch(`${dir}/${f}`).then((r) => r.text()), json = await text(name + ".json"), raw = atob((await text(name + "-geometry.txt")).trim()), bin = Uint8Array.from(raw, (c) => c.charCodeAt(0)), j = new TextEncoder().encode(json), pad = (n) => (n + 3) & ~3, J = pad(j.length), B = pad(bin.length), g = new Uint8Array(28 + J + B), d = new DataView(g.buffer);
+  [0x46546c67, 2, g.length, J, 0x4e4f534a].forEach((v, i) => d.setUint32(i * 4, v, true)); g.fill(32, 20, 20 + J); g.set(j, 20); d.setUint32(20 + J, B, true); d.setUint32(24 + J, 0x004e4942, true); g.set(bin, 28 + J);
+  return new Promise((ok, no) => loader.parse(g.buffer, dir + "/", ok, no));
+}
+const silks = (await fetch("assets/silks-catalogue.json").then((r) => r.json())).silks;
+const [v2, nw] = await Promise.all([V2.loadHorse(loadModel, "assets/model-v2", tex), NEW.loadHorse(null, null, tex)]);
+export const COATS = [{ name: "Bay", body: "#7a4a2a", points: "#1d1714" }, { name: "Brown", body: "#4a2e1c", points: "#17110d" }, { name: "Chestnut", body: "#a3552c", points: "#6a3317" }, { name: "Black", body: "#2b2523", points: "#141110" }, { name: "Grey", body: "#a8a6a0", points: "#6d6b66" }];
+const cam = new THREE.OrthographicCamera(-3, 3, 2, -1, 0.1, 100), pool = new Map();
+const get = (kind, c, n) => { const k = kind + c + "-" + n; if (!pool.has(k)) pool.set(k, kind === "v2" ? V2.makeRunner(v2, { coat: COATS[c], silk: silks[(n * 5 + 2) % silks.length], seed: n, texLoader: tex, number: n, look: n }) : NEW.makeRunner(nw, { coat: COATS[c], seed: n, number: n, look: n })); return pool.get(k); };
+// list: [{ kind, coat, n, phase, v, eff, x, y, z, turn, level, tire, run }] ; view: { left, right, top, bottom, dir: [x, y, z], w, h }
+window.shot = async (list, view, url = true) => {
+  for (const h of pool.values()) scene.remove(h.obj);
+  for (const L of list) {
+    const h = get(L.kind, L.coat ?? 0, L.n ?? 7), v = L.v ?? 16, e = L.eff ?? 0; scene.add(h.obj); if (L.plain !== false) h.obj.scale.z = Math.abs(h.obj.scale.z) * (L.mirror ? -1 : 1);
+    if (L.kind === "v2") { h.update(5, v, e, null, 0, 0, {}); h.setTime((((L.phase ?? 0) + (L.shift ?? 0)) % 1) * 0.48); h.update(0, v, e, null, 0, 0, {}); } else if (L.run) { h.update(5, v, e, null, 0, 0, { tire: L.tire || 0 }); } else h.hold(L.phase ?? 0, v, e, L.tire || 0);
+    if (L.clip) { for (const k in h.actions) h.actions[k].setEffectiveWeight(k === L.clip ? 1 : 0); h.mixer.update(0); }
+    h.setLevel(L.level ?? 0); h.obj.position.set(L.x ?? 0, L.y ?? 0, L.z ?? 0); h.obj.rotation.y = L.turn ?? 0;
+  }
+  const w = view.w || 1600, h = view.h || 800, d = new THREE.Vector3(...(view.dir || [0, 0.06, 1])).normalize().multiplyScalar(30), c = new THREE.Vector3((view.left + view.right) / 2, 0, 0);
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); Object.assign(cam, { left: -(view.right - view.left) / 2, right: (view.right - view.left) / 2, top: view.top, bottom: view.bottom }); cam.position.copy(c).add(d); cam.lookAt(c); cam.updateProjectionMatrix();
+  for (let i = 0; i < 400 && pending; i++) await new Promise((r) => setTimeout(r, 50));
+  renderer.render(scene, cam); renderer.render(scene, cam);
+  return url ? renderer.domElement.toDataURL("image/png").length : true;
+};
+Object.assign(window, { THREE_: THREE, renderer, scene, get, NEW, V2, protos: { v2, nw }, ready: true });
+await window.shot([{ kind: "v2", x: -1.8 }, { kind: "new", x: 1.8 }], { left: -4, right: 4, top: 2.6, bottom: -0.4 });
+</script></body></html>

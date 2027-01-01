@@ -41,7 +41,7 @@ for p in sorted((game / "assets" / "newmarket").glob("*")): add(p, p.relative_to
 for p in sorted((game / "assets" / "board-model").glob("*")): add(p, p.relative_to(game))   # small textures for the board's horses
 # the 3D race view and what it loads in the game
 add(view / "final-furlong.html", "final-furlong.html")
-for f in ["horse-v2.js", "horse-life.js", "looks.js", "stand-styles.js", "race-sound.js", "uplift.js", "silks-paint.js", "trackside.js", "photo.js", "foliage.js",
+for f in ["horse-v2.js", "horse-new.js", "horse-life.js", "looks.js", "stand-styles.js", "race-sound.js", "uplift.js", "silks-paint.js", "trackside.js", "photo.js", "foliage.js",
           "surfaces.js", "deep.js", "crowd-mass.js", "crowd-pics.js", "festival.js"]: add(view / f, f)   # uplift.js: the soft look test (only loaded with ?uplift=soft)
 for p in sorted((view / "assets" / "sound").glob("*")):        # the crowd and the horses (race-sound.js, 12 Nov)
     if p.suffix in (".mp3", ".json"): add(p, p.relative_to(view))
@@ -49,7 +49,7 @@ for p in sorted((view / "assets" / "sound").glob("*")):        # the crowd and t
 # fresher light. It stays in the repo but is no longer published.)
 A = view / "assets"
 for f in ["silks-catalogue.json", "tint-mask.png"]: add(A / f, "assets/" + f)
-for d in ["engine", "model", "model-v2", "trees", "baked"]:   # model-v2: the v2 horse, the race view's horse since 7 Nov (it reuses two of v1's maps)
+for d in ["engine", "model", "model-v2", "model-new", "trees", "baked"]:   # model-v2: the v2 horse, the race view's horse since 7 Nov (it reuses two of v1's maps); model-new and horse-new.js: the new horse, only fetched with ?horse=new (1 Jan 2027)
     for p in sorted((A / d).glob("*")):
         if p.is_file(): add(p, p.relative_to(view))   # leafy and clay trees (the model look uses the clay ones: owner, 9 Nov)
 for f in ["ascot.json", "ascot-view.json", "ascot-stalls.json", "ascot-standards.json", "ascot-planting.json", "ascot-site-dressing.json",

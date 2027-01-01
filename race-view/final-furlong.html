@@ -558,6 +558,11 @@ const STRIDE_SPEED = 14.6;   // m/s at which the gallop loop matches the ground 
 // (owner, 7 Nov: the boots matched the horse and the shoulder patch was back; "I thought we developed a better
 // horse/jockey model") v2 is now the horse everywhere: its colours stop at their edges (black boots, no leaks). ?horse=v1 for the old one.
 const HORSE_V = params.get("horse") === "v1" ? "v1" : "v2";
+// The new racehorse (1 Jan 2027), behind a private switch: ?horse=new here, or on the address of the game that opened this
+// page. It answers to the same calls as the v2 horse, so below it is "v2" with another maker. Not loaded without the switch.
+const HORSE_NEW = params.get("horse") === "new" || (() => { try { return GAME && new URLSearchParams(parent.location.search).get("horse") === "new"; } catch (e) { return false; } })();
+const HORSES = HORSE_NEW ? await import("./horse-new.js") : HorseV2;
+if (HORSE_NEW && SOFT) HORSES.setGloss(UPLIFT.gloss);
 const HORSE_SCALE = 3;
 const HALF_W = COURSE.trackWidth / 2;
 const MID_Z = VIEW.homeStraight.centreZ;
@@ -3365,7 +3370,7 @@ try {
   window.__stage = "the models (horse, trees, crowd, stands)";
   const [props, horse, world, trees, belts, crowd, bakeInfo, dressing, planting, areas, spots, palette, stalls, stallKit, horseLight, scModels] = await Promise.all([
     optional(loadModel("assets/course", "course-props"), "Course furniture"),
-    HORSE_V === "v2" ? HorseV2.loadHorse(loadModel, "assets/model-v2", (url, srgb) => { const t = texLoader.load(url); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; })
+    HORSE_V === "v2" ? HORSES.loadHorse(loadModel, "assets/model-v2", (url, srgb) => { const t = texLoader.load(url); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; })
                      : loadModel("assets/model", "racehorse"),
     SC ? null : optional(loadModel("assets/baked", "static_world"), "Baked scenery"),
     // the leafy trees (owner, 7 Nov: preferred to the clay ones, which stay on ?trees=clay); in the model look the clay
@@ -3419,7 +3424,7 @@ try {
     const coat = coatFor(i);
     const silk = silkFor(i);
     // (look: the horse's own build, markings and headgear, the same in every race it runs: from its id or name)
-    const h = HorseV2.makeRunner(horse, { coat, silk, seed: i + 1, texLoader: v2Tex, number: i + 1, look: lookSeed(CARD[i] && (CARD[i].id ?? CARD[i].name) || i) });
+    const h = HORSES.makeRunner(horse, { coat, silk, seed: i + 1, texLoader: v2Tex, number: i + 1, look: lookSeed(CARD[i] && (CARD[i].id ?? CARD[i].name) || i) });
     h.setTime((i * 0.137) % 0.48);
     scene.add(h.obj);
     LAYERS.horses.push(h.obj);
@@ -4259,7 +4264,7 @@ function frame() {
   diag.sec.camera += performance.now() - tCam;
   if (HORSE_V === "v2" && runners.length) {           // v2: detail levels by size on screen, a few close at most
     camera.updateMatrixWorld();
-    HorseV2.chooseLevels(runners.map((r) => r.v2), camera, { close: { high: 4, medium: 2, low: 0, lightest: 0 }[qLevel] ?? 0, far: { low: 0.09, lightest: 0.14 }[qLevel] ?? 0.06 });
+    HORSES.chooseLevels(runners.map((r) => r.v2), camera, { close: { high: 4, medium: 2, low: 0, lightest: 0 }[qLevel] ?? 0, far: { low: 0.09, lightest: 0.14 }[qLevel] ?? 0.06 });
   }
   const [sx, sz] = toWorld(packU, 0);
   const sunAt = new THREE.Vector3(sx, groundY(sx, sz), sz);
