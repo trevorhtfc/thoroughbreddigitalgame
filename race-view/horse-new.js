@@ -5,17 +5,19 @@
 // The model is true size (one unit is a metre, about 16 hands) and faces +x, like the v2 horse, so the page's own
 // heading turns it: half round on Ascot's straight, and with the track on the bends.
 // Made by "working files/race gallop" in the 3D models folder: pack.py (the shapes) and pictures.py (the pictures).
-// No jockey yet: the v2 jockey is part of the v2 horse, and the new one comes next.
+// His jockey is in jockey-new.js (&rider=0 leaves him off).
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "./assets/model-new/coat-recipe.js";
+import { loadJockey, jockeyMaps, seat, makeJockey } from "./jockey-new.js";
 const RECIPE = globalThis.COAT_RECIPE;
 
 const Q = new URLSearchParams(globalThis.location ? location.search : "");
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 // A phone or tablet takes the small pictures (about 14 MB of graphics memory against 56) and never the close version, which
 // has four times the points to move. Checking aids: &horsepics=small|full, &horseclose=0|1
+const RIDER = Q.get("rider") !== "0";
 const SMALL = Q.get("horsepics") ? Q.get("horsepics") === "small" : TOUCH;
 const CLOSE = Q.get("horseclose") ? Q.get("horseclose") === "1" : !TOUCH;
 let GLOSS = 0; export const setGloss = (k) => { GLOSS = k; };
@@ -71,8 +73,9 @@ async function open(url) {
 }
 export async function loadHorse(_loadModel, _dir, tex) {
   const dir = "assets/model-new", pic = (n, srgb) => { const t = tex(`${dir}/${n}-${SMALL ? "small" : "full"}.webp`, srgb); t.anisotropy = SMALL ? 2 : 4; return t; };
-  const [gltf, near] = await Promise.all([open(dir + "/new-horse.bin"), CLOSE ? open(dir + "/new-horse-close.bin").catch((e) => { console.warn("close horse missing:", e.message); return null; }) : null]);
+  const [gltf, near, jock] = await Promise.all([open(dir + "/new-horse.bin"), CLOSE ? open(dir + "/new-horse-close.bin").catch((e) => { console.warn("close horse missing:", e.message); return null; }) : null, RIDER ? loadJockey(SMALL).catch((e) => { console.warn("jockey missing:", e.message); return null; }) : null]);
   const maps = { coat: pic("coat", false), marks: pic("markings", false), regions: pic("regions", false), relief: pic("relief", false), tack: pic("tack", true), shine: pic("tack-shine", false), hair: pic("hair", true), strands: pic("strands", false) };
+  if (jock) jock.maps = jockeyMaps(tex, SMALL);
   maps.strands.format = THREE.RedFormat; maps.strands.anisotropy = SMALL ? 4 : 8;
   maps.marks.generateMipmaps = false; maps.marks.minFilter = THREE.LinearFilter;      // (its numbers jump where face meets neck: read singly, never blended)
   const clips = {};
@@ -100,7 +103,7 @@ export async function loadHorse(_loadModel, _dir, tex) {
     if (t instanceof THREE.QuaternionKeyframeTrack) { const len = Math.hypot(...m); for (let j = 0; j < 4; j++) m[j] /= len; }
     return new t.constructor(t.name, [0], m);
   }));
-  return { gltf, clips, maps };
+  return { gltf, clips, maps, jock };
 }
 
 // ---------- coats ----------
@@ -242,7 +245,8 @@ const MARKS_AT = `vec3 marksAt(vec2 uv){ivec2 z=textureSize(tMark,0)-1;vec2 p=uv
 const gloss = (hide, hair = false) => !GLOSS ? "#include <opaque_fragment>" : `{
   vec3 gN = inverseTransformDirection(normalize(normal), viewMatrix), gV = inverseTransformDirection(normalize(vViewPosition), viewMatrix), gR = reflect(-gV, gN); float nv = clamp(dot(gN, gV), 0.0, 1.0);
   vec3 sky = mix(vec3(0.03, 0.045, 0.015), vec3(0.62, 0.76, 0.95), smoothstep(0.25, 0.85, gR.y)); float body = smoothstep(-0.55, 0.75, gN.y);
-  outgoingLight *= mix(1.0, mix(0.46, 1.0, body), ${(GLOSS * hide).toFixed(2)}); outgoingLight += sky * ${hair ? `mix(vec3(0.35), diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.02), 0.62) * clamp(1.0 + 0.5 * hairK, 0.3, 1.9) * ${num("sky")} *` : ""} (0.05 + 0.26 * pow(1.0 - nv, 4.0)) * mix(0.35, 1.0, body) * ${(GLOSS * hide).toFixed(2)}; }
+  float dim = mix(1.0, mix(0.46, 1.0, body), ${(GLOSS * hide).toFixed(2)}); outgoingLight *= dim; reflectedLight.directDiffuse *= dim;      // (the sun's share is dimmed with it: in the stand's shade uplift.js takes that share back out)
+  outgoingLight += sky * ${hair ? `mix(vec3(0.35), diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 0.02), 0.62) * clamp(1.0 + 0.5 * hairK, 0.3, 1.9) * ${num("sky")} *` : ""} (0.05 + 0.26 * pow(1.0 - nv, 4.0)) * mix(0.35, 1.0, body) * ${(GLOSS * hide).toFixed(2)}; }
   #include <opaque_fragment>`;
 const RELIEF = THREE.ShaderChunk.normal_fragment_maps.replace("mapN.xy *= normalScale;", "mapN.z = sqrt(max(0.0, 1.0 - dot(mapN.xy, mapN.xy))); mapN.xy *= normalScale;");
 const TEXT = RECIPE.body.replaceAll("vUv", "vMapUv").replaceAll("tCoat", "map").replace("texture2D(tMark,vMapUv).rgb", "marksAt(vMapUv)");
@@ -287,7 +291,7 @@ function tackMaterial(maps, cloth) {       // the tack's blue trim takes the clo
 // ---------- one runner ----------
 function seeded(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const NAMES = ["near", "mid", "far"], BALL = new THREE.Sphere(new THREE.Vector3(0.3, 1.1, 0), 2.4);
-export function makeRunner(proto, { coat, seed = 1, castShadow = true, number = 0, look = null }) {
+export function makeRunner(proto, { coat, silk = null, texLoader = null, seed = 1, castShadow = true, number = 0, look = null }) {
   const own = seeded((look == null ? seed : look) + 101), rnd = seeded(seed + 17), { maps } = proto;
   const obj = SkeletonUtils.clone(proto.gltf.scene), size = 0.965 + own() * 0.07, width = 0.97 + own() * 0.06, flip = own() < 0.4;      // two in five are mirrored: they lead with the other leg
   obj.scale.set(size, size, size * width * (flip ? -1 : 1));
@@ -301,27 +305,41 @@ export function makeRunner(proto, { coat, seed = 1, castShadow = true, number = 
   const coats = levels.map((L) => { let c = null; if (L) L.traverse((o) => { if (o.geometry && o.geometry.userData.shapes) c = o; }); return c; });
   const mixer = new THREE.AnimationMixer(obj), actions = {};
   for (const [k, c] of Object.entries(proto.clips)) { const a = actions[k] = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); }
+  let rider = null, strides = { early: 0, ask: 0, finish: 0, whip: 0, look: 0, salute: 0 };
+  if (proto.jock && silk && texLoader) {
+    if (!proto.seat) { const o = SkeletonUtils.clone(proto.gltf.scene), m = new THREE.AnimationMixer(o), a = {}; for (const [k, c] of Object.entries(proto.clips)) { a[k] = m.clipAction(c); a[k].play(); } proto.seat = seat(proto.jock, o, m, a, [...Object.keys(STRIDE), "mean", "Walk", STAND]); }
+    rider = makeJockey(proto.jock, proto.seat, proto.jock.maps, { obj, silk, load: texLoader, flip, rnd: seeded(seed + 53), castShadow });
+  }
+  const gaitNow = () => { const g = {}; for (const k in actions) g[k] = actions[k].getEffectiveWeight(); return g; };
+  // how he rides: quiet, push, drive, and the whip for two strides in every four to six, driving between
+  const R = { e: 0, whip: 0, gate: 0, rest: Math.floor(rnd() * 3), hit: false, up: 0, salute: 0, glance: 0, side: false, next: 4 + rnd() * 12 };
+  const nextStride = () => { for (const k in strides) strides[k]++; if (R.hit) { if (strides.whip >= 2) { R.hit = false; R.rest = 2 + Math.floor(rnd() * 3); } } else if (R.whip > 0.3 && --R.rest <= 0) { R.hit = true; strides.whip = 0; } if (R.side && strides.look >= 3) { R.side = false; R.next = 6 + rnd() * 14; } };
+  const ridden = (dt, v, eff, step, ease, extra) => {
+    R.e += (clamp(eff, 0, 3) - R.e) * Math.min(1, dt * 2.5); const e = R.e, near = (a, b, s) => a + (b - a) * Math.min(1, dt * s), run = sm(v, 1, 6); R.whip = clamp(e - 2, 0, 1); R.gate = near(R.gate, R.hit ? 1 : 0, 8); R.up = near(R.up, ease * run, 1.8); R.salute = near(R.salute, extra && extra.salute && run > 0.5 ? 1 : 0, 2.6); if (R.salute < 0.02) strides.salute = 0;
+    R.next -= step; if (!R.side && R.next < 0 && e < 0.5 && run > 0.9 && R.up < 0.1) { R.side = true; strides.look = 0; } R.glance = near(R.glance, R.side && e < 1 ? 1 : 0, 9);
+    const w = { early: Math.max(0, 1 - e), ask: Math.max(0, 1 - Math.abs(e - 1)), finish: clamp(e - 1, 0, 1), whip: 0, look: 0, salute: 0 }; w.whip = w.finish * (R.whip > 0.02 || R.hit ? R.gate : 0); w.finish -= w.whip; w.look = w.early * R.glance; w.early -= w.look; if (R.up > 0) { const k = 1 - R.up; w.early += (w.ask + w.finish + w.whip) * R.up; w.ask *= k; w.finish *= k; w.whip *= k; } if (R.salute > 0.01) { for (const k in w) w[k] *= 1 - R.salute; w.salute = R.salute; } return w;
+  };
   const cadence = 0.985 + own() * 0.03, GAITS = Object.keys(STRIDE), _v = new THREE.Vector3();
   let phase = rnd(), walk = rnd(), idle = rnd() * 20, effort = 0, level = 1, now = strideFor(0, 0);
-  const setLevel = (k) => { level = k; const shown = levels[k] || levels[1]; for (const L of levels) if (L) L.visible = L === shown; const c = coats[levels.indexOf(shown)]; if (c) { joints.tShapes.value = c.geometry.userData.shapes; joints.uShapes.value = c.morphTargetInfluences; } };
+  const setLevel = (k) => { level = k; if (rider) rider.setLevel(k); const shown = levels[k] || levels[1]; for (const L of levels) if (L) L.visible = L === shown; const c = coats[levels.indexOf(shown)]; if (c) { joints.tShapes.value = c.geometry.userData.shapes; joints.uShapes.value = c.morphTargetInfluences; } };
   setLevel(1);
-  const pose = () => { for (const k of GAITS) actions[k].time = phase * actions[k].getClip().duration; actions.Walk.time = walk * actions.Walk.getClip().duration; actions[STAND].time = idle % actions[STAND].getClip().duration; mixer.update(0); };
+  const pose = () => { for (const k of GAITS) actions[k].time = phase * actions[k].getClip().duration; actions.Walk.time = walk * actions.Walk.getClip().duration; actions[STAND].time = idle % actions[STAND].getClip().duration; if (rider) rider.before(); mixer.update(0); };
   return {
-    obj, mixer, actions, kind: "new", life: { size, flip, coat: name }, look: { cadence },
+    obj, mixer, actions, rider, kind: "new", life: { size, flip, coat: name }, look: { cadence },
     get level() { return level; }, get stride() { return now; }, get phase() { return phase; },
     setTime(t) { phase = (((t / 0.48) % 1) + 1) % 1; },
     // the same call as the v2 horse: speed m/s, effort 0..3, step = seconds of the race gone by, extra.tire 0..1
-    update(dt, v, eff, camera, step = dt, _ease = 0, extra) {
+    update(dt, v, eff, camera, step = dt, ease = 0, extra) {
       effort += (Math.min(3, eff) - effort) * Math.min(1, dt * 1.3);            // the horse answers its rider a beat later
       const e = clamp(effort, 0, 3), slow = 1 - sm(v, 0.3, 4.5), still = 1 - sm(v, 0.1, 0.8);
       now = strideFor(v, e, (extra && extra.tire) || 0, size);
       for (const k of GAITS) actions[k].setEffectiveWeight(now.w[k] * now.reach * (1 - slow));
       actions.mean.setEffectiveWeight((1 - now.reach) * (1 - slow)); actions.Walk.setEffectiveWeight(slow * (1 - still)); actions[STAND].setEffectiveWeight(slow * still);
-      phase = (phase + step * Math.min(3, now.rate)) % 1; blow.value.set(sm(v, 2.5, 13), phase, (blow.value.z + step) % 1000, sm(v, 1, 9)); walk = (walk + step * Math.min(1.5, v / (WALK * size * 1.1333)) * cadence) % 1; idle += step;
-      pose();
+      const was = phase; phase = (phase + step * Math.min(3, now.rate)) % 1; if (phase < was) nextStride(); blow.value.set(sm(v, 2.5, 13), phase, (blow.value.z + step) % 1000, sm(v, 1, 9)); walk = (walk + step * Math.min(1.5, v / (WALK * size * 1.1333)) * cadence) % 1; idle += step;
+      pose(); if (rider) rider.pose(ridden(dt, v, eff, step, ease, extra), phase, strides, gaitNow(), R.up);
       if (camera) { const f = this.screenFrac(camera), want = f > (level === 0 ? 0.17 : 0.21) ? 0 : f < (level === 2 ? 0.075 : 0.06) ? 2 : 1; if (want !== level) setLevel(want); }
     },
-    hold(p, v = 16, eff = 0, tire = 0) { effort = eff; now = strideFor(v, eff, tire, size); for (const k in actions) actions[k].setEffectiveWeight(now.w[k] || 0); phase = p; blow.value.set(sm(v, 2.5, 13), p, p * 0.45, sm(v, 1, 9)); pose(); },      // checking aid: one moment of the stride
+    hold(p, v = 16, eff = 0, tire = 0, ride = null, up = 0) { effort = eff; now = strideFor(v, eff, tire, size); for (const k in actions) actions[k].setEffectiveWeight(now.w[k] || 0); phase = p; blow.value.set(sm(v, 2.5, 13), p, p * 0.45, sm(v, 1, 9)); pose(); if (rider) { const k = Math.min(1, eff), d = clamp(eff - 1, 0, 1), m = ride ? { [ride[0]]: 1 } : { early: 1 - k, ask: k * (1 - d), finish: d }; rider.pose(m, p, ride ? { [ride[0]]: ride[1] || 0 } : {}, gaitNow(), up); } },      // checking aid: one moment of the stride
     screenFrac(camera) { obj.getWorldPosition(_v); return 2.0 / (2 * Math.max(0.1, _v.distanceTo(camera.position)) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)); },
     setLevel,
   };
