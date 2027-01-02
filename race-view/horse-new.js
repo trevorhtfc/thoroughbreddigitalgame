@@ -165,18 +165,18 @@ const litAsHair = () => HAIR_LIGHT() + THREE.ShaderChunk.lights_physical_pars_fr
 // ---------- mane ----------
 // Strips of hair rooted along the crest. Standing, they fall over to the off side; at the gallop the air lifts them and streams
 // them back, and every stride's nod runs out along them to the tips. All worked out on the graphics chip from a few numbers a horse.
-const MANE = [[330, 7], [180, 5], [56, 4]];
+const MANE = [[400, 7], [215, 5], [68, 4]];
 // the file's own mane is a flat curtain stuck to the off side: taken out, as the living one replaces it (the forelock stays)
 function dropCurtain(mesh) {
   const g = mesh.geometry, P = g.attributes.position, U = g.attributes.uv, M = standing(mesh), v = new THREE.Vector3(), off = new Uint8Array(P.count), ix = [];
-  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); off[i] = U.getX(i) < 0.5 && v.x > 0.3 && (v.x < 1.2 || (v.x < 1.28 && v.y < 1.965)) ? 1 : 0; }
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); off[i] = U.getX(i) < 0.5 && v.x > 0.3 && (v.x < 1.2 || (v.x < 1.31 && v.y < 2.0)) ? 1 : 0; }
   for (let i = 0; i < g.index.count; i += 3) { const a = g.index.getX(i), b = g.index.getX(i + 1), c = g.index.getX(i + 2); if (!(off[a] && off[b] && off[c])) ix.push(a, b, c); }
   g.setIndex(ix);
 }
 function growMane(mesh, count, rows, seed = 5) {
   const P = mesh.geometry.attributes.position, M = standing(mesh), SI = mesh.geometry.attributes.skinIndex, SW = mesh.geometry.attributes.skinWeight, v = new THREE.Vector3(), r = seeded(seed), pts = [];
-  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.x > 0.38 && v.x < 1.25 && Math.abs(v.z) < 0.03) pts.push([v.x, v.y, v.z, i]); }
-  const X0 = 0.50, X1 = 1.19, N = 24, top = [];
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.x > 0.38 && v.x < 1.37 && Math.abs(v.z) < 0.03) pts.push([v.x, v.y, v.z, i]); }
+  const X0 = 0.50, X1 = 1.325, N = 29, top = [];
   for (let k = 0; k <= N; k++) { const x = X0 + (X1 - X0) * k / N; let y = -1; for (const p of pts) if (Math.abs(p[0] - x) < 0.035) y = Math.max(y, p[1] - Math.abs(p[2]) * 0.5); top.push(y); }
   for (let j = 0; j < 3; j++) for (let k = 1; k < N; k++) top[k] = (top[k - 1] + 2 * top[k] + top[k + 1]) / 4;
   const at = (x) => { const f = clamp((x - X0) / (X1 - X0), 0, 1) * N, k = Math.min(N - 1, f | 0); return top[k] + (top[k + 1] - top[k]) * (f - k); };
@@ -185,7 +185,7 @@ function growMane(mesh, count, rows, seed = 5) {
     const x = X0 + (X1 - X0) * ((c + r()) / count), L = Math.floor(x / 0.034 + 0.35 * Math.sin(x * 61)), K = lock[L] ??= [r(), r(), (L + 0.5) * 0.034 + (r() - 0.5) * 0.02];   // hair moves in locks, not one by one
     const e = 0.03, slope = (at(x + e) - at(x - e)) / (2 * e), l = Math.hypot(1, slope), z = (r() - 0.5) * 0.022, y = at(x) - 0.015 - Math.abs(z) * 0.25, wisp = c % 3 === 1;       // every third one is a thin, longer wisp
     let near = 1e9, i = 0; for (const p of pts) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2; if (d < near) { near = d; i = p[3]; } }
-    const f = (x - X0) / (X1 - X0), long = (0.10 + 0.07 * sm(f, 0, 0.35) - 0.05 * sm(f, 0.86, 1)) * (0.60 + r() * 0.5) * (wisp ? 1.28 : 1) + 0.008, half = (wisp ? 0.0035 : 0.006 + r() * 0.006) * Math.sqrt(330 / count), col = Math.floor(r() * 4) / 8, a = K[0] * 0.72 + r() * 0.28, b = K[1] * 0.7 + r() * 0.3;
+    const long = (0.10 + 0.07 * sm(x, 0.50, 0.74) - 0.08 * sm(x, 1.08, 1.29))      /* shorter over the poll, and right up between the ears */ * (0.60 + r() * 0.5) * (wisp ? 1.28 : 1) + 0.008, half = (wisp ? 0.0035 : 0.006 + r() * 0.006) * Math.sqrt(400 / count), col = Math.floor(r() * 4) / 8, a = K[0] * 0.72 + r() * 0.28, b = K[1] * 0.7 + r() * 0.3;
     for (let k = 0; k < rows; k++) for (let s = 0; s < 2; s++, q++) {
       const t = k / (rows - 1); v.set(x, y, z).applyMatrix4(inv); pos.set([v.x, v.y, v.z], q * 3); nor.set([-slope / l, 1 / l, 0], q * 3);
       hair.set([t, (s * 2 - 1) * half, long, a], q * 4); wild.set([b, z / 0.011, clamp(x - K[2], -0.03, 0.03) * 0.8], q * 3); uv.set([col + 0.006 + s * (wisp ? 0.045 : 0.113), 0.13 + t * 0.86], q * 2);

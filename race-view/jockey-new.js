@@ -56,9 +56,31 @@ export function seat(jock, obj, mixer, actions, gaits) {
 
 // Each set of colours is redrawn once onto the jockey's own clothes, dot by dot, so the edges are crisp and the pattern runs on across every
 // fold and seam. The game's ready-made silks and the ones players make both start from the same flat picture, so both come through here.
+// A few sets are finished by hand on the flat picture first, to match Trevor's menu pictures (the shared pictures stay as they are, for the current jockey).
+// The flat picture is 1024: his body across the top (waist at y 0, collar at 481; chest middle at x 256, back middle at 768), then a sleeve each (outside of the arm at both edges), then the cap.
+const BRAID = { doha: 0, qatar: 0, royal: 1 }, GOLD = "#efc71b";
+function finish(x, silk) {
+  const at = (px, py) => { const d = x.getImageData(px, py, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; }, loop = (cx, cy, a, b) => { x.beginPath(); x.ellipse(cx, cy, a, b, 0, 0, Math.PI * 2); x.stroke(); }, dot = (cx, cy, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); };
+  const three = silk.spec ? silk.spec.body && silk.spec.body.p === "three spots" : silk.id === "liberty-lane" || silk.id === "swingalong";
+  if (three) {      // three whole spots on his chest and three on his back (the lowest pair used to run together round his side)
+    const ground = at(256, 24), spot = at(256, 240); x.fillStyle = ground; x.fillRect(0, 0, 1024, 512);
+    for (const m of [256, 768]) for (const k of [-1, 0, 1]) dot(m + (m < 512 ? k : -k) * 122, 240 + k * 148, 84, spot);
+  }
+  if (!silk.spec && silk.id in BRAID) {
+    x.fillStyle = at(4, 4); x.fillRect(0, 0, 1024, 500); x.strokeStyle = GOLD; x.lineWidth = 8;
+    for (const m of [256, 768]) for (const h of [0.17, 0.37, 0.57, 0.77]) { const y = h * 481; for (const k of [-1, 0, 1]) loop(m + k * 60, y, 30, 22); for (const k of [-0.5, 0.5]) loop(m + k * 60, y, 8, 38); }
+    const cx = 840, cy = 763, cap = at(cx, cy - 60); dot(cx, cy + 76, 66, cap); dot(cx, cy + 80, 24, GOLD);      // (one small spot on the front of his cap)
+    if (BRAID[silk.id]) {
+      for (const m of [256 + 190, 768 - 190]) { x.fillStyle = GOLD; x.fillRect(m - 3, 0, 6, 500); }
+      for (const x0 of [41, 379]) { x.save(); x.beginPath(); x.rect(x0 - 30, 520, 326, 480); x.clip(); x.lineWidth = 7;
+        for (const e of [x0, x0 + 266]) { for (const k of [-1, 1]) { loop(e, 815 + k * 30, 13, 28); loop(e + k * 30, 815, 28, 13); } dot(e + 30, 918, 10, GOLD); }
+        x.fillStyle = GOLD; x.fillRect(x0 - 30, 888, 326, 7); x.fillRect(x0 - 30, 940, 326, 7); x.restore(); }
+    }
+  }
+}
 const silkCache = new Map();
-function dress(src, map, flip, small) {
-  const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0, S, S);
+function dress(src, map, flip, small, silk) {
+  const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0, S, S); finish(x, silk);
   const a = x.getImageData(0, 0, S, S).data, img = x.createImageData(SHEET, SHEET), o = img.data, seen = [0, 0, 0, 0], bare = [];
   for (let i = 0, n = SHEET * SHEET; i < n; i++) {
     if (!map[i * 2 + 1]) { bare.push(i); continue; }
@@ -69,14 +91,15 @@ function dress(src, map, flip, small) {
     o[k + 3] = 255; if (!(i & 63)) { for (let j = 0; j < 3; j++) seen[j] += o[k + j]; seen[3]++; }
   }
   for (const i of bare) { const k = i * 4; for (let j = 0; j < 3; j++) o[k + j] = seen[j] / seen[3]; o[k + 3] = 255; }      // (the gaps between pieces take the middling colour, so nothing foreign creeps in from far off)
-  c.width = c.height = SHEET; x.putImageData(img, 0, 0); if (!small) return c;
+  c.width = c.height = SHEET; x.putImageData(img, 0, 0);
+  const f = document.createElement("canvas"); f.width = f.height = SHEET; const e = f.getContext("2d"); e.drawImage(c, 0, 0); e.globalAlpha = 1 / 2; e.drawImage(c, 0.5, 0.5); e.globalAlpha = 1 / 3; e.drawImage(c, -0.5, -0.5); x.drawImage(f, 0, 0); f.width = f.height = 1; if (!small) return c;      // (half a dot of softening, so slanting edges do not look sawn)
   const h = document.createElement("canvas"); h.width = h.height = SHEET / 2; const g = h.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, SHEET / 2, SHEET / 2); c.width = c.height = 1; return h;      // (phones: a quarter of the memory)
 }
 function silkTexture(silk, map, flip, small) {
   const own = silk.spec && globalThis.SilksPaint ? silk.spec : null, id = (own ? "own:" + globalThis.SilksPaint.encode(own) : silk.id) + (flip ? " flipped" : "");
   if (!silkCache.has(id)) {
     const blank = document.createElement("canvas"); blank.width = blank.height = small ? SHEET / 2 : SHEET; const t = new THREE.CanvasTexture(blank); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; silkCache.set(id, t);
-    const on = (src) => { t.image = dress(src, map, flip, small); t.needsUpdate = true; };
+    const on = (src) => { t.image = dress(src, map, flip, small, silk); t.needsUpdate = true; };
     if (own) on(globalThis.SilksPaint.texture(own, 1024, "v2")); else new THREE.ImageLoader().load(`assets/silks-3d-v2/${silk.id}.png`, on);      // (through three's own loading, so the race waits for it)
   }
   return silkCache.get(id);
@@ -88,7 +111,9 @@ function material(maps, silk, tone) {
     Object.assign(s.uniforms, { tSilk: { value: silk }, skinTone: { value: new THREE.Vector3(...tone) } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float silk; attribute vec2 silkUv; varying float vSilk; varying vec2 vSilkUv;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSilk = silk; vSilkUv = silkUv;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D tSilk; uniform vec3 skinTone; varying float vSilk; varying vec2 vSilkUv;")
-      .replace("#include <map_fragment>", "vec4 kit = texture2D(map, vMapUv); vec3 cloth = texture2D(tSilk, vSilkUv).rgb; diffuseColor.rgb = vSilk > 0.5 ? cloth * min(kit.rgb / 0.8, 1.05) : kit.rgb * mix(vec3(1.0), skinTone, clamp(kit.a * 2.5 - 1.5, 0.0, 1.0));")
+      .replace("#include <map_fragment>", "vec4 kit = texture2D(map, vMapUv); vec3 cloth = texture2D(tSilk, vSilkUv).rgb; cloth *= mix(0.5, 1.0, smoothstep(0.05, 0.95, max(cloth.r, max(cloth.g, cloth.b)))); diffuseColor.rgb = vSilk > 0.5 ? cloth * min(kit.rgb / 0.8, 1.05) : kit.rgb * mix(vec3(1.0), skinTone, clamp(kit.a * 2.5 - 1.5, 0.0, 1.0));")
+      // The race picture's film curve bleaches strong colours (racing red came out coral). His cloth keeps the brightness that curve gives, but most of its own colour.
+      .replace("#include <tonemapping_fragment>", "vec3 dyed = max(gl_FragColor.rgb, 0.0);\n#include <tonemapping_fragment>\n#ifdef TONE_MAPPING\nif (vSilk > 0.5) { const vec3 EYE = vec3(0.2126, 0.7152, 0.0722); dyed *= dot(gl_FragColor.rgb, EYE) / max(dot(dyed, EYE), 1e-4); float top = max(dyed.r, max(dyed.g, dyed.b)); if (top > 0.9) dyed *= (0.9 + 0.1 * (1.0 - exp((0.9 - top) * 2.0))) / top; gl_FragColor.rgb = mix(gl_FragColor.rgb, dyed, 0.85); }\n#endif")
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(texture2D(normalMap, vNormalMapUv).b, 0.3, 1.0);")
       .replace("#include <normal_fragment_maps>", THREE.ShaderChunk.normal_fragment_maps.replace(/vec3 mapN = texture2D\( normalMap, vNormalMapUv \)\.xyz \* 2\.0 - 1\.0;/, "vec3 mapN = vec3(texture2D( normalMap, vNormalMapUv ).xy * 2.0 - 1.0, 0.0); mapN.z = sqrt(max(0.05, 1.0 - dot(mapN.xy, mapN.xy)));"));
   };
