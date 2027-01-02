@@ -6,7 +6,7 @@
 // difference. So he fits every gallop, the walk and standing still. Only joints move: his limbs never change length.
 import * as THREE from "three";
 
-const BASE = "assets/model-new/", clamp = THREE.MathUtils.clamp, sm = THREE.MathUtils.smoothstep;
+const SHEET = 1024, BASE = "assets/model-new/", clamp = THREE.MathUtils.clamp, sm = THREE.MathUtils.smoothstep;
 // (the same spread of skin tones as the v2 jockeys)
 const SKIN = [[1.22, 1.17, 1.12], [1.1, 1.06, 1.03], [1, 1, 1], [1, 1, 1], [0.84, 0.78, 0.72], [0.6, 0.53, 0.46], [0.4, 0.34, 0.28]];
 const LOCK = ["Saddle", "Iron left", "Iron right", "LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"];
@@ -24,11 +24,12 @@ export async function loadJockey(small) {
     if (small && k === "near") return null;
     const L = head.levels[k], g = new THREE.BufferGeometry(), set = (name, a, s, norm) => g.setAttribute(name, new THREE.BufferAttribute(a, s, norm));
     set("position", arr(L.position), 3); set("normal", arr(L.normal), 3, true); set("uv", arr(L.uv), 2, true); set("skinIndex", arr(L.skinIndex), 4); set("skinWeight", arr(L.skinWeight), 4, true); set("silk", arr(L.silk), 1, true);
-    const q = arr(L.silkUv), a = new Float32Array(q.length), b = new Float32Array(q.length);
-    for (let i = 0; i < q.length; i += 2) { const x = a[i] = q[i] / 32767, y = a[i + 1] = b[i + 1] = q[i + 1] / 32767; b[i] = y < 0.5 ? 0.5 - x : x < 0.335 ? x + 0.33 : x < 0.65 ? x - 0.33 : 1.64 - x; }      // (b: for a horse that is mirrored, so his colours still read the right way round)
-    set("silkUv", new THREE.BufferAttribute(a, 2).array, 2); g.setIndex(new THREE.BufferAttribute(arr(L.index), 1));
-    const m = g.clone(); m.setAttribute("silkUv", new THREE.BufferAttribute(b, 2)); for (const k of ["position", "normal", "uv", "skinIndex", "skinWeight", "silk"]) m.setAttribute(k, g.attributes[k]); m.setIndex(g.index); return [g, m];
+    set("silkUv", arr(L.silkUv), 2, true); g.setIndex(new THREE.BufferAttribute(arr(L.index), 1)); return g;
   });
+  // his cloth's own sheet: for each dot of it, the place in a set of colours that belongs there (13-bit steps along each row; 0 is bare)
+  const rs = await fetch(BASE + "jockey-silks.bin"); if (!rs.ok) throw new Error("jockey silks " + rs.status);
+  const d = new Uint8Array(await new Response(rs.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), N2 = SHEET * SHEET, map = new Uint16Array(N2 * 2);
+  for (let c = 0; c < 2; c++) for (let y = 0, i = 0, o = c * 2 * N2; y < SHEET; y++) for (let x = 0, v = 0; x < SHEET; x++, i++) { v = (v + d[o + i] + (d[o + N2 + i] << 8)) & 65535; map[i * 2 + c] = v; }
   const order = head.order, nj = order.length - 3, at = Object.fromEntries(order.map((n, i) => [n, i])), moves = {}, A = new THREE.Vector3(), Q = new THREE.Quaternion(), C = new THREE.Vector3(), CQ = new THREE.Quaternion();
   for (const [k, m] of Object.entries(head.moves)) {
     const p = arr(m.p), q = Float32Array.from(arr(m.q), (x) => x / 32767), all = order.length, M = moves[k] = { frames: m.frames, strides: m.strides, all, p, q, free: arr(m.free), lp: new Float32Array(m.frames * LOCK.length * 3), lq: new Float32Array(m.frames * LOCK.length * 4), hands: new Float32Array(m.frames * 12), hold: new Float32Array(m.frames * 3) };
@@ -39,7 +40,7 @@ export async function loadJockey(small) {
       for (let j = 0; j < 3; j++) M.hold[f * 3 + j] = p[(f * all + nj + 2) * 3 + j] - p[(f * all + at.RightHand) * 3 + j];
     }
   }
-  return { levels, moves, nj, at, head0: head.head0.map((a) => new THREE.Vector3(...a)) };
+  return { levels, map, moves, nj, at, head0: head.head0.map((a) => new THREE.Vector3(...a)) };
 }
 // Where the horse's chest and neck are in each gait, measured once on the horse itself, so he sits over the right place in all of them
 export function seat(jock, obj, mixer, actions, gaits) {
@@ -53,16 +54,30 @@ export function seat(jock, obj, mixer, actions, gaits) {
   for (const k of gaits) fix.gaits[k] = look(k); fix.own = fix.gaits.Gallop; return fix;
 }
 
+// Each set of colours is redrawn once onto the jockey's own clothes, dot by dot, so the edges are crisp and the pattern runs on across every
+// fold and seam. The game's ready-made silks and the ones players make both start from the same flat picture, so both come through here.
 const silkCache = new Map();
-function halved(url) {      // phones: a quarter of the memory for each set of colours
-  const c = document.createElement("canvas"); c.width = c.height = 512; const t = new THREE.CanvasTexture(c), im = new Image(); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
-  im.onload = () => { const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(im, 0, 0, 512, 512); t.needsUpdate = true; }; im.src = url; return t;
+function dress(src, map, flip, small) {
+  const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0, S, S);
+  const a = x.getImageData(0, 0, S, S).data, img = x.createImageData(SHEET, SHEET), o = img.data, seen = [0, 0, 0, 0], bare = [];
+  for (let i = 0, n = SHEET * SHEET; i < n; i++) {
+    if (!map[i * 2 + 1]) { bare.push(i); continue; }
+    let u = (map[i * 2] - 0.5) / 8192; const v = (map[i * 2 + 1] - 0.5) / 8192;
+    if (flip) u = v < 0.5 ? (1.5 - u) % 1 : u < 0.335 ? u + 0.33 : u < 0.65 ? u - 0.33 : 1.64 - u;      // (a mirrored horse: his colours still read the right way round)
+    const px = u * S - 0.5, py = Math.min(S - 1.001, Math.max(0, v * S - 0.5)), x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0, xa = (x0 + S) % S, xb = (x0 + 1) % S, A = (y0 * S + xa) * 4, B = (y0 * S + xb) * 4, k = i * 4;
+    for (let j = 0; j < 3; j++) o[k + j] = (a[A + j] * (1 - fx) + a[B + j] * fx) * (1 - fy) + (a[A + S * 4 + j] * (1 - fx) + a[B + S * 4 + j] * fx) * fy;
+    o[k + 3] = 255; if (!(i & 63)) { for (let j = 0; j < 3; j++) seen[j] += o[k + j]; seen[3]++; }
+  }
+  for (const i of bare) { const k = i * 4; for (let j = 0; j < 3; j++) o[k + j] = seen[j] / seen[3]; o[k + 3] = 255; }      // (the gaps between pieces take the middling colour, so nothing foreign creeps in from far off)
+  c.width = c.height = SHEET; x.putImageData(img, 0, 0); if (!small) return c;
+  const h = document.createElement("canvas"); h.width = h.height = SHEET / 2; const g = h.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, SHEET / 2, SHEET / 2); c.width = c.height = 1; return h;      // (phones: a quarter of the memory)
 }
-function silkTexture(silk, load, small) {
-  const own = silk.spec && globalThis.SilksPaint ? silk.spec : null, id = own ? "own:" + globalThis.SilksPaint.encode(own) : silk.id;
+function silkTexture(silk, map, flip, small) {
+  const own = silk.spec && globalThis.SilksPaint ? silk.spec : null, id = (own ? "own:" + globalThis.SilksPaint.encode(own) : silk.id) + (flip ? " flipped" : "");
   if (!silkCache.has(id)) {
-    let t; if (own) { t = new THREE.CanvasTexture(globalThis.SilksPaint.texture(own, small ? 512 : 1024, "v2")); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; } else t = small ? halved(`assets/silks-3d-v2/${id}.png`) : load(`assets/silks-3d-v2/${id}.png`, true);
-    t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; silkCache.set(id, t);
+    const blank = document.createElement("canvas"); blank.width = blank.height = small ? SHEET / 2 : SHEET; const t = new THREE.CanvasTexture(blank); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; silkCache.set(id, t);
+    const on = (src) => { t.image = dress(src, map, flip, small); t.needsUpdate = true; };
+    if (own) on(globalThis.SilksPaint.texture(own, 1024, "v2")); else new THREE.ImageLoader().load(`assets/silks-3d-v2/${silk.id}.png`, on);      // (through three's own loading, so the race waits for it)
   }
   return silkCache.get(id);
 }
@@ -84,7 +99,7 @@ function material(maps, silk, tone) {
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), m3 = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), Z = new THREE.Vector3(0, 0, 1);
 export function makeJockey(jock, fix, maps, { obj, silk, load, flip, rnd, castShadow }) {
   const { nj, at, moves, head0 } = jock, bones = head0.map((h, i) => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; b.name = "jockey " + i; return b; }), skel = new THREE.Skeleton(bones, head0.map((h) => new THREE.Matrix4().makeTranslation(-h.x, -h.y, -h.z)));
-  const colours = silkTexture(silk, load, maps.small), mat = material(maps, colours, SKIN[Math.floor(rnd() * SKIN.length)]), meshes = jock.levels.map((L) => { if (!L) return null; const m = new THREE.SkinnedMesh(L[flip ? 1 : 0], mat); m.bindMode = THREE.DetachedBindMode; m.bind(skel, new THREE.Matrix4()); m.castShadow = castShadow; m.receiveShadow = true; m.frustumCulled = false; m.name = "Jockey"; obj.add(m); return m; });
+  const colours = silkTexture(silk, jock.map, flip, maps.small), mat = material(maps, colours, SKIN[Math.floor(rnd() * SKIN.length)]), meshes = jock.levels.map((L) => { if (!L) return null; const m = new THREE.SkinnedMesh(L, mat); m.bindMode = THREE.DetachedBindMode; m.bind(skel, new THREE.Matrix4()); m.castShadow = castShadow; m.receiveShadow = true; m.frustumCulled = false; m.name = "Jockey"; obj.add(m); return m; });
   const P = head0.map(() => new THREE.Vector3()), R = head0.map(() => new THREE.Quaternion()), lp = LOCK.map(() => new THREE.Vector3()), lq = LOCK.map(() => new THREE.Quaternion()), hand = [0, 1, 2, 3].map(() => new THREE.Vector3()), hold = new THREE.Vector3(), goal = [new THREE.Vector3(), new THREE.Vector3()], free = [0, 0];
   const limbs = LIMBS.map((n) => { const i = n.map((x) => at[x]); return { i, a: head0[i[0]].distanceTo(head0[i[1]]), b: head0[i[1]].distanceTo(head0[i[2]]), with: n.map((x) => (CARRIED[x] || []).map((y) => at[y])) }; }), lock = LOCK.map((n) => at[n]);
   const chest = obj.getObjectByName("Chest"), neck = obj.getObjectByName("Neck1"), bits = ["Gear_rein_left_1", "Gear_rein_right_1"].map((n) => obj.getObjectByName(n)), reins = REINS.map(([n, at, side]) => ({ b: obj.getObjectByName(n), at, side, was: new THREE.Vector3(), moved: false })).filter((r) => r.b), irons = ["Gear_stirrup_left", "Gear_stirrup_right"].map((n) => obj.getObjectByName(n)).filter(Boolean);
