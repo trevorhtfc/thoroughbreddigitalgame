@@ -60,15 +60,15 @@ export function seat(jock, obj, mixer, actions, gaits) {
 // The flat picture is 1024: his body across the top (waist at y 0, collar at 481; chest middle at x 256, back middle at 768), then a sleeve each (outside of the arm at both edges), then the cap.
 const BRAID = { doha: 0, qatar: 0, royal: 1 }, GOLD = "#efc71b";
 function finish(x, silk) {
-  const at = (px, py) => { const d = x.getImageData(px, py, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; }, loop = (cx, cy, a, b) => { x.beginPath(); x.ellipse(cx, cy, a, b, 0, 0, Math.PI * 2); x.stroke(); }, dot = (cx, cy, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); };
+  const at = (px, py) => { const d = x.getImageData(px, py, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; }, loop = (cx, cy, a, b) => { x.beginPath(); x.ellipse(cx, cy, a, b, 0, 0, Math.PI * 2); x.stroke(); }, dot = (cx, cy, r, c, tall = r) => { x.fillStyle = c; x.beginPath(); x.ellipse(cx, cy, r, tall, 0, 0, Math.PI * 2); x.fill(); };
   const three = silk.spec ? silk.spec.body && silk.spec.body.p === "three spots" : silk.id === "liberty-lane" || silk.id === "swingalong";
   if (three) {      // three whole spots on his chest and three on his back (the lowest pair used to run together round his side)
     const ground = at(256, 24), spot = at(256, 240); x.fillStyle = ground; x.fillRect(0, 0, 1024, 512);
-    for (const m of [256, 768]) for (const k of [-1, 0, 1]) dot(m + (m < 512 ? k : -k) * 122, 240 + k * 148, 84, spot);
+    for (const m of [256, 768]) for (const k of [-1, 0, 1]) dot(m + (m < 512 ? k : -k) * 125, 236 + k * 130, 76, spot, 53);
   }
   if (!silk.spec && silk.id in BRAID) {
     x.fillStyle = at(4, 4); x.fillRect(0, 0, 1024, 500); x.strokeStyle = GOLD; x.lineWidth = 8;
-    for (const m of [256, 768]) for (const h of [0.17, 0.37, 0.57, 0.77]) { const y = h * 481; for (const k of [-1, 0, 1]) loop(m + k * 60, y, 30, 22); for (const k of [-0.5, 0.5]) loop(m + k * 60, y, 8, 38); }
+    for (const m of [256, 768]) for (const h of [0.17, 0.37, 0.57, 0.77]) { const y = h * 481; for (const k of [-1, 0, 1]) loop(m + k * 80, y, 40, 22); for (const k of [-0.5, 0.5]) loop(m + k * 80, y, 11, 38); }
     const cx = 840, cy = 763, cap = at(cx, cy - 60); dot(cx, cy + 76, 66, cap); dot(cx, cy + 80, 24, GOLD);      // (one small spot on the front of his cap)
     if (BRAID[silk.id]) {
       for (const m of [256 + 190, 768 - 190]) { x.fillStyle = GOLD; x.fillRect(m - 3, 0, 6, 500); }
