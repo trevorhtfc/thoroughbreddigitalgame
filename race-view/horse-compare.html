@@ -45,6 +45,6 @@ window.shot = async (list, view, url = true) => {
   renderer.render(scene, cam); renderer.render(scene, cam);
   return url ? renderer.domElement.toDataURL("image/png").length : true;
 };
-Object.assign(window, { THREE_: THREE, renderer, scene, get, NEW, V2, protos: { v2, nw }, ready: true });
+Object.assign(window, { THREE_: THREE, renderer, scene, get, pool, NEW, V2, protos: { v2, nw }, ready: true });
 await window.shot([{ kind: "v2", x: -1.8 }, { kind: "new", x: 1.8 }], { left: -4, right: 4, top: 2.6, bottom: -0.4 });
 </script></body></html>
